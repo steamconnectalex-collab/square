@@ -67,6 +67,12 @@ body.perfil-open{overflow:hidden}
 .pcard{position:relative;border-radius:18px;background:#fff;box-shadow:0 8px 28px rgba(40,40,70,.12),0 0 0 1px rgba(29,29,34,.06);overflow:visible}
 .pbn{height:104px;border-radius:18px 18px 0 0;transition:background .15s}
 .pcav{position:relative;margin:-46px 0 0 16px;height:92px}
+.pcav-edit{position:relative;display:inline-flex;padding:0;border:0;border-radius:50%;cursor:pointer;background:transparent}
+.pcav-edit:focus-visible{outline:3px solid #5B5BD6;outline-offset:4px}
+.pcav-hint{position:absolute;inset:auto 0 0;display:flex;align-items:center;justify-content:center;height:25px;border-radius:0 0 50px 50px;background:rgba(29,29,34,.68);color:#fff;font-size:10px;font-weight:700;opacity:0;transition:opacity .15s}
+.pcav-edit:hover .pcav-hint,.pcav-edit:focus-visible .pcav-hint{opacity:1}
+.pslot-hint{display:block;margin-top:4px;font-size:10px;font-weight:700;color:#55555F}
+.pedit-help{display:block;margin:0 0 5px;color:var(--muted);font-size:11.5px;line-height:1.35}
 .pon{position:absolute;left:68px;top:66px;width:20px;height:20px;border-radius:50%;background:#2DA770;box-shadow:0 0 0 4px #fff}
 .pmus{position:absolute;left:104px;top:-4px;display:flex;align-items:center;gap:6px;width:calc(100% - 120px);max-width:230px;min-height:32px;padding:4px 10px;border-radius:14px 14px 14px 4px;background:#fff;box-shadow:0 2px 10px rgba(29,29,34,.16);font-size:12px;font-style:italic;color:var(--muted)}
 .pmus>span{flex:none;width:16px;height:16px;border-radius:50%;background:var(--ink);display:flex;align-items:center;justify-content:center}
