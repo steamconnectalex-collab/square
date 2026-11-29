@@ -1367,7 +1367,7 @@ function vadTick() {
   if (prof === 'custom') thr = 0.003 + ((100 - Number(SPV('sens', 40))) / 100) * 0.018; else if (prof === 'isolation') thr = 0.009;
   VCG.an.getByteTimeDomainData(VCG.buf);
   let sum = 0; for (let i = 0; i < VCG.buf.length; i++) { const v = (VCG.buf[i] - 128) / 128; sum += v * v; }
-  const rms = Math.sqrt(sum / VCG.buf.length), now = Date.now(), hold = SPV('adv_vad', true) ? 700 : 250;
+  const rms = Math.sqrt(sum / VCG.buf.length), now = Date.now(), hold = SPV('adv_vad', true) ? 650 : 400;
   if (!thr || rms >= thr) VCG.hold = now + hold;
   VCG.gate.gain.value = now <= VCG.hold ? 1 : 0;
 }
@@ -2350,7 +2350,7 @@ function voicePageHTML(srv, g) {
     const mine = p.id === me, st = mine ? { m: off, d: !!A.deafened, v: !!(VC && (VC.cam || VC.scr)), s: !!(VC && VC.scr) } : (A.vst[p.id] || {});
     const badges = `${st.d ? `<span class="vbd" title="Sem áudio">${ic(D.volOff, 14, '#fff', 2)}</span>` : st.m ? `<span class="vbd" title="Microfone silenciado">${ic(D.micOff, 14, '#fff', 2)}</span>` : ''}`;
     const watching = mine || A.vwatch === p.id;
-    const media = st.v ? (watching ? `<video class="vvid${st.s ? ' fit' : ''}" data-vs="${esc(p.id)}" autoplay playsinline muted></video>` : `<button type="button" class="vwatch" data-act="vwatch" data-id="${esc(p.id)}">${ic(st.s ? D.screen : D.camera, 20, '#fff', 1.8)}<b>Assistir ${st.s ? 'transmissão' : 'câmera'}</b></button>`) : '';
+    const media = st.v ? (watching ? `<video class="vvid${st.s ? ' fit' : ''}" data-vs="${esc(p.id)}" autoplay playsinline muted></video>` : `<button type="button" class="vwatch" data-act="vwatch" data-id="${esc(p.id)}">${ic(st.s ? D.screen : D.camera, 20, '#fff', 1.8)}<b>Assistir transmissão</b></button>`) : '';
     return `<div class="vt" data-vt="${esc(p.id)}"><span class="vav" style="background:${p.g}">${esc(p.ini)}</span>${media}<span class="vnm">${esc(mine ? 'Você' : p.name)}${badges}</span></div>`;
   };
   const cam = !!(VC && VC.cam), scr = !!(VC && VC.scr);
