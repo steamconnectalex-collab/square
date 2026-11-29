@@ -114,7 +114,7 @@ fn parse_allowed_origins(raw: &str) -> Option<Vec<HeaderValue>> {
 fn browser_cors_layer() -> Option<CorsLayer> {
     let configured =
         env::var("SHIQI_ALLOWED_ORIGINS").or_else(|_| env::var("SHIQI_ALLOWED_ORIGIN"));
-    let mut origins = match configured {
+    let origins = match configured {
         Ok(value) => parse_allowed_origins(&value)?,
         Err(_) => Vec::new(),
     };
