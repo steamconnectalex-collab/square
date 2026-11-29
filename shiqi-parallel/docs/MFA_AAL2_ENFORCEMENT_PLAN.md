@@ -79,3 +79,18 @@ O fixture PostgreSQL foi ampliado para criar os 39 contratos reais observados na
 - O frontend existente já trata mfa_required, código TOTP de seis dígitos e recovery_code; não é necessário reconstruir a interface MFA.
 - A versão canônica da migration deve permanecer byte a byte idêntica ao arquivo em supabase/migrations/0026_mfa_aal2_enforcement.sql; o CI verifica essa igualdade.
 - Ainda é obrigatório confirmar que private não está entre os schemas expostos pelo PostgREST antes de aplicar a migration remota. Nenhuma DDL foi aplicada ao Supabase remoto.
+
+
+## Preflight remoto repetido — 2026-11-29
+
+A consulta somente de leitura confirmou:
+- 39 RPCs públicas SECURITY DEFINER executáveis por authenticated.
+- 39/39 owned by postgres, 39/39 com search_path vazio, 39/39 PARALLEL UNSAFE, 0 leakproof.
+- 0 argumentos DEFAULT, 0 variádicos, 0 tipos fora de pg_catalog.
+- 3 dependências de policies para is_server_member.
+- 13 tabelas públicas com grants diretos; 0 dessas tabelas sem RLS.
+- RLS habilitado em storage.objects e realtime.messages; auth.mfa_factors existe.
+- Buckets attachments privado e avatars público.
+- 0 helpers AAL2 preexistentes, 0 funções aal2_impl__ preexistentes e 0 RPCs públicas já protegidas pelo guard.
+- CI run 46280317438 SUCCESS, incluindo o teste das 39 assinaturas, o espelho canônico e os demais jobs.
+- Não foi possível confirmar a configuração Exposed schemas por SQL; é obrigatório verificar no Dashboard que private não está exposto antes da aplicação.

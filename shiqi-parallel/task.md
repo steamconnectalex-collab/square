@@ -1,6 +1,6 @@
 # SHIQI — acompanhamento
 
-Última atualização: 2026-11-29 (migration AAL2 preparada; PostgreSQL 17 isolado aprovado; refinando bypass administrativo)
+Última atualização: 2026-11-29 (AAL2 validado no CI 123; pré-flight remoto concluído; integração seletiva planejada)
 
 ## Trabalho em andamento — integração Rust com frontend (27/11/2026)
 
@@ -28,7 +28,7 @@
 - [x] 2026-11-29 — Migration 0026 AAL2 preparada na branch paralela: helper fail-closed, 13 policies públicas restritivas, Storage/Realtime e wrappers para as 39 RPCs authenticated. Nenhum DDL foi aplicado ao Supabase remoto.
 - [x] 2026-11-29 — CI run 46278510603 SUCCESS: PostgreSQL 17 isolado aprovou wrappers void/scalar/set-returning, RLS, Storage, Realtime, AAL1 com MFA negado, AAL2 permitido, usuário sem MFA permitido e service_role mantido.
 - [x] 2026-11-29 — Refinamento administrativo concluído: session_user postgres/supabase_admin/service_role preservado; testado com session_user authenticator para simular PostgREST; NOTIFY pgrst, reload schema incluído.
-- [ ] 2026-11-29 — Pré-requisito antes de aplicar migration remota: confirmar que o schema private não está exposto pelo PostgREST; revisar o preflight de 39 RPCs e obter autorização expressa para aplicar 0026 somente no Supabase paralelo. Não aplicar DDL remoto.
+- [ ] 2026-11-29 — Pré-requisito antes de aplicar migration remota: confirmar que o schema private não está exposto pelo PostgREST e obter autorização expressa para aplicar 0026 somente no Supabase paralelo. O preflight read-only confirmou 39 RPCs, 13 tabelas com grants, 0 sem RLS, 3 dependências de policy, Storage/Realtime RLS ativos, sem colisões AAL2. Não aplicar DDL remoto.
 - [ ] 2026-11-29 — Validação manual pendente: login real no preview e confirmação de GET /v1/me com JWT real; depois duas contas Auth reais para RLS/Realtime. Não pedir nem compartilhar JWT no chat. Upload real permanece adiado pelo usuário.
 
 - [x] 2026-11-27 — Cadastro real no preview confirmou envio de e-mail pela Edge Function Auth/Resend; usuário confirmou que SITE_URL está completo no Supabase paralelo. Login, sessão JWT e recuperação ainda precisam de validação separada.
@@ -682,3 +682,12 @@
 - O frontend e a Edge Function já suportam o desafio MFA por TOTP e recovery code.
 - Próxima etapa bloqueada por segurança: confirmar no Supabase Dashboard > Project Settings > API > Exposed schemas que private NÃO está listado. Depois disso, solicitar autorização explícita para aplicar a migration 0026 somente no projeto Supabase paralelo.
 - A migration ainda NÃO foi aplicada no Supabase remoto. Produção e branch main permanecem sem alterações.
+
+
+### 2026-11-29 — CI 123 e preflight final AAL2
+- CI run 46280317438 SUCCESS em todos os jobs: canonical mirror cmp, PostgreSQL 17 com as 39 assinaturas reais + 3 RPCs de teste (42 wrappers), Rust/Clippy/Docker, frontend browser smoke, JWKS e Railway smoke.
+- Preflight remoto read-only repetido: 39 public SECURITY DEFINER RPCs com EXECUTE para authenticated; todas owned by postgres, search_path vazio, PARALLEL UNSAFE, não leakproof; zero argumentos DEFAULT, zero variádicos, zero tipos customizados; três policies dependem de is_server_member.
+- 13 tabelas públicas têm grants diretos a authenticated e todas têm RLS; nenhuma tabela concedida está sem RLS. storage.objects e realtime.messages têm RLS. auth.mfa_factors existe. Buckets: attachments privado; avatars público.
+- Não existem ainda helpers AAL2 nem implementações aal2_impl__ no Supabase paralelo; zero RPCs já protegidas pelo novo guard. A migration 0026 ainda não foi aplicada.
+- Branch compare atualizado: main HEAD abe6dd8c0c4fc950d67ee04f430571fcfcb35bf1; shiqi-parallel-dev HEAD d2ea3b2b347e176b0e305cbe8e62424a34aec129; main tem 7 commits exclusivos e o paralelo tem 556 commits exclusivos. Não fazer merge integral. Ver docs/INTEGRATION_TO_MAIN_PLAN.md.
+- Único gate para a aplicação da migration no paralelo: confirmar no Supabase Dashboard > Project Settings > API > Exposed schemas que private NÃO está exposto pelo PostgREST e receber autorização expressa do usuário.
