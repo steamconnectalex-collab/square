@@ -1,0 +1,38 @@
+name: Rust core CI
+
+on:
+  push:
+    branches: [main, shiqi-integration]
+    paths:
+      - "services/core/**"
+      - ".github/workflows/rust-core.yml"
+  pull_request:
+    paths:
+      - "services/core/**"
+      - ".github/workflows/rust-core.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/core
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run tests
+        run: cargo test
+      - name: Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Release build
+        run: cargo build --release
