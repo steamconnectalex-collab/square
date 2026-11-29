@@ -18,7 +18,15 @@
 
 ## Em andamento agora
 
-- [ ] 2026-11-29 — Em andamento: auditoria de retomada. Confirmados branch `shiqi-parallel-dev`, Supabase paralelo `ujdosskjycrdkcgsswfa` ACTIVE_HEALTHY e Railway `shiqi-core` com deploy SUCCESS. CI do commit `2f983632` (run `46104086848`) falhou somente no job `web-contract`, etapa `Check frontend/SQL RPC parity`; Rust, JWKS e smoke runtime Railway passaram. Investigar e corrigir o teste de paridade sem alterar `main`, produção, layout ou banco.
+- [x] 2026-11-29 — Auditoria de retomada: branch shiqi-parallel-dev, Supabase paralelo ujdosskjycrdkcgsswfa ACTIVE_HEALTHY e Railway SHIQI Core Parallel confirmados; nenhum DDL/DML foi executado nesta rodada.
+- [x] 2026-11-29 — Corrigido o teste de paridade RPC/SQL; 30 RPCs do frontend conferidas contra as definições SQL, sem chamadas sem função correspondente.
+- [x] 2026-11-29 — Corrigido o mock de Storage no browser smoke para simular URL assinada e resposta da imagem; upload real continua adiado.
+- [x] 2026-11-29 — CI run 46276234876 (commit 7364ccaf) SUCCESS: Rust, testes, Clippy, Docker, Auth/Deno, paridade, Playwright e smoke Railway.
+- [x] 2026-11-29 — Sincronizadas em shiqi-parallel/apps/web/app.js as duas mudanças recentes da main: senha forte no cadastro e lista de membros fechada em telas até 1100px; Rust e design preservados.
+- [x] 2026-11-29 — CI run 46276596578 (commit f916ee9d) SUCCESS após sincronização; Railway deploy SUCCESS e preview Vercel READY.
+- [x] 2026-11-29 — Comparação com main: a main tem 7 commits que a branch não tem; não fazer merge integral. Integração futura será seletiva, preservando app desktop, Auth v10, domínio e remetente do projeto principal.
+- [ ] 2026-11-29 — Próximo: implementar enforcement MFA/AAL2 somente na branch paralela, com helper, policies restritivas e guards nas RPCs privadas; preparar testes isolados. Não aplicar DDL no banco remoto nesta etapa.
+- [ ] 2026-11-29 — Validação manual pendente: login real no preview e confirmação de GET /v1/me com JWT real; depois duas contas Auth reais para RLS/Realtime. Não pedir nem compartilhar JWT no chat. Upload real permanece adiado pelo usuário.
 
 - [x] 2026-11-27 — Cadastro real no preview confirmou envio de e-mail pela Edge Function Auth/Resend; usuário confirmou que SITE_URL está completo no Supabase paralelo. Login, sessão JWT e recuperação ainda precisam de validação separada.
 - [x] 2026-11-27 — Serviço Rust implantado no Railway paralelo (https://shiqi-core-development.up.railway.app), healthcheck /healthz passou e usuário confirmou /readyz como ready.
@@ -639,3 +647,13 @@
 - Essa revisão não substitui a execução Node/Deno/Playwright do GitHub Actions; resultado da nova execução ainda não foi confirmado.
 
 - Plano técnico detalhado da lacuna MFA/AAL2 registrado em `docs/MFA_AAL2_ENFORCEMENT_PLAN.md`; cobre RLS, RPCs SECURITY DEFINER, Storage, Realtime e matriz AAL1/AAL2. Nenhum DDL foi aplicado.
+
+
+### 2026-11-29 — Auditoria global e preparação para integração
+- CI completo aprovado duas vezes nesta retomada. O run 116 passou no smoke browser com fluxos simulados de cadastro/login, mensagens, amizades/DMs, menções, anexos mockados, reações, tópicos, eventos, voz/WebRTC mockado, configurações e responsividade. O run 117 também passou após sincronizar as duas mudanças recentes da main.
+- Preview Vercel atual READY: https://shiqi-parallel-mq4uw17vy-steamconnectalex-9536.vercel.app (protegido por SSO). Railway shiqi-core no commit f916ee9d com deploy SUCCESS.
+- Auditoria read-only Supabase: 45 funções SECURITY DEFINER em public; 39 executáveis por authenticated; zero com referência AAL/AAL2. Policies observadas: 35 public, 7 Storage e 2 Realtime; nenhuma exige AAL2. auth.users contém 1 conta e auth.mfa_factors tem 0 fatores verificados. Nenhuma alteração remota foi feita.
+- Advisors: aviso agregado para as 39 funções SECURITY DEFINER, 5 INFO para tabelas internas sem policies (sem grants diretos a anon/authenticated), 17 índices ainda não usados e proteção nativa contra senha vazada desativada; advisor de health sem alertas. Não habilitar recurso que exija upgrade pago sem autorização.
+- A comparação main...shiqi-parallel-dev mostra histórico divergente (549 commits paralelos e 7 commits exclusivos da main). A raiz site/config.js permanece idêntica à main e aponta ao Supabase de produção; não alterar nem mesclar arquivos da raiz. Main-only inclui senha forte/mobile, Auth v10, remetente nao-responda@shiqi.com.br e app desktop 1.0.2. A cópia paralela agora contém as duas melhorias de frontend; a Auth paralela tem proteções adicionais de falha segura/limpeza de sessão e Storage, mas usa SITE_URL, CORS e remetente próprios. A integração futura precisa combinar essas versões seletivamente, nunca fazer merge integral.
+- O plano docs/MFA_AAL2_ENFORCEMENT_PLAN.md foi copiado para a pasta paralela como referência; continua não implementado e nenhum DDL foi aplicado.
+- Próxima sequência: implementar e testar AAL2 em ambiente isolado; depois validar login/JWT real e duas identidades reais com ajuda do usuário; manter upload real adiado; por fim preparar um conjunto seletivo de arquivos para integração, aguardando autorização explícita antes de qualquer alteração em main.
