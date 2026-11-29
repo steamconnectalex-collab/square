@@ -568,8 +568,12 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 function corsHeaders(req: Request) {
   const o = req.headers.get("origin") ?? "";
+  // Preview deployments receive unique Vercel hostnames. Allow only this
+  // project's preview subdomains, never arbitrary *.vercel.app origins.
+  const isProjectPreview = /^https:\/\/shiqi-parallel-[a-z0-9-]+-steamconnectalex-9536\.vercel\.app$/.test(o);
+  const allowedOrigin = ALLOWED_ORIGINS.has(o) || isProjectPreview;
   return {
-    "access-control-allow-origin": ALLOWED_ORIGINS.has(o) ? o : SITE_URL,
+    "access-control-allow-origin": allowedOrigin ? o : SITE_URL,
     "access-control-allow-headers": "authorization, content-type, apikey, x-client-info",
     "access-control-allow-methods": "POST, GET, OPTIONS",
     "access-control-max-age": "86400",
