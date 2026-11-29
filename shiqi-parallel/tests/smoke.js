@@ -184,6 +184,14 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       case '/email/change/confirm': return send(200, { ok: true, email: body.new_email });
       case '/account/deactivate': return send(401, { ok: false, error: 'invalid_credentials', message: 'Senha incorreta.' });
       default:
+        if (url.pathname.startsWith('/storage/v1/object/sign/attachments/')) {
+          storageCalls.push([req.method(), url.pathname]);
+          if (req.method() === 'POST') {
+            const objectPath = url.pathname.split('/storage/v1/object/sign/attachments/')[1];
+            return send(200, { signedURL: '/object/sign/attachments/' + objectPath });
+          }
+          return route.fulfill({ status: 200, headers: cors, contentType: 'image/png', body: png });
+        }
         if (/^\/storage\/v1\/object\/(avatars|attachments)\//.test(url.pathname)) { storageCalls.push([req.method(), url.pathname]); return send(200, { Key: 'ok' }); }
         if (url.pathname.startsWith('/rest/v1/')) return rest(req, url, body, send);
         if (url.pathname.startsWith('/auth/v1/logout')) return send(204, {});
