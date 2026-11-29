@@ -668,3 +668,8 @@
 - O helper agora está sendo refinado para preservar sessões SQL administrativas identificadas por session_user postgres/supabase_admin/service_role, sem abrir bypass para requisições PostgREST que chegam como authenticator.
 - Antes de qualquer execução no Supabase remoto: validar que private não está entre os schemas expostos no PostgREST, revisar ACLs e dependências dos OIDs movidos, confirmar 39 wrappers, policies e rollback. Nenhuma alteração remota foi executada.
 - O upload real permanece adiado. A validação manual de login/JWT e a regressão com duas contas reais continuam pendentes.
+
+
+### 2026-11-29 — Ampliação da regressão AAL2
+- Auditoria de metadados confirmou que as 39 RPCs usam tipos de pg_catalog; não há argumentos DEFAULT nem variádicos. Existem overloads de send_friend_request e três funções RETURNS TABLE.
+- A próxima revisão do harness cria as 39 assinaturas reais como stubs inertes, além de três RPCs de teste (void, scalar, set-returning), e valida a policy que mantém dependência por OID em is_server_member. CI deve exigir 42 wrappers no banco isolado; o ambiente real continua exigindo 39.

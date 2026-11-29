@@ -63,3 +63,8 @@ Testar explicitamente:
 - As 39 RPCs são substituídas por wrappers públicos com a mesma assinatura; implementações originais ficam em private. As seis funções apenas administrativas permanecem fora do wrapper.
 - Regressão isolada PostgreSQL 17 passou no CI run 46278510603 com funções representativas void, scalar e set-returning, RLS, Storage, Realtime, AAL1 com MFA, AAL2, usuário sem MFA e service_role. O refinamento de sessão administrativa e o teste de session_user estão em andamento.
 - A migration não foi aplicada ao Supabase remoto. Antes de qualquer aplicação, confirmar no painel/API que private não está entre os schemas expostos pelo PostgREST e revisar a contagem real de 39 RPCs.
+
+
+## Cobertura ampliada do teste de assinatura
+
+O fixture PostgreSQL foi ampliado para criar os 39 contratos reais observados na auditoria de 2026-11-29 (incluindo overloads, argumentos de entrada e retornos TABLE), mais três RPCs de teste. A regressão passa a exigir 42 wrappers no banco isolado. A função is_server_member é usada por uma policy permissiva antes da migration para validar que a mudança de schema preserva a dependência por OID; a policy restritiva AAL2 deve continuar bloqueando AAL1. A auditoria não encontrou tipos customizados, argumentos variádicos ou argumentos com DEFAULT entre as 39 funções.
