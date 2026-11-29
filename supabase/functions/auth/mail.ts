@@ -124,3 +124,27 @@ export async function sendCodeMail(o: { to: string; purpose: "signup" | "reset" 
     throw new MailError("rejected", `Resend ${res.status}: ${detail}`);
   }
 }
+
+export async function sendMfaEnrolledMail(to: string) {
+  const key = apiKey();
+  if (!key) throw new MailError("not_configured", "RESEND_API_KEY não definido");
+  const name = brand();
+  const subject = `Verificação em duas etapas ativada na ${name}`;
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:32px 16px;background:#F4F4F8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1D1D22"><main style="max-width:480px;margin:auto;background:#fff;border:1px solid #E6E6EC;border-radius:20px;padding:30px"><h2 style="margin-top:0">Verificação em duas etapas ativada</h2><p style="line-height:1.6">A autenticação por aplicativo (TOTP) foi ativada na sua conta da ${esc(name)}.</p><p style="line-height:1.6">A partir de agora, será necessário informar o código do seu aplicativo de autenticação ao entrar.</p><p style="line-height:1.6;color:#62626D">Se você não fez essa alteração, entre na sua conta imediatamente, desative o método desconhecido e altere sua senha.</p><p style="margin-bottom:0;color:#8A8A94;font-size:12px">${esc(name)} · Aviso de segurança</p></main></body></html>`;
+  const text = `Verificação em duas etapas ativada na ${name}.\\n\\nA autenticação por aplicativo (TOTP) foi ativada na sua conta. A partir de agora, será necessário informar o código do aplicativo ao entrar.\\n\\nSe você não fez essa alteração, entre na sua conta imediatamente, desative o método desconhecido e altere sua senha.`;
+  let res: Response;
+  try {
+    res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json", "user-agent": "shiqi-auth/1.0" },
+      body: JSON.stringify({ from: fromAddr(), to: [to], subject, html, text, headers: { "X-Entity-Ref-ID": crypto.randomUUID() } }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (e) {
+    throw new MailError("rejected", "Resend inacessível: " + (e instanceof Error ? e.message : String(e)));
+  }
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => "")).slice(0, 300);
+    throw new MailError("rejected", `Resend ${res.status}: ${detail}`);
+  }
+}
