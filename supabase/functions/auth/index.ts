@@ -361,7 +361,7 @@ async function loginTotp(body: Record<string, unknown>, ip: string) {
   let email: string | null = null;
   if (identifier.includes("@")) email = identifier.toLowerCase();
   else {
-    const { data } = await admin.rpc("get_login_email_by_username", { p_username: identifier.toLowerCase() });
+    const { data } = await admin.rpc("get_login_email_by_username", { p_username: identifier });
     email = typeof data === "string" ? data : null;
   }
   if (!email) throw bad();
