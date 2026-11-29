@@ -47,6 +47,20 @@ const paid = () => plan() !== 'free';
 const servers = () => { const a = api(); return (a.servers && a.servers()) || []; };
 const ageGroup = () => SET.getState('age') || 'unknown';
 const loadAge = () => { const a = api(); if (SET.getState('age') || !a.rpc) return; SET.setState('age', 'unknown'); a.rpc('my_age_group').then((g) => { SET.setState('age', String(g || 'unknown')); SET.redraw(); }).catch(() => {}); };
+const loadMfaStatus = () => {
+  const current = SET.getState('mfa_status');
+  if (current === 'loading' || current === 'unknown' || typeof current === 'boolean') return;
+  const a = api();
+  if (!a.authFetch) { SET.setState('mfa_status', 'unknown'); return; }
+  SET.setState('mfa_status', 'loading');
+  a.authFetch('/auth/v1/user').then(async (r) => {
+    if (!r.ok) throw new Error('Não foi possível consultar os fatores de autenticação.');
+    const u = await r.json();
+    const on = ((u && u.factors) || []).some((f) => f.factor_type === 'totp' && f.status === 'verified');
+    SET.setState('mfa_status', on);
+    SET.redraw();
+  }).catch(() => { SET.setState('mfa_status', 'unknown'); SET.redraw(); });
+};
 const ageBanner = (text) => (ageGroup() === 'adult' ? '' : info(text, 'Confirmar idade', 'age'));
 
 SET.acts.age = () => SET.modal({ title: 'Confirmar idade', body: '<p>A Shiqi já guarda a data de nascimento que você informou ao criar a conta. A confirmação por documento ainda não existe, então os recursos só para adultos continuam bloqueados por enquanto.</p>', actions: [{ label: 'Entendi', act: 'modal-close', cls: 'primary' }] });
@@ -164,6 +178,8 @@ Object.assign(SET.acts, {
       const c = await api().authFetch('/auth/v1/factors/' + i.dataset.fid + '/challenge', { method: 'POST', body: {} }); const cj = await c.json(); if (!c.ok) throw new Error('c');
       const v = await api().authFetch('/auth/v1/factors/' + i.dataset.fid + '/verify', { method: 'POST', body: { challenge_id: cj.id, code } }); if (!v.ok) throw new Error('v');
     } catch (e) { er.textContent = 'Esse código não confere. Confira o horário do celular e tente de novo.'; return; }
+    SET.setState('mfa_status', true);
+    SET.redraw();
     SET.acts['mfa-newrec'](true);
   },
   'mfa-newrec': async (first) => {
@@ -180,6 +196,7 @@ Object.assign(SET.acts, {
     const body = { password: pw }; if (/\d{6}/.test(c.replace(/\D/g, '')) && c.replace(/\D/g, '').length === 6 && !/[A-Za-z]/.test(c)) body.code = c; else body.recovery_code = c;
     try {
       await api().fn('/mfa/disable', body);
+      SET.setState('mfa_status', false);
       SET.modal(null);
       api().logout(); // o Supabase encerra as sessões ao remover um fator verificado
       toast('Verificação em duas etapas desligada. Entre novamente para continuar.');
@@ -204,10 +221,19 @@ Object.assign(SET.acts, {
 page({ id: 'privacy', label: 'Privacidade e segurança', title: 'Privacidade e segurança', kw: 'dados cópia perfil segurança 2fa autenticação duas etapas google authenticator código qr',
   subs: [{ id: 'dp-sec', label: 'Segurança da conta' }, { id: 'dp-data', label: 'Como a Shiqi usa meus dados' }, { id: 'dp-profile', label: 'Privacidade do perfil' }],
   render() {
+    loadMfaStatus();
+    const mfa = SET.getState('mfa_status');
+    const mfaOn = mfa === true;
+    const mfaText = mfaOn
+      ? 'Ativa. O código do aplicativo será solicitado ao entrar na sua conta. Para desligar, será necessária uma confirmação de segurança.'
+      : mfa === false
+        ? 'Desativada. Ative para proteger sua conta com um código temporário do Google Authenticator.'
+        : 'Consulte o estado da autenticação e gerencie seus fatores de segurança.';
+    const mfaButton = mfaOn ? 'Gerenciar autenticação' : mfa === false ? 'Ativar verificação em duas etapas' : 'Verificar autenticação';
     const n = servers().length, first = servers()[0];
     const share = P('act_share') ? (n ? `Você está compartilhando atividade com <b>${esc(first.name)}</b>${n > 1 ? ' e ' + (n - 1) + (n - 1 === 1 ? ' outro servidor' : ' outros servidores') : ''}.` : 'Você ainda não está em nenhum servidor.') : 'Você não está compartilhando atividade.';
     return `${h2('dp-sec', 'Segurança da conta')}
-<div class="sgrp"><b class="sgl">Verificação em duas etapas (aplicativo de autenticação)</b><small class="sgd">Proteja sua conta com o Google Authenticator (ou Authy, 1Password etc.). Você escaneia um QR Code <b>uma única vez</b>. Depois disso, em qualquer outro computador, tablet ou celular, dá para entrar na sua conta só com o código de 6 números do aplicativo, pela opção "Entrar com o código do autenticador" na tela de login.</small><button type="button" class="sbtn primary" data-sa="ed-mfa">Ativar ou gerenciar</button></div>
+<div class="sgrp"><b class="sgl">Verificação em duas etapas (aplicativo de autenticação)</b><small class="sgd" id="mfa-status-text">${mfaText}</small><button type="button" class="sbtn primary" data-sa="ed-mfa">${mfaButton}</button></div>
 ${h2('dp-data', 'Como a Shiqi usa meus dados')}
 <div class="sgrp"><b class="sgl">Utilizar dados para fazer a Shiqi funcionar</b><small class="sgd">A Shiqi precisa armazenar e processar alguns dados para te fornecer os serviços básicos, tais como suas mensagens, servidores em que você está e mensagens diretas. Ao usar a Shiqi, você permite que ela forneça estes serviços básicos. Você pode interromper isso ao <a class="lnk" href="#" data-sa="deact">desativar</a> ou <a class="lnk" href="#" data-sa="del-acct">excluir</a> sua conta.</small></div>
 <p class="sgd">Hoje a Shiqi não usa anúncios nem ferramentas de análise: estas opções ficam guardadas na sua conta como sua escolha e valerão se esses recursos forem criados.</p>
