@@ -27,8 +27,8 @@
 - [x] 2026-11-29 — Comparação com main: a main tem 7 commits que a branch não tem; não fazer merge integral. Integração futura será seletiva, preservando app desktop, Auth v10, domínio e remetente do projeto principal.
 - [x] 2026-11-29 — Migration 0026 AAL2 preparada na branch paralela: helper fail-closed, 13 policies públicas restritivas, Storage/Realtime e wrappers para as 39 RPCs authenticated. Nenhum DDL foi aplicado ao Supabase remoto.
 - [x] 2026-11-29 — CI run 46278510603 SUCCESS: PostgreSQL 17 isolado aprovou wrappers void/scalar/set-returning, RLS, Storage, Realtime, AAL1 com MFA negado, AAL2 permitido, usuário sem MFA permitido e service_role mantido.
-- [ ] 2026-11-29 — Refinamento final: permitir sessão SQL administrativa postgres/supabase_admin sem JWT e testar usando session_user authenticator; adicionar NOTIFY pgrst para recarregar schema.
-- [ ] 2026-11-29 — Pré-requisito antes de aplicar migration remota: confirmar que o schema private não está exposto pelo PostgREST e repetir preflight de 39 RPCs; aguardar autorização expressa. Não aplicar DDL remoto.
+- [x] 2026-11-29 — Refinamento administrativo concluído: session_user postgres/supabase_admin/service_role preservado; testado com session_user authenticator para simular PostgREST; NOTIFY pgrst, reload schema incluído.
+- [ ] 2026-11-29 — Pré-requisito antes de aplicar migration remota: confirmar que o schema private não está exposto pelo PostgREST; revisar o preflight de 39 RPCs e obter autorização expressa para aplicar 0026 somente no Supabase paralelo. Não aplicar DDL remoto.
 - [ ] 2026-11-29 — Validação manual pendente: login real no preview e confirmação de GET /v1/me com JWT real; depois duas contas Auth reais para RLS/Realtime. Não pedir nem compartilhar JWT no chat. Upload real permanece adiado pelo usuário.
 
 - [x] 2026-11-27 — Cadastro real no preview confirmou envio de e-mail pela Edge Function Auth/Resend; usuário confirmou que SITE_URL está completo no Supabase paralelo. Login, sessão JWT e recuperação ainda precisam de validação separada.
@@ -670,6 +670,15 @@
 - O upload real permanece adiado. A validação manual de login/JWT e a regressão com duas contas reais continuam pendentes.
 
 
-### 2026-11-29 — Ampliação da regressão AAL2
+### 2026-11-29 — Ampliação da regressão AAL2 concluída
 - Auditoria de metadados confirmou que as 39 RPCs usam tipos de pg_catalog; não há argumentos DEFAULT nem variádicos. Existem overloads de send_friend_request e três funções RETURNS TABLE.
-- A próxima revisão do harness cria as 39 assinaturas reais como stubs inertes, além de três RPCs de teste (void, scalar, set-returning), e valida a policy que mantém dependência por OID em is_server_member. CI deve exigir 42 wrappers no banco isolado; o ambiente real continua exigindo 39.
+- O harness agora cria as 39 assinaturas reais como stubs inertes, além de três RPCs de teste (void, scalar, set-returning), e valida a policy que mantém dependência por OID em is_server_member. CI exige 42 wrappers no banco isolado; o ambiente real continua exigindo 39.
+- CI run 46279844706 passou integralmente, incluindo a regressão AAL2 ampliada e o teste de dependência RLS por OID.
+
+
+### 2026-11-29 — Estado AAL2 após CI 122
+- A migration 0026 e o espelho canônico foram preparados; o CI verifica que os dois arquivos SQL são idênticos.
+- O CI 46279844706 passou em todos os jobs. O teste isolado validou as 39 assinaturas do projeto (mais 3 fixtures), as policies que referenciam is_server_member por OID, Storage, Realtime, wrappers, MFA, service_role e sessão administrativa.
+- O frontend e a Edge Function já suportam o desafio MFA por TOTP e recovery code.
+- Próxima etapa bloqueada por segurança: confirmar no Supabase Dashboard > Project Settings > API > Exposed schemas que private NÃO está listado. Depois disso, solicitar autorização explícita para aplicar a migration 0026 somente no projeto Supabase paralelo.
+- A migration ainda NÃO foi aplicada no Supabase remoto. Produção e branch main permanecem sem alterações.

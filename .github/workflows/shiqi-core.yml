@@ -124,6 +124,8 @@ jobs:
         working-directory: shiqi-parallel
     steps:
       - uses: actions/checkout@v4
+      - name: Verify canonical AAL2 SQL mirror
+        run: cmp supabase/migrations/0026_mfa_aal2_enforcement.sql docs/CANONICAL_MFA_AAL2_ENFORCEMENT.sql
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Run isolated MFA/AAL2 regression
