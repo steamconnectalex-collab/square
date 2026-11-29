@@ -142,6 +142,33 @@ async function loadProfile() {
     if (rows && rows[0]) { S.profile = rows[0]; store.set('sq.profile', S.profile); }
   } catch (e) { /* mantém o que já temos */ }
 }
+/* Nunca confia apenas na sessão salva no navegador: confirma o JWT com o Supabase Auth. */
+async function validateStoredSession() {
+  if (!S.session || !S.session.access_token) return false;
+  const token = await freshToken();
+  if (!token) return false;
+  try {
+    const r = await fetch(C.SUPABASE_URL + '/auth/v1/user', {
+      method: 'GET',
+      headers: { apikey: C.SUPABASE_KEY, authorization: 'Bearer ' + token, accept: 'application/json' },
+      cache: 'no-store'
+    });
+    if (r.status === 401 || r.status === 403) { clearSession(); return false; }
+    if (!r.ok) { S.session = null; return false; }
+    const user = await r.json();
+    if (!user || !user.id || (S.session.user && S.session.user.id && user.id !== S.session.user.id)) {
+      clearSession();
+      return false;
+    }
+    S.session.user = Object.assign({}, S.session.user || {}, { id: user.id, email: user.email || (S.session.user && S.session.user.email) || '' });
+    store.set('sq.session', S.session);
+    return true;
+  } catch (e) {
+    /* Falha fechada: sem confirmação do Auth, não abre áreas privadas. */
+    S.session = null;
+    return false;
+  }
+}
 async function logout() {
   const tok = S.session && S.session.access_token;
   if (window.SQ_SET) { window.SQ_SET.close(); window.SQ_SET.forget(); }
@@ -2713,8 +2740,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 (async function boot() {
   S.session = store.get('sq.session'); S.profile = store.get('sq.profile');
   if (S.session) {
-    const t = await freshToken();
-    if (t && !S.profile) await loadProfile();
+    const valid = await validateStoredSession();
+    if (valid && !S.profile) await loadProfile();
   }
   route();
 })();
