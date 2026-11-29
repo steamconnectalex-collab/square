@@ -157,7 +157,7 @@ async function onSignedIn(d) {
   S.lPw = ''; S.lBusy = false; S.lErr = ''; S.lMfa = false; S.lCode = ''; S.lRecUse = false; S.lTotp = false;
   S.r = freshR(); S.v = freshV(); S.pendingEmail = ''; tab.del('sq.pending');
   A = null; // depois de entrar, a tela principal é sempre o painel inicial
-  if (S.after) { const a = S.after; S.after = null; if (a === 'app' && S.afterAppPath) { const p = S.afterAppPath; S.afterAppPath = null; history.replaceState({ shiqi: true }, '', APP_PATHS[p] || '/app'); go('app'); } else go(a); } else go('app');
+  if (S.after) { const a = S.after; S.after = null; if (a === 'app' && S.afterAppPath) { const p = S.afterAppPath; S.afterAppPath = null; history.replaceState({ shiqi: true }, '', APP_PATHS[p] || '/app'); route(); } else go(a); } else go('app');
 }
 
 /* ---------------------------------------------------------- navegação */
@@ -1896,7 +1896,7 @@ async function storageCall(method, path, body, type, bucket) {
   let r; try { r = await fetch(C.SUPABASE_URL + '/storage/v1/object/' + (bucket || 'avatars') + '/' + path, { method, headers: h, body }); } catch (e) { throw { message: 'network', status: 0 }; }
   if (!r.ok) throw { message: 'upload_failed', status: r.status };
 }
-function closeModal() { A.modal = null; render(); }
+function closeModal() { const wasExplore = A.modal && A.modal.type === 'srv' && A.modal.mode === 'explore'; A.modal = null; if (wasExplore && location.pathname === '/explorar') setAppPath('friends'); render(); }
 
 async function openInvite() {
   const s = curServer(); if (!s) return;
@@ -2674,7 +2674,7 @@ $root.addEventListener('click', (e) => {
     case 'manual-code': S.n = Object.assign(freshN(), { email: S.f.email, manual: true }); S.view = 'newPass'; history.replaceState(null, '', location.pathname + '#new-password'); render({ top: true }); setTimeout(() => { const f = document.querySelector('[data-autofocus]'); if (f) f.focus(); }, 0); break;
     case 'qr-new': qrStart(); break;
     case 'soon': e.preventDefault(); toast(el.dataset.msg || 'Em breve'); break;
-    case 'get-app': e.preventDefault(); window.open('/baixar', '_blank', 'noopener'); break;
+    case 'get-app': e.preventDefault(); window.open('/download', '_blank', 'noopener'); break;
     case 'qr-approve': decideApprove('approve'); break;
     case 'qr-deny': decideApprove('deny'); break;
     default: break;
