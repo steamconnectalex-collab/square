@@ -479,3 +479,8 @@
 .mbtn,.sbtn,.pf-plus,.pf-prev,.pf-prof,.mchip,.wc b,.vib,.rowbtn{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 .mbtn,.sbtn,.pf-plus,.pf-prev{height:auto;min-height:36px;text-align:center}
 .x-ubw{box-shadow:0 -6px 18px rgba(40,40,70,.06)}
+
+/* Controles para assistir câmera/tela recebida */
+.vwatch{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 18px;border:1px solid rgba(255,255,255,.28);border-radius:14px;background:rgba(35,32,49,.88);color:#fff;font:600 14px inherit;box-shadow:0 8px 28px rgba(0,0,0,.22);cursor:pointer;white-space:nowrap}
+.vwatch:hover{background:rgba(58,49,88,.96);transform:translate(-50%,-50%) scale(1.03)}
+.vwatch:focus-visible{outline:3px solid #A996E8;outline-offset:3px}
