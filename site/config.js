@@ -26,7 +26,8 @@
       SUPABASE_URL: 'https://vjkqyqdabypdylhoupha.supabase.co',
       SUPABASE_KEY: 'sb_publishable_CIp2fqI3eX1NG1vPljxYIw_M-LU2YkA',
       FN: 'https://vjkqyqdabypdylhoupha.supabase.co/functions/v1/auth',
-      CORE_ATTACHMENTS_ENABLED: false
+      CORE_API_URL: 'https://shiqi-core-production.up.railway.app',
+      CORE_ATTACHMENTS_ENABLED: true
     };
     return;
   }
