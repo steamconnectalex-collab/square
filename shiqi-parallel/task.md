@@ -25,7 +25,7 @@
 - [x] 2026-11-29 — Sincronizadas em shiqi-parallel/apps/web/app.js as duas mudanças recentes da main: senha forte no cadastro e lista de membros fechada em telas até 1100px; Rust e design preservados.
 - [x] 2026-11-29 — CI run 46276596578 (commit f916ee9d) SUCCESS após sincronização; Railway deploy SUCCESS e preview Vercel READY.
 - [x] 2026-11-29 — Comparação com main: a main tem 7 commits que a branch não tem; não fazer merge integral. Integração futura será seletiva, preservando app desktop, Auth v10, domínio e remetente do projeto principal.
-- [ ] 2026-11-29 — Próximo: implementar enforcement MFA/AAL2 somente na branch paralela, com helper, policies restritivas e guards nas RPCs privadas; preparar testes isolados. Não aplicar DDL no banco remoto nesta etapa.
+- [ ] 2026-11-29 — Em andamento: preparar enforcement MFA/AAL2 na branch paralela. Auditoria confirmou 13 tabelas públicas com grants a authenticated, bucket attachments privado, avatars público e 39 RPCs SECURITY DEFINER expostas. Desenhar helper AAL2, policies restritivas e wrappers protegidos, com regressão PostgreSQL isolada. Não aplicar DDL no banco remoto.
 - [ ] 2026-11-29 — Validação manual pendente: login real no preview e confirmação de GET /v1/me com JWT real; depois duas contas Auth reais para RLS/Realtime. Não pedir nem compartilhar JWT no chat. Upload real permanece adiado pelo usuário.
 
 - [x] 2026-11-27 — Cadastro real no preview confirmou envio de e-mail pela Edge Function Auth/Resend; usuário confirmou que SITE_URL está completo no Supabase paralelo. Login, sessão JWT e recuperação ainda precisam de validação separada.
