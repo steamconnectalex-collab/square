@@ -103,6 +103,38 @@ jobs:
       - name: Run parallel frontend browser smoke tests
         run: node tests/smoke.js
 
+
+  mfa-aal2-isolated:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: shiqi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shiqi_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: shiqi-parallel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Run isolated MFA/AAL2 regression
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: shiqi_test
+        run: psql --set ON_ERROR_STOP=1 --file tests/mfa-aal2-isolated.sql
+
   rust:
     runs-on: ubuntu-latest
     defaults:
@@ -124,7 +156,7 @@ jobs:
 
   railway-smoke:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [rust, supabase-jwks]
+    needs: [rust, supabase-jwks, mfa-aal2-isolated]
     runs-on: ubuntu-latest
     steps:
       - name: Check deployed Railway service and protected route
