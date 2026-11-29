@@ -355,3 +355,43 @@ html.pf-reduce .stk.an,html.pf-reduce .stk.hv:hover{animation:none}
 .altlogin{align-self:center;display:inline-flex;align-items:center;gap:7px;margin-top:2px;padding:7px 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;max-width:100%}
 .altlogin span{overflow-wrap:anywhere;text-align:left}
 .altlogin:hover,.altlogin:focus-visible{background:rgba(29,29,34,.06);color:var(--ink)}
+
+/* SHIQI GLOBAL SCROLL UX
+   Keep native wheel/touch scrolling everywhere, but never expose scrollbar tracks.
+   Each scrollable pane remains independent; scroll chaining is contained at pane edges. */
+*,
+*::before,
+*::after {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+*::-webkit-scrollbar,
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-thumb {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+.sscroll,
+.mlist,
+.msgs,
+.flist,
+.mbody,
+.thlist,
+.x-rail,
+.x-cs,
+.x-act,
+.flist2,
+.af,
+.sn-c,
+.sn-l,
+.qsres,
+.vbody,
+.snavl,
+.scontent,
+.slangl,
+.smodal {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
