@@ -60,7 +60,7 @@ jobs:
           echo "JWKS algorithm compatibility check passed."
 
   web-contract:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: shiqi-parallel
