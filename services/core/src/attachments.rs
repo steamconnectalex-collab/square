@@ -2,7 +2,7 @@
 //! As rotas HTTP devem autenticar o usuário antes de validar o arquivo. A gravação
 //! é delegada ao Supabase Storage com o JWT original, preservando as policies RLS.
 
-pub const MAX_ATTACHMENT_BYTES: usize = 3 * 1024 * 1024;
+pub const MAX_ATTACHMENT_BYTES: usize = 15 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageFormat {
@@ -85,7 +85,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_empty_and_oversized_files() {
+    fn rejects_empty_and_files_over_15_mb() {
         assert_eq!(
             validate_image(&[], "image/png"),
             Err(AttachmentError::Empty)
@@ -130,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn accepts_exact_storage_size_limit() {
+    fn accepts_exact_15_mb_storage_size_limit() {
         let mut jpeg = vec![0; MAX_ATTACHMENT_BYTES];
         jpeg[..3].copy_from_slice(&[0xFF, 0xD8, 0xFF]);
         assert_eq!(validate_image(&jpeg, "image/jpeg"), Ok(ImageFormat::Jpeg));
