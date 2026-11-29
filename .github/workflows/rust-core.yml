@@ -1,21 +1,24 @@
-name: Rust core CI
+name: Shiqi CI
 
 on:
   push:
     branches: [main, shiqi-integration]
     paths:
       - "services/core/**"
+      - "site/**"
       - ".github/workflows/rust-core.yml"
   pull_request:
     paths:
       - "services/core/**"
+      - "site/**"
       - ".github/workflows/rust-core.yml"
 
 permissions:
   contents: read
 
 jobs:
-  test:
+  rust-core:
+    name: Rust core tests and build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -36,3 +39,14 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: Release build
         run: cargo build --release
+
+  frontend:
+    name: Frontend JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check all frontend JavaScript files
+        run: find site -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
