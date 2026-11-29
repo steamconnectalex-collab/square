@@ -157,6 +157,7 @@ function ensureRoot() {
 }
 
 SET.open = (pageId) => {
+  if (location.pathname !== '/configurações') history.pushState({ shiqi: true }, '', '/configurações');
   ensureRoot();
   state.ret = document.activeElement;
   state.open = true; state.q = ''; state.modal = null;
@@ -169,6 +170,7 @@ SET.open = (pageId) => {
 };
 SET.close = () => {
   if (!el || !state.open) return;
+  if (location.pathname === '/configurações') history.pushState({ shiqi: true }, '', '/app');
   state.open = false; if (window.SQ_PERFIL && window.SQ_PERFIL.isOpen()) window.SQ_PERFIL.close(); el.hidden = true; el.innerHTML = ''; document.body.classList.remove('set-open');
   if (state.ret && state.ret.focus && document.contains(state.ret)) { try { state.ret.focus(); } catch (e) { /* ok */ } }
 };
