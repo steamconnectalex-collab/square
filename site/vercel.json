@@ -59,10 +59,6 @@
     {
       "source": "/explorar",
       "destination": "/index.html"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
     }
   ]
 }
