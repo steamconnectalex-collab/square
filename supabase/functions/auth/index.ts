@@ -54,8 +54,8 @@ function normEmail(v: unknown) {
   return e;
 }
 function normUsername(v: unknown) {
-  const u = String(v ?? "").trim().toLowerCase();
-  if (!/^[a-z0-9._]{3,20}$/.test(u)) throw new HttpError(400, "invalid_username", "Use de 3 a 20 letras, números, ponto ou sublinhado.");
+  const u = String(v ?? "").trim();
+  if (!/^[A-Za-z0-9._]{3,20}$/.test(u)) throw new HttpError(400, "invalid_username", "Use de 3 a 20 letras, números, ponto ou sublinhado.");
   return u;
 }
 function checkPassword(v: unknown) {
@@ -305,7 +305,7 @@ async function login(body: Record<string, unknown>, ip: string) {
   if (identifier.includes("@")) {
     email = identifier.toLowerCase();
   } else {
-    const { data } = await admin.rpc("get_login_email_by_username", { p_username: identifier.toLowerCase() });
+    const { data } = await admin.rpc("get_login_email_by_username", { p_username: identifier });
     email = typeof data === "string" ? data : null;
   }
   if (!email) throw bad();
