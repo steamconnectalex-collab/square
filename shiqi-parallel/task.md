@@ -1,6 +1,6 @@
 # SHIQI — acompanhamento
 
-Última atualização: 2026-11-27 (upload de imagem adiado; próxima fase: autenticação e smoke runtime)
+Última atualização: 2026-11-29 (auditoria retomada; corrigir CI de paridade frontend/SQL)
 
 ## Trabalho em andamento — integração Rust com frontend (27/11/2026)
 
@@ -17,6 +17,8 @@
 **Migrar tecnologia sem mudar design, layout, identidade visual, navegação ou qualquer funcionalidade do aplicativo original que permaneça no escopo.** O diretório `site/` da raiz é a fonte de verdade. Música foi explicitamente retirada do produto pelo usuário e poderá ser removida somente da cópia paralela. Nenhuma outra simplificação/remoção de função sem autorização expressa.
 
 ## Em andamento agora
+
+- [ ] 2026-11-29 — Em andamento: auditoria de retomada. Confirmados branch `shiqi-parallel-dev`, Supabase paralelo `ujdosskjycrdkcgsswfa` ACTIVE_HEALTHY e Railway `shiqi-core` com deploy SUCCESS. CI do commit `2f983632` (run `46104086848`) falhou somente no job `web-contract`, etapa `Check frontend/SQL RPC parity`; Rust, JWKS e smoke runtime Railway passaram. Investigar e corrigir o teste de paridade sem alterar `main`, produção, layout ou banco.
 
 - [x] 2026-11-27 — Cadastro real no preview confirmou envio de e-mail pela Edge Function Auth/Resend; usuário confirmou que SITE_URL está completo no Supabase paralelo. Login, sessão JWT e recuperação ainda precisam de validação separada.
 - [x] 2026-11-27 — Serviço Rust implantado no Railway paralelo (https://shiqi-core-development.up.railway.app), healthcheck /healthz passou e usuário confirmou /readyz como ready.
