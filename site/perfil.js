@@ -207,13 +207,39 @@ function paint() {
 }
 
 /* ------------------------------------------------------------ recorte da foto */
-function loadFile(file) {
+async function loadFile(file) {
   if (!file) return;
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { P.err = 'Use uma imagem JPG, PNG ou WebP.'; paint(); return; }
-  if (file.size > 10 * 1024 * 1024) { P.err = 'A imagem é muito grande (máximo 10 MB).'; paint(); return; }
+  const ext = (file.name || '').split('.').pop().toLowerCase();
+  const known = ['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'bmp'];
+  const typeOk = /^image\/(jpeg|png|webp|avif|gif|bmp|x-ms-bmp)$/.test(file.type || '') || (!file.type && known.includes(ext));
+  if (!typeOk) { P.err = 'Formato não compatível. Use JPG, PNG, WebP, AVIF, GIF ou BMP.'; paint(); return; }
+  if (file.size > 15 * 1024 * 1024) { P.err = 'A imagem é muito grande (máximo 15 MB).'; paint(); return; }
+  if (!file.size) { P.err = 'O arquivo selecionado está vazio.'; paint(); return; }
+
+  // Preferir o decodificador nativo do navegador: lida melhor com orientação EXIF
+  // e formatos modernos do que depender exclusivamente de URL.createObjectURL + Image.
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      if (!P) { bitmap.close(); return; }
+      if (!bitmap.width || !bitmap.height) { bitmap.close(); throw new Error('empty_image'); }
+      startCrop(bitmap);
+      return;
+    } catch (e) {
+      // Tentar o decodificador HTMLImageElement como fallback.
+    }
+  }
   const url = URL.createObjectURL(file), img = new Image();
-  img.onload = () => { URL.revokeObjectURL(url); startCrop(img); };
-  img.onerror = () => { URL.revokeObjectURL(url); P.err = 'Não foi possível abrir essa imagem.'; paint(); };
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    if (!img.naturalWidth || !img.naturalHeight) { P.err = 'O arquivo não contém uma imagem válida.'; paint(); return; }
+    startCrop(img);
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    P.err = 'O navegador não conseguiu decodificar esse arquivo. Tente salvar a imagem como JPG ou PNG e enviar novamente.';
+    paint();
+  };
   img.src = url;
 }
 function startCrop(img) { P.err = ''; P.crop = { img, z: 1, rot: 0, ox: 0, oy: 0 }; P.modal = { k: 'crop' }; paint(); }
