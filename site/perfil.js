@@ -267,7 +267,12 @@ async function save() {
     toast('Perfil atualizado');
     if (P.pendingAvatar && P.pendingAvatar.startsWith('blob:')) URL.revokeObjectURL(P.pendingAvatar);
     P.pendingAvatar = null; P.pendingBlob = null; P.removeAvatar = false; P.busy = false; fromMe(); paint();
-  } catch (e) { P.busy = false; toast('Não foi possível salvar. Tente de novo.'); paint(); }
+  } catch (e) {
+    P.busy = false;
+    const a = api();
+    toast(a.errorText ? a.errorText(e) : ((e && e.message && e.message !== 'profile_update_not_applied') ? e.message : 'Não foi possível salvar. Confira sua conexão e tente novamente.'));
+    paint();
+  }
 }
 function fromMe() { const m = me(); P.name = m.name || ''; P.status = m.status || ''; P.bio = m.bio || ''; P.accent = m.accent || '#9D8CCF'; }
 function goTo(v) { close(); if (api().go) api().go(v); }
