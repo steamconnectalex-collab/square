@@ -14,6 +14,7 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
   SELECT CASE
+    WHEN session_user::text IN ('postgres', 'supabase_admin', 'service_role') THEN true
     WHEN COALESCE((SELECT auth.jwt() ->> 'role'), '') = 'service_role' THEN true
     WHEN (SELECT auth.uid()) IS NULL THEN false
     WHEN EXISTS (
@@ -293,3 +294,5 @@ $policies$;
 -- attachments is private and is gated for reads/writes by storage.objects.
 -- avatars is intentionally public: public reads remain public by bucket design;
 -- authenticated avatar writes are still subject to the restrictive policy.
+
+NOTIFY pgrst, 'reload schema';

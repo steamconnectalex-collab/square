@@ -1,7 +1,7 @@
 # Plano de enforcement MFA/AAL2 — SHIQI
 
 Data: 2026-11-28  
-Estado: **não implementado; bloqueio de segurança documentado**  
+Estado: **migration 0026 preparada na branch paralela; não aplicada no Supabase remoto**  
 Ambiente: Supabase paralelo `ujdosskjycrdkcgsswfa`
 
 ## Problema confirmado
@@ -22,11 +22,11 @@ Consulta read-only em 2026-11-28 encontrou zero fatores MFA verificados cadastra
 
 ## Desenho necessário
 
-1. Criar helper privado, SECURITY DEFINER, `search_path = ''`, que retorne falso sem `auth.uid()`; caso exista fator em `auth.mfa_factors` com `status='verified'`, exigir `auth.jwt()->>'aal' = 'aal2'`; sem fator verificado, permitir AAL1.
-2. Adicionar policies `AS RESTRICTIVE` nas tabelas públicas com acesso autenticado, mantendo as policies permissivas atuais. Aplicar também a `storage.objects` e `realtime.messages` para cobrir anexos e tópicos privados.
-3. Inventariar as 39 funções SECURITY DEFINER executáveis por authenticated e adicionar guard explícito no corpo de cada RPC que acessa dados privados. RLS restritiva sozinha não é suficiente para funções que executam como owner com BYPASSRLS.
+1. Criar helper privado, SECURITY DEFINER, `search_path = ''`, que retorne falso sem identidade válida; se existir fator verificado em `auth.mfa_factors`, exigir `auth.jwt()->>'aal' = 'aal2'`; sem fator verificado, permitir AAL1. Preservar `service_role` e sessões administrativas (`session_user` postgres/supabase_admin) sem bloqueio.
+2. Adicionar policies `AS RESTRICTIVE` às 13 tabelas públicas canônicas com grants diretos a authenticated, mantendo as policies permissivas atuais. Aplicar também a `storage.objects` e `realtime.messages`. O bucket attachments é privado; avatars é público, portanto leituras públicas de avatar permanecem públicas por desenho, enquanto writes autenticados passam pela policy.
+3. Inventariar as 39 funções SECURITY DEFINER executáveis por authenticated. A migration move cada implementação original por OID para private.aal2_impl__* e recria a mesma assinatura pública como wrapper SECURITY DEFINER que executa private.assert_aal2() antes de delegar. Isso preserva o contrato PostgREST e protege RPCs que ignoram RLS por executar como owner. O schema private deve permanecer fora dos schemas expostos pelo PostgREST.
 4. Revisar overloads, wrappers e funções privadas chamadas por RPCs públicas para evitar caminho indireto sem guard.
-5. Preservar as funções administrativas que só são executáveis por `service_role` e as tabelas internas sem grants diretos.
+5. Preservar as seis funções administrativas que só são executáveis por service_role e as cinco tabelas internas/ cinco tabelas legacy sem grants diretos. A helper permite também sessões administrativas postgres/supabase_admin.
 6. Ajustar o fluxo de login para que a sessão AAL1 temporária não seja devolvida quando MFA está ativo; devolver apenas a sessão após verificação TOTP/recovery. A Edge Function deve falhar fechada se a consulta de fatores falhar.
 
 ## Matriz de regressão obrigatória em banco isolado
@@ -53,3 +53,13 @@ Testar explicitamente:
 - Primeiro criar migração versionada no paralelo e testar em branch/local Postgres ou projeto isolado.
 - Não inserir manualmente em `auth.users`; fatores de teste devem ser criados pelo fluxo Auth normal ou por fixture isolada que não persista.
 - Só promover a migração após revisão completa de policies, grants, funções e regressão AAL1/AAL2.
+
+
+## Implementação preparada em 2026-11-29
+
+- Migration versionada: supabase/migrations/0026_mfa_aal2_enforcement.sql.
+- A helper private.aal2_satisfied() permite AAL1 somente quando não há fator verificado; com fator verificado exige aal2. Também preserva JWT/role service_role e sessões administrativas postgres/supabase_admin.
+- A migration protege as 13 tabelas públicas com grants, storage.objects e realtime.messages.
+- As 39 RPCs são substituídas por wrappers públicos com a mesma assinatura; implementações originais ficam em private. As seis funções apenas administrativas permanecem fora do wrapper.
+- Regressão isolada PostgreSQL 17 passou no CI run 46278510603 com funções representativas void, scalar e set-returning, RLS, Storage, Realtime, AAL1 com MFA, AAL2, usuário sem MFA e service_role. O refinamento de sessão administrativa e o teste de session_user estão em andamento.
+- A migration não foi aplicada ao Supabase remoto. Antes de qualquer aplicação, confirmar no painel/API que private não está entre os schemas expostos pelo PostgREST e revisar a contagem real de 39 RPCs.

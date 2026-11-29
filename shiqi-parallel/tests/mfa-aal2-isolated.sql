@@ -10,6 +10,10 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated')
 SELECT 'CREATE ROLE service_role NOLOGIN BYPASSRLS'
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role')
 \gexec
+SELECT 'CREATE ROLE authenticator NOLOGIN'
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticator')
+\gexec
+GRANT anon, authenticated, service_role TO authenticator;
 
 BEGIN;
 
@@ -114,7 +118,7 @@ CREATE POLICY realtime_owner ON realtime.messages
   USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
 
 GRANT USAGE ON SCHEMA auth, public, storage, realtime TO authenticated, service_role;
-GRANT SELECT ON public.profiles, public.messages, storage.objects, realtime.messages TO authenticated;
+GRANT SELECT ON public.profiles, public.messages, storage.objects, realtime.messages, public.sample_log TO authenticated, service_role;
 GRANT INSERT ON public.messages, storage.objects, realtime.messages TO authenticated;
 
 CREATE FUNCTION public.sample_write(p_value text)
@@ -163,6 +167,7 @@ GRANT EXECUTE ON FUNCTION public.sample_rows() TO authenticated, service_role;
 
 SET shiqi.aal2_expected_wrappers = '3';
 \i supabase/migrations/0026_mfa_aal2_enforcement.sql
+COMMIT;
 
 \echo 'Checking wrapper creation and anonymous denial'
 DO $test$
@@ -195,6 +200,8 @@ END;
 $test$;
 
 \echo 'AAL1 with a verified MFA factor must be denied'
+SET SESSION AUTHORIZATION authenticator;
+BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","aal":"aal1"}', true);
@@ -240,19 +247,17 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN
     NULL;
   END;
-END;
-$test$;
 
-RESET ROLE;
-DO $test$
-DECLARE v_count integer;
-BEGIN
   SELECT count(*) INTO v_count FROM public.sample_log;
   IF v_count <> 0 THEN RAISE EXCEPTION 'AAL1 write RPC changed data'; END IF;
 END;
 $test$;
+ROLLBACK;
+RESET SESSION AUTHORIZATION;
 
 \echo 'AAL2 with a verified MFA factor must be allowed'
+SET SESSION AUTHORIZATION authenticator;
+BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","aal":"aal2"}', true);
@@ -279,7 +284,7 @@ BEGIN
   IF v_count <> 1 THEN RAISE EXCEPTION 'AAL2 Realtime read failed'; END IF;
 
   v_value := public.sample_scalar('11111111-1111-4111-8111-111111111111');
-  IF v_value <> 'Alice' THEN RAISE EXCEPTION 'AAL2 scalar RPC failed'; END IF;
+  IF v_value IS DISTINCT FROM 'Alice' THEN RAISE EXCEPTION 'AAL2 scalar RPC failed'; END IF;
 
   SELECT count(*) INTO v_count FROM public.sample_rows();
   IF v_count <> 1 THEN RAISE EXCEPTION 'AAL2 set-returning RPC failed'; END IF;
@@ -295,19 +300,17 @@ BEGIN
 
   INSERT INTO realtime.messages (topic, user_id, payload)
   VALUES ('voice:a', '11111111-1111-4111-8111-111111111111', '{"event":"state"}');
-END;
-$test$;
 
-RESET ROLE;
-DO $test$
-DECLARE v_count integer;
-BEGIN
   SELECT count(*) INTO v_count FROM public.sample_log;
   IF v_count <> 1 THEN RAISE EXCEPTION 'AAL2 write RPC did not execute'; END IF;
 END;
 $test$;
+ROLLBACK;
+RESET SESSION AUTHORIZATION;
 
 \echo 'AAL1 without a verified MFA factor must remain allowed'
+SET SESSION AUTHORIZATION authenticator;
+BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated","aal":"aal1"}', true);
@@ -325,27 +328,63 @@ BEGIN
   IF v_count <> 1 THEN RAISE EXCEPTION 'No-MFA user profile read failed'; END IF;
 
   v_value := public.sample_scalar('22222222-2222-4222-8222-222222222222');
-  IF v_value <> 'Bob' THEN RAISE EXCEPTION 'No-MFA user RPC failed'; END IF;
+  IF v_value IS DISTINCT FROM 'Bob' THEN RAISE EXCEPTION 'No-MFA user RPC failed'; END IF;
 END;
 $test$;
+ROLLBACK;
+RESET SESSION AUTHORIZATION;
 
 \echo 'service_role must remain unblocked'
-RESET ROLE;
+SET SESSION AUTHORIZATION authenticator;
+BEGIN;
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 DO $test$
-DECLARE v_value text;
+DECLARE v_count integer;
 BEGIN
   IF NOT private.aal2_satisfied() THEN
     RAISE EXCEPTION 'service_role was unexpectedly blocked';
   END IF;
 
-  v_value := public.sample_scalar('11111111-1111-4111-8111-111111111111');
-  IF v_value <> 'Alice' THEN RAISE EXCEPTION 'service_role RPC failed'; END IF;
+  PERFORM public.sample_write('service-role-write-ok');
+  SELECT count(*) INTO v_count FROM public.sample_log;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'service_role RPC failed'; END IF;
 END;
 $test$;
-
-RESET ROLE;
 ROLLBACK;
-\echo 'Isolated MFA/AAL2 regression passed; all database changes rolled back.'
+RESET SESSION AUTHORIZATION;
+
+\echo 'PostgreSQL administrative sessions must remain unblocked'
+BEGIN;
+SELECT set_config('request.jwt.claims', '{}', true);
+DO $test$
+DECLARE v_count integer;
+BEGIN
+  IF NOT private.aal2_satisfied() THEN
+    RAISE EXCEPTION 'PostgreSQL administrative session was unexpectedly blocked';
+  END IF;
+
+  PERFORM public.sample_write('admin-write-ok');
+  SELECT count(*) INTO v_count FROM public.sample_log;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'Administrative RPC failed'; END IF;
+END;
+$test$;
+ROLLBACK;
+
+\echo 'Cleaning up isolated fixtures'
+DROP FUNCTION IF EXISTS public.sample_write(text);
+DROP FUNCTION IF EXISTS public.sample_scalar(uuid);
+DROP FUNCTION IF EXISTS public.sample_rows();
+DROP SCHEMA private CASCADE;
+DROP SCHEMA auth CASCADE;
+DROP SCHEMA storage CASCADE;
+DROP SCHEMA realtime CASCADE;
+DROP TABLE public.sample_log, public.messages, public.profiles CASCADE;
+REVOKE USAGE ON SCHEMA public FROM authenticated, service_role;
+DROP ROLE authenticator;
+DROP ROLE service_role;
+DROP ROLE authenticated;
+DROP ROLE anon;
+
+\echo 'Isolated MFA/AAL2 regression passed; test transactions rolled back and fixtures cleaned.'

@@ -1,6 +1,6 @@
 # SHIQI — acompanhamento
 
-Última atualização: 2026-11-29 (auditoria retomada; corrigir CI de paridade frontend/SQL)
+Última atualização: 2026-11-29 (migration AAL2 preparada; PostgreSQL 17 isolado aprovado; refinando bypass administrativo)
 
 ## Trabalho em andamento — integração Rust com frontend (27/11/2026)
 
@@ -25,7 +25,10 @@
 - [x] 2026-11-29 — Sincronizadas em shiqi-parallel/apps/web/app.js as duas mudanças recentes da main: senha forte no cadastro e lista de membros fechada em telas até 1100px; Rust e design preservados.
 - [x] 2026-11-29 — CI run 46276596578 (commit f916ee9d) SUCCESS após sincronização; Railway deploy SUCCESS e preview Vercel READY.
 - [x] 2026-11-29 — Comparação com main: a main tem 7 commits que a branch não tem; não fazer merge integral. Integração futura será seletiva, preservando app desktop, Auth v10, domínio e remetente do projeto principal.
-- [ ] 2026-11-29 — Em andamento: preparar enforcement MFA/AAL2 na branch paralela. Auditoria confirmou 13 tabelas públicas com grants a authenticated, bucket attachments privado, avatars público e 39 RPCs SECURITY DEFINER expostas. Desenhar helper AAL2, policies restritivas e wrappers protegidos, com regressão PostgreSQL isolada. Não aplicar DDL no banco remoto.
+- [x] 2026-11-29 — Migration 0026 AAL2 preparada na branch paralela: helper fail-closed, 13 policies públicas restritivas, Storage/Realtime e wrappers para as 39 RPCs authenticated. Nenhum DDL foi aplicado ao Supabase remoto.
+- [x] 2026-11-29 — CI run 46278510603 SUCCESS: PostgreSQL 17 isolado aprovou wrappers void/scalar/set-returning, RLS, Storage, Realtime, AAL1 com MFA negado, AAL2 permitido, usuário sem MFA permitido e service_role mantido.
+- [ ] 2026-11-29 — Refinamento final: permitir sessão SQL administrativa postgres/supabase_admin sem JWT e testar usando session_user authenticator; adicionar NOTIFY pgrst para recarregar schema.
+- [ ] 2026-11-29 — Pré-requisito antes de aplicar migration remota: confirmar que o schema private não está exposto pelo PostgREST e repetir preflight de 39 RPCs; aguardar autorização expressa. Não aplicar DDL remoto.
 - [ ] 2026-11-29 — Validação manual pendente: login real no preview e confirmação de GET /v1/me com JWT real; depois duas contas Auth reais para RLS/Realtime. Não pedir nem compartilhar JWT no chat. Upload real permanece adiado pelo usuário.
 
 - [x] 2026-11-27 — Cadastro real no preview confirmou envio de e-mail pela Edge Function Auth/Resend; usuário confirmou que SITE_URL está completo no Supabase paralelo. Login, sessão JWT e recuperação ainda precisam de validação separada.
@@ -657,3 +660,11 @@
 - A comparação main...shiqi-parallel-dev mostra histórico divergente (549 commits paralelos e 7 commits exclusivos da main). A raiz site/config.js permanece idêntica à main e aponta ao Supabase de produção; não alterar nem mesclar arquivos da raiz. Main-only inclui senha forte/mobile, Auth v10, remetente nao-responda@shiqi.com.br e app desktop 1.0.2. A cópia paralela agora contém as duas melhorias de frontend; a Auth paralela tem proteções adicionais de falha segura/limpeza de sessão e Storage, mas usa SITE_URL, CORS e remetente próprios. A integração futura precisa combinar essas versões seletivamente, nunca fazer merge integral.
 - O plano docs/MFA_AAL2_ENFORCEMENT_PLAN.md foi copiado para a pasta paralela como referência; continua não implementado e nenhum DDL foi aplicado.
 - Próxima sequência: implementar e testar AAL2 em ambiente isolado; depois validar login/JWT real e duas identidades reais com ajuda do usuário; manter upload real adiado; por fim preparar um conjunto seletivo de arquivos para integração, aguardando autorização explícita antes de qualquer alteração em main.
+
+
+### 2026-11-29 — AAL2 preparado na branch (sem aplicação remota)
+- Migration 0026 e harness PostgreSQL 17 adicionados à branch paralela. O CI run 46278510603 passou: job isolado, browser smoke, Rust, JWKS e Railway smoke SUCCESS.
+- O teste isolado usa três funções representativas (void, scalar e set-returning) para validar o gerador de wrappers. Em produção a migration exige exatamente 39 funções-alvo, conforme a auditoria read-only.
+- O helper agora está sendo refinado para preservar sessões SQL administrativas identificadas por session_user postgres/supabase_admin/service_role, sem abrir bypass para requisições PostgREST que chegam como authenticator.
+- Antes de qualquer execução no Supabase remoto: validar que private não está entre os schemas expostos no PostgREST, revisar ACLs e dependências dos OIDs movidos, confirmar 39 wrappers, policies e rollback. Nenhuma alteração remota foi executada.
+- O upload real permanece adiado. A validação manual de login/JWT e a regressão com duas contas reais continuam pendentes.
