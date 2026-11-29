@@ -270,10 +270,25 @@ function applyCrop() {
   o.drawImage(tmp, (CV.W / 2 - CV.R) * f, (CV.H / 2 - CV.R) * f, 256, 256, 0, 0, 256, 256);
   out.toBlob((b) => {
     if (!b) { P.err = 'Não foi possível preparar a imagem.'; P.modal = { k: 'img' }; paint(); return; }
-    if (P.pendingAvatar && P.pendingAvatar.startsWith('blob:')) URL.revokeObjectURL(P.pendingAvatar);
-    P.pendingBlob = b; P.pendingAvatar = URL.createObjectURL(b); P.removeAvatar = false; P.thumb = null;
-    const t = document.createElement('canvas'); t.width = t.height = 96; t.getContext('2d').drawImage(out, 0, 0, 96, 96); P.thumb = t.toDataURL('image/jpeg', 0.7);
-    P.modal = null; P.crop = null; paint();
+    try {
+      // CSP permite data: em img-src, mas bloqueia blob:. Use a miniatura
+      // em data URL para que o avatar apareça imediatamente após Aplicar.
+      const t = document.createElement('canvas'); t.width = t.height = 96;
+      const tc = t.getContext('2d');
+      if (!tc) throw new Error('preview_canvas_unavailable');
+      tc.drawImage(out, 0, 0, 96, 96);
+      const preview = t.toDataURL('image/jpeg', 0.82);
+      if (!preview || !preview.startsWith('data:image/')) throw new Error('preview_encode_failed');
+      if (P.pendingAvatar && P.pendingAvatar.startsWith('blob:')) URL.revokeObjectURL(P.pendingAvatar);
+      P.pendingBlob = b;
+      P.pendingAvatar = preview;
+      P.thumb = preview;
+      P.removeAvatar = false;
+      P.modal = null; P.crop = null; paint();
+    } catch (e) {
+      P.err = 'Não foi possível mostrar a prévia da imagem. Tente outro arquivo.';
+      P.modal = { k: 'crop' }; paint();
+    }
   }, 'image/jpeg', 0.86);
 }
 
