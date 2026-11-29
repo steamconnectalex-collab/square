@@ -73,3 +73,8 @@ Criar uma branch de integração a partir da main atual somente depois de o para
 - Não trazer a pasta shiqi-parallel inteira para produção.
 - Não compartilhar JWT, service role key ou secrets em commits/logs.
 - Upload real de imagem permanece adiado por decisão do usuário.
+
+
+## Atualização — teste manual MFA (2026-11-29)
+
+O usuário confirmou ativação do Google Authenticator, logout e novo login com e-mail/senha seguido de desafio TOTP obrigatório. O código de seis dígitos foi aceito e o login concluído no preview paralelo. O teste manual de login está aprovado. Restam confirmar JWT AAL2, testes AAL1/AAL2 de RPC/RLS, isolamento entre duas contas, Storage e Realtime. A UI ainda deve explicitar o estado MFA ativo e exigir reautenticação para desativar. Nenhuma alteração em main/produção. Códigos de recuperação exibidos em captura devem ser considerados comprometidos e regenerados.

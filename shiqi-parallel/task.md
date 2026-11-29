@@ -704,3 +704,13 @@
 - PostgREST recebeu NOTIFY pgrst, 'reload schema'.
 - Advisors: 5 INFO RLS-enabled/no-policy em tabelas internas preexistentes (email_codes, mfa_recovery, rate_hits, server_bans, server_invites); aviso de leaked-password protection desativada; 39 avisos genéricos authenticated SECURITY DEFINER relativos aos RPCs públicos esperados e agora protegidos por wrappers AAL2; 17 índices sem uso; health sem findings.
 - Não executar ainda testes com contas reais, upload real, merge para main ou qualquer alteração em produção. Próxima fase: teste funcional com contas de teste (AAL1 sem MFA, MFA verificado em AAL1 bloqueado, AAL2 permitido), regressão de RPC/RLS/Storage/Realtime e teste frontend de desafio TOTP/recovery code.
+
+
+### 2026-11-29 — Teste manual real de login MFA aprovado
+- O usuário ativou TOTP com Google Authenticator no ambiente Vercel paralelo, recebeu os códigos de recuperação e concluiu a configuração.
+- Em seguida saiu da conta, voltou à tela de login, informou e-mail + senha, recebeu a etapa obrigatória do código autenticador, informou o TOTP de 6 dígitos e entrou com sucesso.
+- Isso confirma o fluxo real de login TOTP com conta de teste no preview, além da existência do fator TOTP verificado observada em auth.mfa_factors.
+- Ponto de UX ainda aberto: após ativar MFA, a tela Privacidade e segurança continuou mostrando CTA genérica “Ativar ou gerenciar”, sem estado explícito “Ativado” e sem fluxo claro de desativação com confirmação TOTP. Revisar UI e backend para que o estado venha dos fatores verificados do usuário e desativação exija prova atual (TOTP ou recovery code), sem permitir remoção direta.
+- Próximos testes de segurança ainda pendentes: confirmar JWT AAL2 pós-login; chamadas RPC/RLS em AAL1 vs AAL2; duas identidades reais e isolamento; Storage e Realtime. Upload real permanece adiado.
+- Segurança operacional: os códigos de recuperação apareceram em captura compartilhada; considerar o conjunto comprometido e regenerá-lo após revisar o fluxo. Não reutilizar códigos expostos.
+- Nenhuma alteração foi feita na main ou no Supabase de produção.

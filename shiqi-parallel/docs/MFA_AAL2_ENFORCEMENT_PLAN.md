@@ -104,3 +104,13 @@ A consulta somente de leitura confirmou:
 - \`private\` permaneceu não exposto no Data API; PostgREST recebeu reload schema.
 - Advisors não retornaram findings de health. Avisos de SECURITY DEFINER permanecem porque os wrappers públicos precisam continuar executáveis pelos usuários autenticados; a função de entrada agora valida AAL2. Também existem 5 avisos INFO de tabelas internas RLS sem policies, 1 aviso de leaked-password protection desativada e 17 índices ainda não usados.
 - A aplicação da migration não substitui os testes de autenticação reais. Próxima etapa é testar TOTP com contas de teste, comparar AAL1/AAL2, testar duas identidades e exercitar RPCs, RLS, Storage e Realtime antes de integrar à main.
+
+
+## Teste manual real — 2026-11-29
+
+- TOTP foi ativado no preview paralelo com Google Authenticator e o usuário recebeu os códigos de recuperação.
+- Logout e login subsequente com e-mail/senha exigiu o código TOTP; após inserir o código de seis dígitos, a sessão foi aberta com sucesso. O teste manual de login MFA está aprovado.
+- Ainda falta comprovar explicitamente o claim AAL2 do JWT emitido, testar as RPCs/RLS com AAL1 e AAL2, duas identidades, Storage e Realtime.
+- A tela Privacidade e segurança precisa mostrar estado persistente “Ativado” e oferecer desativação com reautenticação TOTP/recovery code. A ativação está confirmada no banco; o estado visual ainda está confuso.
+- Os códigos de recuperação foram mostrados em captura compartilhada e devem ser tratados como comprometidos; regenerar antes de uso real.
+- Produção/main permanecem intocadas.
