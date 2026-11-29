@@ -164,6 +164,8 @@ Object.assign(SET.acts, {
       const c = await api().authFetch('/auth/v1/factors/' + i.dataset.fid + '/challenge', { method: 'POST', body: {} }); const cj = await c.json(); if (!c.ok) throw new Error('c');
       const v = await api().authFetch('/auth/v1/factors/' + i.dataset.fid + '/verify', { method: 'POST', body: { challenge_id: cj.id, code } }); if (!v.ok) throw new Error('v');
     } catch (e) { er.textContent = 'Esse código não confere. Confira o horário do celular e tente de novo.'; return; }
+    try { await api().fn('/mfa/enrolled-notification', {}); }
+    catch (e) { toast('2FA ativado, mas não foi possível enviar o aviso de segurança por e-mail.'); }
     SET.acts['mfa-newrec'](true);
   },
   'mfa-newrec': async (first) => {
