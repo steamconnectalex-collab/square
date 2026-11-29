@@ -237,6 +237,7 @@ function render(o = {}) {
   if (S.view === 'app' && A && A.world === 'ready') { saveNav(); ensureThread(curKey()); }
   if (S.view === 'app' && A) updateTyping();
   if (S.view === 'app' && VC) attachVideos();
+  if (S.view === 'app') hydrateAttachmentImages($root);
 }
 
 /* ----------------------------------------------------- peças de acesso */
@@ -805,7 +806,42 @@ let A = null;
 const ONLINE_MS = 150000;
 const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,thread_of';
 const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', thread: r.thread_of || null });
-const attUrl = (path) => C.SUPABASE_URL + '/storage/v1/object/public/attachments/' + path.split('/').map(encodeURIComponent).join('/');
+const ATT_URL_CACHE = new Map();
+async function signedAttachmentUrl(path) {
+  if (!path || typeof path !== 'string') throw new Error('invalid_attachment_path');
+  const cached = ATT_URL_CACHE.get(path);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+  const encoded = path.split('/').map(encodeURIComponent).join('/');
+  const result = await sb('/storage/v1/object/sign/attachments/' + encoded, { method: 'POST', body: { expiresIn: 3600 } });
+  const signed = result && (result.signedURL || result.signedUrl);
+  if (!signed || typeof signed !== 'string') throw new Error('attachment_signing_failed');
+  const url = /^https:\/\//i.test(signed) ? signed : C.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1' + (signed.startsWith('/') ? signed : '/' + signed);
+  ATT_URL_CACHE.set(path, { url, expiresAt: Date.now() + 50 * 60 * 1000 });
+  return url;
+}
+async function hydrateAttachmentImages(root = $root) {
+  if (!root || !root.querySelectorAll) return;
+  const nodes = Array.from(root.querySelectorAll('[data-att-path]'));
+  for (const node of nodes) {
+    const path = node.dataset.attPath;
+    if (!path || node.dataset.attLoading === '1' || node.dataset.attReady === '1') continue;
+    node.dataset.attLoading = '1';
+    signedAttachmentUrl(path).then((url) => {
+      if (!node.isConnected) return;
+      if (node.tagName === 'IMG') node.src = url;
+      else if (node.tagName === 'A') {
+        node.href = url;
+        const img = node.querySelector('img');
+        if (img) img.src = url;
+      } else if (node.tagName === 'BUTTON') node.dataset.src = url;
+      node.dataset.attReady = '1';
+    }).catch(() => {
+      if (!node.isConnected) return;
+      node.dataset.attError = '1';
+      if (node.tagName === 'IMG') node.alt = 'Não foi possível carregar esta imagem';
+    }).finally(() => { if (node.isConnected) delete node.dataset.attLoading; });
+  }
+}
 const mentionsMe = (text) => { const u = A && A.me && A.me.user; return !!u && new RegExp('(^|[^a-z0-9_])@' + u.replace(/[^a-z0-9_.]/gi, '') + '(?![a-z0-9_])', 'i').test(text || ''); };
 /* filtro de spam (regra simples): 2+ links ou link encurtado; "all" vale para todos, "unknown" só para quem não é amigo */
 function isSpam(m) {
@@ -829,11 +865,11 @@ function msgBody(m) {
   t = t.replace(/(^|[\s(])@([a-zA-Z0-9_]{2,30})/g, (x, a, u) => a + '<span class="mention' + (u.toLowerCase() === me ? ' me' : '') + '">@' + u + '</span>');
   let img = '';
   if (m.img) {
-    const u = attUrl(m.img), alt = SPV2('img_desc') && m.alt ? m.alt : 'Imagem enviada';
+    const alt = SPV2('img_desc') && m.alt ? m.alt : 'Imagem enviada';
     const gif = /\.gif(\?|$)/i.test(m.img), still = gif && SPV2('play_gifs') === false;
     img = SPV2('msg_upload') === false
-      ? `<button type="button" class="lnk attshow" data-act="att-show" data-src="${esc(u)}" data-alt="${esc(alt)}">Mostrar imagem</button>`
-      : `<a class="att${still ? ' gifstill' : ''}" href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="${esc(alt)}" loading="lazy"${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</a>`;
+      ? `<button type="button" class="lnk attshow" data-act="att-show" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}">Mostrar imagem</button>`
+      : `<a class="att${still ? ' gifstill' : ''}" data-att-path="${esc(m.img)}" target="_blank" rel="noopener"><img alt="${esc(alt)}" loading="lazy"${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</a>`;
     if (SPV2('img_desc') && m.alt) img += `<small class="altd">${esc(m.alt)}</small>`;
   }
   return t + img;
@@ -1142,6 +1178,7 @@ function paintMsgs(stick) {
   const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   el.innerHTML = serverMsgsHTML();
   freezeGifs(el);
+  hydrateAttachmentImages(el);
   if (stick === true || (stick !== 'keep' && near)) el.scrollTop = el.scrollHeight;
 }
 async function pollTick(force) {
@@ -1541,7 +1578,19 @@ async function sendImage(file) {
     const isGif = file.type === 'image/gif';
     const blob = isGif ? file : await shrinkMax(file, 1280);
     const path = myId() + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random().toString(16).slice(2)) + (isGif ? '.gif' : '.jpg');
-    await storageCall('POST', path, blob, isGif ? 'image/gif' : 'image/jpeg', 'attachments');
+    if (window.SQ_CORE && window.SQ_CORE.attachmentsEnabled()) {
+      const token = await freshToken();
+      if (!token) throw { message: 'not_authenticated', status: 401 };
+      await window.SQ_CORE.uploadAttachment({
+        apiUrl: C.CORE_API_URL,
+        token,
+        path,
+        blob,
+        contentType: isGif ? 'image/gif' : 'image/jpeg'
+      });
+    } else {
+      await storageCall('POST', path, blob, isGif ? 'image/gif' : 'image/jpeg', 'attachments');
+    }
     let alt = '';
     if (SPV('img_desc', false)) { try { alt = (window.prompt('Descreva a imagem para quem usa leitor de tela (opcional):', '') || '').trim().slice(0, 300); } catch (e) { alt = ''; } }
     await sendTo(key, caption || '📷 Imagem', path, alt);
@@ -2399,7 +2448,7 @@ function appAction(act, el, ev) {
     case 'spam-show': { A.spamOk = A.spamOk || {}; A.spamOk[el.dataset.id] = 1; paintMsgs(true); return; }
     case 'fav-srv': { const l = favList(), i = l.indexOf(el.dataset.id); if (i >= 0) l.splice(i, 1); else l.push(el.dataset.id); try { localStorage.setItem('sq.favsrv.' + myId(), JSON.stringify(l)); } catch (e) { /* ok */ } toast(i >= 0 ? 'Removido dos favoritos.' : 'Servidor favoritado: fica no topo da lista.'); A.pop = null; render(); return; }
     case 'spoiler': el.classList.toggle('open'); return;
-    case 'att-show': { const a = document.createElement('a'); a.className = 'att'; a.href = el.dataset.src; a.target = '_blank'; a.rel = 'noopener'; a.innerHTML = '<img loading="lazy">'; a.firstChild.src = el.dataset.src; a.firstChild.alt = el.dataset.alt; el.replaceWith(a); return; }
+    case 'att-show': { const path = el.dataset.attPath; signedAttachmentUrl(path).then((url) => { const a = document.createElement('a'); a.className = 'att'; a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.innerHTML = '<img loading="lazy">'; a.firstChild.src = url; a.firstChild.alt = el.dataset.alt || 'Imagem enviada'; if (el.isConnected) el.replaceWith(a); }).catch(() => toast('Não foi possível carregar esta imagem.')); return true; }
     case 'copy-id': { const v = el.dataset.id || ''; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('ID copiado.')).catch(() => toast('ID: ' + v)); return; }
     case 'retry-thread': { const k = curKey(); A.terr[k] = 0; ensureThread(k); paintMsgs(true); return; }
     case 'reload-world': A.world = 'loading'; render(); loadWorld(); return;
