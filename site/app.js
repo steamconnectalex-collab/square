@@ -767,22 +767,50 @@ window.SQ_API = {
     return fetch(C.SUPABASE_URL + path, { method: o.method || 'GET', headers: { apikey: C.SUPABASE_KEY, authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: o.body !== undefined ? JSON.stringify(o.body) : undefined });
   },
   editProfile: () => { if (window.SQ_PERFIL) window.SQ_PERFIL.open(); },
+  errorText: errText,
   esc, ic, D,
   render: () => { if (A && S.view === 'app') render(); },
   go: (v) => { if (A) { A.view = v; A.panel = null; A.modal = null; A.drawer = false; render(); } },
-  saveProfile: async (f) => { await sb('/rest/v1/profiles?id=eq.' + myId(), { method: 'PATCH', body: f }); await loadWorld(() => {}); },
+  saveProfile: async (f) => {
+    const id = myId();
+    const rows = await sb('/rest/v1/profiles?id=eq.' + encodeURIComponent(id) + '&select=id', {
+      method: 'PATCH', body: f, prefer: 'return=representation'
+    });
+    if (!Array.isArray(rows) || rows.length !== 1 || rows[0].id !== id) {
+      throw { message: 'profile_update_not_applied', status: 409 };
+    }
+    await loadWorld();
+    if (!A || A.owner !== id || !A.me) throw { message: 'profile_refresh_failed', status: 500 };
+    return A.me;
+  },
   uploadAvatar: async (blob) => {
-    const old = (A && A.me && A.me.avatar) || '', path = myId() + '/' + Date.now() + '.jpg';
+    const id = myId(), old = (A && A.me && A.me.avatar) || '', path = id + '/' + Date.now() + '.jpg';
     await storageCall('POST', path, blob, 'image/jpeg');
-    await sb('/rest/v1/profiles?id=eq.' + myId(), { method: 'PATCH', body: { avatar_path: path } });
-    if (old) storageCall('DELETE', old).catch(() => {});
-    await loadWorld(() => {});
+    try {
+      const rows = await sb('/rest/v1/profiles?id=eq.' + encodeURIComponent(id) + '&select=id', {
+        method: 'PATCH', body: { avatar_path: path }, prefer: 'return=representation'
+      });
+      if (!Array.isArray(rows) || rows.length !== 1 || rows[0].id !== id) {
+        throw { message: 'profile_update_not_applied', status: 409 };
+      }
+    } catch (e) {
+      await storageCall('DELETE', path).catch(() => {});
+      throw e;
+    }
+    if (old) await storageCall('DELETE', old).catch(() => {});
+    await loadWorld();
   },
   removeAvatar: async () => {
-    const old = (A && A.me && A.me.avatar) || ''; if (!old) return;
-    await sb('/rest/v1/profiles?id=eq.' + myId(), { method: 'PATCH', body: { avatar_path: null } });
-    storageCall('DELETE', old).catch(() => {});
-    await loadWorld(() => {});
+    const id = myId(), old = (A && A.me && A.me.avatar) || '';
+    if (!old) return;
+    const rows = await sb('/rest/v1/profiles?id=eq.' + encodeURIComponent(id) + '&select=id', {
+      method: 'PATCH', body: { avatar_path: null }, prefer: 'return=representation'
+    });
+    if (!Array.isArray(rows) || rows.length !== 1 || rows[0].id !== id) {
+      throw { message: 'profile_update_not_applied', status: 409 };
+    }
+    await storageCall('DELETE', old).catch(() => {});
+    await loadWorld();
   },
   accents: ACCENTS, avatarUrl,
 };
@@ -792,6 +820,8 @@ const ERRS = {
   too_many_channels: 'Esse servidor já tem o máximo de canais.', not_owner: 'Só o dono do servidor pode fazer isso.',
   not_member: 'Você não faz parte deste servidor.', user_not_found: 'Não encontramos ninguém com esse @usuário.', requests_closed: 'Esta pessoa não está aceitando pedidos de amizade de você.', rate_limited: 'Calma! Você está enviando mensagens rápido demais. Espere alguns segundos.', banned: 'Você foi banido deste servidor.', cannot_remove_self: 'Você não pode fazer isso com você mesmo.', voice_full: 'A sala de voz está cheia (máximo de 6 pessoas).', not_member: 'Você não faz parte deste servidor.', you_blocked: 'Você bloqueou essa pessoa. Desbloqueie para adicioná-la.', cannot_add_self: 'Você não pode adicionar a si mesmo.',
   too_many_requests: 'Você já tem pedidos demais esperando resposta.', no_request: 'Esse pedido não existe mais.', not_friends: 'Vocês ainda não são amigos.', not_owner: 'Só o dono do servidor faz isso.', past_date: 'A data do evento precisa ser no futuro.', too_many_events: 'Este servidor já tem eventos demais marcados.', invalid_thread: 'Não dá para responder a essa mensagem.', dm_closed: 'Esta pessoa não está aceitando mensagens diretas de você.', invalid_invite: 'Convite inválido ou expirado.',
+  profile_update_not_applied: 'Não foi possível atualizar o perfil. Confira sua conexão e tente novamente.',
+  profile_refresh_failed: 'O perfil foi salvo, mas não foi possível atualizar a tela. Reabra o perfil.',
   'row-level security': 'Você não tem permissão para isso.', 'violates check constraint': 'Algum campo está fora do tamanho permitido.'
 };
 function errText(e) {
