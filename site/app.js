@@ -1541,7 +1541,19 @@ async function sendImage(file) {
     const isGif = file.type === 'image/gif';
     const blob = isGif ? file : await shrinkMax(file, 1280);
     const path = myId() + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random().toString(16).slice(2)) + (isGif ? '.gif' : '.jpg');
-    await storageCall('POST', path, blob, isGif ? 'image/gif' : 'image/jpeg', 'attachments');
+    if (window.SQ_CORE && window.SQ_CORE.attachmentsEnabled()) {
+      const token = await freshToken();
+      if (!token) throw { message: 'not_authenticated', status: 401 };
+      await window.SQ_CORE.uploadAttachment({
+        apiUrl: C.CORE_API_URL,
+        token,
+        path,
+        blob,
+        contentType: isGif ? 'image/gif' : 'image/jpeg'
+      });
+    } else {
+      await storageCall('POST', path, blob, isGif ? 'image/gif' : 'image/jpeg', 'attachments');
+    }
     let alt = '';
     if (SPV('img_desc', false)) { try { alt = (window.prompt('Descreva a imagem para quem usa leitor de tela (opcional):', '') || '').trim().slice(0, 300); } catch (e) { alt = ''; } }
     await sendTo(key, caption || '📷 Imagem', path, alt);
