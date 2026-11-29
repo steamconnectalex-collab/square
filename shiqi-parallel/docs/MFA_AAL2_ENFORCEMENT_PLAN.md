@@ -94,3 +94,13 @@ A consulta somente de leitura confirmou:
 - 0 helpers AAL2 preexistentes, 0 funções aal2_impl__ preexistentes e 0 RPCs públicas já protegidas pelo guard.
 - CI run 46280317438 SUCCESS, incluindo o teste das 39 assinaturas, o espelho canônico e os demais jobs.
 - Não foi possível confirmar a configuração Exposed schemas por SQL; é obrigatório verificar no Dashboard que private não está exposto antes da aplicação.
+
+
+## Aplicação remota paralela concluída — 2026-11-29
+
+- A migration \`shiqi_mfa_aal2_enforcement_0026\` foi aplicada com sucesso no projeto Supabase \`shiqi-parallel\` (ujdosskjycrdkcgsswfa), não em produção.
+- Migration history: \`20261129170004\`.
+- Pós-validação confirmou 39 wrappers públicos AAL2, 39 implementações privadas, 15 políticas restritivas (13 tabelas públicas, Storage e Realtime), RLS habilitado em todas, wrappers com owner postgres e search_path vazio, EXECUTE para authenticated e revogado para anon/PUBLIC.
+- \`private\` permaneceu não exposto no Data API; PostgREST recebeu reload schema.
+- Advisors não retornaram findings de health. Avisos de SECURITY DEFINER permanecem porque os wrappers públicos precisam continuar executáveis pelos usuários autenticados; a função de entrada agora valida AAL2. Também existem 5 avisos INFO de tabelas internas RLS sem policies, 1 aviso de leaked-password protection desativada e 17 índices ainda não usados.
+- A aplicação da migration não substitui os testes de autenticação reais. Próxima etapa é testar TOTP com contas de teste, comparar AAL1/AAL2, testar duas identidades e exercitar RPCs, RLS, Storage e Realtime antes de integrar à main.

@@ -1,6 +1,6 @@
 # SHIQI — acompanhamento
 
-Última atualização: 2026-11-29 (AAL2 validado no CI 123; pré-flight remoto concluído; integração seletiva planejada)
+Última atualização: 2026-11-29 (migration 0026 aplicada no Supabase paralelo e pós-validação concluída)
 
 ## Trabalho em andamento — integração Rust com frontend (27/11/2026)
 
@@ -28,7 +28,7 @@
 - [x] 2026-11-29 — Migration 0026 AAL2 preparada na branch paralela: helper fail-closed, 13 policies públicas restritivas, Storage/Realtime e wrappers para as 39 RPCs authenticated. Nenhum DDL foi aplicado ao Supabase remoto.
 - [x] 2026-11-29 — CI run 46278510603 SUCCESS: PostgreSQL 17 isolado aprovou wrappers void/scalar/set-returning, RLS, Storage, Realtime, AAL1 com MFA negado, AAL2 permitido, usuário sem MFA permitido e service_role mantido.
 - [x] 2026-11-29 — Refinamento administrativo concluído: session_user postgres/supabase_admin/service_role preservado; testado com session_user authenticator para simular PostgREST; NOTIFY pgrst, reload schema incluído.
-- [ ] 2026-11-29 — Pré-requisito antes de aplicar migration remota: confirmar que o schema private não está exposto pelo PostgREST e obter autorização expressa para aplicar 0026 somente no Supabase paralelo. O preflight read-only confirmou 39 RPCs, 13 tabelas com grants, 0 sem RLS, 3 dependências de policy, Storage/Realtime RLS ativos, sem colisões AAL2. Não aplicar DDL remoto.
+- [x] 2026-11-29 — Confirmado no Dashboard que private não está exposto; usuário autorizou e migration 0026 foi aplicada somente no Supabase paralelo.
 - [ ] 2026-11-29 — Validação manual pendente: login real no preview e confirmação de GET /v1/me com JWT real; depois duas contas Auth reais para RLS/Realtime. Não pedir nem compartilhar JWT no chat. Upload real permanece adiado pelo usuário.
 
 - [x] 2026-11-27 — Cadastro real no preview confirmou envio de e-mail pela Edge Function Auth/Resend; usuário confirmou que SITE_URL está completo no Supabase paralelo. Login, sessão JWT e recuperação ainda precisam de validação separada.
@@ -691,3 +691,16 @@
 - Não existem ainda helpers AAL2 nem implementações aal2_impl__ no Supabase paralelo; zero RPCs já protegidas pelo novo guard. A migration 0026 ainda não foi aplicada.
 - Branch compare atualizado: main HEAD abe6dd8c0c4fc950d67ee04f430571fcfcb35bf1; shiqi-parallel-dev HEAD d2ea3b2b347e176b0e305cbe8e62424a34aec129; main tem 7 commits exclusivos e o paralelo tem 556 commits exclusivos. Não fazer merge integral. Ver docs/INTEGRATION_TO_MAIN_PLAN.md.
 - Único gate para a aplicação da migration no paralelo: confirmar no Supabase Dashboard > Project Settings > API > Exposed schemas que private NÃO está exposto pelo PostgREST e receber autorização expressa do usuário.
+
+
+### 2026-11-29 — Migration 0026 aplicada no Supabase paralelo
+- Projeto confirmado: shiqi-parallel (ujdosskjycrdkcgsswfa), ACTIVE_HEALTHY, região sa-east-1, PostgreSQL 17.12.
+- Usuário confirmou visualmente em Data API > Settings que private está desmarcado; public e graphql_public permanecem expostos.
+- Usuário autorizou explicitamente a aplicação apenas no Supabase paralelo.
+- Migration registrada: 20261129170004 / shiqi_mfa_aal2_enforcement_0026.
+- Pós-validação SQL: 39 wrappers públicos protegidos com private.assert_aal2(); 39 implementações internas private.aal2_impl__; 15 políticas restritivas shiqi_aal2_guard (13 tabelas públicas + storage.objects + realtime.messages); RLS habilitado em todas as 15 relações.
+- Wrappers: owner postgres, search_path vazio, EXECUTE para authenticated, sem EXECUTE para anon nem PUBLIC.
+- Helpers privados criados; schema private permanece fora da configuração db_schemas do PostgREST e foi confirmado ausente na lista exposta do Dashboard.
+- PostgREST recebeu NOTIFY pgrst, 'reload schema'.
+- Advisors: 5 INFO RLS-enabled/no-policy em tabelas internas preexistentes (email_codes, mfa_recovery, rate_hits, server_bans, server_invites); aviso de leaked-password protection desativada; 39 avisos genéricos authenticated SECURITY DEFINER relativos aos RPCs públicos esperados e agora protegidos por wrappers AAL2; 17 índices sem uso; health sem findings.
+- Não executar ainda testes com contas reais, upload real, merge para main ou qualquer alteração em produção. Próxima fase: teste funcional com contas de teste (AAL1 sem MFA, MFA verificado em AAL1 bloqueado, AAL2 permitido), regressão de RPC/RLS/Storage/Realtime e teste frontend de desafio TOTP/recovery code.
