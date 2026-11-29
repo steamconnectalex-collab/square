@@ -2,7 +2,7 @@
 // Rotas (todas POST, exceto /health): signup, verify, resend, login, login/totp, forgot, reset,
 // email/change/request, email/change/confirm, account/deactivate, account/delete, mfa/recovery, mfa/disable
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { MailError, mailConfigured, sendCodeMail } from "./mail.ts";
+import { MailError, mailConfigured, sendCodeMail, sendMfaEnrolledMail } from "./mail.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -469,6 +469,30 @@ async function accountDelete(req: Request, body: Record<string, unknown>) {
   if (error) throw error;
   return { ok: true };
 }
+// Envia o aviso de ativação do TOTP pelo Resend, somente após confirmar o fator verificado.
+async function mfaEnrolledNotification(req: Request) {
+  const user = await requireUser(req);
+  const factor = await totpFactor(user.id);
+  if (!factor) throw new HttpError(400, "no_mfa", "A verificação em duas etapas ainda não está ativada.");
+  await limit(`mfa-notice:${user.id}`, 3, 3600);
+  const { error: insertError } = await admin.from("mfa_security_notifications").insert({
+    user_id: user.id, factor_id: factor.id,
+  });
+  if (insertError) {
+    if (insertError.code === "23505") return { ok: true, already_sent: true };
+    throw insertError;
+  }
+  try {
+    if (!user.email) throw new Error("Conta sem e-mail cadastrado");
+    await sendMfaEnrolledMail(user.email);
+    return { ok: true, sent: true };
+  } catch (e) {
+    await admin.from("mfa_security_notifications").delete().eq("user_id", user.id).eq("factor_id", factor.id);
+    console.error("MFA security email failed:", e instanceof Error ? e.message : e);
+    throw new HttpError(502, "mfa_notice_failed", "Não foi possível enviar o aviso de segurança pelo e-mail. Tente novamente.");
+  }
+}
+
 // gera 8 códigos de recuperação (aparecem uma única vez); precisa já ter a verificação em duas etapas ligada
 async function mfaRecovery(req: Request) {
   const user = await requireUser(req);
@@ -552,6 +576,7 @@ Deno.serve(async (req) => {
       case "/email/change/confirm": out = await emailChangeConfirm(req, body); break;
       case "/account/deactivate": out = await accountDeactivate(req, body); break;
       case "/account/delete": out = await accountDelete(req, body); break;
+      case "/mfa/enrolled-notification": out = await mfaEnrolledNotification(req); break;
       case "/mfa/recovery": out = await mfaRecovery(req); break;
       case "/mfa/disable": out = await mfaDisable(req, body); break;
       default: throw new HttpError(404, "not_found", "Rota não encontrada.");
