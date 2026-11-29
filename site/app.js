@@ -157,11 +157,42 @@ async function onSignedIn(d) {
   S.lPw = ''; S.lBusy = false; S.lErr = ''; S.lMfa = false; S.lCode = ''; S.lRecUse = false; S.lTotp = false;
   S.r = freshR(); S.v = freshV(); S.pendingEmail = ''; tab.del('sq.pending');
   A = null; // depois de entrar, a tela principal é sempre o painel inicial
-  if (S.after) { const a = S.after; S.after = null; go(a); } else go('app');
+  if (S.after) { const a = S.after; S.after = null; if (a === 'app' && S.afterAppPath) { const p = S.afterAppPath; S.afterAppPath = null; history.replaceState({ shiqi: true }, '', APP_PATHS[p] || '/app'); go('app'); } else go(a); } else go('app');
 }
 
 /* ---------------------------------------------------------- navegação */
 const AUTH_ONLY = ['login', 'register', 'verify', 'forgot', 'forgotSent'];
+const APP_PATHS = { friends: '/app', shop: '/loja', quests: '/missões', settings: '/configurações', explore: '/explorar' };
+function pathRoute() {
+  let p = location.pathname || '/';
+  try { p = decodeURIComponent(p); } catch (e) {}
+  const map = { '/app': 'friends', '/configurações': 'settings', '/missões': 'quests', '/loja': 'shop', '/explorar': 'explore' };
+  return map[p] || null;
+}
+function setAppPath(route, replace = false) {
+  const path = APP_PATHS[route] || '/app';
+  if (location.pathname === path && !location.hash) return;
+  const url = path + location.search;
+  if (replace) history.replaceState({ shiqi: true }, '', url);
+  else history.pushState({ shiqi: true }, '', url);
+}
+function applyPathRoute(route) {
+  if (!A) return;
+  A.panel = null; A.pop = null; A.drawer = false;
+  if (route === 'settings') {
+    if (window.SQ_SET && !window.SQ_SET.isOpen()) window.SQ_SET.open();
+    return;
+  }
+  if (window.SQ_SET && window.SQ_SET.isOpen()) window.SQ_SET.close();
+  if (route === 'explore') {
+    A.view = 'friends';
+    A.modal = { type: 'srv', mode: 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false };
+    loadExplore();
+  } else {
+    A.modal = null;
+    A.view = route === 'shop' ? 'shop' : route === 'quests' ? 'quests' : 'friends';
+  }
+}
 function parseHash() {
   const h = location.hash.replace(/^#/, '');
   const i = h.indexOf('?');
@@ -180,6 +211,15 @@ function route() {
   stopTimers();
   const { name, q } = parseHash();
   const authed = !!S.session;
+  const requestedPath = !location.hash ? pathRoute() : null;
+  if (requestedPath) {
+    if (!authed) { S.after = 'app'; S.afterAppPath = requestedPath; go('login'); return; }
+    S.view = 'app';
+    initApp();
+    applyPathRoute(requestedPath);
+    render({ top: true });
+    return;
+  }
   let view = 'login';
   switch (name) {
     case '': view = authed ? 'app' : 'home'; break;
@@ -2427,7 +2467,7 @@ async function afSend() {
   } catch (e) { if (A === w) { f.busy = false; render(); toast(errText(e)); } }
 }
 function shellAct(act, el, ev) {
-  const go = (v) => { A.view = v; A.panel = null; render(); return true; };
+  const go = (v) => { A.view = v; A.panel = null; setAppPath(v === 'shop' ? 'shop' : v === 'quests' ? 'quests' : 'friends'); render(); return true; };
   switch (act) {
     case 'soon': if (ev) ev.preventDefault(); toast(el.dataset.msg || 'Em breve'); return true;
     case 'go-home': return go('friends');
@@ -2440,7 +2480,7 @@ function shellAct(act, el, ev) {
     case 'open-boost': if (window.SQ_SET) window.SQ_SET.open('boost'); return true;
     case 'open-settings': if (window.SQ_SET) window.SQ_SET.open(el.dataset.p || undefined); return true;
     case 'srv-new': A.modal = { type: 'srvnew', step: 'start', tpl: '', kind: '', name: '', pub: false, err: '', busy: false }; render(); return true;
-    case 'srv-explore': A.modal = { type: 'srv', mode: 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false }; render(); loadExplore(); return true;
+    case 'srv-explore': setAppPath('explore'); A.modal = { type: 'srv', mode: 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false }; render(); loadExplore(); return true;
     case 'qs-open': A.modal = { type: 'qs', q: '' }; render(); setTimeout(() => { const f = document.getElementById('qs-in'); if (f) f.focus(); }, 0); return true;
     case 'drawer': A.drawer = !A.drawer; render(); return true;
     case 'csec': A.csec[el.dataset.k] = !A.csec[el.dataset.k]; render(); return true;
@@ -2641,6 +2681,7 @@ $root.addEventListener('click', (e) => {
   }
 });
 addEventListener('hashchange', route);
+addEventListener('popstate', () => { if (pathRoute()) route(); else if (!location.hash) route(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'login' && S.qr && S.qr.state === 'ready') qrTick(); });
 
 /* --------------------------------------------------------------- boot */
