@@ -306,6 +306,8 @@ async function loadTurboUI() {
     if (sub && ['active','cancel_at_period_end'].includes(sub.status)) {
       if (label) label.textContent = sub.status === 'cancel_at_period_end' ? 'Assinatura cancelada; acesso até ' + (sub.current_period_end || 'o fim do período') : 'Sua assinatura Shiqi Turbo está ativa.';
       if (cancel) cancel.hidden = sub.status === 'cancel_at_period_end';
+      const subscribeButton = document.querySelector('[data-lj="turbo-subscribe"]');
+      if (subscribeButton) subscribeButton.hidden = sub.status === 'active' || sub.status === 'cancel_at_period_end';
     } else { if (label) label.textContent = 'Você ainda não possui uma assinatura ativa.'; if (subscribe) subscribe.hidden = false; }
     try {
       const admin = await coreJson('/v1/turbo/admin/plans');
