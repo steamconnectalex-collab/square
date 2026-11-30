@@ -8,6 +8,7 @@
     'square-chat-qllxqk98g-steamconnectalex-9536.vercel.app',
     'shiqi-parallel-git-shiqi-integration-steamconnectalex-9536.vercel.app',
     'shiqi-parallel-71xyaknob-steamconnectalex-9536.vercel.app',
+    'shiqi-parallel-git-feat-turbo-experience-steamconnectalex-9536.vercel.app',
     'shiqi-parallel.vercel.app',
     'square-chat-git-feat-turbo-experience-steamconnectalex-9536.vercel.app',
     'square-chat-87c5e7g3k-steamconnectalex-9536.vercel.app'
