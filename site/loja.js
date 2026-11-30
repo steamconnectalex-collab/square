@@ -345,9 +345,18 @@ function openTurboModal() {
 }
 function closeTurboModal() { const el = document.getElementById('turbo-checkout-modal'); if (el) el.remove(); document.body.classList.remove('turbo-modal-open'); }
 \nasync function startTurboCheckout() {
-  const result = await coreJson('/v1/turbo/checkout', { method: 'POST', body: { plan_code: turboSelectedPlan } });
-  if (!result.checkout_url || !/^https:\/\//i.test(result.checkout_url)) throw new Error('checkout_url_invalid');
-  window.location.assign(result.checkout_url);
+  const button = document.querySelector('[data-lj="turbo-modal-continue"]');
+  if (button && button.disabled) return;
+  if (button) { button.disabled = true; button.textContent = 'Preparando pagamento…'; }
+  const error = document.getElementById('turbo-modal-error'); if (error) error.textContent = '';
+  try {
+    const result = await coreJson('/v1/turbo/checkout', { method: 'POST', body: { plan_code: turboSelectedPlan } });
+    if (!result.checkout_url || !/^https:\/\//i.test(result.checkout_url)) throw new Error('checkout_url_invalid');
+    window.location.assign(result.checkout_url);
+  } catch (err) {
+    if (button) { button.disabled = false; button.innerHTML = 'Continuar para pagamento <span>↗</span>'; }
+    throw err;
+  }
 }
 async function cancelTurboSubscription() {
   const result = await coreJson('/v1/turbo/cancel', { method: 'POST', body: {} });
