@@ -13,6 +13,8 @@ use axum::{
     Json, Router,
 };
 use serde::Serialize;
+use serde_json::Value;
+use uuid::Uuid;
 use serde_json::json;
 use std::{env, net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
@@ -162,6 +164,148 @@ async fn voice_ice_servers(State(state): State<AppState>, headers: HeaderMap) ->
     match turn.generate_ice_servers().await {
         Ok(payload) => (StatusCode::OK, Json(payload)).into_response(),
         Err(()) => api_error(StatusCode::BAD_GATEWAY, "turn_credentials_failed"),
+    }
+}
+
+fn sfu_dependencies(state: &AppState) -> Result<(&CloudflareSfu, &SfuRegistry), StatusCode> {
+    let sfu = state.sfu.as_deref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let registry = state.sfu_registry.as_deref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok((sfu, registry))
+}
+
+fn sfu_error_response(error: crate::sfu::SfuError) -> Response {
+    match error {
+        crate::sfu::SfuError::Rejected(status) => {
+            tracing::warn!(%status, "Cloudflare SFU rejected an operation");
+            api_error(StatusCode::BAD_GATEWAY, "sfu_upstream_rejected")
+        }
+        _ => api_error(StatusCode::BAD_GATEWAY, "sfu_upstream_failed"),
+    }
+}
+
+fn parse_channel_id(body: &Value) -> Result<Uuid, Response> {
+    body.get("channelId")
+        .and_then(Value::as_str)
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"))
+}
+
+fn parse_track_names(body: &Value) -> Result<Vec<String>, Response> {
+    let tracks = body.get("trackNames").and_then(Value::as_array)
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "invalid_track_names"))?;
+    let mut names = Vec::new();
+    for track in tracks {
+        let name = track.as_str().ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "invalid_track_names"))?;
+        if !matches!(name, "audio" | "video" | "screen") || names.iter().any(|existing| existing == name) {
+            return Err(api_error(StatusCode::BAD_REQUEST, "invalid_track_names"));
+        }
+        names.push(name.to_owned());
+    }
+    if names.is_empty() || names.len() > 3 {
+        return Err(api_error(StatusCode::BAD_REQUEST, "invalid_track_names"));
+    }
+    Ok(names)
+}
+
+/// Cria uma sessão somente após o registro autenticado confirmar presença AAL2 na sala.
+async fn voice_sfu_create_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    let track_names = match parse_track_names(&body) {
+        Ok(names) => names,
+        Err(response) => return response,
+    };
+    let (sfu, registry) = match sfu_dependencies(&state) {
+        Ok(deps) => deps,
+        Err(status) => return api_error(status, "sfu_unavailable"),
+    };
+    let created = match sfu.create_session().await {
+        Ok(value) => value,
+        Err(error) => return sfu_error_response(error),
+    };
+    let session_id = match created.get("sessionId").and_then(Value::as_str) {
+        Some(id) if !id.is_empty() && id.len() <= 128 => id,
+        _ => return api_error(StatusCode::BAD_GATEWAY, "sfu_invalid_session"),
+    };
+    if registry.register(token, channel_id, session_id, &track_names).await.is_err() {
+        // A sessão órfã será recolhida pela política de inatividade da Cloudflare.
+        return api_error(StatusCode::FORBIDDEN, "voice_membership_required");
+    }
+    (StatusCode::CREATED, Json(json!({
+        "ok": true,
+        "sessionId": session_id,
+        "trackNames": track_names
+    }))).into_response()
+}
+
+/// Publica somente tracks locais na sessão que pertence ao usuário autenticado.
+async fn voice_sfu_publish_tracks(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    let session = match state.sfu_registry.as_deref() {
+        Some(registry) => match registry.get_own(token, channel_id).await {
+            Ok(rows) => match rows.into_iter().next() {
+                Some(row) => row,
+                None => return api_error(StatusCode::FORBIDDEN, "sfu_session_not_owned"),
+            },
+            Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+        },
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let description = match body.get("sessionDescription") {
+        Some(value)
+            if value.get("type").and_then(Value::as_str) == Some("offer")
+                && value.get("sdp").and_then(Value::as_str).is_some_and(|sdp| !sdp.is_empty() && sdp.len() <= 1_000_000) => value.clone(),
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_session_description"),
+    };
+    let tracks = match body.get("tracks").and_then(Value::as_array) {
+        Some(tracks) if !tracks.is_empty() && tracks.len() <= 3 => tracks,
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_tracks"),
+    };
+    for track in tracks {
+        let name = track.get("trackName").and_then(Value::as_str);
+        let mid = track.get("mid").and_then(Value::as_str);
+        if track.get("location").and_then(Value::as_str) != Some("local")
+            || !name.is_some_and(|name| session.track_names.iter().any(|allowed| allowed == name))
+            || !mid.is_some_and(|mid| !mid.is_empty() && mid.len() <= 16 && mid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+        {
+            return api_error(StatusCode::BAD_REQUEST, "invalid_local_track");
+        }
+    }
+    let sfu = match state.sfu.as_deref() {
+        Some(sfu) => sfu,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let payload = json!({ "sessionDescription": description, "tracks": tracks });
+    match sfu.create_tracks(&session.session_id, &payload).await {
+        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
+        Err(error) => sfu_error_response(error),
     }
 }
 
@@ -481,6 +625,8 @@ async fn main() {
         .route("/readyz", get(readyz))
         .route("/v1/me", get(me))
         .route("/v1/voice/ice-servers", post(voice_ice_servers))
+        .route("/v1/voice/sfu/session", post(voice_sfu_create_session))
+        .route("/v1/voice/sfu/publish", post(voice_sfu_publish_tracks))
         .route("/v1/attachments/validate", post(validate_attachment))
         .route("/v1/attachments/upload", post(upload_attachment))
         .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
