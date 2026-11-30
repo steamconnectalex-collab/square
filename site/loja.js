@@ -392,6 +392,25 @@ async function mountTurboThreeScene() {
       add(new THREE.BoxGeometry(0.12,0.025,0.02), white, mascot, [side*0.39,-0.19,0.43]);
     }
 
+    // Acabamento do colete: vivo nas bordas, costuras e emblema Shiqi.
+    for (const side of [-1,1]) {
+      add(new THREE.BoxGeometry(0.035,0.72,0.025), blueLight, mascot, [side*0.23,0.08,0.405]);
+      for (let stitch=0; stitch<5; stitch++) {
+        add(new THREE.BoxGeometry(0.045,0.012,0.012), yellowLight, mascot, [side*0.39,-0.31+stitch*0.035,0.431]);
+      }
+    }
+    // Pequeno emblema circular no peito, com raio azul e núcleo dourado.
+    add(new THREE.CylinderGeometry(0.105,0.105,0.035,24), navy, mascot, [-0.39,0.48,0.435], null, [Math.PI/2,0,0]);
+    add(new THREE.TorusGeometry(0.078,0.009,6,24), yellowLight, mascot, [-0.39,0.48,0.458]);
+    const markShape = new THREE.Shape();
+    markShape.moveTo(-0.025,0.055); markShape.lineTo(0.018,0.008);
+    markShape.lineTo(-0.006,0.008); markShape.lineTo(0.026,-0.052);
+    markShape.lineTo(-0.035,-0.004); markShape.lineTo(-0.006,-0.004);
+    markShape.closePath();
+    add(new THREE.ShapeGeometry(markShape), yellowLight, mascot, [-0.39,0.48,0.48]);
+    // Puxador metálico discreto no zíper.
+    add(new THREE.BoxGeometry(0.055,0.09,0.025), yellow, mascot, [0.035,-0.22,0.445], null, [0,0,-0.18]);
+
     // Braços com ombros e cotovelos articulados separadamente.
     const leftArm = new THREE.Group();
     leftArm.position.set(-0.54,0.53,0);
@@ -477,6 +496,12 @@ async function mountTurboThreeScene() {
     add(new THREE.BoxGeometry(0.16,0.29,0.012), yellow, phone, [0,0,0.03]);
     sphere(phone, dark, [-0.065,0.14,0.04], [0.025,0.025,0.012], 10);
     sphere(phone, dark, [0,0.14,0.04], [0.025,0.025,0.012], 10);
+    // Tela com interface mínima e reflexo, sem texto pequeno ou textura pesada.
+    add(new THREE.BoxGeometry(0.145,0.245,0.008), mat(0x263b63,0.38), phone, [0,0,0.039]);
+    add(new THREE.BoxGeometry(0.09,0.012,0.006), blueLight, phone, [0,0.065,0.046]);
+    add(new THREE.BoxGeometry(0.075,0.008,0.006), yellowLight, phone, [0,-0.015,0.046]);
+    add(new THREE.BoxGeometry(0.105,0.008,0.006), white, phone, [0,-0.045,0.046]);
+    add(new THREE.BoxGeometry(0.065,0.008,0.006), blueLight, phone, [0,-0.075,0.046]);
 
     // Detalhes flutuantes discretos em amarelo/azul, sem competir com o personagem.
     const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent:true, opacity:0.85 });
