@@ -448,7 +448,11 @@ async fn voice_sfu_discover(
         None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
     };
     match registry.list(token, channel_id).await {
-        Ok(publications) => (StatusCode::OK, Json(json!({ "publications": publications }))).into_response(),
+        Ok(publications) => (
+            StatusCode::OK,
+            Json(json!({ "publications": publications })),
+        )
+            .into_response(),
         Err(_) => api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
     }
 }
@@ -478,8 +482,13 @@ async fn voice_sfu_leave(
     let mut validated = Vec::with_capacity(mids.len());
     for value in mids {
         let mid = match value.as_str() {
-            Some(mid) if !mid.is_empty() && mid.len() <= 16
-                && mid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') => mid,
+            Some(mid)
+                if !mid.is_empty()
+                    && mid.len() <= 16
+                    && mid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') =>
+            {
+                mid
+            }
             _ => return api_error(StatusCode::BAD_REQUEST, "invalid_mids"),
         };
         validated.push(json!({ "mid": mid }));
@@ -499,10 +508,13 @@ async fn voice_sfu_leave(
                 None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
             };
             let _sfu_operation = state.sfu_operation_lock.lock().await;
-            if let Err(error) = sfu.close_tracks(
-                &own.session_id,
-                &json!({ "tracks": validated, "force": true }),
-            ).await {
+            if let Err(error) = sfu
+                .close_tracks(
+                    &own.session_id,
+                    &json!({ "tracks": validated, "force": true }),
+                )
+                .await
+            {
                 tracing::warn!(%error, "Cloudflare SFU track cleanup failed; unregistering local publication");
             }
         }
