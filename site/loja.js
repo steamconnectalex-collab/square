@@ -360,16 +360,18 @@ async function mountTurboThreeScene() {
       return mesh;
     };
 
-    // Pernas e tênis: proporções curtas e arredondadas do personagem de referência.
-    capsule(mascot, denim, [-0.28,-1.25,0], [-0.38,-2.02,0.02], 0.22);
-    capsule(mascot, blue, [0.28,-1.25,-0.01], [0.43,-1.98,0.03], 0.22);
-    sphere(mascot, blueLight, [-0.38,-1.75,0.04], [0.225,0.31,0.23], 18);
-    sphere(mascot, blueLight, [0.43,-1.72,0.04], [0.225,0.31,0.23], 18);
-    sphere(mascot, white, [-0.38,-2.12,0.16], [0.34,0.16,0.48], 20);
-    sphere(mascot, white, [0.48,-2.08,0.16], [0.34,0.16,0.48], 20);
-    // Solas e detalhes do jeans.
-    capsule(mascot, navy, [-0.38,-1.96,0.04], [-0.38,-2.02,0.04], 0.225);
-    capsule(mascot, navy, [0.43,-1.91,0.04], [0.43,-1.98,0.04], 0.225);
+    // Pernas articuladas nos quadris: cada conjunto se move como uma peça independente.
+    const legs = [];
+    for (const side of [-1,1]) {
+      const leg = new THREE.Group();
+      leg.position.set(side*0.28,-1.15,0);
+      mascot.add(leg);
+      capsule(leg, denim, [0,0,0], [side*0.1,-0.72,0.02], 0.22);
+      sphere(leg, blueLight, [side*0.1,-0.62,0.04], [0.225,0.31,0.23], 18);
+      sphere(leg, white, [side*0.1,-0.97,0.16], [0.34,0.16,0.48], 20);
+      capsule(leg, navy, [side*0.1,-0.91,0.04], [side*0.1,-0.98,0.04], 0.225);
+      legs.push(leg);
+    }
 
     // Tronco com moletom amarelo e colete azul acolchoado.
     sphere(mascot, yellow, [0,0.05,0], [0.67,0.82,0.39], 28);
@@ -386,15 +388,23 @@ async function mountTurboThreeScene() {
       add(new THREE.BoxGeometry(0.12,0.025,0.02), white, mascot, [side*0.39,-0.19,0.43]);
     }
 
-    // Braços com mangas amarelas e punhos claros.
-    capsule(mascot, yellow, [-0.54,0.53,0], [-0.94,0.18,0.05], 0.22);
-    capsule(mascot, yellow, [0.54,0.53,0], [0.91,0.12,0.04], 0.22);
-    sphere(mascot, yellowLight, [-0.78,0.31,0.07], [0.25,0.23,0.23], 18);
-    sphere(mascot, yellowLight, [0.78,0.29,0.06], [0.25,0.23,0.23], 18);
-    capsule(mascot, white, [-0.91,0.18,0.05], [-1.02,0.1,0.08], 0.15);
-    capsule(mascot, white, [0.91,0.12,0.04], [1.02,0.02,0.08], 0.15);
-    sphere(mascot, skin, [-1.08,0.02,0.1], [0.18,0.18,0.16], 18);
-    sphere(mascot, skin, [1.08,-0.07,0.1], [0.18,0.18,0.16], 18);
+    // Braços com pivôs reais nos ombros e cotovelos para gestos independentes.
+    const leftArm = new THREE.Group();
+    leftArm.position.set(-0.54,0.53,0);
+    mascot.add(leftArm);
+    capsule(leftArm, yellow, [0,0,0], [-0.34,-0.34,0.05], 0.22);
+    sphere(leftArm, yellowLight, [-0.34,-0.34,0.05], [0.22,0.22,0.22], 18);
+    capsule(leftArm, yellow, [-0.34,-0.34,0.05], [-0.48,-0.65,0.08], 0.18);
+    capsule(leftArm, white, [-0.48,-0.65,0.08], [-0.57,-0.73,0.1], 0.14);
+    sphere(leftArm, skin, [-0.62,-0.77,0.11], [0.17,0.17,0.15], 18);
+    const rightArm = new THREE.Group();
+    rightArm.position.set(0.54,0.53,0);
+    mascot.add(rightArm);
+    capsule(rightArm, yellow, [0,0,0], [0.28,-0.34,0.04], 0.22);
+    sphere(rightArm, yellowLight, [0.28,-0.34,0.04], [0.22,0.22,0.22], 18);
+    capsule(rightArm, yellow, [0.28,-0.34,0.04], [0.48,-0.48,0.08], 0.18);
+    capsule(rightArm, white, [0.48,-0.48,0.08], [0.56,-0.54,0.1], 0.14);
+    sphere(rightArm, skin, [0.61,-0.58,0.12], [0.17,0.17,0.15], 18);
 
     // Cabeça, orelhas e cabelo escuro volumoso.
     const head = new THREE.Group(); head.position.set(0,1.16,0.08); mascot.add(head);
@@ -434,8 +444,8 @@ async function mountTurboThreeScene() {
     sphere(head, mat(0xf08078,0.8), [-0.48,-0.28,0.48], [0.11,0.065,0.025], 12);
     sphere(head, mat(0xf08078,0.8), [0.48,-0.28,0.48], [0.11,0.065,0.025], 12);
 
-    // Celular amarelo como acessório visual do mascote.
-    const phone = new THREE.Group(); phone.position.set(1.12,0.27,0.18); phone.rotation.z=-0.12; mascot.add(phone);
+    // Celular preso à mão direita, acompanhando o movimento do braço.
+    const phone = new THREE.Group(); phone.position.set(0.68,-0.2,0.18); phone.rotation.z=-0.12; rightArm.add(phone);
     add(new THREE.BoxGeometry(0.22,0.38,0.045), yellowLight, phone, [0,0,0], [1,1,1]);
     add(new THREE.BoxGeometry(0.16,0.29,0.012), yellow, phone, [0,0,0.03]);
     sphere(phone, dark, [-0.065,0.14,0.04], [0.025,0.025,0.012], 10);
@@ -460,6 +470,10 @@ async function mountTurboThreeScene() {
           mascot.rotation.y=Math.sin(frame*0.006)*0.075;
           mascot.scale.y=1+breath*0.004;
           head.rotation.z=Math.sin(frame*0.009)*0.018;
+          leftArm.rotation.z=Math.sin(frame*0.014)*0.075;
+          rightArm.rotation.z=-0.035+Math.sin(frame*0.012)*0.035;
+          legs[0].rotation.z=Math.sin(frame*0.012)*0.025;
+          legs[1].rotation.z=-Math.sin(frame*0.012)*0.025;
           const blinkPhase=frame%300;
           const blink=blinkPhase<9?Math.sin((blinkPhase/9)*Math.PI):0;
           eyelids.forEach(lid=>{lid.scale.y=0.002+blink*0.235;});
