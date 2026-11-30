@@ -26,7 +26,7 @@ pub struct TurboService {
 }
 
 #[derive(Clone)]
-pub struct TurboState(pub Option<Arc<TurboService>>);
+pub struct TurboState(pub Option<Arc<TurboService>>, pub Option<Arc<crate::auth::SupabaseJwtVerifier>>);
 
 #[derive(Deserialize)]
 pub struct CheckoutRequest {
@@ -122,6 +122,15 @@ impl TurboService {
     }
 }
 
+
+async fn authenticate(headers: &HeaderMap, state: &TurboState) -> Result<crate::auth::SupabaseClaims, Response> {
+    let token = headers.get("authorization").and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer ")).filter(|v| !v.is_empty())
+        .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "unauthorized"))?;
+    let verifier = state.1.as_ref().ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "auth_unavailable"))?;
+    verifier.verify_bearer(token).await.map_err(|_| error(StatusCode::UNAUTHORIZED, "unauthorized"))
+}
+
 fn error(status: StatusCode, code: &'static str) -> Response {
     (status, Json(ApiError { ok: false, error: code })).into_response()
 }
@@ -136,8 +145,9 @@ pub async fn plans(State(state): State<TurboState>) -> Response {
 
 pub async fn my_subscription(
     State(state): State<TurboState>,
-    claims: crate::auth::SupabaseClaims,
+    headers: HeaderMap,
 ) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
     let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
     let uid = claims.sub;
     let query = format!("select=id,plan_id,status,price_cents,currency,current_period_start,current_period_end,cancel_requested_at,created_at&user_id=eq.{}&order=created_at.desc&limit=1", uid);
@@ -151,16 +161,14 @@ pub async fn my_subscription(
 pub async fn checkout(
     State(state): State<TurboState>,
     headers: HeaderMap,
-    claims: crate::auth::SupabaseClaims,
     Json(input): Json<CheckoutRequest>,
 ) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
     let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
     if !matches!(input.plan_code.as_str(), "monthly" | "annual") {
         return error(StatusCode::BAD_REQUEST, "invalid_plan");
     }
-    let token = match headers.get("authorization").and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")) {
-        Some(v) => v, None => return error(StatusCode::UNAUTHORIZED, "unauthorized"),
-    };
+    let token = headers.get("authorization").and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).unwrap_or("");
     let user: Value = match svc.http.get(format!("{}/auth/v1/user", svc.supabase_url))
         .header("apikey", &svc.service_key).bearer_auth(token).send().await {
         Ok(r) if r.status().is_success() => match r.json().await { Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "user_lookup_failed") },
@@ -268,23 +276,11 @@ pub async fn webhook(
     let mut patch = json!({"status":status,"provider_subscription_id":subscription.id});
     if let Some(start) = subscription.date_created { patch["current_period_start"] = json!(start); }
     if let Some(end) = subscription.next_payment_date { patch["current_period_end"] = json!(end); }
-    if status == "canceled" { patch["canceled_at"] = json!(chrono_now()); }
     if svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), patch).await.is_err() {
         return error(StatusCode::BAD_GATEWAY, "subscription_update_failed");
     }
     let _ = local;
     StatusCode::OK.into_response()
-}
-
-fn chrono_now() -> String {
-    // RFC3339 UTC timestamp without requiring a runtime clock dependency.
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let secs = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
-    format!("{}+00:00", time_to_date(secs))
-}
-fn time_to_date(_secs: u64) -> String {
-    // This field is informational only; database timestamps are authoritative.
-    "now()".to_owned()
 }
 
 #[cfg(test)]
