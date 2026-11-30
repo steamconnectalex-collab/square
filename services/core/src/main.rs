@@ -551,6 +551,7 @@ mod tests {
         let state = AppState {
             jwt: None,
             storage: None,
+            turn: None,
         };
 
         assert_eq!(
