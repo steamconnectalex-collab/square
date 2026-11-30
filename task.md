@@ -189,6 +189,7 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 ### 2026-11-30 — Personagem 3D Shiqi
 - **Feito na branch `shiqi-integration`:** mãos com dedos individualizados, sobrancelhas móveis, gesto de aceno, micro movimentos de cabeça e celular reposicionado para encaixar melhor na mão.
 - **Feito nesta rodada:** pernas com pivôs independentes nos quadris e joelhos; ciclo de caminhada suave com flexão alternada e balanço corporal.
+- **Acabamento adicional:** vivo azul nas bordas do colete, costuras douradas, emblema geométrico no peito, puxador do zíper e interface visual simples na tela do celular. Commit `713ba6e` na branch de integração; conferido por leitura do arquivo no GitHub. Ainda sem validação visual em navegador.
 - **Validação:** alterações conferidas no conteúdo do GitHub. Não foi possível validar visualmente no navegador porque os builds da Vercel estão bloqueados pelo limite de builds. Nenhuma publicação em produção foi feita.
 - **Próximo:** validar o personagem visualmente assim que a prévia voltar; seguir com acabamento de mãos/roupas/cabelo e respostas a interações, depois retomar GIFs/presentes e configurações.
 
