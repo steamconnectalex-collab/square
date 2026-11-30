@@ -422,13 +422,15 @@ async function mountTurboThreeScene() {
     sphere(leftElbow, yellowLight, [0,0,0], [0.22,0.22,0.22], 18);
     capsule(leftElbow, yellow, [0,0,0], [-0.14,-0.31,0.03], 0.18);
     capsule(leftElbow, white, [-0.14,-0.31,0.03], [-0.23,-0.39,0.05], 0.14);
-    sphere(leftElbow, skin, [-0.28,-0.43,0.06], [0.17,0.17,0.15], 18);
-    // Dedos separados dão leitura de mão real sem pesar a silhueta.
+    // Punho articulado: palma, três dedos e polegar acompanham o aceno.
+    const leftHand = new THREE.Group(); leftHand.position.set(-0.28,-0.43,0.06); leftElbow.add(leftHand);
+    sphere(leftHand, skin, [0,0,0], [0.17,0.17,0.15], 18);
+    const leftFingers = [];
     for (let finger=0; finger<3; finger++) {
-      const x=-0.39+finger*0.105;
-      capsule(leftElbow, skinLight, [x,-0.46,0.13], [x-0.025,-0.56,0.14], 0.045, 8);
+      const x=-0.11+finger*0.105;
+      leftFingers.push(capsule(leftHand, skinLight, [x,-0.03,0.07], [x-0.025,-0.13,0.08], 0.045, 8));
     }
-    capsule(leftElbow, skin, [-0.39,-0.4,0.12], [-0.47,-0.46,0.14], 0.05, 8);
+    leftFingers.push(capsule(leftHand, skin, [-0.1,0.03,0.02], [-0.18,-0.03,0.08], 0.05, 8));
     const rightArm = new THREE.Group();
     rightArm.position.set(0.54,0.53,0);
     mascot.add(rightArm);
@@ -439,12 +441,15 @@ async function mountTurboThreeScene() {
     sphere(rightElbow, yellowLight, [0,0,0], [0.22,0.22,0.22], 18);
     capsule(rightElbow, yellow, [0,0,0], [0.2,-0.14,0.04], 0.18);
     capsule(rightElbow, white, [0.2,-0.14,0.04], [0.28,-0.2,0.06], 0.14);
-    sphere(rightElbow, skin, [0.33,-0.24,0.08], [0.17,0.17,0.15], 18);
-    // Dedos da mão direita apoiados na lateral do celular.
+    // A mão direita envolve a lateral do celular; dedos têm pivôs próprios.
+    const rightHand = new THREE.Group(); rightHand.position.set(0.33,-0.24,0.08); rightElbow.add(rightHand);
+    sphere(rightHand, skin, [0,0,0], [0.17,0.17,0.15], 18);
+    const rightFingers = [];
     for (let finger=0; finger<3; finger++) {
-      const y=-0.19-finger*0.085;
-      capsule(rightElbow, skinLight, [0.39,y,0.17], [0.48,y-0.035,0.18], 0.04, 8);
+      const y=0.05-finger*0.085;
+      rightFingers.push(capsule(rightHand, skinLight, [0.06,y,0.09], [0.15,y-0.035,0.1], 0.04, 8));
     }
+    rightFingers.push(capsule(rightHand, skin, [0.02,-0.1,0.02], [0.1,-0.16,0.09], 0.045, 8));
 
     // Cabeça, orelhas e cabelo escuro volumoso.
     const head = new THREE.Group(); head.position.set(0,1.16,0.08); mascot.add(head);
@@ -484,13 +489,13 @@ async function mountTurboThreeScene() {
     sphere(head, cheekGlow, [0.48,-0.25,0.505], [0.075,0.025,0.012], 12);
 
     // Olhos expressivos com pupilas móveis e pálpebras para piscadas naturais.
-    const pupils = [], eyelids = [];
+    const pupils = [], eyelids = [], eyeShines = [];
     for (const side of [-1,1]) {
       sphere(head, white, [side*0.29,-0.03,0.49], [0.205,0.25,0.11], 20);
       const pupil = sphere(head, eye, [side*0.28,-0.06,0.59], [0.13,0.18,0.075], 20);
       pupil.userData.baseX = side*0.28;
       pupils.push(pupil);
-      sphere(head, eyeShine, [side*0.31,0.02,0.66], [0.045,0.055,0.025], 12);
+      eyeShines.push(sphere(head, eyeShine, [side*0.31,0.02,0.66], [0.045,0.055,0.025], 12));
       const lid = sphere(head, skin, [side*0.29,-0.03,0.585], [0.208,0.002,0.12], 20);
       eyelids.push(lid);
       add(new THREE.CapsuleGeometry(0.045,0.2,3,8), hair, head, [side*0.29,0.27,0.52], [1,1,1], [0,0,side*-0.18]);
@@ -543,10 +548,19 @@ async function mountTurboThreeScene() {
           const wave = Math.pow(Math.max(0,Math.sin(frame*0.006-1.4)),8);
           leftArm.rotation.z=Math.sin(frame*0.014)*0.055+wave*0.62;
           leftElbow.rotation.z=-0.08+Math.sin(frame*0.017)*0.045+wave*0.32;
-          brows[0].rotation.z=-Math.sin(frame*0.008)*0.035;
-          brows[1].rotation.z=Math.sin(frame*0.008)*0.035;
+          leftHand.rotation.z=-0.08+Math.sin(frame*0.019)*0.08+wave*0.22;
+          leftHand.rotation.x=Math.sin(frame*0.013)*0.035;
+          leftFingers.forEach((finger,i)=>{finger.rotation.z=Math.sin(frame*0.02+i*0.7)*0.045+wave*0.08;});
+          // Expressão alterna curiosidade e sorriso sem deformar o rosto.
+          const curious = Math.max(0,Math.sin(frame*0.004-0.9));
+          brows[0].rotation.z=-Math.sin(frame*0.008)*0.035-curious*0.075;
+          brows[1].rotation.z=Math.sin(frame*0.008)*0.035+curious*0.045;
+          mouth.scale.y=0.65+Math.max(0,Math.sin(frame*0.005-0.7))*0.16;
+          mouth.rotation.z=Math.sin(frame*0.003)*0.035;
           rightArm.rotation.z=-0.035+Math.sin(frame*0.012)*0.035;
           rightElbow.rotation.z=0.12+Math.sin(frame*0.015)*0.025;
+          rightHand.rotation.z=-0.06+Math.sin(frame*0.014)*0.035;
+          rightFingers.forEach((finger,i)=>{finger.rotation.z=Math.sin(frame*0.017+i*0.5)*0.025;});
           // Ciclo de passos lento, com joelhos flexionando em oposição.
           const gait = Math.sin(frame*0.022);
           legs[0].hip.rotation.z=gait*0.11;
@@ -557,7 +571,8 @@ async function mountTurboThreeScene() {
           const blinkPhase=frame%300;
           const blink=blinkPhase<9?Math.sin((blinkPhase/9)*Math.PI):0;
           eyelids.forEach(lid=>{lid.scale.y=0.002+blink*0.235;});
-          pupils.forEach(pupil=>{pupil.position.x=pupil.userData.baseX+Math.sin(frame*0.003)*0.014;});
+          pupils.forEach(pupil=>{pupil.position.x=pupil.userData.baseX+Math.sin(frame*0.003)*0.014;pupil.position.y=-0.06+Math.sin(frame*0.0025)*0.012;});
+          eyeShines.forEach(shine=>{shine.position.y=0.02+Math.sin(frame*0.0025)*0.012;});
           phone.rotation.z=-0.12+Math.sin(frame*0.018)*0.025;
           phone.position.y=-0.55+Math.sin(frame*0.018)*0.018;
           sparkle.rotation.y=frame*0.012;
