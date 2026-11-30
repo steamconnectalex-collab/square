@@ -451,6 +451,13 @@ async function mountTurboThreeScene() {
     sphere(head, skin, [0,0,0], [0.72,0.78,0.56], 32);
     sphere(head, skinLight, [-0.65,-0.12,0.02], [0.18,0.24,0.18], 18);
     sphere(head, skinLight, [0.65,-0.12,0.02], [0.18,0.24,0.18], 18);
+    // Detalhe interno das orelhas e pequenos pontos de luz para dar profundidade.
+    const earShade = mat(0xd98269,0.86);
+    const earGlow = mat(0xffd0a8,0.72);
+    for (const side of [-1,1]) {
+      sphere(head, earShade, [side*0.685,-0.13,0.165], [0.075,0.135,0.045], 14);
+      sphere(head, earGlow, [side*0.65,-0.055,0.19], [0.035,0.065,0.025], 12);
+    }
     sphere(head, skin, [0,-0.34,0.43], [0.43,0.27,0.18], 22);
     sphere(head, hair, [0,0.48,-0.02], [0.77,0.49,0.58], 20);
     // Mechas angulares para reproduzir a silhueta do cabelo das referências.
@@ -466,6 +473,15 @@ async function mountTurboThreeScene() {
     sphere(head, hairLight, [-0.28,0.47,0.49], [0.34,0.17,0.13], 14);
     // Franja em pontas.
     for (let i=0;i<4;i++) add(new THREE.ConeGeometry(0.16,0.38,5), hair, head, [-0.34+i*0.22,0.28,0.51], [1,1,0.55], [0,0,Math.PI]);
+    // Fios de brilho discretos sobre a franja, acompanhando o volume do cabelo.
+    const hairGlint = mat(0x68404a,0.68);
+    capsule(head, hairGlint, [-0.48,0.55,0.49], [-0.28,0.66,0.49], 0.018, 7);
+    capsule(head, hairGlint, [-0.08,0.62,0.5], [0.12,0.69,0.49], 0.016, 7);
+    capsule(head, hairGlint, [0.28,0.59,0.47], [0.46,0.49,0.45], 0.017, 7);
+    // Pequeno brilho nas bochechas para suavizar a expressão.
+    const cheekGlow = new THREE.MeshBasicMaterial({color:0xffd0ae,transparent:true,opacity:0.38});
+    sphere(head, cheekGlow, [-0.48,-0.25,0.505], [0.075,0.025,0.012], 12);
+    sphere(head, cheekGlow, [0.48,-0.25,0.505], [0.075,0.025,0.012], 12);
 
     // Olhos expressivos com pupilas móveis e pálpebras para piscadas naturais.
     const pupils = [], eyelids = [];
