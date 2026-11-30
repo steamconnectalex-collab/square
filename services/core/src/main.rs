@@ -368,6 +368,7 @@ async fn main() {
         .route("/v1/turbo/me", get(turbo::my_subscription))
         .route("/v1/turbo/checkout", post(turbo::checkout))
         .route("/v1/turbo/cancel", post(turbo::cancel_subscription))
+        .route("/v1/turbo/admin/plans", get(turbo::admin_plans))
         .route("/v1/turbo/admin/plans/{code}", axum::routing::patch(turbo::update_plan))
         .route("/v1/turbo/webhook", post(turbo::webhook))
         .with_state(turbo_state);
