@@ -400,6 +400,12 @@ async function mountTurboThreeScene() {
     capsule(leftElbow, yellow, [0,0,0], [-0.14,-0.31,0.03], 0.18);
     capsule(leftElbow, white, [-0.14,-0.31,0.03], [-0.23,-0.39,0.05], 0.14);
     sphere(leftElbow, skin, [-0.28,-0.43,0.06], [0.17,0.17,0.15], 18);
+    // Dedos separados dão leitura de mão real sem pesar a silhueta.
+    for (let finger=0; finger<3; finger++) {
+      const x=-0.39+finger*0.105;
+      capsule(leftElbow, skinLight, [x,-0.46,0.13], [x-0.025,-0.56,0.14], 0.045, 8);
+    }
+    capsule(leftElbow, skin, [-0.39,-0.4,0.12], [-0.47,-0.46,0.14], 0.05, 8);
     const rightArm = new THREE.Group();
     rightArm.position.set(0.54,0.53,0);
     mascot.add(rightArm);
@@ -445,6 +451,12 @@ async function mountTurboThreeScene() {
       eyelids.push(lid);
       add(new THREE.CapsuleGeometry(0.045,0.2,3,8), hair, head, [side*0.29,0.27,0.52], [1,1,1], [0,0,side*-0.18]);
     }
+    // Sobrancelhas móveis reforçam a expressão do rosto.
+    const brows = [];
+    for (const side of [-1,1]) {
+      const brow = capsule(head, hair, [side*0.17,0.24,0.55], [side*0.4,0.25,0.53], 0.045, 8);
+      brows.push(brow);
+    }
     sphere(head, skinLight, [0,-0.19,0.64], [0.09,0.075,0.07], 14);
     const mouth = add(new THREE.TorusGeometry(0.16,0.025,8,24,Math.PI), dark, head, [0,-0.37,0.57], [1,0.65,0.5], [0,0,Math.PI]);
     sphere(head, mat(0xf08078,0.8), [-0.48,-0.28,0.48], [0.11,0.065,0.025], 12);
@@ -476,8 +488,13 @@ async function mountTurboThreeScene() {
           mascot.rotation.y=Math.sin(frame*0.006)*0.075;
           mascot.scale.y=1+breath*0.004;
           head.rotation.z=Math.sin(frame*0.009)*0.018;
-          leftArm.rotation.z=Math.sin(frame*0.014)*0.075;
-          leftElbow.rotation.z=-0.08+Math.sin(frame*0.017)*0.045;
+          head.rotation.x=Math.sin(frame*0.0045)*0.025;
+          // Aceno curto e espaçado: o braço sai do repouso, faz o gesto e retorna.
+          const wave = Math.pow(Math.max(0,Math.sin(frame*0.006-1.4)),8);
+          leftArm.rotation.z=Math.sin(frame*0.014)*0.055+wave*0.62;
+          leftElbow.rotation.z=-0.08+Math.sin(frame*0.017)*0.045+wave*0.32;
+          brows[0].rotation.z=-Math.sin(frame*0.008)*0.035;
+          brows[1].rotation.z=Math.sin(frame*0.008)*0.035;
           rightArm.rotation.z=-0.035+Math.sin(frame*0.012)*0.035;
           rightElbow.rotation.z=0.12+Math.sin(frame*0.015)*0.025;
           legs[0].rotation.z=Math.sin(frame*0.012)*0.025;
