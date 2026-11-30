@@ -566,6 +566,7 @@ mod tests {
             jwt: None,
             storage: None,
             turn: None,
+            sfu: None,
         };
 
         assert_eq!(
