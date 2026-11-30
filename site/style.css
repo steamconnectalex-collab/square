@@ -395,3 +395,17 @@ html.pf-reduce .stk.an,html.pf-reduce .stk.hv:hover{animation:none}
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+
+/* Visualizador de anexos: imagem sem moldura e lightbox responsivo */
+.att{display:inline-flex;max-width:100%;width:fit-content;margin-top:6px;padding:0;border:0;background:transparent;line-height:0;cursor:zoom-in;text-align:left;vertical-align:top}
+.att img,.att canvas{display:block;width:auto;height:auto;max-width:min( min( min( 100%, 720px), 72vw), 100%);max-height: min(72vh,560px);object-fit:contain;border:0;border-radius:0;background:transparent;box-shadow:none}
+.att.gifstill{display:inline-flex}
+.img-lightbox{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(12,12,18,.76);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:64px 18px 84px;touch-action:pan-y}
+.img-lb-stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom}
+.img-lb-photo{display:block;max-width:min(94vw,1400px);max-height:calc(100dvh - 170px);width:auto;height:auto;object-fit:contain;border:0;border-radius:2px;background:transparent;box-shadow:0 12px 50px rgba(0,0,0,.28);transform-origin:center center;transition:transform .12s ease;user-select:none;-webkit-user-drag:none}
+.img-lb-close{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:32px;line-height:1;cursor:pointer}
+.img-lb-tools{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 12px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(24,24,30,.84);color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.24);font-size:13px;white-space:nowrap}
+.img-lb-tools button{min-width:36px;height:34px;padding:0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.13);color:#fff;font:inherit;font-size:20px;cursor:pointer}
+.img-lb-tools button:last-child{font-size:13px}
+@media(max-width:640px){.att img,.att canvas{max-width:100%;max-height:none}.img-lightbox{padding:56px 8px 80px}.img-lb-photo{max-width:96vw;max-height:calc(100dvh - 150px)}.img-lb-tools{gap:8px}.img-lb-tools button{min-width:40px;height:40px}}
