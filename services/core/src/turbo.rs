@@ -180,7 +180,17 @@ pub async fn checkout(
     };
     let currency = plan.get("currency").and_then(Value::as_str).unwrap_or("BRL");
     let duration = plan.get("duration_days").and_then(Value::as_i64).unwrap_or(30);
-    let freq_type = if duration == 365 { "years" } else { "months" };
+    let frequency = if duration == 365 { 12 } else { 1 };
+    let existing = match svc.db_get("turbo_subscriptions", &format!(
+        "select=id,status&user_id=eq.{}&status=in.(pending,active,cancel_at_period_end)&order=created_at.desc&limit=1", claims.sub
+    )).await {
+        Ok(v) => v,
+        Err(_) => return error(StatusCode::BAD_GATEWAY, "subscription_lookup_failed"),
+    };
+    if let Some(row) = existing.first() {
+        let status = row.get("status").and_then(Value::as_str).unwrap_or("pending");
+        return error(StatusCode::CONFLICT, if status == "pending" { "checkout_already_pending" } else { "subscription_already_active" });
+    }
     let sub_id = Uuid::new_v4();
     let insert = json!({
         "id":sub_id,"user_id":claims.sub,"plan_id":plan["id"],
@@ -192,7 +202,7 @@ pub async fn checkout(
     let mut body = json!({
         "reason": plan["name"], "external_reference": sub_id.to_string(),
         "payer_email": email, "auto_recurring":{
-            "frequency":1,"frequency_type":freq_type,
+            "frequency":frequency,"frequency_type":"months",
             "transaction_amount":(price as f64)/100.0,"currency_id":currency
         },
         "back_url": env::var("SHIQI_TURBO_RETURN_URL").unwrap_or_else(|_| "https://shiqi.app/planos".into()),
@@ -203,12 +213,12 @@ pub async fn checkout(
         .bearer_auth(&svc.mp_token).json(&body).send().await;
     let mp: Value = match response {
         Ok(r) if r.status().is_success() => match r.json().await { Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "provider_invalid_response") },
-        _ => return error(StatusCode::BAD_GATEWAY, "provider_checkout_failed"),
+        _ => { let _ = svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"status":"canceled"})).await; return error(StatusCode::BAD_GATEWAY, "provider_checkout_failed"); },
     };
     let provider_id = match mp.get("id").and_then(Value::as_str) { Some(v) => v, None => return error(StatusCode::BAD_GATEWAY, "provider_missing_id") };
-    let _ = svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"provider_subscription_id":provider_id})).await;
+    if svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"provider_subscription_id":provider_id})).await.is_err() {\n        let _ = svc.http.put(format!("https://api.mercadopago.com/preapproval/{}", provider_id)).bearer_auth(&svc.mp_token).json(&json!({"status":"cancelled"})).send().await;\n        return error(StatusCode::BAD_GATEWAY, "subscription_link_failed");\n    }
     let init_point = mp.get("init_point").and_then(Value::as_str).unwrap_or("");
-    if init_point.is_empty() { return error(StatusCode::BAD_GATEWAY, "provider_missing_checkout_url"); }
+    if init_point.is_empty() { let _ = svc.http.put(format!("https://api.mercadopago.com/preapproval/{}", provider_id)).bearer_auth(&svc.mp_token).json(&json!({"status":"cancelled"})).send().await; let _ = svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"status":"canceled"})).await; return error(StatusCode::BAD_GATEWAY, "provider_missing_checkout_url"); }
     (StatusCode::CREATED, Json(json!({"ok":true,"checkout_url":init_point,"subscription_id":sub_id}))).into_response()
 }
 
