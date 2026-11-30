@@ -125,12 +125,12 @@ impl TurboService {
 }
 
 
-async fn authenticate(headers: &HeaderMap, state: &TurboState) -> Result<crate::auth::SupabaseClaims, Response> {
+async fn authenticate(headers: &HeaderMap, state: &TurboState) -> Result<crate::auth::SupabaseClaims, StatusCode> {
     let token = headers.get("authorization").and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer ")).filter(|v| !v.is_empty())
-        .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "unauthorized"))?;
-    let verifier = state.1.as_ref().ok_or_else(|| error(StatusCode::SERVICE_UNAVAILABLE, "auth_unavailable"))?;
-    verifier.verify_bearer(token).await.map_err(|_| error(StatusCode::UNAUTHORIZED, "unauthorized"))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let verifier = state.1.as_ref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    verifier.verify_bearer(token).await.map_err(|_| StatusCode::UNAUTHORIZED)
 }
 
 fn error(status: StatusCode, code: &'static str) -> Response {
@@ -149,7 +149,7 @@ pub async fn my_subscription(
     State(state): State<TurboState>,
     headers: HeaderMap,
 ) -> Response {
-    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
     let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
     let uid = claims.sub;
     let query = format!("select=id,plan_id,status,price_cents,currency,current_period_start,current_period_end,cancel_requested_at,created_at&user_id=eq.{}&order=created_at.desc&limit=1", uid);
@@ -406,7 +406,7 @@ pub async fn webhook(
     if !verify_signature(signature, request_id, data_id, secret) {
         return error(StatusCode::UNAUTHORIZED, "invalid_webhook_signature");
     }
-    // Never grant access from webhook payload alone: fetch the subscription from Mercado Pago.
+    if topic == "subscription_authorized_payment" {\n        return match process_authorized_payment(svc, data_id).await {\n            Ok(()) => StatusCode::OK.into_response(),\n            Err(status) => error(status, "payment_event_processing_failed"),\n        };\n    }\n    // Never grant access from webhook payload alone: fetch the subscription from Mercado Pago.
     let subscription = match svc.mp_get_subscription(data_id).await {
         Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "provider_verification_failed"),
     };
