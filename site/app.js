@@ -1493,6 +1493,7 @@ async function voiceSfuStart(token) {
     refreshTimer: null, videoSender: null
   };
   VC.sfu = sfu;
+  Object.keys(VC.peers).forEach((uid) => voiceDrop(uid));
   pc.ontrack = sfuOnTrack;
   pc.onconnectionstatechange = () => {
     if (!VC || VC.sfu !== sfu) return;
@@ -1522,7 +1523,28 @@ async function voiceSfuStart(token) {
   await waitPeerConnected(pc, 15000);
   sfu.localMids = localTracks.map((track) => track.mid);
   sfu.refreshTimer = setInterval(() => voiceSfuRefresh().catch(() => {}), 12000);
+  vsend('sfu', {});
   return true;
+}
+async function maybeStartVoiceSfu() {
+  if (!VC || VC.sfu || VC.sfuStarting || voiceRoster(VC.ch).length < 3) return false;
+  VC.sfuStarting = true;
+  const channel = VC.ch, token = await freshToken().catch(() => null);
+  if (!token || !VC || VC.ch !== channel) { if (VC && VC.ch === channel) VC.sfuStarting = false; return false; }
+  try {
+    await loadVoiceIceServers(token);
+    const started = await voiceSfuStart(token);
+    if (started) return true;
+    return false;
+  } catch (error) {
+    const failedSfu = VC && VC.ch === channel ? VC.sfu : null;
+    if (failedSfu) { failedSfu.channelId = channel; await voiceSfuCleanup(failedSfu, token); if (VC && VC.ch === channel) VC.sfu = null; }
+    if (VC && VC.ch === channel) vsend('hello', {});
+    toast('SFU indisponível; mantendo P2P nesta chamada.');
+    return false;
+  } finally {
+    if (VC && VC.ch === channel) VC.sfuStarting = false;
+  }
 }
 async function voiceSfuRefresh() {
   const sfu = VC && VC.sfu;
@@ -1590,6 +1612,7 @@ async function loadVoice() {
     const lim = Date.now() - 45000, r = {}, st = {};
     rows.forEach((x) => { if (new Date(x.seen_at).getTime() >= lim) { (r[x.channel_id] = r[x.channel_id] || []).push(x.user_id); st[x.user_id] = { m: !!x.muted || !!x.deafened, d: !!x.deafened, v: !!x.video, s: !!x.screen }; } });
     A.vrost = r; A.vst = st;
+    if (VC && (r[VC.ch] || []).length >= 3) maybeStartVoiceSfu().catch(() => {});
     if (A.vwatch && !(st[A.vwatch] && st[A.vwatch].v)) A.vwatch = null;
     if (S.view === 'app' && A.world === 'ready') render();
   } catch (e) { /* sem lista de voz */ }
@@ -1633,22 +1656,15 @@ async function voiceJoin(ch) {
     src.connect(gain); gain.connect(gate); gate.connect(dest); gain.connect(an); stream = dest.stream; VCG = { gate, an, buf: new Uint8Array(an.fftSize), hold: 0 };
   } catch (e) { try { if (ctx) ctx.close(); } catch (e2) { /* ok */ } ctx = null; gain = null; stream = raw; }
   const voiceToken = await freshToken().catch(() => null);
-  if (voiceToken) await loadVoiceIceServers(voiceToken);
   VC = { ch, t0: Date.now(), stream, raw, ctx, gain, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { rpc('voice_ping', { p_channel: ch }).catch(() => {}); }, 15000) };
-  if (voiceToken) {
-    try { await voiceSfuStart(voiceToken); }
-    catch (sfuError) {
-      const failedSfu = VC && VC.sfu;
-      if (failedSfu) { failedSfu.channelId = ch; await voiceSfuCleanup(failedSfu, voiceToken); if (VC) VC.sfu = null; }
-      toast('SFU indisponível; usando conexão P2P nesta chamada.');
-    }
-  }
   voiceApply();
   if (window.SQ_SET) { window.SQ_SET.fx('join'); window.SQ_SET.entrySound((SERVERS.find((x) => (x.voice || []).some((c) => c.id === ch)) || {}).id); }
   A.voice = ch;
   voiceState();
+  await loadVoice();
+  await maybeStartVoiceSfu();
   if (voiceToken) voiceRtJoin(voiceToken);
-  loadVoice(); render();
+  render();
 }
 function voiceRtJoin(t) {
   if (!VC) return;
@@ -1716,10 +1732,11 @@ async function voiceSignal(ev, d) {
   if (!VC || !d.from || d.from === myId() || (d.to && d.to !== myId())) return;
   const uid = d.from;
   if (VC.sfu) {
-    if (ev === 'hello' || ev === 'hi' || ev === 'bye') voiceSfuRefresh().catch(() => {});
+    if (ev === 'hello' || ev === 'hi' || ev === 'bye' || ev === 'sfu') voiceSfuRefresh().catch(() => {});
     else if (ev === 'sfx' && typeof d.id === 'string' && Object.prototype.hasOwnProperty.call(SFX, d.id)) { sfxPlay(d.id); showFx(uid, d.id); }
     return;
   }
+  if (ev === 'sfu') { maybeStartVoiceSfu().catch(() => {}); return; }
   try {
     if (ev === 'hello') { voiceDrop(uid); vsend('hi', { to: uid }); if (myId() < uid) voiceOffer(uid); }
     else if (ev === 'hi') { if (myId() < uid) voiceOffer(uid); }
