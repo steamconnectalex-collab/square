@@ -6,7 +6,9 @@
   const previewHosts = new Set([
     'square-chat-git-shiqi-integration-steamconnectalex-9536.vercel.app',
     'square-chat-qllxqk98g-steamconnectalex-9536.vercel.app',
-    'shiqi-parallel-git-shiqi-integration-steamconnectalex-9536.vercel.app'
+    'shiqi-parallel-git-shiqi-integration-steamconnectalex-9536.vercel.app',
+    'shiqi-parallel-71xyaknob-steamconnectalex-9536.vercel.app',
+    'shiqi-parallel.vercel.app'
   ]);
   const productionHosts = new Set(['shiqi.com.br', 'www.shiqi.com.br']);
 
