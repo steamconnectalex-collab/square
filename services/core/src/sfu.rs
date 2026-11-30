@@ -143,20 +143,17 @@ impl CloudflareSfu {
     /// Consulta recursos da sessão para reconciliação; não resolve por si só
     /// o resultado de uma mutação cujo response/SDP tenha sido perdido.
     pub async fn get_session(&self, session_id: &str) -> Result<Value, SfuError> {
-        self.request(
-            Method::GET,
-            &["sessions", session_id],
-            None,
-        ).await
+        self.request(Method::GET, &["sessions", session_id], None)
+            .await
     }
 }
 
 fn valid_path_segment(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 128
-        && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
-        })
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
 #[cfg(test)]
@@ -181,7 +178,8 @@ mod tests {
             app_id: "app-123".to_owned(),
             app_secret: "test-secret".to_owned(),
         };
-        let url = client.endpoint(&["sessions", "session-456", "tracks", "new"])
+        let url = client
+            .endpoint(&["sessions", "session-456", "tracks", "new"])
             .expect("valid endpoint");
         assert_eq!(
             url.as_str(),
