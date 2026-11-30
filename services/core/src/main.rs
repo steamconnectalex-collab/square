@@ -426,6 +426,93 @@ async fn voice_sfu_subscribe(
     }
 }
 
+/// Lista as publicações SFU dos membros ativos da sala; o registry valida AAL2 e presença.
+async fn voice_sfu_discover(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    let registry = match state.sfu_registry.as_deref() {
+        Some(registry) => registry,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    match registry.list(token, channel_id).await {
+        Ok(publications) => (StatusCode::OK, Json(json!({ "publications": publications }))).into_response(),
+        Err(_) => api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    }
+}
+
+/// Fecha as faixas informadas e remove o registro próprio, sem afetar outros participantes.
+async fn voice_sfu_leave(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    let mids = match body.get("mids").and_then(Value::as_array) {
+        Some(values) if values.len() <= 3 => values,
+        None => return api_error(StatusCode::BAD_REQUEST, "invalid_mids"),
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_mids"),
+    };
+    let mut validated = Vec::with_capacity(mids.len());
+    for value in mids {
+        let mid = match value.as_str() {
+            Some(mid) if !mid.is_empty() && mid.len() <= 16
+                && mid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') => mid,
+            _ => return api_error(StatusCode::BAD_REQUEST, "invalid_mids"),
+        };
+        validated.push(json!({ "mid": mid }));
+    }
+    let registry = match state.sfu_registry.as_deref() {
+        Some(registry) => registry,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let own = match registry.get_own(token, channel_id).await {
+        Ok(rows) => rows.into_iter().next(),
+        Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    };
+    if let Some(own) = own {
+        if !validated.is_empty() {
+            let sfu = match state.sfu.as_deref() {
+                Some(sfu) => sfu,
+                None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+            };
+            let _sfu_operation = state.sfu_operation_lock.lock().await;
+            if let Err(error) = sfu.close_tracks(
+                &own.session_id,
+                &json!({ "tracks": validated, "force": true }),
+            ).await {
+                tracing::warn!(%error, "Cloudflare SFU track cleanup failed; unregistering local publication");
+            }
+        }
+    }
+    match registry.unregister(token, channel_id).await {
+        Ok(()) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
+        Err(_) => api_error(StatusCode::BAD_GATEWAY, "sfu_registry_cleanup_failed"),
+    }
+}
+
 /// Finaliza uma renegociação respondendo à oferta do SFU na sessão do próprio usuário.
 async fn voice_sfu_renegotiate(
     State(state): State<AppState>,
@@ -813,6 +900,8 @@ async fn main() {
         .route("/v1/voice/sfu/session", post(voice_sfu_create_session))
         .route("/v1/voice/sfu/publish", post(voice_sfu_publish_tracks))
         .route("/v1/voice/sfu/subscribe", post(voice_sfu_subscribe))
+        .route("/v1/voice/sfu/discover", post(voice_sfu_discover))
+        .route("/v1/voice/sfu/leave", post(voice_sfu_leave))
         .route("/v1/voice/sfu/renegotiate", post(voice_sfu_renegotiate))
         .route("/v1/attachments/validate", post(validate_attachment))
         .route("/v1/attachments/upload", post(upload_attachment))
