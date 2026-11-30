@@ -360,17 +360,21 @@ async function mountTurboThreeScene() {
       return mesh;
     };
 
-    // Pernas articuladas nos quadris: cada conjunto se move como uma peça independente.
+    // Pernas com pivô no quadril e no joelho para uma caminhada convincente.
     const legs = [];
     for (const side of [-1,1]) {
-      const leg = new THREE.Group();
-      leg.position.set(side*0.28,-1.15,0);
-      mascot.add(leg);
-      capsule(leg, denim, [0,0,0], [side*0.1,-0.72,0.02], 0.22);
-      sphere(leg, blueLight, [side*0.1,-0.62,0.04], [0.225,0.31,0.23], 18);
-      sphere(leg, white, [side*0.1,-0.97,0.16], [0.34,0.16,0.48], 20);
-      capsule(leg, navy, [side*0.1,-0.91,0.04], [side*0.1,-0.98,0.04], 0.225);
-      legs.push(leg);
+      const hip = new THREE.Group();
+      hip.position.set(side*0.28,-1.15,0);
+      mascot.add(hip);
+      capsule(hip, denim, [0,0,0], [side*0.1,-0.55,0.02], 0.22);
+      sphere(hip, blueLight, [side*0.1,-0.48,0.04], [0.225,0.25,0.23], 18);
+      const knee = new THREE.Group();
+      knee.position.set(side*0.1,-0.55,0.02);
+      hip.add(knee);
+      capsule(knee, denim, [0,0,0], [0,-0.37,0], 0.17);
+      sphere(knee, white, [0,-0.43,0.16], [0.34,0.16,0.48], 20);
+      capsule(knee, navy, [0,-0.37,0.04], [0,-0.44,0.04], 0.18);
+      legs.push({ hip, knee });
     }
 
     // Tronco com moletom amarelo e colete azul acolchoado.
@@ -502,8 +506,13 @@ async function mountTurboThreeScene() {
           brows[1].rotation.z=Math.sin(frame*0.008)*0.035;
           rightArm.rotation.z=-0.035+Math.sin(frame*0.012)*0.035;
           rightElbow.rotation.z=0.12+Math.sin(frame*0.015)*0.025;
-          legs[0].rotation.z=Math.sin(frame*0.012)*0.025;
-          legs[1].rotation.z=-Math.sin(frame*0.012)*0.025;
+          // Ciclo de passos lento, com joelhos flexionando em oposição.
+          const gait = Math.sin(frame*0.022);
+          legs[0].hip.rotation.z=gait*0.11;
+          legs[1].hip.rotation.z=-gait*0.11;
+          legs[0].knee.rotation.z=Math.max(0,gait)*-0.18;
+          legs[1].knee.rotation.z=Math.max(0,-gait)*-0.18;
+          mascot.position.x=Math.sin(frame*0.011)*0.012;
           const blinkPhase=frame%300;
           const blink=blinkPhase<9?Math.sin((blinkPhase/9)*Math.PI):0;
           eyelids.forEach(lid=>{lid.scale.y=0.002+blink*0.235;});
