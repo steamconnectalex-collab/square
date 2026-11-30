@@ -2,7 +2,7 @@ name: Rust core CI
 
 on:
   push:
-    branches: [main, shiqi-integration]
+    branches: [main, shiqi-integration, "feat/shiqi-turbo-backend-v2"]
     paths:
       - "services/core/**"
       - ".github/workflows/rust-core.yml"
