@@ -1,6 +1,7 @@
 pub mod attachments;
 pub mod auth;
 pub mod storage;
+pub mod sfu;
 
 use axum::{
     body::Bytes,
@@ -24,6 +25,7 @@ use crate::{
     attachments::{validate_image, AttachmentError},
     auth::{AuthError, SupabaseClaims, SupabaseJwtVerifier},
     storage::{StorageError, StorageProxy},
+    sfu::CloudflareSfu,
 };
 
 const MAX_REQUEST_BYTES: usize = attachments::MAX_ATTACHMENT_BYTES;
@@ -33,6 +35,7 @@ struct AppState {
     jwt: Option<Arc<SupabaseJwtVerifier>>,
     storage: Option<Arc<StorageProxy>>,
     turn: Option<Arc<CloudflareTurn>>,
+    sfu: Option<Arc<CloudflareSfu>>,
 }
 
 #[derive(Serialize)]
@@ -439,7 +442,17 @@ async fn main() {
             None
         }
     };
-    let state = AppState { jwt, storage, turn };
+    let sfu = match CloudflareSfu::from_env() {
+        Ok(client) => {
+            tracing::info!("Cloudflare Realtime SFU API client configured");
+            Some(Arc::new(client))
+        }
+        Err(_) => {
+            tracing::warn!("Cloudflare Realtime SFU configuration missing or invalid; SFU routes remain disabled");
+            None
+        }
+    };
+    let state = AppState { jwt, storage, turn, sfu };
 
     let app = Router::new()
         .route("/healthz", get(healthz))
@@ -533,6 +546,7 @@ mod tests {
             jwt: None,
             storage: None,
             turn: None,
+            sfu: None,
         };
 
         assert_eq!(
