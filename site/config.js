@@ -11,7 +11,7 @@
   const productionHosts = new Set(['shiqi.com.br', 'www.shiqi.com.br']);
 
   const shiqiPreviewHost = /^shiqi-parallel-(?:git-shiqi-integration|[a-z0-9]+)-steamconnectalex-9536\.vercel\.app$/.test(host);
-  const squarePreviewHost = /^square-chat-(?:git-shiqi-integration|[a-z0-9]+)-steamconnectalex-9536\\.vercel\\.app$/.test(host);
+  const squarePreviewHost = /^square-chat-(?:git-shiqi-integration|[a-z0-9]+)-steamconnectalex-9536\.vercel\.app$/.test(host);
 
   if (previewHosts.has(host) || shiqiPreviewHost || squarePreviewHost) {
     window.SQ_CONFIG = {
