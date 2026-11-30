@@ -297,6 +297,7 @@ async function coreJson(path, options) {
   return data;
 }
 let turboSceneAttempted = false;
+let turboSceneAttempted = false;
 async function mountTurboThreeScene() {
   if (turboSceneAttempted) return;
   const stage = document.querySelector('.tb-stage');
@@ -305,49 +306,162 @@ async function mountTurboThreeScene() {
   try {
     const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js');
     if (!stage.isConnected || stage.querySelector('canvas.tb-three-canvas')) return;
+
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    camera.position.set(0, 0, 8);
+    camera.position.set(0, 0, 9);
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(stage.clientWidth || 420, stage.clientHeight || 420, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.15;
     renderer.domElement.className = 'tb-three-canvas';
     renderer.domElement.setAttribute('aria-hidden', 'true');
     stage.prepend(renderer.domElement);
-    stage.classList.add('tb-three-ready');
-    scene.add(new THREE.HemisphereLight(0xe9dcff, 0x26104d, 2.1));
-    const key = new THREE.DirectionalLight(0xffffff, 3.1); key.position.set(3, 5, 6); scene.add(key);
-    const rim = new THREE.PointLight(0xb45cff, 24, 16); rim.position.set(-3, 1, 2); scene.add(rim);
-    const group = new THREE.Group(); scene.add(group);
-    const shell = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1.28, 1),
-      new THREE.MeshPhysicalMaterial({ color: 0x9b58ff, metalness: 0.22, roughness: 0.19, clearcoat: 1, clearcoatRoughness: 0.12, emissive: 0x35106d, emissiveIntensity: 0.38 })
-    );
-    shell.scale.set(1, 1.12, 0.78); group.add(shell);
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.82, 40, 32), new THREE.MeshPhysicalMaterial({ color: 0xc69aff, roughness: 0.32, metalness: 0.08, clearcoat: 0.8 }));
-    face.position.set(0, -0.08, 0.72); face.scale.set(1, 0.88, 0.42); group.add(face);
-    const earGeo = new THREE.ConeGeometry(0.27, 0.72, 5);
-    const earMat = new THREE.MeshStandardMaterial({ color: 0xa66aff, roughness: 0.3, metalness: 0.12 });
-    for (const side of [-1,1]) { const ear = new THREE.Mesh(earGeo, earMat); ear.position.set(side*0.56,0.78,0.7); ear.rotation.z = side*0.38; group.add(ear); }
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x27103f });
-    for (const side of [-1,1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075,16,12),eyeMat); eye.position.set(side*0.28,0.02,1.08); group.add(eye); }
-    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.13,0.025,8,24,Math.PI),new THREE.MeshBasicMaterial({color:0x51236f}));
-    smile.position.set(0,-0.24,1.08); smile.rotation.z=Math.PI; group.add(smile);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xd9baff, transparent:true, opacity:0.8 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.85,0.012,8,120),ringMat); ring.rotation.x=1.05; ring.rotation.y=0.2; scene.add(ring);
-    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.24,0),new THREE.MeshStandardMaterial({color:0xe5c8ff,emissive:0x8b39ff,emissiveIntensity:0.8,metalness:0.35,roughness:0.2}));
-    crystal.position.set(1.65,1.2,0.2); scene.add(crystal);
+
+    scene.add(new THREE.HemisphereLight(0xfff1d1, 0x17264d, 2.15));
+    const key = new THREE.DirectionalLight(0xffffff, 3.0); key.position.set(3, 5, 7); scene.add(key);
+    const fill = new THREE.DirectionalLight(0x5b8dff, 1.25); fill.position.set(-4, 1, 4); scene.add(fill);
+    const rim = new THREE.PointLight(0xffc928, 15, 12); rim.position.set(2, 2, -2); scene.add(rim);
+
+    const mascot = new THREE.Group();
+    scene.add(mascot);
+    const mat = (color, roughness=0.72, metalness=0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    const skin = mat(0xffb17f, 0.78);
+    const skinLight = mat(0xffc095, 0.7);
+    const hair = mat(0x30202a, 0.88);
+    const hairLight = mat(0x4a2c32, 0.82);
+    const yellow = mat(0xffc51c, 0.58);
+    const yellowLight = mat(0xffdf57, 0.55);
+    const blue = mat(0x2455b7, 0.62);
+    const blueLight = mat(0x4e8de8, 0.58);
+    const navy = mat(0x172b55, 0.76);
+    const denim = mat(0x294c83, 0.82);
+    const white = mat(0xf4f1e8, 0.42);
+    const dark = mat(0x241b25, 0.6);
+    const eye = mat(0x241b24, 0.28);
+    const eyeShine = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    const add = (geometry, material, parent, position, scale, rotation) => {
+      const object = new THREE.Mesh(geometry, material);
+      if (position) object.position.set(...position);
+      if (scale) object.scale.set(...scale);
+      if (rotation) object.rotation.set(...rotation);
+      parent.add(object);
+      return object;
+    };
+    const sphere = (parent, material, position, scale, segments=24) =>
+      add(new THREE.SphereGeometry(1, segments, Math.max(12, Math.floor(segments*0.7))), material, parent, position, scale);
+    const capsule = (parent, material, a, b, radius, segments=12) => {
+      const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+      const delta = new THREE.Vector3().subVectors(vb, va);
+      const mesh = add(new THREE.CapsuleGeometry(radius, Math.max(0.01, delta.length()-radius*2), 4, segments), material, parent, va.clone().add(vb).multiplyScalar(0.5).toArray());
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), delta.normalize());
+      return mesh;
+    };
+
+    // Pernas e tênis: proporções curtas e arredondadas do personagem de referência.
+    capsule(mascot, denim, [-0.28,-1.25,0], [-0.38,-2.02,0.02], 0.22);
+    capsule(mascot, blue, [0.28,-1.25,-0.01], [0.43,-1.98,0.03], 0.22);
+    sphere(mascot, blueLight, [-0.38,-1.75,0.04], [0.225,0.31,0.23], 18);
+    sphere(mascot, blueLight, [0.43,-1.72,0.04], [0.225,0.31,0.23], 18);
+    sphere(mascot, white, [-0.38,-2.12,0.16], [0.34,0.16,0.48], 20);
+    sphere(mascot, white, [0.48,-2.08,0.16], [0.34,0.16,0.48], 20);
+    // Solas e detalhes do jeans.
+    capsule(mascot, navy, [-0.38,-1.96,0.04], [-0.38,-2.02,0.04], 0.225);
+    capsule(mascot, navy, [0.43,-1.91,0.04], [0.43,-1.98,0.04], 0.225);
+
+    // Tronco com moletom amarelo e colete azul acolchoado.
+    sphere(mascot, yellow, [0,0.05,0], [0.67,0.82,0.39], 28);
+    sphere(mascot, yellowLight, [0,0.58,0.01], [0.57,0.25,0.38], 24);
+    sphere(mascot, blue, [-0.43,0.12,0.19], [0.28,0.72,0.23], 22);
+    sphere(mascot, blue, [0.43,0.12,0.19], [0.28,0.72,0.23], 22);
+    sphere(mascot, blueLight, [-0.43,0.52,0.19], [0.29,0.25,0.22], 18);
+    sphere(mascot, blueLight, [0.43,0.52,0.19], [0.29,0.25,0.22], 18);
+    add(new THREE.BoxGeometry(0.08,0.93,0.035), yellowLight, mascot, [0,0.05,0.39]);
+    // Zíper e bolsos do colete.
+    add(new THREE.BoxGeometry(0.025,0.62,0.025), navy, mascot, [0,0.12,0.415]);
+    for (const side of [-1,1]) {
+      add(new THREE.BoxGeometry(0.22,0.19,0.035), blueLight, mascot, [side*0.39,-0.25,0.405]);
+      add(new THREE.BoxGeometry(0.12,0.025,0.02), white, mascot, [side*0.39,-0.19,0.43]);
+    }
+
+    // Braços com mangas amarelas e punhos claros.
+    capsule(mascot, yellow, [-0.54,0.53,0], [-0.94,0.18,0.05], 0.22);
+    capsule(mascot, yellow, [0.54,0.53,0], [0.91,0.12,0.04], 0.22);
+    sphere(mascot, yellowLight, [-0.78,0.31,0.07], [0.25,0.23,0.23], 18);
+    sphere(mascot, yellowLight, [0.78,0.29,0.06], [0.25,0.23,0.23], 18);
+    capsule(mascot, white, [-0.91,0.18,0.05], [-1.02,0.1,0.08], 0.15);
+    capsule(mascot, white, [0.91,0.12,0.04], [1.02,0.02,0.08], 0.15);
+    sphere(mascot, skin, [-1.08,0.02,0.1], [0.18,0.18,0.16], 18);
+    sphere(mascot, skin, [1.08,-0.07,0.1], [0.18,0.18,0.16], 18);
+
+    // Cabeça, orelhas e cabelo escuro volumoso.
+    const head = new THREE.Group(); head.position.set(0,1.16,0.08); mascot.add(head);
+    sphere(head, skin, [0,0,0], [0.72,0.78,0.56], 32);
+    sphere(head, skinLight, [-0.65,-0.12,0.02], [0.18,0.24,0.18], 18);
+    sphere(head, skinLight, [0.65,-0.12,0.02], [0.18,0.24,0.18], 18);
+    sphere(head, skin, [0,-0.34,0.43], [0.43,0.27,0.18], 22);
+    sphere(head, hair, [0,0.48,-0.02], [0.77,0.49,0.58], 20);
+    // Mechas angulares para reproduzir a silhueta do cabelo das referências.
+    for (const [x,y,z,sx,sy,sz,rz] of [
+      [-0.58,0.34,0.25,0.3,0.32,0.27,-0.5],[-0.73,0.05,0.18,0.24,0.36,0.25,-0.35],
+      [-0.38,0.68,0.24,0.31,0.28,0.25,-0.35],[0.02,0.76,0.22,0.34,0.24,0.25,0.1],
+      [0.43,0.62,0.19,0.32,0.3,0.25,0.42],[0.7,0.28,0.15,0.25,0.33,0.24,0.55],
+      [0.57,-0.02,0.2,0.2,0.26,0.2,0.55]
+    ]) {
+      const lock = add(new THREE.ConeGeometry(0.42,0.72,5), hair, head, [x,y,z], [sx*2.2,sy*1.7,sz*1.5], [0,0,rz]);
+      lock.rotation.x = -0.12;
+    }
+    sphere(head, hairLight, [-0.28,0.47,0.49], [0.34,0.17,0.13], 14);
+    // Franja em pontas.
+    for (let i=0;i<4;i++) add(new THREE.ConeGeometry(0.16,0.38,5), hair, head, [-0.34+i*0.22,0.28,0.51], [1,1,0.55], [0,0,Math.PI]);
+
+    // Olhos grandes, sobrancelhas, nariz e sorriso amigável.
+    for (const side of [-1,1]) {
+      sphere(head, white, [side*0.29,-0.03,0.49], [0.205,0.25,0.11], 20);
+      sphere(head, eye, [side*0.28,-0.06,0.59], [0.13,0.18,0.075], 20);
+      sphere(head, eyeShine, [side*0.31,0.02,0.66], [0.045,0.055,0.025], 12);
+      const brow = add(new THREE.CapsuleGeometry(0.045,0.2,3,8), hair, head, [side*0.29,0.27,0.52], [1,1,1], [0,0,side*-0.18]);
+    }
+    sphere(head, skinLight, [0,-0.19,0.64], [0.09,0.075,0.07], 14);
+    const mouth = add(new THREE.TorusGeometry(0.16,0.025,8,24,Math.PI), dark, head, [0,-0.37,0.57], [1,0.65,0.5], [0,0,Math.PI]);
+    sphere(head, mat(0xf08078,0.8), [-0.48,-0.28,0.48], [0.11,0.065,0.025], 12);
+    sphere(head, mat(0xf08078,0.8), [0.48,-0.28,0.48], [0.11,0.065,0.025], 12);
+
+    // Celular amarelo como acessório visual do mascote.
+    const phone = new THREE.Group(); phone.position.set(1.12,0.27,0.18); phone.rotation.z=-0.12; mascot.add(phone);
+    add(new THREE.BoxGeometry(0.22,0.38,0.045), yellowLight, phone, [0,0,0], [1,1,1]);
+    add(new THREE.BoxGeometry(0.16,0.29,0.012), yellow, phone, [0,0,0.03]);
+    sphere(phone, dark, [-0.065,0.14,0.04], [0.025,0.025,0.012], 10);
+    sphere(phone, dark, [0,0.14,0.04], [0.025,0.025,0.012], 10);
+
+    // Detalhes flutuantes discretos em amarelo/azul, sem competir com o personagem.
+    const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent:true, opacity:0.85 });
+    const sparkle = add(new THREE.OctahedronGeometry(0.11), sparkleMat, scene, [1.45,1.75,-0.1]);
+    const halo = add(new THREE.TorusGeometry(1.55,0.012,6,96), new THREE.MeshBasicMaterial({color:0x83b8ff,transparent:true,opacity:0.42}), scene, [0,0,-0.65], [1,0.8,1], [1.08,0.12,0.1]);
+
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let frame=0, visible=true, disposed=false;
+    let frame=0, visible=true, disposed=false, raf=0;
     const resize=()=>{if(disposed)return;const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
     const observer = new ResizeObserver(resize); observer.observe(stage);
     const visibility = new IntersectionObserver(entries=>{visible=!!entries[0]?.isIntersecting;}); visibility.observe(stage);
-    const draw=()=>{if(disposed)return;if(visible){if(!reduced){group.rotation.y=Math.sin(frame*0.006)*0.18;group.rotation.x=Math.sin(frame*0.004)*0.045;group.position.y=Math.sin(frame*0.012)*0.07;ring.rotation.z=frame*0.0025;crystal.rotation.y=frame*0.009;crystal.position.y=1.2+Math.sin(frame*0.01)*0.12;}renderer.render(scene,camera);frame++;}if(!reduced) requestAnimationFrame(draw);};
-    if(reduced) renderer.render(scene,camera); else requestAnimationFrame(draw);
-    stage._turboThreeCleanup=()=>{disposed=true;observer.disconnect();visibility.disconnect();renderer.dispose();scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material]))m.dispose();}});renderer.domElement.remove();stage.classList.remove('tb-three-ready');};
+    const draw=()=>{
+      if(disposed)return;
+      if(visible){
+        if(!reduced){mascot.position.y=Math.sin(frame*0.018)*0.045;mascot.rotation.y=Math.sin(frame*0.006)*0.075;head.rotation.z=Math.sin(frame*0.009)*0.018;sparkle.rotation.y=frame*0.012;sparkle.position.y=1.75+Math.sin(frame*0.014)*0.12;halo.rotation.z=frame*0.0015;}
+        renderer.render(scene,camera); frame++;
+      }
+      if(!reduced) raf=requestAnimationFrame(draw);
+    };
+    if(reduced) renderer.render(scene,camera); else raf=requestAnimationFrame(draw);
+    stage.classList.add('tb-three-ready');
+    stage._turboThreeCleanup=()=>{
+      disposed=true;cancelAnimationFrame(raf);observer.disconnect();visibility.disconnect();renderer.dispose();
+      scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material]))m.dispose();}});
+      renderer.domElement.remove();stage.classList.remove('tb-three-ready');
+    };
   } catch (err) { console.warn('Shiqi Turbo 3D indisponível; mantendo ilustração CSS.', err); }
 }
 async function loadTurboUI() {
