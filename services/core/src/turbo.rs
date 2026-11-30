@@ -290,6 +290,77 @@ pub async fn cancel_subscription(State(state): State<TurboState>, headers: Heade
     }
 }
 
+
+async fn process_authorized_payment(svc: &TurboService, invoice_id: &str) -> Result<(), StatusCode> {
+    if !invoice_id.bytes().all(|b| b.is_ascii_digit()) { return Err(StatusCode::BAD_REQUEST); }
+    let invoice: Value = svc.http
+        .get(format!("https://api.mercadopago.com/authorized_payments/{}", invoice_id))
+        .bearer_auth(&svc.mp_token).send().await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?
+        .error_for_status().map_err(|_| StatusCode::BAD_GATEWAY)?
+        .json().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let provider_sub_id = invoice.get("preapproval_id").and_then(Value::as_str)
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    let subscription = svc.mp_get_subscription(provider_sub_id).await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let external = subscription.external_reference.as_deref().ok_or(StatusCode::BAD_REQUEST)?;
+    let local_id = Uuid::parse_str(external).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let rows = svc.db_get("turbo_subscriptions", &format!(
+        "select=id,user_id,price_cents,currency&provider=eq.mercadopago&provider_subscription_id=eq.{}&id=eq.{}&limit=1",
+        provider_sub_id, local_id
+    )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let local = rows.first().ok_or(StatusCode::NOT_FOUND)?;
+    let payment = invoice.get("payment").cloned().unwrap_or_else(|| json!({}));
+    let payment_status = payment.get("status").and_then(Value::as_str).unwrap_or("pending");
+    let mapped_payment = match payment_status {
+        "approved" => "approved",
+        "rejected" | "cancelled" => "failed",
+        "refunded" => "refunded",
+        "charged_back" => "chargeback",
+        _ => "pending",
+    };
+    let amount = invoice.get("transaction_amount").and_then(|v| {
+        v.as_str().and_then(|s| s.parse::<f64>().ok()).or_else(|| v.as_f64())
+    }).unwrap_or(0.0);
+    let amount_cents = (amount * 100.0).round() as i64;
+    let payment_id = payment.get("id").map(|v| v.to_string().trim_matches('"').to_owned());
+    let mut record = json!({
+        "user_id":local["user_id"],"subscription_id":local["id"],"provider":"mercadopago",
+        "provider_event_id":invoice_id,"amount_cents":amount_cents,
+        "currency":invoice.get("currency_id").and_then(Value::as_str).unwrap_or("BRL"),
+        "status":mapped_payment,"raw_event":invoice
+    });
+    if let Some(id) = payment_id { record["provider_payment_id"] = json!(id); }
+    if mapped_payment == "approved" {
+        record["paid_at"] = invoice.get("date_created").cloned().unwrap_or(Value::Null);
+    }
+    if svc.db_post("turbo_payments", record).await.is_err() {
+        let exists = svc.db_get("turbo_payments", &format!(
+            "select=id&provider=eq.mercadopago&provider_event_id=eq.{}&limit=1", invoice_id
+        )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+        if exists.is_empty() { return Err(StatusCode::BAD_GATEWAY); }
+    }
+    let status = if mapped_payment == "approved" && subscription.status == "authorized" {
+        "active"
+    } else if mapped_payment == "failed" {
+        "past_due"
+    } else {
+        match subscription.status.as_str() {
+            "cancelled" => "cancel_at_period_end",
+            "paused" => "past_due",
+            "authorized" => "active",
+            _ => "pending",
+        }
+    };
+    let mut patch = json!({"status":status});
+    if let Some(end) = subscription.next_payment_date { patch["current_period_end"] = json!(end); }
+    if let Some(start) = subscription.date_created { patch["current_period_start"] = json!(start); }
+    svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", local_id), patch)
+        .await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let _ = local;
+    Ok(())
+}
+
 pub async fn webhook(
     State(state): State<TurboState>,
     headers: HeaderMap,
