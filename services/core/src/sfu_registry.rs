@@ -16,6 +16,12 @@ pub enum SfuRegistryError {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SfuOwnPublication {
+    pub session_id: String,
+    pub track_names: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct SfuPublication {
     pub user_id: uuid::Uuid,
     pub session_id: String,
@@ -56,7 +62,7 @@ impl SfuRegistry {
     }
 
     fn rpc_url(&self, function: &str) -> Result<Url, SfuRegistryError> {
-        if !matches!(function, "voice_sfu_register" | "voice_sfu_list" | "voice_sfu_unregister") {
+        if !matches!(function, "voice_sfu_register" | "voice_sfu_list" | "voice_sfu_get_own" | "voice_sfu_unregister") {
             return Err(SfuRegistryError::InvalidConfig);
         }
         let mut url = self.base_url.clone();
@@ -117,6 +123,19 @@ impl SfuRegistry {
             serde_json::json!({ "p_channel": channel_id }),
         ).await?;
         Ok(response.json::<Vec<SfuPublication>>().await?)
+    }
+
+    pub async fn get_own(
+        &self,
+        bearer_token: &str,
+        channel_id: uuid::Uuid,
+    ) -> Result<Vec<SfuOwnPublication>, SfuRegistryError> {
+        let response = self.rpc_response(
+            "voice_sfu_get_own",
+            bearer_token,
+            serde_json::json!({ "p_channel": channel_id }),
+        ).await?;
+        Ok(response.json::<Vec<SfuOwnPublication>>().await?)
     }
 
     pub async fn unregister(
