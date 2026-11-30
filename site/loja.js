@@ -388,23 +388,29 @@ async function mountTurboThreeScene() {
       add(new THREE.BoxGeometry(0.12,0.025,0.02), white, mascot, [side*0.39,-0.19,0.43]);
     }
 
-    // Braços com pivôs reais nos ombros e cotovelos para gestos independentes.
+    // Braços com ombros e cotovelos articulados separadamente.
     const leftArm = new THREE.Group();
     leftArm.position.set(-0.54,0.53,0);
     mascot.add(leftArm);
+    const leftElbow = new THREE.Group();
+    leftElbow.position.set(-0.34,-0.34,0.05);
+    leftArm.add(leftElbow);
     capsule(leftArm, yellow, [0,0,0], [-0.34,-0.34,0.05], 0.22);
-    sphere(leftArm, yellowLight, [-0.34,-0.34,0.05], [0.22,0.22,0.22], 18);
-    capsule(leftArm, yellow, [-0.34,-0.34,0.05], [-0.48,-0.65,0.08], 0.18);
-    capsule(leftArm, white, [-0.48,-0.65,0.08], [-0.57,-0.73,0.1], 0.14);
-    sphere(leftArm, skin, [-0.62,-0.77,0.11], [0.17,0.17,0.15], 18);
+    sphere(leftElbow, yellowLight, [0,0,0], [0.22,0.22,0.22], 18);
+    capsule(leftElbow, yellow, [0,0,0], [-0.14,-0.31,0.03], 0.18);
+    capsule(leftElbow, white, [-0.14,-0.31,0.03], [-0.23,-0.39,0.05], 0.14);
+    sphere(leftElbow, skin, [-0.28,-0.43,0.06], [0.17,0.17,0.15], 18);
     const rightArm = new THREE.Group();
     rightArm.position.set(0.54,0.53,0);
     mascot.add(rightArm);
+    const rightElbow = new THREE.Group();
+    rightElbow.position.set(0.28,-0.34,0.04);
+    rightArm.add(rightElbow);
     capsule(rightArm, yellow, [0,0,0], [0.28,-0.34,0.04], 0.22);
-    sphere(rightArm, yellowLight, [0.28,-0.34,0.04], [0.22,0.22,0.22], 18);
-    capsule(rightArm, yellow, [0.28,-0.34,0.04], [0.48,-0.48,0.08], 0.18);
-    capsule(rightArm, white, [0.48,-0.48,0.08], [0.56,-0.54,0.1], 0.14);
-    sphere(rightArm, skin, [0.61,-0.58,0.12], [0.17,0.17,0.15], 18);
+    sphere(rightElbow, yellowLight, [0,0,0], [0.22,0.22,0.22], 18);
+    capsule(rightElbow, yellow, [0,0,0], [0.2,-0.14,0.04], 0.18);
+    capsule(rightElbow, white, [0.2,-0.14,0.04], [0.28,-0.2,0.06], 0.14);
+    sphere(rightElbow, skin, [0.33,-0.24,0.08], [0.17,0.17,0.15], 18);
 
     // Cabeça, orelhas e cabelo escuro volumoso.
     const head = new THREE.Group(); head.position.set(0,1.16,0.08); mascot.add(head);
@@ -471,7 +477,9 @@ async function mountTurboThreeScene() {
           mascot.scale.y=1+breath*0.004;
           head.rotation.z=Math.sin(frame*0.009)*0.018;
           leftArm.rotation.z=Math.sin(frame*0.014)*0.075;
+          leftElbow.rotation.z=-0.08+Math.sin(frame*0.017)*0.045;
           rightArm.rotation.z=-0.035+Math.sin(frame*0.012)*0.035;
+          rightElbow.rotation.z=0.12+Math.sin(frame*0.015)*0.025;
           legs[0].rotation.z=Math.sin(frame*0.012)*0.025;
           legs[1].rotation.z=-Math.sin(frame*0.012)*0.025;
           const blinkPhase=frame%300;
