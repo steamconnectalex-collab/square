@@ -297,7 +297,6 @@ async function coreJson(path, options) {
   return data;
 }
 let turboSceneAttempted = false;
-let turboSceneAttempted = false;
 async function mountTurboThreeScene() {
   if (turboSceneAttempted) return;
   const stage = document.querySelector('.tb-stage');
