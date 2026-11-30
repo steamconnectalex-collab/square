@@ -6,6 +6,7 @@ on:
       - feat/cloudflare-sfu-voice
     paths:
       - "services/core/**"
+      - "site/app.js"
       - ".github/workflows/sfu-rust-verify.yml"
   workflow_dispatch:
 
@@ -25,6 +26,9 @@ jobs:
         with:
           ref: feat/cloudflare-sfu-voice
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check browser JavaScript syntax
+        run: node --check site/app.js
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
