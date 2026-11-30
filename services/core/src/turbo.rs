@@ -72,7 +72,7 @@ impl TurboService {
         if mode == "production" && env::var("MERCADO_PAGO_WEBHOOK_SECRET").is_err() {
             return None;
         }
-        let webhook_secret = env::var("MERCADO_PAGO_WEBHOOK_SECRET").ok();
+        let webhook_secret = Some(env::var("MERCADO_PAGO_WEBHOOK_SECRET").ok()?);
         let webhook_url = env::var("MERCADO_PAGO_WEBHOOK_URL").unwrap_or_default();
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(12))
