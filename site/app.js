@@ -1410,6 +1410,23 @@ function waitIceGathering(pc, timeout) {
     check();
   });
 }
+function waitPeerConnected(pc, timeout) {
+  if (pc.connectionState === 'connected') return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const finish = (error) => {
+      clearTimeout(timer);
+      pc.removeEventListener('connectionstatechange', check);
+      if (error) reject(error); else resolve();
+    };
+    const check = () => {
+      if (pc.connectionState === 'connected') finish();
+      else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') finish(new Error('Conexão SFU não estabelecida'));
+    };
+    const timer = setTimeout(() => finish(new Error('Tempo esgotado ao conectar ao SFU')), timeout || 15000);
+    pc.addEventListener('connectionstatechange', check);
+    check();
+  });
+}
 function sfuEnqueue(sfu, operation) {
   const next = sfu.queue.then(() => {
     if (sfu.closed || !VC || VC.sfu !== sfu) return;
@@ -1502,6 +1519,7 @@ async function voiceSfuStart(token) {
   }, token);
   if (!published.sessionDescription || published.sessionDescription.type !== 'answer') throw new Error('Resposta SDP inválida ao publicar áudio');
   await pc.setRemoteDescription(published.sessionDescription);
+  await waitPeerConnected(pc, 15000);
   sfu.localMids = localTracks.map((track) => track.mid);
   sfu.refreshTimer = setInterval(() => voiceSfuRefresh().catch(() => {}), 12000);
   return true;
@@ -1527,15 +1545,17 @@ async function voiceSfuRefresh() {
     if (!wanted.length) return;
     const response = await sfuApi('/v1/voice/sfu/subscribe', { channelId: VC.ch, tracks: wanted });
     const results = Array.isArray(response.tracks) ? response.tracks : [];
+    const successful = [];
     results.forEach((result, index) => {
       const requested = wanted[index];
-      if (!requested) return;
+      if (!requested || !result || result.errorCode || result.errorDescription || result.status === 'failed') return;
       const key = requested.sessionId + ':' + requested.trackName;
-      if (result && result.mid != null && owners.has(key)) sfu.midUsers[String(result.mid)] = owners.get(key);
-      if (!result || (!result.errorCode && result.status !== 'failed')) sfu.subscribed.add(key);
+      if (result.mid != null && owners.has(key)) sfu.midUsers[String(result.mid)] = owners.get(key);
+      successful.push(key);
     });
     if (!response.sessionDescription || response.sessionDescription.type !== 'offer') {
-      if (wanted.length && results.some((result) => result && result.errorCode)) throw new Error('Uma ou mais assinaturas SFU falharam');
+      if (wanted.length && successful.length !== wanted.length) throw new Error('Uma ou mais assinaturas SFU falharam');
+      successful.forEach((key) => sfu.subscribed.add(key));
       return;
     }
     await sfu.pc.setRemoteDescription(response.sessionDescription);
@@ -1543,6 +1563,7 @@ async function voiceSfuRefresh() {
     await sfu.pc.setLocalDescription(answer);
     await waitIceGathering(sfu.pc);
     await sfuApi('/v1/voice/sfu/renegotiate', { channelId: VC.ch, sessionDescription: sfu.pc.localDescription });
+    successful.forEach((key) => sfu.subscribed.add(key));
     sfu.localMids = sfu.pc.getTransceivers().map((transceiver) => transceiver.mid).filter(Boolean);
   });
 }
