@@ -214,7 +214,7 @@ pub async fn checkout(
             "frequency":frequency,"frequency_type":"months",
             "transaction_amount":(price as f64)/100.0,"currency_id":currency
         },
-        "back_url": env::var("SHIQI_TURBO_RETURN_URL").unwrap_or_else(|_| "https://shiqi.app/planos".into()),
+        "back_url": env::var("SHIQI_TURBO_RETURN_URL").unwrap_or_else(|_| "https://shiqi.com.br/app".into()),
         "status":"pending"
     });
     if !svc.webhook_url.is_empty() { body["notification_url"] = json!(svc.webhook_url); }
@@ -253,6 +253,39 @@ fn verify_signature(signature: &str, request_id: &str, data_id: &str, secret: &s
     expected.as_bytes().ct_eq(hash.as_bytes()).into()
 }
 
+
+fn preapproval_access_status(provider_status: &str, previous_status: &str) -> String {
+    match provider_status {
+        // A subscription authorization is not proof that the first charge was paid.
+        "authorized" if matches!(previous_status, "active" | "cancel_at_period_end") => previous_status.to_owned(),
+        "authorized" => "pending".to_owned(),
+        "paused" => "past_due".to_owned(),
+        "cancelled" => "cancel_at_period_end".to_owned(),
+        _ => "pending".to_owned(),
+    }
+}
+
+fn payment_access_status(
+    payment_status: &str,
+    provider_subscription_status: &str,
+    payment_matches_plan: bool,
+    previous_status: &str,
+) -> String {
+    match payment_status {
+        "approved" if payment_matches_plan && provider_subscription_status == "authorized" => "active".to_owned(),
+        "approved" if payment_matches_plan && provider_subscription_status == "cancelled" => "cancel_at_period_end".to_owned(),
+        "approved" if payment_matches_plan && provider_subscription_status == "paused" => "past_due".to_owned(),
+        // An approved charge with the wrong amount/currency must never unlock Turbo.
+        "approved" => "past_due".to_owned(),
+        // A failed renewal does not remove an already-paid current period.
+        "failed" if matches!(previous_status, "active" | "cancel_at_period_end") => previous_status.to_owned(),
+        "failed" => "past_due".to_owned(),
+        // Refunds and chargebacks revoke the paid entitlement immediately.
+        "refunded" | "chargeback" => "past_due".to_owned(),
+        _ if matches!(previous_status, "active" | "cancel_at_period_end") => previous_status.to_owned(),
+        _ => "pending".to_owned(),
+    }
+}
 
 fn is_admin(claims: &crate::auth::SupabaseClaims) -> bool {
     claims.app_metadata.get("role").and_then(Value::as_str) == Some("admin")
@@ -339,7 +372,7 @@ async fn process_authorized_payment(svc: &TurboService, invoice_id: &str) -> Res
     let external = subscription.external_reference.as_deref().ok_or(StatusCode::BAD_REQUEST)?;
     let local_id = Uuid::parse_str(external).map_err(|_| StatusCode::BAD_REQUEST)?;
     let rows = svc.db_get("turbo_subscriptions", &format!(
-        "select=id,user_id,price_cents,currency&provider=eq.mercadopago&provider_subscription_id=eq.{}&id=eq.{}&limit=1",
+        "select=id,user_id,price_cents,currency,status&provider=eq.mercadopago&provider_subscription_id=eq.{}&id=eq.{}&limit=1",
         provider_sub_id, local_id
     )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
     let local = rows.first().ok_or(StatusCode::NOT_FOUND)?;
@@ -356,11 +389,15 @@ async fn process_authorized_payment(svc: &TurboService, invoice_id: &str) -> Res
         v.as_str().and_then(|s| s.parse::<f64>().ok()).or_else(|| v.as_f64())
     }).unwrap_or(0.0);
     let amount_cents = (amount * 100.0).round() as i64;
+    let payment_currency = invoice.get("currency_id").and_then(Value::as_str).unwrap_or("BRL");
+    let expected_amount = local.get("price_cents").and_then(Value::as_i64).unwrap_or(-1);
+    let expected_currency = local.get("currency").and_then(Value::as_str).unwrap_or("BRL");
+    let payment_matches_plan = amount_cents == expected_amount && payment_currency == expected_currency;
     let payment_id = payment.get("id").map(|v| v.to_string().trim_matches('"').to_owned());
     let mut record = json!({
         "user_id":local["user_id"],"subscription_id":local["id"],"provider":"mercadopago",
         "provider_event_id":invoice_id,"amount_cents":amount_cents,
-        "currency":invoice.get("currency_id").and_then(Value::as_str).unwrap_or("BRL"),
+        "currency":payment_currency,
         "status":mapped_payment,"raw_event":invoice
     });
     if let Some(id) = payment_id { record["provider_payment_id"] = json!(id); }
@@ -368,18 +405,13 @@ async fn process_authorized_payment(svc: &TurboService, invoice_id: &str) -> Res
         record["paid_at"] = invoice.get("date_created").cloned().unwrap_or(Value::Null);
     }
     svc.db_upsert_payment(record).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
-    let status = if mapped_payment == "approved" && subscription.status == "authorized" {
-        "active"
-    } else if mapped_payment == "failed" {
-        "past_due"
-    } else {
-        match subscription.status.as_str() {
-            "cancelled" => "cancel_at_period_end",
-            "paused" => "past_due",
-            "authorized" => "active",
-            _ => "pending",
-        }
-    };
+    let previous_status = local.get("status").and_then(Value::as_str).unwrap_or("pending");
+    let status = payment_access_status(
+        mapped_payment,
+        &subscription.status,
+        payment_matches_plan,
+        previous_status,
+    );
     let mut patch = json!({"status":status});
     if let Some(end) = subscription.next_payment_date { patch["current_period_end"] = json!(end); }
     if let Some(start) = subscription.date_created { patch["current_period_start"] = json!(start); }
@@ -420,16 +452,12 @@ pub async fn webhook(
         return error(StatusCode::BAD_REQUEST, "missing_external_reference");
     };
     let sub_id = match Uuid::parse_str(external) { Ok(v) => v, Err(_) => return error(StatusCode::BAD_REQUEST, "invalid_external_reference") };
-    let rows = match svc.db_get("turbo_subscriptions", &format!("select=id,user_id,price_cents,currency&id=eq.{}&provider=eq.mercadopago&limit=1", sub_id)).await {
+    let rows = match svc.db_get("turbo_subscriptions", &format!("select=id,user_id,price_cents,currency,status&id=eq.{}&provider=eq.mercadopago&limit=1", sub_id)).await {
         Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "subscription_lookup_failed"),
     };
     let Some(local) = rows.first() else { return error(StatusCode::NOT_FOUND, "subscription_not_found") };
-    let status = match subscription.status.as_str() {
-        "authorized" => "active",
-        "paused" => "past_due",
-        "cancelled" => "cancel_at_period_end",
-        _ => "pending",
-    };
+    let previous_status = local.get("status").and_then(Value::as_str).unwrap_or("pending");
+    let status = preapproval_access_status(&subscription.status, previous_status);
     let mut patch = json!({"status":status,"provider_subscription_id":subscription.id});
     if let Some(start) = subscription.date_created { patch["current_period_start"] = json!(start); }
     if let Some(end) = subscription.next_payment_date { patch["current_period_end"] = json!(end); }
@@ -443,6 +471,33 @@ pub async fn webhook(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preapproval_authorization_alone_does_not_grant_turbo() {
+        assert_eq!(preapproval_access_status("authorized", "pending"), "pending");
+    }
+
+    #[test]
+    fn approved_matching_payment_grants_turbo() {
+        assert_eq!(payment_access_status("approved", "authorized", true, "pending"), "active");
+    }
+
+    #[test]
+    fn approved_payment_with_wrong_amount_or_currency_does_not_grant_turbo() {
+        assert_eq!(payment_access_status("approved", "authorized", false, "pending"), "past_due");
+    }
+
+    #[test]
+    fn refund_and_chargeback_revoke_turbo() {
+        assert_eq!(payment_access_status("refunded", "authorized", true, "active"), "past_due");
+        assert_eq!(payment_access_status("chargeback", "authorized", true, "active"), "past_due");
+    }
+
+    #[test]
+    fn failed_renewal_preserves_the_already_paid_period() {
+        assert_eq!(payment_access_status("failed", "authorized", false, "active"), "active");
+        assert_eq!(payment_access_status("failed", "authorized", false, "pending"), "past_due");
+    }
+
     #[test]
     fn validates_mercado_pago_signature_manifest() {
         let secret = "test-secret";
