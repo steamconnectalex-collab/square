@@ -1,0 +1,62 @@
+name: SFU Rust verification
+
+on:
+  push:
+    branches:
+      - feat/cloudflare-sfu-voice
+    paths:
+      - "services/core/**"
+      - ".github/workflows/sfu-rust-verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sfu-rust-verify
+  cancel-in-progress: false
+
+jobs:
+  format-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: feat/cloudflare-sfu-voice
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format Rust workspace
+        working-directory: services/core
+        run: cargo fmt --all
+
+      - name: Commit formatting when needed
+        run: |
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add services/core
+            git commit -m "style(core): apply rustfmt"
+            git push origin HEAD:feat/cloudflare-sfu-voice
+          fi
+
+      - name: Check formatting
+        working-directory: services/core
+        run: cargo fmt --all -- --check
+
+      - name: Run tests
+        working-directory: services/core
+        run: cargo test --all-targets
+
+      - name: Run Clippy
+        working-directory: services/core
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Release build
+        working-directory: services/core
+        run: cargo build --release
