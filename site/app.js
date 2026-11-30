@@ -995,7 +995,7 @@ function msgBody(m) {
     const gif = /\.gif(\?|$)/i.test(m.img), still = gif && SPV2('play_gifs') === false;
     img = SPV2('msg_upload') === false
       ? `<button type="button" class="lnk attshow" data-act="att-show" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}">Mostrar imagem</button>`
-      : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy">${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
+      : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
     if (SPV2('img_desc') && m.alt) img += `<small class="altd">${esc(m.alt)}</small>`;
   }
   return t + img;
