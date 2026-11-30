@@ -925,6 +925,7 @@ mod tests {
             turn: None,
             sfu: None,
             sfu_registry: None,
+            sfu_operation_lock: Arc::new(tokio::sync::Mutex::new(())),
         };
 
         assert_eq!(
