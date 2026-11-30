@@ -100,6 +100,15 @@ impl TurboService {
             .json(&body).send().await?.error_for_status()?.json().await
     }
 
+    async fn db_upsert_payment(&self, body: Value) -> Result<(), reqwest::Error> {
+        self.http.post(format!("{}/rest/v1/turbo_payments?on_conflict=provider,provider_event_id", self.supabase_url))
+            .header("apikey", &self.service_key)
+            .bearer_auth(&self.service_key)
+            .header("Prefer", "resolution=merge-duplicates,return=minimal")
+            .json(&body).send().await?.error_for_status()?;
+        Ok(())
+    }
+
     async fn db_patch(&self, table: &str, query: &str, body: Value) -> Result<(), reqwest::Error> {
         self.http.patch(format!("{}/rest/v1/{}?{}", self.supabase_url, table, query))
             .header("apikey", &self.service_key)
