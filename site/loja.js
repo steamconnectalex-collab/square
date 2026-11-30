@@ -417,6 +417,11 @@ async function mountTurboThreeScene() {
     capsule(rightElbow, yellow, [0,0,0], [0.2,-0.14,0.04], 0.18);
     capsule(rightElbow, white, [0.2,-0.14,0.04], [0.28,-0.2,0.06], 0.14);
     sphere(rightElbow, skin, [0.33,-0.24,0.08], [0.17,0.17,0.15], 18);
+    // Dedos da mão direita apoiados na lateral do celular.
+    for (let finger=0; finger<3; finger++) {
+      const y=-0.19-finger*0.085;
+      capsule(rightElbow, skinLight, [0.39,y,0.17], [0.48,y-0.035,0.18], 0.04, 8);
+    }
 
     // Cabeça, orelhas e cabelo escuro volumoso.
     const head = new THREE.Group(); head.position.set(0,1.16,0.08); mascot.add(head);
@@ -463,7 +468,7 @@ async function mountTurboThreeScene() {
     sphere(head, mat(0xf08078,0.8), [0.48,-0.28,0.48], [0.11,0.065,0.025], 12);
 
     // Celular preso à mão direita, acompanhando o movimento do braço.
-    const phone = new THREE.Group(); phone.position.set(0.68,-0.2,0.18); phone.rotation.z=-0.12; rightArm.add(phone);
+    const phone = new THREE.Group(); phone.position.set(0.64,-0.55,0.18); phone.rotation.z=-0.12; rightArm.add(phone);
     add(new THREE.BoxGeometry(0.22,0.38,0.045), yellowLight, phone, [0,0,0], [1,1,1]);
     add(new THREE.BoxGeometry(0.16,0.29,0.012), yellow, phone, [0,0,0.03]);
     sphere(phone, dark, [-0.065,0.14,0.04], [0.025,0.025,0.012], 10);
@@ -504,7 +509,7 @@ async function mountTurboThreeScene() {
           eyelids.forEach(lid=>{lid.scale.y=0.002+blink*0.235;});
           pupils.forEach(pupil=>{pupil.position.x=pupil.userData.baseX+Math.sin(frame*0.003)*0.014;});
           phone.rotation.z=-0.12+Math.sin(frame*0.018)*0.025;
-          phone.position.y=0.27+Math.sin(frame*0.018)*0.025;
+          phone.position.y=-0.55+Math.sin(frame*0.018)*0.018;
           sparkle.rotation.y=frame*0.012;
           sparkle.position.y=1.75+Math.sin(frame*0.014)*0.12;
           halo.rotation.z=frame*0.0015;
