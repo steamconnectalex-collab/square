@@ -398,7 +398,7 @@ pub async fn webhook(
     let Some(secret) = svc.webhook_secret.as_deref() else { return error(StatusCode::SERVICE_UNAVAILABLE, "webhook_secret_missing") };
     let data_id = match query.data_id.as_deref().filter(|v| !v.is_empty()) { Some(v) => v, None => return error(StatusCode::BAD_REQUEST, "missing_data_id") };
     let topic = query.topic.as_deref().unwrap_or("");
-    if topic != "subscription_preapproval" {
+    if !matches!(topic, "subscription_preapproval" | "subscription_authorized_payment") {
         return StatusCode::OK.into_response();
     }
     let signature = headers.get("x-signature").and_then(|v| v.to_str().ok()).unwrap_or("");
