@@ -216,7 +216,8 @@ pub async fn checkout(
         _ => { let _ = svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"status":"canceled"})).await; return error(StatusCode::BAD_GATEWAY, "provider_checkout_failed"); },
     };
     let provider_id = match mp.get("id").and_then(Value::as_str) { Some(v) => v, None => return error(StatusCode::BAD_GATEWAY, "provider_missing_id") };
-    if svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"provider_subscription_id":provider_id})).await.is_err() {\n        let _ = svc.http.put(format!("https://api.mercadopago.com/preapproval/{}", provider_id)).bearer_auth(&svc.mp_token).json(&json!({"status":"cancelled"})).send().await;\n        return error(StatusCode::BAD_GATEWAY, "subscription_link_failed");\n    }
+    if svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"provider_subscription_id":provider_id})).await.is_err() {
+        let _ = svc.http.put(format!("https://api.mercadopago.com/preapproval/{}", provider_id)).bearer_auth(&svc.mp_token).json(&json!({"status":"cancelled"})).send().await;\n        return error(StatusCode::BAD_GATEWAY, "subscription_link_failed");\n    }
     let init_point = mp.get("init_point").and_then(Value::as_str).unwrap_or("");
     if init_point.is_empty() { let _ = svc.http.put(format!("https://api.mercadopago.com/preapproval/{}", provider_id)).bearer_auth(&svc.mp_token).json(&json!({"status":"cancelled"})).send().await; let _ = svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"status":"canceled"})).await; return error(StatusCode::BAD_GATEWAY, "provider_missing_checkout_url"); }
     (StatusCode::CREATED, Json(json!({"ok":true,"checkout_url":init_point,"subscription_id":sub_id}))).into_response()
