@@ -295,7 +295,7 @@ async fn voice_sfu_publish_tracks(
     };
     let channel_id = match parse_channel_id(&body) {
         Ok(id) => id,
-        Err(response) => return response,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
     };
     let session = match state.sfu_registry.as_deref() {
         Some(registry) => match registry.get_own(token, channel_id).await {
@@ -364,7 +364,7 @@ async fn voice_sfu_subscribe(
     };
     let channel_id = match parse_channel_id(&body) {
         Ok(id) => id,
-        Err(response) => return response,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
     };
     let registry = match state.sfu_registry.as_deref() {
         Some(registry) => registry,
@@ -436,7 +436,7 @@ async fn voice_sfu_discover(
     };
     let channel_id = match parse_channel_id(&body) {
         Ok(id) => id,
-        Err(response) => return response,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
     };
     let registry = match state.sfu_registry.as_deref() {
         Some(registry) => registry,
@@ -467,7 +467,7 @@ async fn voice_sfu_leave(
     };
     let channel_id = match parse_channel_id(&body) {
         Ok(id) => id,
-        Err(response) => return response,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
     };
     let mids = match body.get("mids").and_then(Value::as_array) {
         Some(values) if values.len() <= 3 => values,
@@ -535,7 +535,7 @@ async fn voice_sfu_renegotiate(
     };
     let channel_id = match parse_channel_id(&body) {
         Ok(id) => id,
-        Err(response) => return response,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
     };
     let description = match body.get("sessionDescription") {
         Some(value)
