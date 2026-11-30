@@ -227,3 +227,9 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 
 ### 2026-11-23
 - **Feito:** decoração de avatar corrigida; skeleton UI; permissões de amizade (migração 0018), filtro de spam e Apertar para Falar. Testes 164 OK. **Próximo passo:** a pessoa conferir no ar; decidir sobre tema escuro, trocar e-mail, 2 etapas e excluir conta (precisam de backend novo).
+
+### 2026-11-30 — Mãos articuladas e expressões do mascote
+- **Feito na branch `shiqi-integration`:** mãos esquerda e direita reorganizadas em grupos de punho independentes; dedos e polegares acompanham os gestos com micro movimentos. A mão direita mantém a pose de apoio ao celular.
+- **Expressões:** sobrancelhas com variação sutil de curiosidade, sorriso com amplitude controlada, pupilas e reflexos dos olhos com micro movimentos; piscada continua ativa.
+- **Commit:** `3ca166c58ef34d1b41984fe71fb265080bff8ac4`.
+- **Validação:** a Vercel recebeu o commit e colocou a prévia em fila. Ainda não foi feita inspeção visual do novo commit no navegador; não declarar teste visual concluído até abrir essa nova prévia. Nenhuma publicação em produção.
