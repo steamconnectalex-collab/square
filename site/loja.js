@@ -296,7 +296,62 @@ async function coreJson(path, options) {
   if (!response.ok) { const messages = { unauthorized: 'Entre na sua conta para continuar.', email_required: 'Adicione e confirme um e-mail na sua conta antes de assinar.', turbo_unavailable: 'O serviço de assinatura está temporariamente indisponível.', checkout_unavailable: 'Não foi possível abrir o pagamento agora. Tente novamente.' }; throw new Error(messages[data.error] || data.message || data.error || 'Não foi possível concluir a solicitação.'); }
   return data;
 }
+let turboSceneAttempted = false;
+async function mountTurboThreeScene() {
+  if (turboSceneAttempted) return;
+  const stage = document.querySelector('.tb-stage');
+  if (!stage || !('WebGLRenderingContext' in window)) return;
+  turboSceneAttempted = true;
+  try {
+    const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js');
+    if (!stage.isConnected || stage.querySelector('canvas.tb-three-canvas')) return;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+    camera.position.set(0, 0, 8);
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+    renderer.setSize(stage.clientWidth || 420, stage.clientHeight || 420, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+    renderer.domElement.className = 'tb-three-canvas';
+    renderer.domElement.setAttribute('aria-hidden', 'true');
+    stage.prepend(renderer.domElement);
+    stage.classList.add('tb-three-ready');
+    scene.add(new THREE.HemisphereLight(0xe9dcff, 0x26104d, 2.1));
+    const key = new THREE.DirectionalLight(0xffffff, 3.1); key.position.set(3, 5, 6); scene.add(key);
+    const rim = new THREE.PointLight(0xb45cff, 24, 16); rim.position.set(-3, 1, 2); scene.add(rim);
+    const group = new THREE.Group(); scene.add(group);
+    const shell = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.28, 1),
+      new THREE.MeshPhysicalMaterial({ color: 0x9b58ff, metalness: 0.22, roughness: 0.19, clearcoat: 1, clearcoatRoughness: 0.12, emissive: 0x35106d, emissiveIntensity: 0.38 })
+    );
+    shell.scale.set(1, 1.12, 0.78); group.add(shell);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.82, 40, 32), new THREE.MeshPhysicalMaterial({ color: 0xc69aff, roughness: 0.32, metalness: 0.08, clearcoat: 0.8 }));
+    face.position.set(0, -0.08, 0.72); face.scale.set(1, 0.88, 0.42); group.add(face);
+    const earGeo = new THREE.ConeGeometry(0.27, 0.72, 5);
+    const earMat = new THREE.MeshStandardMaterial({ color: 0xa66aff, roughness: 0.3, metalness: 0.12 });
+    for (const side of [-1,1]) { const ear = new THREE.Mesh(earGeo, earMat); ear.position.set(side*0.56,0.78,0.7); ear.rotation.z = side*0.38; group.add(ear); }
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x27103f });
+    for (const side of [-1,1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075,16,12),eyeMat); eye.position.set(side*0.28,0.02,1.08); group.add(eye); }
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.13,0.025,8,24,Math.PI),new THREE.MeshBasicMaterial({color:0x51236f}));
+    smile.position.set(0,-0.24,1.08); smile.rotation.z=Math.PI; group.add(smile);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xd9baff, transparent:true, opacity:0.8 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.85,0.012,8,120),ringMat); ring.rotation.x=1.05; ring.rotation.y=0.2; scene.add(ring);
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.24,0),new THREE.MeshStandardMaterial({color:0xe5c8ff,emissive:0x8b39ff,emissiveIntensity:0.8,metalness:0.35,roughness:0.2}));
+    crystal.position.set(1.65,1.2,0.2); scene.add(crystal);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let frame=0, visible=true, disposed=false;
+    const resize=()=>{if(disposed)return;const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
+    const observer = new ResizeObserver(resize); observer.observe(stage);
+    const visibility = new IntersectionObserver(entries=>{visible=!!entries[0]?.isIntersecting;}); visibility.observe(stage);
+    const draw=()=>{if(disposed)return;if(visible){if(!reduced){group.rotation.y=Math.sin(frame*0.006)*0.18;group.rotation.x=Math.sin(frame*0.004)*0.045;group.position.y=Math.sin(frame*0.012)*0.07;ring.rotation.z=frame*0.0025;crystal.rotation.y=frame*0.009;crystal.position.y=1.2+Math.sin(frame*0.01)*0.12;}renderer.render(scene,camera);frame++;}if(!reduced) requestAnimationFrame(draw);};
+    if(reduced) renderer.render(scene,camera); else requestAnimationFrame(draw);
+    stage._turboThreeCleanup=()=>{disposed=true;observer.disconnect();visibility.disconnect();renderer.dispose();scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material]))m.dispose();}});renderer.domElement.remove();stage.classList.remove('tb-three-ready');};
+  } catch (err) { console.warn('Shiqi Turbo 3D indisponível; mantendo ilustração CSS.', err); }
+}
 async function loadTurboUI() {
+  mountTurboThreeScene();
   if (turboLoaded) return;
   turboLoaded = true;
   try {
