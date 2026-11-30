@@ -2,6 +2,7 @@ pub mod attachments;
 pub mod auth;
 pub mod storage;
 pub mod sfu;
+pub mod sfu_registry;
 
 use axum::{
     body::Bytes,
@@ -26,6 +27,7 @@ use crate::{
     auth::{AuthError, SupabaseClaims, SupabaseJwtVerifier},
     storage::{StorageError, StorageProxy},
     sfu::CloudflareSfu,
+    sfu_registry::SfuRegistry,
 };
 
 const MAX_REQUEST_BYTES: usize = attachments::MAX_ATTACHMENT_BYTES;
@@ -36,6 +38,7 @@ struct AppState {
     storage: Option<Arc<StorageProxy>>,
     turn: Option<Arc<CloudflareTurn>>,
     sfu: Option<Arc<CloudflareSfu>>,
+    sfu_registry: Option<Arc<SfuRegistry>>,
 }
 
 #[derive(Serialize)]
@@ -452,7 +455,26 @@ async fn main() {
             None
         }
     };
-    let state = AppState { jwt, storage, turn, sfu };
+    let sfu_registry = match (
+        env::var("SUPABASE_URL"),
+        env::var("SUPABASE_PUBLISHABLE_KEY"),
+    ) {
+        (Ok(url), Ok(key)) => match SfuRegistry::new(&url, &key) {
+            Ok(registry) => {
+                tracing::info!("Supabase user-scoped SFU registry configured");
+                Some(Arc::new(registry))
+            }
+            Err(_) => {
+                tracing::warn!("Supabase SFU registry configuration is invalid");
+                None
+            }
+        },
+        _ => {
+            tracing::warn!("Supabase SFU registry unavailable; SFU session operations remain disabled");
+            None
+        }
+    };
+    let state = AppState { jwt, storage, turn, sfu, sfu_registry };
 
     let app = Router::new()
         .route("/healthz", get(healthz))
@@ -547,6 +569,7 @@ mod tests {
             storage: None,
             turn: None,
             sfu: None,
+            sfu_registry: None,
         };
 
         assert_eq!(
@@ -567,6 +590,7 @@ mod tests {
             storage: None,
             turn: None,
             sfu: None,
+            sfu_registry: None,
         };
 
         assert_eq!(
