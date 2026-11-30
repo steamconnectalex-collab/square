@@ -1,5 +1,7 @@
 pub mod attachments;
 pub mod auth;
+pub mod sfu;
+pub mod sfu_registry;
 pub mod storage;
 
 use axum::{
@@ -12,6 +14,7 @@ use axum::{
 };
 use serde::Serialize;
 use serde_json::json;
+use serde_json::Value;
 use std::{env, net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
 use tower_http::{
@@ -19,10 +22,13 @@ use tower_http::{
     trace::TraceLayer,
 };
 use tracing_subscriber::EnvFilter;
+use uuid::Uuid;
 
 use crate::{
     attachments::{validate_image, AttachmentError},
     auth::{AuthError, SupabaseClaims, SupabaseJwtVerifier},
+    sfu::CloudflareSfu,
+    sfu_registry::SfuRegistry,
     storage::{StorageError, StorageProxy},
 };
 
@@ -32,6 +38,11 @@ const MAX_REQUEST_BYTES: usize = attachments::MAX_ATTACHMENT_BYTES;
 struct AppState {
     jwt: Option<Arc<SupabaseJwtVerifier>>,
     storage: Option<Arc<StorageProxy>>,
+    turn: Option<Arc<CloudflareTurn>>,
+    sfu: Option<Arc<CloudflareSfu>>,
+    sfu_registry: Option<Arc<SfuRegistry>>,
+    // Serializa mutações SFU até existir lock granular por sessionId.
+    sfu_operation_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Serialize)]
@@ -87,6 +98,483 @@ async fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<SupabaseC
             AuthError::InvalidToken => StatusCode::UNAUTHORIZED,
             _ => StatusCode::SERVICE_UNAVAILABLE,
         })
+}
+
+/// Cliente server-side para gerar credenciais ICE temporárias do Cloudflare.
+#[derive(Clone)]
+struct CloudflareTurn {
+    client: reqwest::Client,
+    key_id: String,
+    api_token: String,
+}
+
+impl CloudflareTurn {
+    fn from_env() -> Result<Self, ()> {
+        let key_id = env::var("CLOUDFLARE_TURN_KEY_ID").map_err(|_| ())?;
+        let api_token = env::var("CLOUDFLARE_TURN_API_TOKEN").map_err(|_| ())?;
+        if key_id.is_empty()
+            || key_id.len() > 128
+            || !key_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            || api_token.trim().is_empty()
+        {
+            return Err(());
+        }
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(8))
+            .https_only(true)
+            .build()
+            .map_err(|_| ())?;
+        Ok(Self {
+            client,
+            key_id,
+            api_token,
+        })
+    }
+
+    async fn generate_ice_servers(&self) -> Result<serde_json::Value, ()> {
+        let url = format!(
+            "https://rtc.live.cloudflare.com/v1/turn/keys/{}/credentials/generate-ice-servers",
+            self.key_id
+        );
+        let response = self
+            .client
+            .post(url)
+            .bearer_auth(&self.api_token)
+            .json(&json!({ "ttl": 3600 }))
+            .send()
+            .await
+            .map_err(|_| ())?;
+        if !response.status().is_success() {
+            return Err(());
+        }
+        let payload: serde_json::Value = response.json().await.map_err(|_| ())?;
+        let servers = payload
+            .get("iceServers")
+            .filter(|value| value.is_array() && !value.as_array().unwrap().is_empty())
+            .cloned()
+            .ok_or(())?;
+        Ok(json!({ "ok": true, "iceServers": servers }))
+    }
+}
+
+async fn voice_ice_servers(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(
+            status,
+            if status == StatusCode::UNAUTHORIZED {
+                "unauthorized"
+            } else {
+                "auth_unavailable"
+            },
+        );
+    }
+    let turn = match state.turn.as_ref() {
+        Some(turn) => turn,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "turn_unavailable"),
+    };
+    match turn.generate_ice_servers().await {
+        Ok(payload) => (StatusCode::OK, Json(payload)).into_response(),
+        Err(()) => api_error(StatusCode::BAD_GATEWAY, "turn_credentials_failed"),
+    }
+}
+
+fn sfu_dependencies(state: &AppState) -> Result<(&CloudflareSfu, &SfuRegistry), StatusCode> {
+    let sfu = state
+        .sfu
+        .as_deref()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let registry = state
+        .sfu_registry
+        .as_deref()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok((sfu, registry))
+}
+
+fn sfu_error_response(error: crate::sfu::SfuError) -> Response {
+    match error {
+        crate::sfu::SfuError::Rejected(status) => {
+            tracing::warn!(%status, "Cloudflare SFU rejected an operation");
+            api_error(StatusCode::BAD_GATEWAY, "sfu_upstream_rejected")
+        }
+        _ => api_error(StatusCode::BAD_GATEWAY, "sfu_upstream_failed"),
+    }
+}
+
+fn parse_channel_id(body: &Value) -> Result<Uuid, ()> {
+    body.get("channelId")
+        .and_then(Value::as_str)
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .ok_or(())
+}
+
+fn parse_track_names(body: &Value) -> Result<Vec<String>, ()> {
+    let tracks = body.get("trackNames").and_then(Value::as_array).ok_or(())?;
+    let mut names = Vec::new();
+    for track in tracks {
+        let name = track.as_str().ok_or(())?;
+        if !matches!(name, "audio" | "video" | "screen")
+            || names.iter().any(|existing| existing == name)
+        {
+            return Err(());
+        }
+        names.push(name.to_owned());
+    }
+    if names.is_empty() || names.len() > 3 {
+        return Err(());
+    }
+    Ok(names)
+}
+
+/// Cria uma sessão somente após o registro autenticado confirmar presença AAL2 na sala.
+async fn voice_sfu_create_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
+    };
+    let track_names = match parse_track_names(&body) {
+        Ok(names) => names,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_track_names"),
+    };
+    let (sfu, registry) = match sfu_dependencies(&state) {
+        Ok(deps) => deps,
+        Err(status) => return api_error(status, "sfu_unavailable"),
+    };
+    let _sfu_operation = state.sfu_operation_lock.lock().await;
+    let created = match sfu.create_session().await {
+        Ok(value) => value,
+        Err(error) => return sfu_error_response(error),
+    };
+    let session_id = match created.get("sessionId").and_then(Value::as_str) {
+        Some(id) if !id.is_empty() && id.len() <= 128 => id,
+        _ => return api_error(StatusCode::BAD_GATEWAY, "sfu_invalid_session"),
+    };
+    if registry
+        .register(token, channel_id, session_id, &track_names)
+        .await
+        .is_err()
+    {
+        // A sessão órfã será recolhida pela política de inatividade da Cloudflare.
+        return api_error(StatusCode::FORBIDDEN, "voice_membership_required");
+    }
+    (
+        StatusCode::CREATED,
+        Json(json!({
+            "ok": true,
+            "sessionId": session_id,
+            "trackNames": track_names
+        })),
+    )
+        .into_response()
+}
+
+/// Publica somente tracks locais na sessão que pertence ao usuário autenticado.
+async fn voice_sfu_publish_tracks(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
+    };
+    let session = match state.sfu_registry.as_deref() {
+        Some(registry) => match registry.get_own(token, channel_id).await {
+            Ok(rows) => match rows.into_iter().next() {
+                Some(row) => row,
+                None => return api_error(StatusCode::FORBIDDEN, "sfu_session_not_owned"),
+            },
+            Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+        },
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let description = match body.get("sessionDescription") {
+        Some(value)
+            if value.get("type").and_then(Value::as_str) == Some("offer")
+                && value
+                    .get("sdp")
+                    .and_then(Value::as_str)
+                    .is_some_and(|sdp| !sdp.is_empty() && sdp.len() <= 1_000_000) =>
+        {
+            value.clone()
+        }
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_session_description"),
+    };
+    let tracks = match body.get("tracks").and_then(Value::as_array) {
+        Some(tracks) if !tracks.is_empty() && tracks.len() <= 3 => tracks,
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_tracks"),
+    };
+    for track in tracks {
+        let name = track.get("trackName").and_then(Value::as_str);
+        let mid = track.get("mid").and_then(Value::as_str);
+        if track.get("location").and_then(Value::as_str) != Some("local")
+            || !name.is_some_and(|name| session.track_names.iter().any(|allowed| allowed == name))
+            || !mid.is_some_and(|mid| {
+                !mid.is_empty()
+                    && mid.len() <= 16
+                    && mid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            })
+        {
+            return api_error(StatusCode::BAD_REQUEST, "invalid_local_track");
+        }
+    }
+    let sfu = match state.sfu.as_deref() {
+        Some(sfu) => sfu,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let payload = json!({ "sessionDescription": description, "tracks": tracks });
+    let _sfu_operation = state.sfu_operation_lock.lock().await;
+    match sfu.create_tracks(&session.session_id, &payload).await {
+        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
+        Err(error) => sfu_error_response(error),
+    }
+}
+
+/// Solicita somente publicações pertencentes a outros membros ativos da mesma sala.
+async fn voice_sfu_subscribe(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
+    };
+    let registry = match state.sfu_registry.as_deref() {
+        Some(registry) => registry,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let own = match registry.get_own(token, channel_id).await {
+        Ok(rows) => match rows.into_iter().next() {
+            Some(row) => row,
+            None => return api_error(StatusCode::FORBIDDEN, "sfu_session_not_owned"),
+        },
+        Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    };
+    let publications = match registry.list(token, channel_id).await {
+        Ok(rows) => rows,
+        Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    };
+    let requested = match body.get("tracks").and_then(Value::as_array) {
+        Some(tracks) if !tracks.is_empty() && tracks.len() <= 27 => tracks,
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_tracks"),
+    };
+    let mut tracks = Vec::with_capacity(requested.len());
+    for track in requested {
+        let publisher = track.get("sessionId").and_then(Value::as_str);
+        let name = track.get("trackName").and_then(Value::as_str);
+        let allowed = publisher.zip(name).is_some_and(|(session_id, track_name)| {
+            publications.iter().any(|publication| {
+                publication.session_id == session_id
+                    && publication
+                        .track_names
+                        .iter()
+                        .any(|allowed_name| allowed_name == track_name)
+            })
+        });
+        if track.get("location").and_then(Value::as_str) != Some("remote") || !allowed {
+            return api_error(StatusCode::FORBIDDEN, "publication_not_authorized");
+        }
+        tracks.push(json!({
+            "location": "remote",
+            "sessionId": publisher.unwrap(),
+            "trackName": name.unwrap()
+        }));
+    }
+    let sfu = match state.sfu.as_deref() {
+        Some(sfu) => sfu,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let _sfu_operation = state.sfu_operation_lock.lock().await;
+    match sfu
+        .create_tracks(&own.session_id, &json!({ "tracks": tracks }))
+        .await
+    {
+        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
+        Err(error) => sfu_error_response(error),
+    }
+}
+
+/// Lista as publicações SFU dos membros ativos da sala; o registry valida AAL2 e presença.
+async fn voice_sfu_discover(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
+    };
+    let registry = match state.sfu_registry.as_deref() {
+        Some(registry) => registry,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    match registry.list(token, channel_id).await {
+        Ok(publications) => (
+            StatusCode::OK,
+            Json(json!({ "publications": publications })),
+        )
+            .into_response(),
+        Err(_) => api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    }
+}
+
+/// Fecha as faixas informadas e remove o registro próprio, sem afetar outros participantes.
+async fn voice_sfu_leave(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
+    };
+    let mids = match body.get("mids").and_then(Value::as_array) {
+        Some(values) if values.len() <= 3 => values,
+        None => return api_error(StatusCode::BAD_REQUEST, "invalid_mids"),
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_mids"),
+    };
+    let mut validated = Vec::with_capacity(mids.len());
+    for value in mids {
+        let mid = match value.as_str() {
+            Some(mid)
+                if !mid.is_empty()
+                    && mid.len() <= 16
+                    && mid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') =>
+            {
+                mid
+            }
+            _ => return api_error(StatusCode::BAD_REQUEST, "invalid_mids"),
+        };
+        validated.push(json!({ "mid": mid }));
+    }
+    let registry = match state.sfu_registry.as_deref() {
+        Some(registry) => registry,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let own = match registry.get_own(token, channel_id).await {
+        Ok(rows) => rows.into_iter().next(),
+        Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    };
+    if let Some(own) = own {
+        if !validated.is_empty() {
+            let sfu = match state.sfu.as_deref() {
+                Some(sfu) => sfu,
+                None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+            };
+            let _sfu_operation = state.sfu_operation_lock.lock().await;
+            if let Err(error) = sfu
+                .close_tracks(
+                    &own.session_id,
+                    &json!({ "tracks": validated, "force": true }),
+                )
+                .await
+            {
+                tracing::warn!(%error, "Cloudflare SFU track cleanup failed; unregistering local publication");
+            }
+        }
+    }
+    match registry.unregister(token, channel_id).await {
+        Ok(()) => (StatusCode::OK, Json(json!({ "ok": true }))).into_response(),
+        Err(_) => api_error(StatusCode::BAD_GATEWAY, "sfu_registry_cleanup_failed"),
+    }
+}
+
+/// Finaliza uma renegociação respondendo à oferta do SFU na sessão do próprio usuário.
+async fn voice_sfu_renegotiate(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
+    };
+    let description = match body.get("sessionDescription") {
+        Some(value)
+            if value.get("type").and_then(Value::as_str) == Some("answer")
+                && value
+                    .get("sdp")
+                    .and_then(Value::as_str)
+                    .is_some_and(|sdp| !sdp.is_empty() && sdp.len() <= 1_000_000) =>
+        {
+            value.clone()
+        }
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_session_description"),
+    };
+    let registry = match state.sfu_registry.as_deref() {
+        Some(registry) => registry,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let own = match registry.get_own(token, channel_id).await {
+        Ok(rows) => match rows.into_iter().next() {
+            Some(row) => row,
+            None => return api_error(StatusCode::FORBIDDEN, "sfu_session_not_owned"),
+        },
+        Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    };
+    let sfu = match state.sfu.as_deref() {
+        Some(sfu) => sfu,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let _sfu_operation = state.sfu_operation_lock.lock().await;
+    match sfu
+        .renegotiate(
+            &own.session_id,
+            &json!({ "sessionDescription": description }),
+        )
+        .await
+    {
+        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
+        Err(error) => sfu_error_response(error),
+    }
 }
 
 fn parse_allowed_origins(raw: &str) -> Option<Vec<HeaderValue>> {
@@ -359,12 +847,69 @@ async fn main() {
             None
         }
     };
-    let state = AppState { jwt, storage };
+    let turn = match CloudflareTurn::from_env() {
+        Ok(client) => {
+            tracing::info!("Cloudflare TURN credential service configured");
+            Some(Arc::new(client))
+        }
+        Err(_) => {
+            tracing::warn!(
+                "Cloudflare TURN configuration missing or invalid; TURN relay is unavailable"
+            );
+            None
+        }
+    };
+    let sfu = match CloudflareSfu::from_env() {
+        Ok(client) => {
+            tracing::info!("Cloudflare Realtime SFU API client configured");
+            Some(Arc::new(client))
+        }
+        Err(_) => {
+            tracing::warn!("Cloudflare Realtime SFU configuration missing or invalid; SFU routes remain disabled");
+            None
+        }
+    };
+    let sfu_registry = match (
+        env::var("SUPABASE_URL"),
+        env::var("SUPABASE_PUBLISHABLE_KEY"),
+    ) {
+        (Ok(url), Ok(key)) => match SfuRegistry::new(&url, &key) {
+            Ok(registry) => {
+                tracing::info!("Supabase user-scoped SFU registry configured");
+                Some(Arc::new(registry))
+            }
+            Err(_) => {
+                tracing::warn!("Supabase SFU registry configuration is invalid");
+                None
+            }
+        },
+        _ => {
+            tracing::warn!(
+                "Supabase SFU registry unavailable; SFU session operations remain disabled"
+            );
+            None
+        }
+    };
+    let state = AppState {
+        jwt,
+        storage,
+        turn,
+        sfu,
+        sfu_registry,
+        sfu_operation_lock: Arc::new(tokio::sync::Mutex::new(())),
+    };
 
     let app = Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/v1/me", get(me))
+        .route("/v1/voice/ice-servers", post(voice_ice_servers))
+        .route("/v1/voice/sfu/session", post(voice_sfu_create_session))
+        .route("/v1/voice/sfu/publish", post(voice_sfu_publish_tracks))
+        .route("/v1/voice/sfu/subscribe", post(voice_sfu_subscribe))
+        .route("/v1/voice/sfu/discover", post(voice_sfu_discover))
+        .route("/v1/voice/sfu/leave", post(voice_sfu_leave))
+        .route("/v1/voice/sfu/renegotiate", post(voice_sfu_renegotiate))
         .route("/v1/attachments/validate", post(validate_attachment))
         .route("/v1/attachments/upload", post(upload_attachment))
         .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
@@ -451,6 +996,10 @@ mod tests {
         let state = AppState {
             jwt: None,
             storage: None,
+            turn: None,
+            sfu: None,
+            sfu_registry: None,
+            sfu_operation_lock: Arc::new(tokio::sync::Mutex::new(())),
         };
 
         assert_eq!(
@@ -469,6 +1018,10 @@ mod tests {
         let state = AppState {
             jwt: None,
             storage: None,
+            turn: None,
+            sfu: None,
+            sfu_registry: None,
+            sfu_operation_lock: Arc::new(tokio::sync::Mutex::new(())),
         };
 
         assert_eq!(

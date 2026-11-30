@@ -1362,6 +1362,243 @@ function rtRetry() {
 /* ----------------------------------------------------------- voz (WebRTC) */
 const VTOP = (ch) => 'realtime:voice:' + ch;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' };
+async function loadVoiceIceServers(token) {
+  if (!token || !C || !C.CORE_API_URL || !/^https:\/\//i.test(C.CORE_API_URL)) return false;
+  try {
+    const response = await fetch(C.CORE_API_URL + '/v1/voice/ice-servers', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: '{}'
+    });
+    if (!response.ok) throw new Error('TURN unavailable');
+    const data = await response.json();
+    if (!Array.isArray(data.iceServers) || !data.iceServers.length) throw new Error('Invalid ICE configuration');
+    ICE.iceServers = data.iceServers;
+    return true;
+  } catch (e) {
+    ICE.iceServers = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+    return false;
+  }
+}
+async function sfuApi(path, body, token) {
+  if (!C || !C.CORE_API_URL || !/^https:\/\//i.test(C.CORE_API_URL)) throw new Error('SFU API indisponível');
+  const bearer = token || await freshToken();
+  if (!bearer) throw new Error('Sessão expirada');
+  const response = await fetch(C.CORE_API_URL + path, {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + bearer, 'content-type': 'application/json' },
+    body: JSON.stringify(body || {})
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(data.error || 'Falha na operação SFU'), { status: response.status, data });
+  return data;
+}
+function waitIceGathering(pc, timeout) {
+  if (pc.iceGatheringState === 'complete') return Promise.resolve();
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      pc.removeEventListener('icegatheringstatechange', check);
+      resolve();
+    };
+    const check = () => { if (pc.iceGatheringState === 'complete') finish(); };
+    const timer = setTimeout(finish, timeout || 8000);
+    pc.addEventListener('icegatheringstatechange', check);
+    check();
+  });
+}
+function waitPeerConnected(pc, timeout) {
+  if (pc.connectionState === 'connected') return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const finish = (error) => {
+      clearTimeout(timer);
+      pc.removeEventListener('connectionstatechange', check);
+      if (error) reject(error); else resolve();
+    };
+    const check = () => {
+      if (pc.connectionState === 'connected') finish();
+      else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') finish(new Error('Conexão SFU não estabelecida'));
+    };
+    const timer = setTimeout(() => finish(new Error('Tempo esgotado ao conectar ao SFU')), timeout || 15000);
+    pc.addEventListener('connectionstatechange', check);
+    check();
+  });
+}
+function sfuEnqueue(sfu, operation) {
+  const next = sfu.queue.then(() => {
+    if (sfu.closed || !VC || VC.sfu !== sfu) return;
+    return operation();
+  });
+  sfu.queue = next.catch(() => {});
+  return next;
+}
+function sfuPeer(uid) {
+  if (!VC || !VC.sfu) return null;
+  if (!VC.peers[uid]) VC.peers[uid] = { audio: null, vstream: null, an: null, buf: null, tracks: [] };
+  return VC.peers[uid];
+}
+function sfuOnTrack(event) {
+  const sfu = VC && VC.sfu;
+  if (!sfu) return;
+  const uid = sfu.midUsers[event.transceiver && event.transceiver.mid];
+  if (!uid || uid === myId()) return;
+  const peer = sfuPeer(uid);
+  if (!peer) return;
+  const stream = event.streams && event.streams[0] ? event.streams[0] : new MediaStream([event.track]);
+  peer.tracks.push(event.track);
+  if (event.track.kind === 'video') {
+    peer.vstream = stream;
+    event.track.onunmute = () => { if (VC && VC.sfu === sfu) { attachVideos(); if (S.view === 'app') render(); } };
+    attachVideos();
+    return;
+  }
+  try {
+    if (VC.ctx) {
+      const source = VC.ctx.createMediaStreamSource(stream), analyser = VC.ctx.createAnalyser();
+      analyser.fftSize = 512; source.connect(analyser); peer.an = analyser; peer.buf = new Uint8Array(512);
+    }
+  } catch (e) { /* detecção de fala indisponível */ }
+  if (!peer.audio) {
+    peer.audio = document.createElement('audio');
+    peer.audio.autoplay = true; peer.audio.setAttribute('playsinline', '');
+    peer.audio.style.display = 'none'; document.body.appendChild(peer.audio);
+  }
+  peer.audio.srcObject = stream;
+  peer.audio.muted = !!(A && A.deafened);
+  if (window.SQ_SET) {
+    peer.audio.volume = window.SQ_SET.outputVolume();
+    const device = window.SQ_SET.outputDevice();
+    if (device !== 'default' && peer.audio.setSinkId) peer.audio.setSinkId(device).catch(() => {});
+  }
+  const play = peer.audio.play(); if (play && play.catch) play.catch(() => {});
+}
+function sfuDropPeer(uid) {
+  const peer = VC && VC.peers[uid];
+  if (!peer) return;
+  delete VC.peers[uid];
+  if (peer.audio) { peer.audio.srcObject = null; peer.audio.remove(); }
+  (peer.tracks || []).forEach((track) => { try { track.stop(); } catch (e) { /* já encerrada */ } });
+}
+async function voiceSfuStart(token) {
+  if (!VC || !C || !C.CORE_API_URL || !/^https:\/\//i.test(C.CORE_API_URL)) return false;
+  const audioTrack = VC.stream.getAudioTracks()[0];
+  if (!audioTrack) throw new Error('Faixa de áudio local ausente');
+  const pc = new RTCPeerConnection(ICE);
+  const sfu = {
+    pc, sessionId: null, queue: Promise.resolve(), closed: false,
+    subscribed: new Set(), midUsers: Object.create(null), localMids: [],
+    refreshTimer: null, videoSender: null
+  };
+  VC.sfu = sfu;
+  Object.keys(VC.peers).forEach((uid) => voiceDrop(uid));
+  pc.ontrack = sfuOnTrack;
+  pc.onconnectionstatechange = () => {
+    if (!VC || VC.sfu !== sfu) return;
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+      toast('A conexão de voz SFU foi interrompida.');
+    }
+  };
+  const audioTx = pc.addTransceiver(audioTrack, { direction: 'sendonly' });
+  const videoTx = pc.addTransceiver('video', { direction: 'sendonly' });
+  sfu.videoSender = videoTx.sender;
+  const created = await sfuApi('/v1/voice/sfu/session', { channelId: VC.ch, trackNames: ['audio', 'video'] }, token);
+  if (!created.sessionId) throw new Error('O servidor não retornou uma sessão SFU');
+  sfu.sessionId = created.sessionId;
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await waitIceGathering(pc);
+  const localTracks = [
+    { location: 'local', mid: audioTx.mid, trackName: 'audio' },
+    { location: 'local', mid: videoTx.mid, trackName: 'video' }
+  ];
+  if (localTracks.some((track) => !track.mid)) throw new Error('Transceiver SFU sem MID');
+  const published = await sfuApi('/v1/voice/sfu/publish', {
+    channelId: VC.ch, sessionDescription: pc.localDescription, tracks: localTracks
+  }, token);
+  if (!published.sessionDescription || published.sessionDescription.type !== 'answer') throw new Error('Resposta SDP inválida ao publicar áudio');
+  await pc.setRemoteDescription(published.sessionDescription);
+  await waitPeerConnected(pc, 15000);
+  sfu.localMids = localTracks.map((track) => track.mid);
+  sfu.refreshTimer = setInterval(() => voiceSfuRefresh().catch(() => {}), 12000);
+  vsend('sfu', {});
+  return true;
+}
+async function maybeStartVoiceSfu() {
+  if (!VC || VC.sfu || VC.sfuStarting || voiceRoster(VC.ch).length < 3) return false;
+  VC.sfuStarting = true;
+  const channel = VC.ch, token = await freshToken().catch(() => null);
+  if (!token || !VC || VC.ch !== channel) { if (VC && VC.ch === channel) VC.sfuStarting = false; return false; }
+  try {
+    await loadVoiceIceServers(token);
+    const started = await voiceSfuStart(token);
+    if (started) return true;
+    return false;
+  } catch (error) {
+    const failedSfu = VC && VC.ch === channel ? VC.sfu : null;
+    if (failedSfu) { failedSfu.channelId = channel; await voiceSfuCleanup(failedSfu, token); if (VC && VC.ch === channel) VC.sfu = null; }
+    if (VC && VC.ch === channel) vsend('hello', {});
+    toast('SFU indisponível; mantendo P2P nesta chamada.');
+    return false;
+  } finally {
+    if (VC && VC.ch === channel) VC.sfuStarting = false;
+  }
+}
+async function voiceSfuRefresh() {
+  const sfu = VC && VC.sfu;
+  if (!sfu || sfu.closed) return;
+  return sfuEnqueue(sfu, async () => {
+    const data = await sfuApi('/v1/voice/sfu/discover', { channelId: VC.ch });
+    const publications = Array.isArray(data.publications) ? data.publications : [];
+    const activeUsers = new Set(publications.map((publication) => publication.user_id));
+    Object.keys(VC.peers).forEach((uid) => { if (!activeUsers.has(uid)) sfuDropPeer(uid); });
+    const wanted = [];
+    const owners = new Map();
+    publications.forEach((publication) => {
+      (publication.track_names || []).forEach((trackName) => {
+        if (trackName !== 'audio' && trackName !== 'video') return;
+        const key = publication.session_id + ':' + trackName;
+        owners.set(key, publication.user_id);
+        if (!sfu.subscribed.has(key)) wanted.push({ location: 'remote', sessionId: publication.session_id, trackName });
+      });
+    });
+    if (!wanted.length) return;
+    const response = await sfuApi('/v1/voice/sfu/subscribe', { channelId: VC.ch, tracks: wanted });
+    const results = Array.isArray(response.tracks) ? response.tracks : [];
+    const successful = [];
+    results.forEach((result, index) => {
+      const requested = wanted[index];
+      if (!requested || !result || result.errorCode || result.errorDescription || result.status === 'failed') return;
+      const key = requested.sessionId + ':' + requested.trackName;
+      if (result.mid != null && owners.has(key)) sfu.midUsers[String(result.mid)] = owners.get(key);
+      successful.push(key);
+    });
+    if (!response.sessionDescription || response.sessionDescription.type !== 'offer') {
+      if (wanted.length && successful.length !== wanted.length) throw new Error('Uma ou mais assinaturas SFU falharam');
+      successful.forEach((key) => sfu.subscribed.add(key));
+      return;
+    }
+    await sfu.pc.setRemoteDescription(response.sessionDescription);
+    const answer = await sfu.pc.createAnswer();
+    await sfu.pc.setLocalDescription(answer);
+    await waitIceGathering(sfu.pc);
+    await sfuApi('/v1/voice/sfu/renegotiate', { channelId: VC.ch, sessionDescription: sfu.pc.localDescription });
+    successful.forEach((key) => sfu.subscribed.add(key));
+    sfu.localMids = sfu.pc.getTransceivers().map((transceiver) => transceiver.mid).filter(Boolean);
+  });
+}
+async function voiceSfuCleanup(sfu, token) {
+  if (!sfu) return;
+  sfu.closed = true;
+  clearInterval(sfu.refreshTimer);
+  const mids = sfu.pc ? sfu.pc.getTransceivers().map((transceiver) => transceiver.mid).filter(Boolean) : sfu.localMids || [];
+  if (sfu.pc) { sfu.pc.ontrack = null; try { sfu.pc.close(); } catch (e) { /* já fechada */ } }
+  if (sfu.sessionId) {
+    sfuApi('/v1/voice/sfu/leave', { channelId: VC ? VC.ch : sfu.channelId, mids }, token).catch(() => {});
+  }
+}
 const isDesk = () => window.matchMedia('(min-width:901px)').matches;
 const vclock = () => { const t = VC && VC.t0 ? Math.floor((Date.now() - VC.t0) / 1000) : 0; return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 let VC = null; // { ch, stream, peers: { uid: { pc, audio, queue } }, ping }
@@ -1375,6 +1612,7 @@ async function loadVoice() {
     const lim = Date.now() - 45000, r = {}, st = {};
     rows.forEach((x) => { if (new Date(x.seen_at).getTime() >= lim) { (r[x.channel_id] = r[x.channel_id] || []).push(x.user_id); st[x.user_id] = { m: !!x.muted || !!x.deafened, d: !!x.deafened, v: !!x.video, s: !!x.screen }; } });
     A.vrost = r; A.vst = st;
+    if (VC && (r[VC.ch] || []).length >= 3) maybeStartVoiceSfu().catch(() => {});
     if (A.vwatch && !(st[A.vwatch] && st[A.vwatch].v)) A.vwatch = null;
     if (S.view === 'app' && A.world === 'ready') render();
   } catch (e) { /* sem lista de voz */ }
@@ -1417,20 +1655,29 @@ async function voiceJoin(ch) {
     const dest = ctx.createMediaStreamDestination(), gate = ctx.createGain(), an = ctx.createAnalyser(); an.fftSize = 512;
     src.connect(gain); gain.connect(gate); gate.connect(dest); gain.connect(an); stream = dest.stream; VCG = { gate, an, buf: new Uint8Array(an.fftSize), hold: 0 };
   } catch (e) { try { if (ctx) ctx.close(); } catch (e2) { /* ok */ } ctx = null; gain = null; stream = raw; }
+  const voiceToken = await freshToken().catch(() => null);
   VC = { ch, t0: Date.now(), stream, raw, ctx, gain, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { rpc('voice_ping', { p_channel: ch }).catch(() => {}); }, 15000) };
   voiceApply();
   if (window.SQ_SET) { window.SQ_SET.fx('join'); window.SQ_SET.entrySound((SERVERS.find((x) => (x.voice || []).some((c) => c.id === ch)) || {}).id); }
   A.voice = ch;
   voiceState();
-  const t = await freshToken().catch(() => null);
-  if (t) voiceRtJoin(t);
-  loadVoice(); render();
+  await loadVoice();
+  await maybeStartVoiceSfu();
+  if (voiceToken) voiceRtJoin(voiceToken);
+  render();
 }
 function voiceRtJoin(t) {
   if (!VC) return;
   rtSend(VTOP(VC.ch), 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, private: true }, access_token: t });
 }
-function voiceHello() { vsend('hello', {}); }
+function voiceHello() {
+  if (VC && VC.sfu) {
+    voiceSfuRefresh().catch(() => {});
+    vsend('hello', {});
+    return;
+  }
+  vsend('hello', {});
+}
 function voicePeer(uid) {
   if (VC.peers[uid]) return VC.peers[uid];
   const pc = new RTCPeerConnection(ICE), peer = { pc, audio: null, queue: [], neg: false, making: false, polite: myId() > uid, vstream: null, vsender: null, an: null, buf: null, reconnectTimer: null, restartCount: 0 };
@@ -1484,6 +1731,12 @@ async function voiceOffer(uid) {
 async function voiceSignal(ev, d) {
   if (!VC || !d.from || d.from === myId() || (d.to && d.to !== myId())) return;
   const uid = d.from;
+  if (VC.sfu) {
+    if (ev === 'hello' || ev === 'hi' || ev === 'bye' || ev === 'sfu') voiceSfuRefresh().catch(() => {});
+    else if (ev === 'sfx' && typeof d.id === 'string' && Object.prototype.hasOwnProperty.call(SFX, d.id)) { sfxPlay(d.id); showFx(uid, d.id); }
+    return;
+  }
+  if (ev === 'sfu') { maybeStartVoiceSfu().catch(() => {}); return; }
   try {
     if (ev === 'hello') { voiceDrop(uid); vsend('hi', { to: uid }); if (myId() < uid) voiceOffer(uid); }
     else if (ev === 'hi') { if (myId() < uid) voiceOffer(uid); }
@@ -1521,7 +1774,8 @@ function addVideoTrack(peer) {
 function voiceStopVideo(quiet) {
   if (!VC || !VC.vstream) return;
   VC.vstream.getTracks().forEach((t) => { t.onended = null; t.stop(); });
-  Object.keys(VC.peers).forEach((u) => { const p = VC.peers[u]; if (p.vsender) p.vsender.replaceTrack(null).catch(() => {}); });
+  if (VC.sfu && VC.sfu.videoSender) VC.sfu.videoSender.replaceTrack(null).catch(() => {});
+  else Object.keys(VC.peers).forEach((u) => { const p = VC.peers[u]; if (p.vsender) p.vsender.replaceTrack(null).catch(() => {}); });
   VC.vstream = null; VC.cam = false; VC.scr = false;
   if (!quiet) { voiceState(); if (S.view === 'app') render(); }
 }
@@ -1529,7 +1783,8 @@ function voiceSetVideo(st, kind) {
   voiceStopVideo(true);
   VC.vstream = st; VC.cam = kind === 'cam'; VC.scr = kind === 'scr';
   const tr = st.getVideoTracks()[0]; if (tr) tr.onended = () => { if (VC && VC.vstream === st) voiceStopVideo(); };
-  Object.keys(VC.peers).forEach((u) => addVideoTrack(VC.peers[u]));
+  if (VC.sfu && VC.sfu.videoSender) VC.sfu.videoSender.replaceTrack(tr).catch(() => {});
+  else Object.keys(VC.peers).forEach((u) => addVideoTrack(VC.peers[u]));
   voiceState(); render();
 }
 async function voiceCam() {
@@ -1595,6 +1850,10 @@ function voiceLeave(quiet) {
   if (window.SQ_SET && !quiet) window.SQ_SET.fx('leave');
   const v = VC; vsend('bye', {});
   VC = null;
+  if (v.sfu) {
+    v.sfu.channelId = v.ch;
+    voiceSfuCleanup(v.sfu, null);
+  }
   clearInterval(v.ping); clearInterval(v.vad); clearInterval(v.talkT); VCG = null;
   if (v.vstream) v.vstream.getTracks().forEach((t) => { t.onended = null; t.stop(); });
   if (v.sfx) { try { v.sfx.close(); } catch (e) { /* ok */ } }
