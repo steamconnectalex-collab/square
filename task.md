@@ -186,6 +186,13 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 
 ## Registro de sessões
 
+### 2026-11-30 — Personagem 3D Shiqi
+- **Feito na branch `shiqi-integration`:** mãos com dedos individualizados, sobrancelhas móveis, gesto de aceno, micro movimentos de cabeça e celular reposicionado para encaixar melhor na mão.
+- **Feito nesta rodada:** pernas com pivôs independentes nos quadris e joelhos; ciclo de caminhada suave com flexão alternada e balanço corporal.
+- **Validação:** alterações conferidas no conteúdo do GitHub. Não foi possível validar visualmente no navegador porque os builds da Vercel estão bloqueados pelo limite de builds. Nenhuma publicação em produção foi feita.
+- **Próximo:** validar o personagem visualmente assim que a prévia voltar; seguir com acabamento de mãos/roupas/cabelo e respostas a interações, depois retomar GIFs/presentes e configurações.
+
+
 ### 2026-11-16
 - **Feito:** backend e banco criados e testados; site real publicado; e-mails reais ligados; login confirmado pela pessoa; criados `agents.md` e `task.md`; projeto organizado em pasta única; home levada para o site real; repositório GitHub conectado.
 - **Problemas:** a primeira publicação na Vercel saiu sem dois arquivos (`app.js` e `qr.js`); foi corrigida com uma nova publicação completa. Depois, o envio direto do GitHub para a Vercel foi recusado 3 vezes (limite de consultas do GitHub, erro 429); resolvido com `deploy/fetch.sh` (a Vercel baixa os arquivos do GitHub durante a publicação).
