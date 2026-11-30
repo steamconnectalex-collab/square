@@ -260,8 +260,12 @@ function plusHTML() {
     <button type="button" class="jcta${pop ? ' wh' : ' ghost'}" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button></div>`;
   return `<header class="x-ph lj-h"><div class="pt">${ic(I.coin, 22, '#33333A', 1.6)}</div><i class="dotsep" aria-hidden="true"></i>${[['top', 'Início'], ['news', 'Novidades'], ['best', 'Melhor do Plus'], ['plans', 'Planos'], ['cmp', 'Comparar']].map((x) => `<button type="button" class="ftab" data-lj="goto" data-t="jp-${x[0]}">${x[1]}</button>`).join('')}<span class="tsp"></span><button type="button" class="hov sq" data-lj="soon" data-msg="Sua lista de desejos do Plus chega em breve" aria-label="Lista de desejos">${ic(I.heart, 18, '#33333A', 1.8)}</button><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 15, '#1D1D22', 1.8)} Presentear Plus</button></header>
   <div class="x-pb"><div class="lj plus" id="lj">
-  <section class="jp-hero" id="jp-top"><h1>DESBLOQUEIE UM MUNDO DE VANTAGENS COM SHIQI PLUS</h1><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Plus</button></div><small>O Shiqi Plus é uma assinatura automática. Você pode cancelar a qualquer momento nas configurações.</small><span class="jgem" aria-hidden="true"></span></section>
-  <h2 class="jp-h" id="jp-news">NOVIDADES</h2>
+  <section class="jp-hero turbo-hero" id="jp-top">
+    <div class="turbo-hero-copy"><span class="turbo-eyebrow"><i></i SHIQI MEMBERSHIP</span><h1>SEU UNIVERSO.<br><em>SEM LIMITES.</em></h1><p>Mais possibilidades, mais personalidade e uma experiência Shiqi feita para quem quer ir além.</p><div class="jp-b"><button type="button" class="jcta wh turbo-primary" data-lj="turbo-open">Conhecer o Turbo <span aria-hidden="true">↗</span></button><button type="button" class="jcta ghost" data-lj="goto" data-t="jp-plans">Ver planos</button></div><small>Assinatura recorrente. Cancele a renovação quando quiser.</small></div>
+    <div class="turbo-stage" aria-label="Ilustração 3D animada do Shiqi Turbo"><div class="turbo-orbit orbit-one"></div><div class="turbo-orbit orbit-two"></div><div class="turbo-star star-one">✦</div><div class="turbo-star star-two">✧</div><div class="turbo-crystal"><span></span><b>✦</b></div><div class="turbo-cube"><i></i><b></b><em></em></div><div class="turbo-mascot"><div class="mascot-ear left"></div><div class="mascot-ear right"></div><div class="mascot-face"><i></i><i></i><b></b></div><div class="mascot-body"></div></div><div class="turbo-platform"></div><span class="turbo-stage-label">LEVEL UP YOUR SHIQI</span></div>
+    <div class="turbo-scroll-cue">ROLE PARA DESCOBRIR <span>↓</span></div>
+  </section>
+   <h2 class="jp-h" id="jp-news">NOVIDADES</h2>
   <div class="jp-card wide"><div><span class="jlogo sm">COSTA<br>NEON</span><h3>Carregue junto com o seu equipamento</h3><p>Obtenha um projeto exclusivo para assinantes do Shiqi Plus.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Ofertas chegam em breve">Desbloquear oferta</button></div><span class="jp-art a1" aria-hidden="true"></span></div>
   <div class="jp-two"><div class="jp-card"><span class="jp-art a2" aria-hidden="true"></span><h3>Dê à Shiqi um novo visual no estilo Costa Neon</h3><p>Assinantes do Plus mantêm o tema por mais tempo. Disponível para todos até 13 de dezembro e para membros Plus até 20 de fevereiro.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Temas chegam em breve">Experimentar</button></div>
   <div class="jp-card"><span class="jp-art a3" aria-hidden="true"></span><h3>Ganhe mais Pontos com o Plus</h3><p>Transforme vitórias em megavitórias com recompensas de 1,2x ao assinar o Plus. Cancele a qualquer momento.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div></div>
@@ -270,7 +274,10 @@ function plusHTML() {
   <div class="jp-card wide rev"><span class="jp-art a5" aria-hidden="true"></span><div><h3>Torne este lugar o seu espaço</h3><p>Escolha entre mais de 20 temas de cores e ícones de aplicativo personalizados.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div></div>
   <div class="jp-two"><div class="jp-card"><span class="jp-art a6" aria-hidden="true"></span><h3>Melhore seu jogo de emojis</h3><p>Empolgue, zoe e mande memes com emojis personalizados em qualquer lugar.</p></div><div class="jp-card"><span class="jp-art a7" aria-hidden="true"></span><h3>Sem limites, pura diversão</h3><p>Envie arquivos maiores e transmita em HD até 4K e 60FPS.</p></div></div>
   <h2 class="jp-h" id="jp-plans">ESCOLHA SEU PLANO</h2>
-  <section class="jp-card wide turbo-card" id="shiqi-turbo-card"><div><span class="jlogo sm">SHIQI<br>TURBO</span><h3>Shiqi Turbo</h3><p>Assinatura recorrente com vantagens exclusivas. O preço é definido pela administração e fica registrado no momento da contratação.</p><div class="jp-b"><label class="jrad on"><input type="radio" name="turbo-plan" data-lj-turbo-plan="annual" checked><span></span><b>Anual</b><em id="turbo-annual-price">Carregando…</em></label><label class="jrad"><input type="radio" name="turbo-plan" data-lj-turbo-plan="monthly"><span></span><b>Mensal</b><em id="turbo-monthly-price">Carregando…</em></label></div><p id="turbo-subscription-status" aria-live="polite">Verificando sua assinatura…</p><button type="button" class="jcta wh" data-lj="turbo-subscribe">Assinar Shiqi Turbo</button><button type="button" class="mbtn ghost sm" data-lj="turbo-cancel" hidden>Cancelar renovação</button></div><span class="jp-art a4" aria-hidden="true"></span></section>
+  <section class="turbo-benefits" id="jp-best"><div class="turbo-section-head"><span>EXCLUSIVO PARA MEMBROS</span><h2>MAIS DO QUE UMA ASSINATURA.<br><em>É OUTRO NÍVEL.</em></h2><p>Benefícios que acompanham você em toda a Shiqi.</p></div><div class="turbo-benefit-grid"><article class="turbo-benefit b-purple"><span class="benefit-icon">✦</span><h3>Identidade exclusiva</h3><p>Destaque seu perfil com elementos visuais e vantagens especiais para membros.</p><div class="benefit-orb"></div></article><article class="turbo-benefit b-blue"><span class="benefit-icon">◇</span><h3>Mais liberdade</h3><p>Uma experiência ampliada para personalizar e aproveitar a comunidade.</p><div class="benefit-orb"></div></article><article class="turbo-benefit b-pink"><span class="benefit-icon">✧</span><h3>Vantagens contínuas</h3><p>Novos benefícios e novidades preparados para quem faz parte do Turbo.</p><div class="benefit-orb"></div></article></div></section>
+  <h2 class="jp-h" id="jp-plans">ESCOLHA COMO QUER IR ALÉM</h2>
+  <section class="jp-card wide turbo-card" id="shiqi-turbo-card"><div class="turbo-plan-copy"><span class="jlogo sm">SHIQI<br>TURBO</span><h3>Desbloqueie o Shiqi Turbo</h3><p>Escolha o ciclo ideal. Seu preço fica registrado no momento da contratação e não muda para assinaturas já ativas.</p><div class="turbo-plan-options"><label class="jrad on"><input type="radio" name="turbo-plan" data-lj-turbo-plan="annual" checked><span></span><b>Anual <small>Melhor valor</small></b><em id="turbo-annual-price">Carregando…</em></label><label class="jrad"><input type="radio" name="turbo-plan" data-lj-turbo-plan="monthly"><span></span><b>Mensal</b><em id="turbo-monthly-price">Carregando…</em></label></div><p id="turbo-subscription-status" aria-live="polite">Verificando sua assinatura…</p><button type="button" class="jcta wh turbo-primary" data-lj="turbo-open">Assinar Shiqi Turbo <span>↗</span></button><button type="button" class="mbtn ghost sm" data-lj="turbo-cancel" hidden>Cancelar renovação</button><small class="turbo-legal">Pagamento processado pelo Mercado Pago em ambiente de teste. A renovação pode ser cancelada.</small></div><div class="turbo-plan-art"><div class="turbo-plan-ring"></div><div class="turbo-plan-token">S<span>✦</span></div><div class="turbo-plan-chip">TURBO<br><b>MEMBER</b></div><div class="turbo-plan-spark">✧</div></div></section>
+  <section class="turbo-faq" id="jp-faq"><div class="turbo-section-head"><span>SEM DÚVIDAS</span><h2>PERGUNTAS <em>FREQUENTES</em></h2></div><div class="turbo-faq-list"><details><summary>O que é o Shiqi Turbo?<i>＋</i></summary><p>É a assinatura premium da Shiqi, criada para ampliar sua experiência com benefícios exclusivos para membros.</p></details><details><summary>Quais são as formas de pagamento?<i>＋</i></summary><p>A contratação é processada pelo Mercado Pago. As opções disponíveis aparecem na etapa segura de pagamento.</p></details><details><summary>Posso cancelar quando quiser?<i>＋</i></summary><p>Sim. Você pode cancelar a renovação nas configurações da assinatura. O acesso permanece até o fim do período já pago, conforme o status confirmado pelo provedor.</p></details><details><summary>Quando os benefícios são liberados?<i>＋</i></summary><p>Após a confirmação do pagamento e a atualização da assinatura pelo sistema, os benefícios vinculados ao Turbo ficam disponíveis.</p></details></div></section>
   <section class="jp-card wide" id="turbo-admin-panel" hidden><div><h3>Administração do Shiqi Turbo</h3><p>Altere os preços para novas assinaturas. Contratos existentes mantêm o valor contratado.</p><div class="jp-b"><label>Mensal (R$)<input id="turbo-admin-monthly" type="number" min="0.01" step="0.01"></label><label>Anual (R$)<input id="turbo-admin-annual" type="number" min="0.01" step="0.01"></label></div><button type="button" class="jcta" data-lj="turbo-save">Salvar preços</button><p id="turbo-admin-status" aria-live="polite"></p></div></section>
   <h2 class="jp-h" id="jp-cmp">COMPARE NOSSOS PLANOS</h2>
   <div class="jtab" role="table"><div class="jtr jth2" role="row"><span>Preços e funcionalidades</span><span><b>Básico</b><small>R$ 8,90</small></span><span class="pop"><i>POPULAR</i><b>Plus</b><small>R$ 24,99</small></span></div>
@@ -320,14 +327,36 @@ async function loadTurboUI() {
       }
     } catch (_) { /* usuário sem permissão administrativa */ }
   } catch (e) {
+    turboLoaded = false;
     const label = document.getElementById('turbo-subscription-status');
     if (label) label.textContent = 'Assinaturas indisponíveis neste ambiente no momento.';
   }
 }
-async function startTurboCheckout() {
-  const result = await coreJson('/v1/turbo/checkout', { method: 'POST', body: { plan_code: turboSelectedPlan } });
-  if (!result.checkout_url || !/^https:\/\//i.test(result.checkout_url)) throw new Error('checkout_url_invalid');
-  window.location.assign(result.checkout_url);
+
+function openTurboModal() {
+  if (document.getElementById('turbo-checkout-modal')) return;
+  const plans = turboPlanCache;
+  const price = (code) => { const p = plans.find((x) => x.code === code); return p && p.price_cents != null ? money(p.price_cents) : 'Preço indisponível'; };
+  const overlay = document.createElement('div'); overlay.id = 'turbo-checkout-modal'; overlay.className = 'turbo-modal-backdrop';
+  overlay.innerHTML = `<section class="turbo-modal" role="dialog" aria-modal="true" aria-labelledby="turbo-modal-title"><button type="button" class="turbo-modal-x" data-lj="turbo-modal-close" aria-label="Fechar">×</button><div class="turbo-modal-art"><div class="turbo-modal-gem">✦</div><span>SHIQI TURBO</span></div><div class="turbo-modal-content"><span class="turbo-eyebrow"><i></i SUA PRÓXIMA FASE COMEÇA AQUI</span><h2 id="turbo-modal-title">Escolha seu plano</h2><p>Selecione o ciclo da assinatura para continuar ao pagamento seguro.</p><label class="turbo-modal-option ${turboSelectedPlan==='annual'?'on':''}"><input type="radio" name="turbo-modal-plan" value="annual" data-turbo-modal-plan="annual" ${turboSelectedPlan==='annual'?'checked':''}><span><b>Anual</b><small>Uma cobrança a cada 12 meses</small></span><strong>${price('annual')}</strong></label><label class="turbo-modal-option ${turboSelectedPlan==='monthly'?'on':''}"><input type="radio" name="turbo-modal-plan" value="monthly" data-turbo-modal-plan="monthly" ${turboSelectedPlan==='monthly'?'checked':''}><span><b>Mensal</b><small>Uma cobrança por mês</small></span><strong>${price('monthly')}</strong></label><p id="turbo-modal-error" class="turbo-modal-error" aria-live="polite"></p><button type="button" class="jcta wh turbo-primary" data-lj="turbo-modal-continue">Continuar para pagamento <span>↗</span></button><small>Você será direcionado ao ambiente seguro do Mercado Pago.</small></div></section>`;
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeTurboModal(); });
+  document.body.appendChild(overlay); document.body.classList.add('turbo-modal-open');
+  requestAnimationFrame(() => overlay.classList.add('show'));
+}
+function closeTurboModal() { const el = document.getElementById('turbo-checkout-modal'); if (el) el.remove(); document.body.classList.remove('turbo-modal-open'); }
+\nasync function startTurboCheckout() {
+  const button = document.querySelector('[data-lj="turbo-modal-continue"]');
+  if (button && button.disabled) return;
+  if (button) { button.disabled = true; button.textContent = 'Preparando pagamento…'; }
+  const error = document.getElementById('turbo-modal-error'); if (error) error.textContent = '';
+  try {
+    const result = await coreJson('/v1/turbo/checkout', { method: 'POST', body: { plan_code: turboSelectedPlan } });
+    if (!result.checkout_url || !/^https:\/\//i.test(result.checkout_url)) throw new Error('checkout_url_invalid');
+    window.location.assign(result.checkout_url);
+  } catch (err) {
+    if (button) { button.disabled = false; button.innerHTML = 'Continuar para pagamento <span>↗</span>'; }
+    throw err;
+  }
 }
 async function cancelTurboSubscription() {
   const result = await coreJson('/v1/turbo/cancel', { method: 'POST', body: {} });
@@ -379,7 +408,10 @@ document.addEventListener('click', (e) => {
   if (k === 'qtab') { ST.qtab = el.dataset.k; full(); return; }
   if (k === 'quest') { const i = el.dataset.i; ST.qdone[i] = !ST.qdone[i]; full(); soon(ST.qdone[i] ? 'Missão aceita. As recompensas chegam junto com os Pontos.' : 'Missão cancelada'); return; }
   if (k === 'goto') { const t = document.getElementById(el.dataset.t), l = document.getElementById('lj'); if (t && l) l.scrollTo({ top: t.offsetTop - 8, behavior: 'smooth' }); return; }
-  if (k === 'subscribe') soon('Escolha um plano Shiqi Turbo para continuar.');
+  if (k === 'subscribe') { openTurboModal(); return; }
+  if (k === 'turbo-open') { openTurboModal(); return; }
+  if (k === 'turbo-modal-close') { closeTurboModal(); return; }
+  if (k === 'turbo-modal-continue') { startTurboCheckout().catch((err) => { const msg = document.getElementById('turbo-modal-error'); if (msg) msg.textContent = err.message || 'Não foi possível iniciar a assinatura.'; }); return; }
   if (k === 'turbo-subscribe') { startTurboCheckout().catch((err) => soon(err.message || 'Não foi possível iniciar a assinatura.')); return; }
   if (k === 'turbo-cancel') { cancelTurboSubscription().catch((err) => soon(err.message || 'Não foi possível cancelar.')); return; }
   if (k === 'turbo-save') { saveTurboPrices().catch((err) => { const label = document.getElementById('turbo-admin-status'); if (label) label.textContent = err.message || 'Falha ao salvar.'; }); return; }
@@ -397,11 +429,12 @@ document.addEventListener('change', (e) => {
     ST.page = 1; paint(); return;
   }
   if (t.dataset && t.dataset.ljPlan) { const [w, v] = t.dataset.ljPlan.split(':'); if (w === 'p') ST.plan = v; else ST.planb = v; full(); }
-  if (t.dataset && t.dataset.ljTurboPlan) { turboSelectedPlan = t.dataset.ljTurboPlan; document.querySelectorAll('[data-lj-turbo-plan]').forEach((node) => node.closest('label')?.classList.toggle('on', node.checked)); }
+  if (t.dataset && t.dataset.ljTurboPlan) { turboSelectedPlan = t.dataset.ljTurboPlan; document.querySelectorAll('[data-lj-turbo-plan]').forEach((node) => node.closest('label')?.classList.toggle('on', node.checked)); document.querySelectorAll('[data-turbo-modal-plan]').forEach((node) => { node.checked = node.value === turboSelectedPlan; node.closest('label')?.classList.toggle('on', node.checked); }); }
+  if (t.dataset && t.dataset.turboModalPlan) { turboSelectedPlan = t.dataset.turboModalPlan; document.querySelectorAll('[data-lj-turbo-plan]').forEach((node) => { node.checked = node.dataset.ljTurboPlan === turboSelectedPlan; node.closest('label')?.classList.toggle('on', node.checked); }); document.querySelectorAll('[data-turbo-modal-plan]').forEach((node) => { node.checked = node.value === turboSelectedPlan; node.closest('label')?.classList.toggle('on', node.checked); }); }
 });
 document.addEventListener('input', (e) => {
   if (e.target.id === 'lj-q') { ST.q = e.target.value; paint(); }
 });
 
-window.SQ_SHOP = { shopHTML, questsHTML, plusHTML, catalog: ALL, art, byId, TLABEL, money, priceHTML };
+window.SQ_SHOP = { shopHTML, questsHTML, plusHTML, loadTurboUI, catalog: ALL, art, byId, TLABEL, money, priceHTML };
 })();
