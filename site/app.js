@@ -238,6 +238,7 @@ function render(o = {}) {
   if (S.view === 'app' && A) updateTyping();
   if (S.view === 'app' && VC) attachVideos();
   if (S.view === 'app') hydrateAttachmentImages($root);
+  if (S.view === 'app' && A && A.view === 'plus' && window.SQ_SHOP) window.SQ_SHOP.loadTurboUI().catch(() => {});
 }
 
 /* ----------------------------------------------------- peças de acesso */
