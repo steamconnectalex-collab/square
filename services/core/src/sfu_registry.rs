@@ -37,8 +37,7 @@ pub struct SfuRegistry {
 
 impl SfuRegistry {
     pub fn new(supabase_url: &str, publishable_key: &str) -> Result<Self, SfuRegistryError> {
-        let mut base_url = Url::parse(supabase_url)
-            .map_err(|_| SfuRegistryError::InvalidConfig)?;
+        let mut base_url = Url::parse(supabase_url).map_err(|_| SfuRegistryError::InvalidConfig)?;
         if base_url.scheme() != "https"
             || base_url.host_str().is_none()
             || publishable_key.trim().is_empty()
@@ -62,7 +61,10 @@ impl SfuRegistry {
     }
 
     fn rpc_url(&self, function: &str) -> Result<Url, SfuRegistryError> {
-        if !matches!(function, "voice_sfu_register" | "voice_sfu_list" | "voice_sfu_get_own" | "voice_sfu_unregister") {
+        if !matches!(
+            function,
+            "voice_sfu_register" | "voice_sfu_list" | "voice_sfu_get_own" | "voice_sfu_unregister"
+        ) {
             return Err(SfuRegistryError::InvalidConfig);
         }
         let mut url = self.base_url.clone();
@@ -79,7 +81,8 @@ impl SfuRegistry {
         bearer_token: &str,
         body: serde_json::Value,
     ) -> Result<reqwest::Response, SfuRegistryError> {
-        let response = self.http
+        let response = self
+            .http
             .post(self.rpc_url(function)?)
             .header("apikey", &self.publishable_key)
             .bearer_auth(bearer_token)
@@ -108,7 +111,8 @@ impl SfuRegistry {
                 "p_session_id": session_id,
                 "p_track_names": track_names
             }),
-        ).await?;
+        )
+        .await?;
         Ok(())
     }
 
