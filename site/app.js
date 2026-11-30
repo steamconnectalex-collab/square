@@ -2852,7 +2852,7 @@ function appAction(act, el, ev) {
     case 'spoiler': el.classList.toggle('open'); return;
     case 'att-show': { const path = el.dataset.attPath; signedAttachmentUrl(path).then((url) => openImageViewer(url, el.dataset.alt || 'Imagem enviada')).catch(() => toast('Não foi possível carregar esta imagem.')); return true; }
     case 'image-open': { const url = el.dataset.src; if (url) openImageViewer(url, el.dataset.alt || 'Imagem enviada'); else signedAttachmentUrl(el.dataset.attPath).then((src) => openImageViewer(src, el.dataset.alt || 'Imagem enviada')).catch(() => toast('Não foi possível carregar esta imagem.')); return true; }
-    case 'image-close': IMAGE_VIEWER = null; render(); return true;
+    case 'image-close': if (ev && ev.target && ev.target.closest('.img-lb-stage')) return true; IMAGE_VIEWER = null; render(); return true;
     case 'image-zoom-in': imageZoom(0.25); return true;
     case 'image-zoom-out': imageZoom(-0.25); return true;
     case 'image-zoom-reset': imageZoom(1 - (IMAGE_VIEWER ? IMAGE_VIEWER.zoom : 1)); return true;
@@ -3018,6 +3018,17 @@ $root.addEventListener('click', (e) => {
     default: break;
   }
 });
+document.addEventListener('keydown', (e) => {
+  if (!IMAGE_VIEWER) return;
+  if (e.key === 'Escape') { IMAGE_VIEWER = null; render(); }
+  else if (e.key === '+' || e.key === '=') imageZoom(0.25);
+  else if (e.key === '-' || e.key === '_') imageZoom(-0.25);
+  else if (e.key === '0') imageZoom(1 - IMAGE_VIEWER.zoom);
+});
+document.addEventListener('wheel', (e) => {
+  if (!IMAGE_VIEWER || !e.target.closest('.img-lb-stage')) return;
+  if (e.ctrlKey || e.metaKey) { e.preventDefault(); imageZoom(e.deltaY < 0 ? 0.15 : -0.15); }
+}, { passive: false });
 addEventListener('hashchange', route);
 addEventListener('popstate', () => { if (pathRoute()) route(); else if (!location.hash) route(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'login' && S.qr && S.qr.state === 'ready') qrTick(); });
