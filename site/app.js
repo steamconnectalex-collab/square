@@ -998,7 +998,7 @@ function msgBody(m) {
       : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
     if (SPV2('img_desc') && m.alt) img += `<small class="altd">${esc(m.alt)}</small>`;
   }
-  return t + img;
+  return (t ? `<span class="msg-text">${t}</span>` : '') + img;
 }
 const msgTime = (iso) => {
   const d = new Date(iso), t = new Date(), p2 = (n) => String(n).padStart(2, '0');
