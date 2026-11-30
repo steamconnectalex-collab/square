@@ -1362,6 +1362,24 @@ function rtRetry() {
 /* ----------------------------------------------------------- voz (WebRTC) */
 const VTOP = (ch) => 'realtime:voice:' + ch;
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle', rtcpMuxPolicy: 'require' };
+async function loadVoiceIceServers(token) {
+  if (!token || !C || !C.CORE_API_URL || !/^https:\/\//i.test(C.CORE_API_URL)) return false;
+  try {
+    const response = await fetch(C.CORE_API_URL + '/v1/voice/ice-servers', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: '{}'
+    });
+    if (!response.ok) throw new Error('TURN unavailable');
+    const data = await response.json();
+    if (!Array.isArray(data.iceServers) || !data.iceServers.length) throw new Error('Invalid ICE configuration');
+    ICE.iceServers = data.iceServers;
+    return true;
+  } catch (e) {
+    ICE.iceServers = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+    return false;
+  }
+}
 const isDesk = () => window.matchMedia('(min-width:901px)').matches;
 const vclock = () => { const t = VC && VC.t0 ? Math.floor((Date.now() - VC.t0) / 1000) : 0; return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 let VC = null; // { ch, stream, peers: { uid: { pc, audio, queue } }, ping }
@@ -1417,13 +1435,14 @@ async function voiceJoin(ch) {
     const dest = ctx.createMediaStreamDestination(), gate = ctx.createGain(), an = ctx.createAnalyser(); an.fftSize = 512;
     src.connect(gain); gain.connect(gate); gate.connect(dest); gain.connect(an); stream = dest.stream; VCG = { gate, an, buf: new Uint8Array(an.fftSize), hold: 0 };
   } catch (e) { try { if (ctx) ctx.close(); } catch (e2) { /* ok */ } ctx = null; gain = null; stream = raw; }
+  const voiceToken = await freshToken().catch(() => null);
+  if (voiceToken) await loadVoiceIceServers(voiceToken);
   VC = { ch, t0: Date.now(), stream, raw, ctx, gain, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { rpc('voice_ping', { p_channel: ch }).catch(() => {}); }, 15000) };
   voiceApply();
   if (window.SQ_SET) { window.SQ_SET.fx('join'); window.SQ_SET.entrySound((SERVERS.find((x) => (x.voice || []).some((c) => c.id === ch)) || {}).id); }
   A.voice = ch;
   voiceState();
-  const t = await freshToken().catch(() => null);
-  if (t) voiceRtJoin(t);
+  if (voiceToken) voiceRtJoin(voiceToken);
   loadVoice(); render();
 }
 function voiceRtJoin(t) {
