@@ -406,7 +406,13 @@ pub async fn webhook(
     if !verify_signature(signature, request_id, data_id, secret) {
         return error(StatusCode::UNAUTHORIZED, "invalid_webhook_signature");
     }
-    if topic == "subscription_authorized_payment" {\n        return match process_authorized_payment(svc, data_id).await {\n            Ok(()) => StatusCode::OK.into_response(),\n            Err(status) => error(status, "payment_event_processing_failed"),\n        };\n    }\n    // Never grant access from webhook payload alone: fetch the subscription from Mercado Pago.
+    if topic == "subscription_authorized_payment" {
+        return match process_authorized_payment(svc, data_id).await {
+            Ok(()) => StatusCode::OK.into_response(),
+            Err(status) => error(status, "payment_event_processing_failed"),
+        };
+    }
+    // Never grant access from webhook payload alone: fetch the subscription from Mercado Pago.
     let subscription = match svc.mp_get_subscription(data_id).await {
         Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "provider_verification_failed"),
     };
