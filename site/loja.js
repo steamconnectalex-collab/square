@@ -327,6 +327,7 @@ async function loadTurboUI() {
       }
     } catch (_) { /* usuário sem permissão administrativa */ }
   } catch (e) {
+    turboLoaded = false;
     const label = document.getElementById('turbo-subscription-status');
     if (label) label.textContent = 'Assinaturas indisponíveis neste ambiente no momento.';
   }
@@ -426,5 +427,5 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'lj-q') { ST.q = e.target.value; paint(); }
 });
 
-window.SQ_SHOP = { shopHTML, questsHTML, plusHTML, catalog: ALL, art, byId, TLABEL, money, priceHTML };
+window.SQ_SHOP = { shopHTML, questsHTML, plusHTML, loadTurboUI, catalog: ALL, art, byId, TLABEL, money, priceHTML };
 })();
