@@ -165,7 +165,7 @@ pub async fn checkout(
     headers: HeaderMap,
     Json(input): Json<CheckoutRequest>,
 ) -> Response {
-    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
     let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
     if !matches!(input.plan_code.as_str(), "monthly" | "annual") {
         return error(StatusCode::BAD_REQUEST, "invalid_plan");
@@ -262,7 +262,7 @@ fn is_admin(claims: &crate::auth::SupabaseClaims) -> bool {
 
 
 pub async fn admin_plans(State(state): State<TurboState>, headers: HeaderMap) -> Response {
-    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
     if !is_admin(&claims) { return error(StatusCode::FORBIDDEN, "admin_required"); }
     let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
     match svc.db_get("turbo_plans", "select=id,code,name,duration_days,price_cents,currency,is_active,updated_at&order=duration_days.asc").await {
@@ -275,7 +275,7 @@ pub async fn update_plan(
     State(state): State<TurboState>, headers: HeaderMap, Path(code): Path<String>,
     Json(input): Json<PlanUpdateRequest>,
 ) -> Response {
-    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
     if !is_admin(&claims) { return error(StatusCode::FORBIDDEN, "admin_required"); }
     if !matches!(code.as_str(), "monthly" | "annual") || input.price_cents <= 0
         || input.price_cents > 100_000_000 || input.currency.len() != 3
@@ -301,7 +301,7 @@ pub async fn update_plan(
 }
 
 pub async fn cancel_subscription(State(state): State<TurboState>, headers: HeaderMap) -> Response {
-    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
     let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
     let rows = match svc.db_get("turbo_subscriptions", &format!(
         "select=id,provider_subscription_id,current_period_end,status&user_id=eq.{}&status=in.(active,pending)&order=created_at.desc&limit=1", claims.sub
