@@ -238,6 +238,17 @@ fn is_admin(claims: &crate::auth::SupabaseClaims) -> bool {
         || claims.app_metadata.get("is_admin").and_then(Value::as_str) == Some("true")
 }
 
+
+pub async fn admin_plans(State(state): State<TurboState>, headers: HeaderMap) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
+    if !is_admin(&claims) { return error(StatusCode::FORBIDDEN, "admin_required"); }
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    match svc.db_get("turbo_plans", "select=id,code,name,duration_days,price_cents,currency,is_active,updated_at&order=duration_days.asc").await {
+        Ok(rows) => (StatusCode::OK, Json(json!({"ok":true,"plans":rows}))).into_response(),
+        Err(_) => error(StatusCode::BAD_GATEWAY, "plans_unavailable"),
+    }
+}
+
 pub async fn update_plan(
     State(state): State<TurboState>, headers: HeaderMap, Path(code): Path<String>,
     Json(input): Json<PlanUpdateRequest>,
