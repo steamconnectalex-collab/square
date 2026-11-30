@@ -23,20 +23,121 @@ create table if not exists public.voice_sfu_sessions (
 alter table public.voice_sfu_sessions enable row level security;
 revoke all on public.voice_sfu_sessions from public, anon, authenticated;
 
+-- Harden SFU registry RPCs without adding SECURITY DEFINER functions to public.
+-- Access is scoped by RLS to the caller's own row or active voice-room members.
+
+alter table public.voice_sfu_sessions enable row level security;
+revoke all on table public.voice_sfu_sessions from public, anon, authenticated;
+grant select, insert, update, delete on table public.voice_sfu_sessions to authenticated;
+
+drop policy if exists voice_sfu_sessions_select_active on public.voice_sfu_sessions;
+create policy voice_sfu_sessions_select_active
+on public.voice_sfu_sessions
+for select
+to authenticated
+using (
+  user_id = (select auth.uid())
+  or (
+    (select auth.jwt() ->> 'aal') = 'aal2'
+    and exists (
+      select 1
+      from public.channels c
+      join public.voice_members self_vm on self_vm.channel_id = c.id
+      join public.voice_members publisher_vm on publisher_vm.channel_id = c.id
+      where c.id = voice_sfu_sessions.channel_id
+        and c.kind = 'voice'
+        and self_vm.user_id = (select auth.uid())
+        and self_vm.seen_at > now() - interval '45 seconds'
+        and publisher_vm.user_id = voice_sfu_sessions.user_id
+        and publisher_vm.seen_at > now() - interval '45 seconds'
+    )
+  )
+);
+
+drop policy if exists voice_sfu_sessions_insert_own on public.voice_sfu_sessions;
+create policy voice_sfu_sessions_insert_own
+on public.voice_sfu_sessions
+for insert
+to authenticated
+with check (
+  user_id = (select auth.uid())
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+  and exists (
+    select 1
+    from public.channels c
+    join public.voice_members vm on vm.channel_id = c.id
+    where c.id = voice_sfu_sessions.channel_id
+      and c.kind = 'voice'
+      and vm.user_id = (select auth.uid())
+      and vm.seen_at > now() - interval '45 seconds'
+  )
+);
+
+drop policy if exists voice_sfu_sessions_update_own on public.voice_sfu_sessions;
+create policy voice_sfu_sessions_update_own
+on public.voice_sfu_sessions
+for update
+to authenticated
+using (
+  user_id = (select auth.uid())
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+  and exists (
+    select 1
+    from public.channels c
+    join public.voice_members vm on vm.channel_id = c.id
+    where c.id = voice_sfu_sessions.channel_id
+      and c.kind = 'voice'
+      and vm.user_id = (select auth.uid())
+      and vm.seen_at > now() - interval '45 seconds'
+  )
+)
+with check (
+  user_id = (select auth.uid())
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+  and exists (
+    select 1
+    from public.channels c
+    join public.voice_members vm on vm.channel_id = c.id
+    where c.id = voice_sfu_sessions.channel_id
+      and c.kind = 'voice'
+      and vm.user_id = (select auth.uid())
+      and vm.seen_at > now() - interval '45 seconds'
+  )
+);
+
+drop policy if exists voice_sfu_sessions_delete_own on public.voice_sfu_sessions;
+create policy voice_sfu_sessions_delete_own
+on public.voice_sfu_sessions
+for delete
+to authenticated
+using (
+  user_id = (select auth.uid())
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+  and exists (
+    select 1
+    from public.channels c
+    join public.voice_members vm on vm.channel_id = c.id
+    where c.id = voice_sfu_sessions.channel_id
+      and c.kind = 'voice'
+      and vm.user_id = (select auth.uid())
+      and vm.seen_at > now() - interval '45 seconds'
+  )
+);
+
 create or replace function public.voice_sfu_register(
   p_channel uuid,
   p_session_id text,
   p_track_names text[]
 ) returns void
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $function$
 declare
   uid uuid := auth.uid();
 begin
-  perform private.assert_aal2();
   if uid is null then raise exception 'not_authenticated'; end if;
+  if coalesce(auth.jwt() ->> 'aal', '') <> 'aal2' then raise exception 'aal2_required'; end if;
   if p_channel is null
      or p_session_id is null
      or p_session_id !~ '^[A-Za-z0-9_-]{1,128}$'
@@ -82,14 +183,14 @@ returns table (
 )
 language plpgsql
 stable
-security definer
+security invoker
 set search_path = ''
 as $function$
 declare
   uid uuid := auth.uid();
 begin
-  perform private.assert_aal2();
   if uid is null then raise exception 'not_authenticated'; end if;
+  if coalesce(auth.jwt() ->> 'aal', '') <> 'aal2' then raise exception 'aal2_required'; end if;
 
   if not exists (
     select 1
@@ -106,11 +207,7 @@ begin
   return query
     select s.user_id, s.session_id, s.track_names
     from public.voice_sfu_sessions s
-    join public.voice_members vm
-      on vm.channel_id = s.channel_id
-     and vm.user_id = s.user_id
     where s.channel_id = p_channel
-      and vm.seen_at > now() - interval '45 seconds'
       and s.user_id <> uid
     order by s.updated_at;
 end;
@@ -123,13 +220,13 @@ returns table (
 )
 language plpgsql
 stable
-security definer
+security invoker
 set search_path = ''
 as $function$
 declare uid uuid := auth.uid();
 begin
-  perform private.assert_aal2();
   if uid is null then raise exception 'not_authenticated'; end if;
+  if coalesce(auth.jwt() ->> 'aal', '') <> 'aal2' then raise exception 'aal2_required'; end if;
 
   if not exists (
     select 1
@@ -153,13 +250,14 @@ $function$;
 create or replace function public.voice_sfu_unregister(p_channel uuid)
 returns void
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $function$
 declare uid uuid := auth.uid();
 begin
-  perform private.assert_aal2();
   if uid is null then raise exception 'not_authenticated'; end if;
+  if coalesce(auth.jwt() ->> 'aal', '') <> 'aal2' then raise exception 'aal2_required'; end if;
+
   delete from public.voice_sfu_sessions
    where channel_id = p_channel and user_id = uid;
 end;
