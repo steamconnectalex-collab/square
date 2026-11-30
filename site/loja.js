@@ -270,11 +270,80 @@ function plusHTML() {
   <div class="jp-card wide rev"><span class="jp-art a5" aria-hidden="true"></span><div><h3>Torne este lugar o seu espaço</h3><p>Escolha entre mais de 20 temas de cores e ícones de aplicativo personalizados.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div></div>
   <div class="jp-two"><div class="jp-card"><span class="jp-art a6" aria-hidden="true"></span><h3>Melhore seu jogo de emojis</h3><p>Empolgue, zoe e mande memes com emojis personalizados em qualquer lugar.</p></div><div class="jp-card"><span class="jp-art a7" aria-hidden="true"></span><h3>Sem limites, pura diversão</h3><p>Envie arquivos maiores e transmita em HD até 4K e 60FPS.</p></div></div>
   <h2 class="jp-h" id="jp-plans">ESCOLHA SEU PLANO</h2>
-  <div class="jp-two plans">${pl('b', 'SHIQI PLUS BÁSICO', 'R$ 89,90', 'R$ 8,90', '', ['50 MB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Insígnia Plus especial no seu perfil'], false)}${pl('p', 'SHIQI PLUS', 'R$ 249,99', 'R$ 24,99', 'R$ 20,83/mês cobrado anualmente', ['Tudo que está incluso no Básico, além de', '1 GB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Transmissão de vídeo em HD', '2 impulsos de servidor', 'Perfis personalizados e muito mais!'], true)}</div>
+  <section class="jp-card wide turbo-card" id="shiqi-turbo-card"><div><span class="jlogo sm">SHIQI<br>TURBO</span><h3>Shiqi Turbo</h3><p>Assinatura recorrente com vantagens exclusivas. O preço é definido pela administração e fica registrado no momento da contratação.</p><div class="jp-b"><label class="jrad on"><input type="radio" name="turbo-plan" data-lj-turbo-plan="annual" checked><span></span><b>Anual</b><em id="turbo-annual-price">Carregando…</em></label><label class="jrad"><input type="radio" name="turbo-plan" data-lj-turbo-plan="monthly"><span></span><b>Mensal</b><em id="turbo-monthly-price">Carregando…</em></label></div><p id="turbo-subscription-status" aria-live="polite">Verificando sua assinatura…</p><button type="button" class="jcta wh" data-lj="turbo-subscribe">Assinar Shiqi Turbo</button><button type="button" class="mbtn ghost sm" data-lj="turbo-cancel" hidden>Cancelar renovação</button></div><span class="jp-art a4" aria-hidden="true"></span></section>
+  <section class="jp-card wide" id="turbo-admin-panel" hidden><div><h3>Administração do Shiqi Turbo</h3><p>Altere os preços para novas assinaturas. Contratos existentes mantêm o valor contratado.</p><div class="jp-b"><label>Mensal (R$)<input id="turbo-admin-monthly" type="number" min="0.01" step="0.01"></label><label>Anual (R$)<input id="turbo-admin-annual" type="number" min="0.01" step="0.01"></label></div><button type="button" class="jcta" data-lj="turbo-save">Salvar preços</button><p id="turbo-admin-status" aria-live="polite"></p></div></section>
   <h2 class="jp-h" id="jp-cmp">COMPARE NOSSOS PLANOS</h2>
   <div class="jtab" role="table"><div class="jtr jth2" role="row"><span>Preços e funcionalidades</span><span><b>Básico</b><small>R$ 8,90</small></span><span class="pop"><i>POPULAR</i><b>Plus</b><small>R$ 24,99</small></span></div>
   ${PLUS_ROWS.map((g) => `<div class="jtg">${g[0]}</div>${g[1].map((r) => `<div class="jtr" role="row"><span>${r[0]}</span><span>${cell(r[1])}</span><span class="pop">${cell(r[2])}</span></div>`).join('')}`).join('')}</div>
   <section class="jp-end"><h2>O QUE VOCÊ ESTÁ ESPERANDO?</h2><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Plus</button></div></section></div></div>`;
+}
+
+
+let turboLoaded = false;
+let turboSelectedPlan = 'annual';
+let turboPlanCache = [];
+async function coreJson(path, options) {
+  if (!api().coreFetch) throw new Error('core_api_unavailable');
+  const response = await api().coreFetch(path, options || {});
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'turbo_request_failed');
+  return data;
+}
+async function loadTurboUI() {
+  if (turboLoaded) return;
+  turboLoaded = true;
+  try {
+    const result = await coreJson('/v1/turbo/plans');
+    turboPlanCache = result.plans || [];
+    for (const plan of turboPlanCache) {
+      const node = document.getElementById(plan.code === 'annual' ? 'turbo-annual-price' : 'turbo-monthly-price');
+      if (node) node.textContent = plan.price_cents == null ? 'Preço indisponível' : money(plan.price_cents) + (plan.code === 'annual' ? '/ano' : '/mês');
+    }
+    const status = await coreJson('/v1/turbo/me');
+    const sub = status.subscription;
+    const label = document.getElementById('turbo-subscription-status');
+    const cancel = document.querySelector('[data-lj="turbo-cancel"]');
+    if (sub && ['active','cancel_at_period_end'].includes(sub.status)) {
+      if (label) label.textContent = sub.status === 'cancel_at_period_end' ? 'Assinatura cancelada; acesso até ' + (sub.current_period_end || 'o fim do período') : 'Sua assinatura Shiqi Turbo está ativa.';
+      if (cancel) cancel.hidden = sub.status === 'cancel_at_period_end';
+    } else if (label) label.textContent = 'Você ainda não possui uma assinatura ativa.';
+    try {
+      const admin = await coreJson('/v1/turbo/admin/plans');
+      const panel = document.getElementById('turbo-admin-panel');
+      if (panel) panel.hidden = false;
+      for (const plan of admin.plans || []) {
+        const input = document.getElementById(plan.code === 'annual' ? 'turbo-admin-annual' : 'turbo-admin-monthly');
+        if (input && plan.price_cents != null) input.value = (plan.price_cents / 100).toFixed(2);
+      }
+    } catch (_) { /* usuário sem permissão administrativa */ }
+  } catch (e) {
+    const label = document.getElementById('turbo-subscription-status');
+    if (label) label.textContent = 'Assinaturas indisponíveis neste ambiente no momento.';
+  }
+}
+async function startTurboCheckout() {
+  const result = await coreJson('/v1/turbo/checkout', { method: 'POST', body: { plan_code: turboSelectedPlan } });
+  if (!result.checkout_url || !/^https:\/\//i.test(result.checkout_url)) throw new Error('checkout_url_invalid');
+  window.location.assign(result.checkout_url);
+}
+async function cancelTurboSubscription() {
+  const result = await coreJson('/v1/turbo/cancel', { method: 'POST', body: {} });
+  const label = document.getElementById('turbo-subscription-status');
+  if (label) label.textContent = 'Renovação cancelada. Seu acesso permanece até ' + (result.access_until || 'o fim do período') + '.';
+  const cancel = document.querySelector('[data-lj="turbo-cancel"]');
+  if (cancel) cancel.hidden = true;
+}
+async function saveTurboPrices() {
+  const monthly = Math.round(Number(document.getElementById('turbo-admin-monthly')?.value) * 100);
+  const annual = Math.round(Number(document.getElementById('turbo-admin-annual')?.value) * 100);
+  if (!monthly || !annual) throw new Error('Informe os dois preços.');
+  for (const [code, price_cents] of [['monthly', monthly], ['annual', annual]]) {
+    await coreJson('/v1/turbo/admin/plans/' + code, { method: 'PATCH', body: { price_cents, currency: 'BRL', is_active: true } });
+  }
+  turboLoaded = false;
+  await loadTurboUI();
+  const label = document.getElementById('turbo-admin-status');
+  if (label) label.textContent = 'Preços atualizados para novas assinaturas.';
 }
 
 /* ------------------------------------------------------------ eventos */
@@ -307,7 +376,10 @@ document.addEventListener('click', (e) => {
   if (k === 'qtab') { ST.qtab = el.dataset.k; full(); return; }
   if (k === 'quest') { const i = el.dataset.i; ST.qdone[i] = !ST.qdone[i]; full(); soon(ST.qdone[i] ? 'Missão aceita. As recompensas chegam junto com os Pontos.' : 'Missão cancelada'); return; }
   if (k === 'goto') { const t = document.getElementById(el.dataset.t), l = document.getElementById('lj'); if (t && l) l.scrollTo({ top: t.offsetTop - 8, behavior: 'smooth' }); return; }
-  if (k === 'subscribe') soon('Os pagamentos do Shiqi Plus ainda não existem. Chega em breve!');
+  if (k === 'subscribe') soon('Escolha um plano Shiqi Turbo para continuar.');
+  if (k === 'turbo-subscribe') { startTurboCheckout().catch((err) => soon(err.message || 'Não foi possível iniciar a assinatura.')); return; }
+  if (k === 'turbo-cancel') { cancelTurboSubscription().catch((err) => soon(err.message || 'Não foi possível cancelar.')); return; }
+  if (k === 'turbo-save') { saveTurboPrices().catch((err) => { const label = document.getElementById('turbo-admin-status'); if (label) label.textContent = err.message || 'Falha ao salvar.'; }); return; }
 });
 document.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.jt[data-lj="item"]')) { e.preventDefault(); ST.item = e.target.dataset.id; full(); }
@@ -322,6 +394,7 @@ document.addEventListener('change', (e) => {
     ST.page = 1; paint(); return;
   }
   if (t.dataset && t.dataset.ljPlan) { const [w, v] = t.dataset.ljPlan.split(':'); if (w === 'p') ST.plan = v; else ST.planb = v; full(); }
+  if (t.dataset && t.dataset.ljTurboPlan) { turboSelectedPlan = t.dataset.ljTurboPlan; document.querySelectorAll('[data-lj-turbo-plan]').forEach((node) => node.closest('label')?.classList.toggle('on', node.checked)); }
 });
 document.addEventListener('input', (e) => {
   if (e.target.id === 'lj-q') { ST.q = e.target.value; paint(); }
