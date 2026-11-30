@@ -233,3 +233,9 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - **Expressões:** sobrancelhas com variação sutil de curiosidade, sorriso com amplitude controlada, pupilas e reflexos dos olhos com micro movimentos; piscada continua ativa.
 - **Commit:** `3ca166c58ef34d1b41984fe71fb265080bff8ac4`.
 - **Validação:** a Vercel recebeu o commit e colocou a prévia em fila. Ainda não foi feita inspeção visual do novo commit no navegador; não declarar teste visual concluído até abrir essa nova prévia. Nenhuma publicação em produção.
+
+### 2026-11-30 — Correção do erro na prévia Vercel
+- **Causa identificada:** o endereço único de deployment `square-chat-<id>-steamconnectalex-9536.vercel.app` não correspondia aos hosts de preview reconhecidos em `site/config.js`. O ambiente ficava sem configuração e falhava ao inicializar; não era falha de build.
+- **Correção:** adicionado reconhecimento por padrão dos hosts de preview do projeto `square-chat`, mantendo a seleção do Supabase de desenvolvimento e o bloqueio de hosts desconhecidos. Produção não foi alterada.
+- **Commit da correção:** `142d23a239c132751958fb5b2371f3355e055e45`.
+- **Validação pendente:** aguardar a nova prévia e abrir a aplicação para confirmar login e renderização; deployment READY isoladamente não comprova funcionamento do frontend.
