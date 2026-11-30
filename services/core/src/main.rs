@@ -1,6 +1,7 @@
 pub mod attachments;
 pub mod auth;
 pub mod storage;
+pub mod turbo;
 
 use axum::{
     body::Bytes,
@@ -361,7 +362,19 @@ async fn main() {
     };
     let state = AppState { jwt, storage };
 
+    let turbo_state = turbo::TurboState(turbo::TurboService::from_env().map(Arc::new), state.jwt.clone());
+    let turbo_routes = Router::new()
+        .route("/v1/turbo/plans", get(turbo::plans))
+        .route("/v1/turbo/me", get(turbo::my_subscription))
+        .route("/v1/turbo/checkout", post(turbo::checkout))
+        .route("/v1/turbo/cancel", post(turbo::cancel_subscription))
+        .route("/v1/turbo/admin/plans", get(turbo::admin_plans))
+        .route("/v1/turbo/admin/plans/{code}", axum::routing::patch(turbo::update_plan))
+        .route("/v1/turbo/webhook", post(turbo::webhook))
+        .with_state(turbo_state);
+
     let app = Router::new()
+        .merge(turbo_routes)
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/v1/me", get(me))

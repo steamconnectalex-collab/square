@@ -1,0 +1,459 @@
+use axum::{
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    Json,
+};
+use hmac::{Hmac, Mac};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::Sha256;
+use std::{env, sync::Arc, time::Duration};
+use subtle::ConstantTimeEq;
+use uuid::Uuid;
+
+type HmacSha256 = Hmac<Sha256>;
+
+#[derive(Clone)]
+pub struct TurboService {
+    http: reqwest::Client,
+    supabase_url: String,
+    service_key: String,
+    mp_token: String,
+    webhook_secret: Option<String>,
+    webhook_url: String,
+}
+
+#[derive(Clone)]
+pub struct TurboState(pub Option<Arc<TurboService>>, pub Option<Arc<crate::auth::SupabaseJwtVerifier>>);
+
+#[derive(Deserialize)]
+pub struct CheckoutRequest { plan_code: String }
+
+#[derive(Deserialize)]
+pub struct PlanUpdateRequest { price_cents: i64, currency: String, is_active: bool }
+
+#[derive(Deserialize)]
+pub struct WebhookQuery {
+    #[serde(rename = "data.id")]
+    data_id: Option<String>,
+    #[serde(rename = "type")]
+    topic: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct MpSubscription {
+    id: String,
+    status: String,
+    external_reference: Option<String>,
+    date_created: Option<String>,
+    next_payment_date: Option<String>,
+}
+
+#[derive(Serialize)]
+struct ApiError {
+    ok: bool,
+    error: &'static str,
+}
+
+impl TurboService {
+    pub fn from_env() -> Option<Self> {
+        let supabase_url = env::var("SUPABASE_URL").ok()?;
+        let service_key = env::var("SUPABASE_SERVICE_ROLE_KEY").ok()?;
+        let mp_token = env::var("MERCADO_PAGO_ACCESS_TOKEN").ok()?;
+        let mode = env::var("MERCADO_PAGO_ENVIRONMENT").unwrap_or_else(|_| "test".into());
+        if !supabase_url.starts_with("https://")
+            || service_key.is_empty()
+            || mp_token.is_empty()
+            || !matches!(mode.as_str(), "test" | "production")
+        {
+            return None;
+        }
+        if mode == "production" && env::var("MERCADO_PAGO_WEBHOOK_SECRET").is_err() {
+            return None;
+        }
+        let webhook_secret = Some(env::var("MERCADO_PAGO_WEBHOOK_SECRET").ok()?);
+        let webhook_url = env::var("MERCADO_PAGO_WEBHOOK_URL").unwrap_or_default();
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(12))
+            .https_only(true)
+            .build()
+            .ok()?;
+        Some(Self {
+            http, supabase_url: supabase_url.trim_end_matches('/').to_owned(),
+            service_key, mp_token, webhook_secret, webhook_url,
+        })
+    }
+
+    async fn db_get(&self, table: &str, query: &str) -> Result<Vec<Value>, reqwest::Error> {
+        self.http.get(format!("{}/rest/v1/{}?{}", self.supabase_url, table, query))
+            .header("apikey", &self.service_key)
+            .bearer_auth(&self.service_key)
+            .send().await?.error_for_status()?.json().await
+    }
+
+    async fn db_post(&self, table: &str, body: Value) -> Result<Value, reqwest::Error> {
+        self.http.post(format!("{}/rest/v1/{}", self.supabase_url, table))
+            .header("apikey", &self.service_key)
+            .bearer_auth(&self.service_key)
+            .header("Prefer", "return=representation")
+            .json(&body).send().await?.error_for_status()?.json().await
+    }
+
+    async fn db_upsert_payment(&self, body: Value) -> Result<(), reqwest::Error> {
+        self.http.post(format!("{}/rest/v1/turbo_payments?on_conflict=provider,provider_event_id", self.supabase_url))
+            .header("apikey", &self.service_key)
+            .bearer_auth(&self.service_key)
+            .header("Prefer", "resolution=merge-duplicates,return=minimal")
+            .json(&body).send().await?.error_for_status()?;
+        Ok(())
+    }
+
+    async fn db_patch(&self, table: &str, query: &str, body: Value) -> Result<(), reqwest::Error> {
+        self.http.patch(format!("{}/rest/v1/{}?{}", self.supabase_url, table, query))
+            .header("apikey", &self.service_key)
+            .bearer_auth(&self.service_key)
+            .header("Prefer", "return=minimal")
+            .json(&body).send().await?.error_for_status()?;
+        Ok(())
+    }
+
+    async fn mp_get_subscription(&self, id: &str) -> Result<MpSubscription, reqwest::Error> {
+        self.http.get(format!("https://api.mercadopago.com/preapproval/{}", id))
+            .bearer_auth(&self.mp_token).send().await?.error_for_status()?.json().await
+    }
+}
+
+
+async fn authenticate(headers: &HeaderMap, state: &TurboState) -> Result<crate::auth::SupabaseClaims, StatusCode> {
+    let token = headers.get("authorization").and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer ")).filter(|v| !v.is_empty())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let verifier = state.1.as_ref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    verifier.verify_bearer(token).await.map_err(|_| StatusCode::UNAUTHORIZED)
+}
+
+fn error(status: StatusCode, code: &'static str) -> Response {
+    (status, Json(ApiError { ok: false, error: code })).into_response()
+}
+
+pub async fn plans(State(state): State<TurboState>) -> Response {
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    match svc.db_get("turbo_plans", "select=id,code,name,duration_days,price_cents,currency&is_active=eq.true&order=duration_days.asc").await {
+        Ok(rows) => (StatusCode::OK, Json(json!({"ok":true,"plans":rows}))).into_response(),
+        Err(_) => error(StatusCode::BAD_GATEWAY, "plans_unavailable"),
+    }
+}
+
+pub async fn my_subscription(
+    State(state): State<TurboState>,
+    headers: HeaderMap,
+) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    let uid = claims.sub;
+    let query = format!("select=id,plan_id,status,price_cents,currency,current_period_start,current_period_end,cancel_requested_at,created_at&user_id=eq.{}&order=created_at.desc&limit=1", uid);
+    match svc.db_get("turbo_subscriptions", &query).await {
+        Ok(rows) => (StatusCode::OK, Json(json!({"ok":true,"subscription":rows.first()}))).into_response(),
+        Err(_) => error(StatusCode::BAD_GATEWAY, "subscription_unavailable"),
+    }
+}
+
+// The caller must verify the Supabase JWT before invoking this handler.
+pub async fn checkout(
+    State(state): State<TurboState>,
+    headers: HeaderMap,
+    Json(input): Json<CheckoutRequest>,
+) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    if !matches!(input.plan_code.as_str(), "monthly" | "annual") {
+        return error(StatusCode::BAD_REQUEST, "invalid_plan");
+    }
+    let token = headers.get("authorization").and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).unwrap_or("");
+    let user: Value = match svc.http.get(format!("{}/auth/v1/user", svc.supabase_url))
+        .header("apikey", &svc.service_key).bearer_auth(token).send().await {
+        Ok(r) if r.status().is_success() => match r.json().await { Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "user_lookup_failed") },
+        _ => return error(StatusCode::UNAUTHORIZED, "user_lookup_failed"),
+    };
+    let email = match user.get("email").and_then(Value::as_str) {
+        Some(v) if v.contains('@') => v, _ => return error(StatusCode::BAD_REQUEST, "email_required"),
+    };
+    let plan_query = format!("select=id,code,name,duration_days,price_cents,currency&code=eq.{}&is_active=eq.true&limit=1", input.plan_code);
+    let plans = match svc.db_get("turbo_plans", &plan_query).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "plan_lookup_failed"),
+    };
+    let Some(plan) = plans.first() else { return error(StatusCode::NOT_FOUND, "plan_not_available") };
+    let price = match plan.get("price_cents").and_then(Value::as_i64).filter(|v| *v > 0) {
+        Some(v) => v, None => return error(StatusCode::CONFLICT, "plan_price_not_configured"),
+    };
+    let currency = plan.get("currency").and_then(Value::as_str).unwrap_or("BRL");
+    let duration = plan.get("duration_days").and_then(Value::as_i64).unwrap_or(30);
+    let frequency = if duration == 365 { 12 } else { 1 };
+    let existing = match svc.db_get("turbo_subscriptions", &format!(
+        "select=id,status&user_id=eq.{}&status=in.(pending,active,cancel_at_period_end)&order=created_at.desc&limit=1", claims.sub
+    )).await {
+        Ok(v) => v,
+        Err(_) => return error(StatusCode::BAD_GATEWAY, "subscription_lookup_failed"),
+    };
+    if let Some(row) = existing.first() {
+        let status = row.get("status").and_then(Value::as_str).unwrap_or("pending");
+        return error(StatusCode::CONFLICT, if status == "pending" { "checkout_already_pending" } else { "subscription_already_active" });
+    }
+    let sub_id = Uuid::new_v4();
+    let insert = json!({
+        "id":sub_id,"user_id":claims.sub,"plan_id":plan["id"],
+        "status":"pending","price_cents":price,"currency":currency,"provider":"mercadopago"
+    });
+    if svc.db_post("turbo_subscriptions", insert).await.is_err() {
+        return error(StatusCode::BAD_GATEWAY, "subscription_create_failed");
+    }
+    let mut body = json!({
+        "reason": plan["name"], "external_reference": sub_id.to_string(),
+        "payer_email": email, "auto_recurring":{
+            "frequency":frequency,"frequency_type":"months",
+            "transaction_amount":(price as f64)/100.0,"currency_id":currency
+        },
+        "back_url": env::var("SHIQI_TURBO_RETURN_URL").unwrap_or_else(|_| "https://shiqi.app/planos".into()),
+        "status":"pending"
+    });
+    if !svc.webhook_url.is_empty() { body["notification_url"] = json!(svc.webhook_url); }
+    let response = svc.http.post("https://api.mercadopago.com/preapproval")
+        .bearer_auth(&svc.mp_token).json(&body).send().await;
+    let mp: Value = match response {
+        Ok(r) if r.status().is_success() => match r.json().await { Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "provider_invalid_response") },
+        _ => { let _ = svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"status":"canceled"})).await; return error(StatusCode::BAD_GATEWAY, "provider_checkout_failed"); },
+    };
+    let provider_id = match mp.get("id").and_then(Value::as_str) { Some(v) => v, None => return error(StatusCode::BAD_GATEWAY, "provider_missing_id") };
+    if svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"provider_subscription_id":provider_id})).await.is_err() {
+        let _ = svc.http.put(format!("https://api.mercadopago.com/preapproval/{}", provider_id)).bearer_auth(&svc.mp_token).json(&json!({"status":"cancelled"})).send().await;
+        return error(StatusCode::BAD_GATEWAY, "subscription_link_failed");
+    }
+    let init_point = mp.get("init_point").and_then(Value::as_str).unwrap_or("");
+    if init_point.is_empty() { let _ = svc.http.put(format!("https://api.mercadopago.com/preapproval/{}", provider_id)).bearer_auth(&svc.mp_token).json(&json!({"status":"cancelled"})).send().await; let _ = svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), json!({"status":"canceled"})).await; return error(StatusCode::BAD_GATEWAY, "provider_missing_checkout_url"); }
+    (StatusCode::CREATED, Json(json!({"ok":true,"checkout_url":init_point,"subscription_id":sub_id}))).into_response()
+}
+
+fn verify_signature(signature: &str, request_id: &str, data_id: &str, secret: &str) -> bool {
+    let mut ts = None;
+    let mut supplied = None;
+    for part in signature.split(',') {
+        let mut pair = part.trim().splitn(2, '=');
+        match (pair.next(), pair.next()) {
+            (Some("ts"), Some(v)) => ts = Some(v),
+            (Some("v1"), Some(v)) => supplied = Some(v),
+            _ => {}
+        }
+    }
+    let (Some(ts), Some(hash)) = (ts, supplied) else { return false };
+    let manifest = format!("id:{};request-id:{};ts:{};", data_id.to_lowercase(), request_id, ts);
+    let Ok(mut mac) = HmacSha256::new_from_slice(secret.as_bytes()) else { return false };
+    mac.update(manifest.as_bytes());
+    let expected = hex::encode(mac.finalize().into_bytes());
+    expected.as_bytes().ct_eq(hash.as_bytes()).into()
+}
+
+
+fn is_admin(claims: &crate::auth::SupabaseClaims) -> bool {
+    claims.app_metadata.get("role").and_then(Value::as_str) == Some("admin")
+        || claims.app_metadata.get("is_admin").and_then(Value::as_bool) == Some(true)
+        || claims.app_metadata.get("is_admin").and_then(Value::as_str) == Some("true")
+}
+
+
+pub async fn admin_plans(State(state): State<TurboState>, headers: HeaderMap) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
+    if !is_admin(&claims) { return error(StatusCode::FORBIDDEN, "admin_required"); }
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    match svc.db_get("turbo_plans", "select=id,code,name,duration_days,price_cents,currency,is_active,updated_at&order=duration_days.asc").await {
+        Ok(rows) => (StatusCode::OK, Json(json!({"ok":true,"plans":rows}))).into_response(),
+        Err(_) => error(StatusCode::BAD_GATEWAY, "plans_unavailable"),
+    }
+}
+
+pub async fn update_plan(
+    State(state): State<TurboState>, headers: HeaderMap, Path(code): Path<String>,
+    Json(input): Json<PlanUpdateRequest>,
+) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
+    if !is_admin(&claims) { return error(StatusCode::FORBIDDEN, "admin_required"); }
+    if !matches!(code.as_str(), "monthly" | "annual") || input.price_cents <= 0
+        || input.price_cents > 100_000_000 || input.currency.len() != 3
+        || !input.currency.bytes().all(|b| b.is_ascii_uppercase()) {
+        return error(StatusCode::BAD_REQUEST, "invalid_plan_configuration");
+    }
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    let before = match svc.db_get("turbo_plans", &format!("select=id,code,name,price_cents,currency,is_active&code=eq.{}&limit=1", code)).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "plan_lookup_failed"),
+    };
+    let Some(old) = before.first() else { return error(StatusCode::NOT_FOUND, "plan_not_found") };
+    if svc.db_patch("turbo_plans", &format!("code=eq.{}", code), json!({
+        "price_cents":input.price_cents,"currency":input.currency,"is_active":input.is_active
+    })).await.is_err() { return error(StatusCode::BAD_GATEWAY, "plan_update_failed"); }
+    let _ = svc.db_post("turbo_admin_audit", json!({
+        "actor_id":claims.sub,"action":"update_plan_price","entity_type":"turbo_plan",
+        "entity_id":code,"before_data":old,
+        "after_data":{"price_cents":input.price_cents,"currency":input.currency,"is_active":input.is_active}
+    })).await;
+    (StatusCode::OK, Json(json!({"ok":true,"plan": {
+        "code":code,"price_cents":input.price_cents,"currency":input.currency,"is_active":input.is_active
+    }}))).into_response()
+}
+
+pub async fn cancel_subscription(State(state): State<TurboState>, headers: HeaderMap) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    let rows = match svc.db_get("turbo_subscriptions", &format!(
+        "select=id,provider_subscription_id,current_period_end,status&user_id=eq.{}&status=in.(active,pending)&order=created_at.desc&limit=1", claims.sub
+    )).await { Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "subscription_lookup_failed") };
+    let Some(row) = rows.first() else { return error(StatusCode::NOT_FOUND, "subscription_not_found") };
+    let provider_id = match row.get("provider_subscription_id").and_then(Value::as_str) {
+        Some(v) => v, None => return error(StatusCode::CONFLICT, "subscription_not_linked"),
+    };
+    let result = svc.http.put(format!("https://api.mercadopago.com/preapproval/{}", provider_id))
+        .bearer_auth(&svc.mp_token).json(&json!({"status":"cancelled"})).send().await;
+    match result {
+        Ok(r) if r.status().is_success() => {
+            if svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", row["id"]), json!({
+                "status":"cancel_at_period_end"
+            })).await.is_err() { return error(StatusCode::BAD_GATEWAY, "subscription_update_failed"); }
+            (StatusCode::OK, Json(json!({"ok":true,"access_until":row.get("current_period_end")}))).into_response()
+        },
+        _ => error(StatusCode::BAD_GATEWAY, "provider_cancel_failed"),
+    }
+}
+
+
+async fn process_authorized_payment(svc: &TurboService, invoice_id: &str) -> Result<(), StatusCode> {
+    if !invoice_id.bytes().all(|b| b.is_ascii_digit()) { return Err(StatusCode::BAD_REQUEST); }
+    let invoice: Value = svc.http
+        .get(format!("https://api.mercadopago.com/authorized_payments/{}", invoice_id))
+        .bearer_auth(&svc.mp_token).send().await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?
+        .error_for_status().map_err(|_| StatusCode::BAD_GATEWAY)?
+        .json().await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let provider_sub_id = invoice.get("preapproval_id").and_then(Value::as_str)
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    let subscription = svc.mp_get_subscription(provider_sub_id).await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let external = subscription.external_reference.as_deref().ok_or(StatusCode::BAD_REQUEST)?;
+    let local_id = Uuid::parse_str(external).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let rows = svc.db_get("turbo_subscriptions", &format!(
+        "select=id,user_id,price_cents,currency&provider=eq.mercadopago&provider_subscription_id=eq.{}&id=eq.{}&limit=1",
+        provider_sub_id, local_id
+    )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let local = rows.first().ok_or(StatusCode::NOT_FOUND)?;
+    let payment = invoice.get("payment").cloned().unwrap_or_else(|| json!({}));
+    let payment_status = payment.get("status").and_then(Value::as_str).unwrap_or("pending");
+    let mapped_payment = match payment_status {
+        "approved" => "approved",
+        "rejected" | "cancelled" => "failed",
+        "refunded" => "refunded",
+        "charged_back" => "chargeback",
+        _ => "pending",
+    };
+    let amount = invoice.get("transaction_amount").and_then(|v| {
+        v.as_str().and_then(|s| s.parse::<f64>().ok()).or_else(|| v.as_f64())
+    }).unwrap_or(0.0);
+    let amount_cents = (amount * 100.0).round() as i64;
+    let payment_id = payment.get("id").map(|v| v.to_string().trim_matches('"').to_owned());
+    let mut record = json!({
+        "user_id":local["user_id"],"subscription_id":local["id"],"provider":"mercadopago",
+        "provider_event_id":invoice_id,"amount_cents":amount_cents,
+        "currency":invoice.get("currency_id").and_then(Value::as_str).unwrap_or("BRL"),
+        "status":mapped_payment,"raw_event":invoice
+    });
+    if let Some(id) = payment_id { record["provider_payment_id"] = json!(id); }
+    if mapped_payment == "approved" {
+        record["paid_at"] = invoice.get("date_created").cloned().unwrap_or(Value::Null);
+    }
+    svc.db_upsert_payment(record).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let status = if mapped_payment == "approved" && subscription.status == "authorized" {
+        "active"
+    } else if mapped_payment == "failed" {
+        "past_due"
+    } else {
+        match subscription.status.as_str() {
+            "cancelled" => "cancel_at_period_end",
+            "paused" => "past_due",
+            "authorized" => "active",
+            _ => "pending",
+        }
+    };
+    let mut patch = json!({"status":status});
+    if let Some(end) = subscription.next_payment_date { patch["current_period_end"] = json!(end); }
+    if let Some(start) = subscription.date_created { patch["current_period_start"] = json!(start); }
+    svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", local_id), patch)
+        .await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let _ = local;
+    Ok(())
+}
+
+pub async fn webhook(
+    State(state): State<TurboState>,
+    headers: HeaderMap,
+    Query(query): Query<WebhookQuery>,
+) -> Response {
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    let Some(secret) = svc.webhook_secret.as_deref() else { return error(StatusCode::SERVICE_UNAVAILABLE, "webhook_secret_missing") };
+    let data_id = match query.data_id.as_deref().filter(|v| !v.is_empty()) { Some(v) => v, None => return error(StatusCode::BAD_REQUEST, "missing_data_id") };
+    let topic = query.topic.as_deref().unwrap_or("");
+    if !matches!(topic, "subscription_preapproval" | "subscription_authorized_payment") {
+        return StatusCode::OK.into_response();
+    }
+    let signature = headers.get("x-signature").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let request_id = headers.get("x-request-id").and_then(|v| v.to_str().ok()).unwrap_or("");
+    if !verify_signature(signature, request_id, data_id, secret) {
+        return error(StatusCode::UNAUTHORIZED, "invalid_webhook_signature");
+    }
+    if topic == "subscription_authorized_payment" {
+        return match process_authorized_payment(svc, data_id).await {
+            Ok(()) => StatusCode::OK.into_response(),
+            Err(status) => error(status, "payment_event_processing_failed"),
+        };
+    }
+    // Never grant access from webhook payload alone: fetch the subscription from Mercado Pago.
+    let subscription = match svc.mp_get_subscription(data_id).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "provider_verification_failed"),
+    };
+    let Some(external) = subscription.external_reference.as_deref() else {
+        return error(StatusCode::BAD_REQUEST, "missing_external_reference");
+    };
+    let sub_id = match Uuid::parse_str(external) { Ok(v) => v, Err(_) => return error(StatusCode::BAD_REQUEST, "invalid_external_reference") };
+    let rows = match svc.db_get("turbo_subscriptions", &format!("select=id,user_id,price_cents,currency&id=eq.{}&provider=eq.mercadopago&limit=1", sub_id)).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "subscription_lookup_failed"),
+    };
+    let Some(local) = rows.first() else { return error(StatusCode::NOT_FOUND, "subscription_not_found") };
+    let status = match subscription.status.as_str() {
+        "authorized" => "active",
+        "paused" => "past_due",
+        "cancelled" => "cancel_at_period_end",
+        _ => "pending",
+    };
+    let mut patch = json!({"status":status,"provider_subscription_id":subscription.id});
+    if let Some(start) = subscription.date_created { patch["current_period_start"] = json!(start); }
+    if let Some(end) = subscription.next_payment_date { patch["current_period_end"] = json!(end); }
+    if svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", sub_id), patch).await.is_err() {
+        return error(StatusCode::BAD_GATEWAY, "subscription_update_failed");
+    }
+    let _ = local;
+    StatusCode::OK.into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn validates_mercado_pago_signature_manifest() {
+        let secret = "test-secret";
+        let ts = "123456";
+        let request_id = "req-123";
+        let data_id = "ABC123";
+        let manifest = format!("id:{};request-id:{};ts:{};", data_id.to_lowercase(), request_id, ts);
+        let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(manifest.as_bytes());
+        let signature = format!("ts={},v1={}", ts, hex::encode(mac.finalize().into_bytes()));
+        assert!(verify_signature(&signature, request_id, data_id, secret));
+        assert!(!verify_signature(&signature, "other", data_id, secret));
+    }
+}

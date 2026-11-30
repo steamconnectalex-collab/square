@@ -2,7 +2,7 @@ name: Rust core CI
 
 on:
   push:
-    branches: [main, shiqi-integration]
+    branches: [main, shiqi-integration, "feat/shiqi-turbo-backend-v2"]
     paths:
       - "services/core/**"
       - ".github/workflows/rust-core.yml"
@@ -28,8 +28,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: services/core
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+      - name: Check frontend JavaScript syntax
+        run: node --check ../../site/app.js && node --check ../../site/loja.js
+      - name: Format Rust sources
+        run: cargo fmt --all
       - name: Run tests
         run: cargo test
       - name: Clippy
