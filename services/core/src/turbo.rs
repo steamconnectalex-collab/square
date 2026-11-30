@@ -20,7 +20,6 @@ pub struct TurboService {
     supabase_url: String,
     service_key: String,
     mp_token: String,
-    mp_environment: String,
     webhook_secret: Option<String>,
     webhook_url: String,
 }
@@ -49,13 +48,6 @@ struct MpSubscription {
     external_reference: Option<String>,
     date_created: Option<String>,
     next_payment_date: Option<String>,
-    auto_recurring: Option<MpRecurring>,
-    payer_id: Option<Value>,
-}
-#[derive(Deserialize)]
-struct MpRecurring {
-    transaction_amount: Option<f64>,
-    currency_id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -89,7 +81,7 @@ impl TurboService {
             .ok()?;
         Some(Self {
             http, supabase_url: supabase_url.trim_end_matches('/').to_owned(),
-            service_key, mp_token, mp_environment: mode, webhook_secret, webhook_url,
+            service_key, mp_token, webhook_secret, webhook_url,
         })
     }
 
@@ -290,7 +282,7 @@ pub async fn cancel_subscription(State(state): State<TurboState>, headers: Heade
     match result {
         Ok(r) if r.status().is_success() => {
             if svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", row["id"]), json!({
-                "status":"cancel_at_period_end","cancel_requested_at":"now()"
+                "status":"cancel_at_period_end"
             })).await.is_err() { return error(StatusCode::BAD_GATEWAY, "subscription_update_failed"); }
             (StatusCode::OK, Json(json!({"ok":true,"access_until":row.get("current_period_end")}))).into_response()
         },
@@ -330,7 +322,7 @@ pub async fn webhook(
     let status = match subscription.status.as_str() {
         "authorized" => "active",
         "paused" => "past_due",
-        "cancelled" => "canceled",
+        "cancelled" => "cancel_at_period_end",
         _ => "pending",
     };
     let mut patch = json!({"status":status,"provider_subscription_id":subscription.id});
