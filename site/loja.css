@@ -322,3 +322,10 @@
 @media(max-width:850px){.tb-hero{grid-template-columns:1fr;padding-top:62px}.tb-stage{height:340px;margin-top:15px}.tb-mascot{right:22%;top:70px}.tb-nav nav{gap:12px}.tb-benefit{grid-template-columns:1fr}.tb-benefit-art{height:150px}.tb-section,.tb-compare,.tb-faq,.tb-plan-section{padding:65px 22px}}
 @media(max-width:600px){.tb-nav{height:62px;padding:0 16px}.tb-nav nav{display:none}.tb-nav-cta{margin-left:auto}.tb-hero{min-height:0;padding:54px 22px 20px}.tb-hero h1{font-size:40px}.tb-hero-copy>p{font-size:13px}.tb-proof{font-size:9px}.tb-stage{height:290px;scale:.88;margin:-4px -25px 0}.tb-mascot{right:15%;top:53px}.tb-benefit-grid,.tb-plans{grid-template-columns:1fr}.tb-benefit{grid-template-columns:1fr 1fr;min-height:230px;padding:17px}.tb-benefit h3{font-size:17px}.tb-benefit-art{height:145px}.tb-plan{padding:24px}.tb-compare-row{padding:13px 11px;font-size:10px;grid-template-columns:1.2fr .8fr 1fr}.tb-compare-row.head{font-size:10px}.tb-bottom-cta{align-items:flex-start;flex-direction:column;padding:48px 22px}.tb-modal{padding:26px 20px}.tb-price{font-size:32px}}
 @media(prefers-reduced-motion:reduce){.turbo-shell *, .turbo-shell *:before,.turbo-shell *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* Turbo 3D: Three.js is loaded only when the Turbo view is opened. */
+.tb-stage{isolation:isolate}
+.tb-three-canvas{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:2;display:block;pointer-events:none}
+.tb-three-ready .tb-crystal,.tb-three-ready .tb-mascot,.tb-three-ready .tb-orbit,.tb-three-ready .tb-halo,.tb-three-ready .tb-spark{opacity:0;transition:opacity .45s ease}
+.tb-three-ready .tb-float-card{z-index:3}
+@media(prefers-reduced-motion:reduce){.tb-three-canvas{animation:none!important}}
