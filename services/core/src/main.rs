@@ -202,32 +202,30 @@ fn sfu_error_response(error: crate::sfu::SfuError) -> Response {
     }
 }
 
-fn parse_channel_id(body: &Value) -> Result<Uuid, Response> {
+fn parse_channel_id(body: &Value) -> Result<Uuid, ()> {
     body.get("channelId")
         .and_then(Value::as_str)
         .and_then(|value| Uuid::parse_str(value).ok())
-        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"))
+        .ok_or(())
 }
 
-fn parse_track_names(body: &Value) -> Result<Vec<String>, Response> {
+fn parse_track_names(body: &Value) -> Result<Vec<String>, ()> {
     let tracks = body
         .get("trackNames")
         .and_then(Value::as_array)
-        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "invalid_track_names"))?;
+        .ok_or(())?;
     let mut names = Vec::new();
     for track in tracks {
-        let name = track
-            .as_str()
-            .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "invalid_track_names"))?;
+        let name = track.as_str().ok_or(())?;
         if !matches!(name, "audio" | "video" | "screen")
             || names.iter().any(|existing| existing == name)
         {
-            return Err(api_error(StatusCode::BAD_REQUEST, "invalid_track_names"));
+            return Err(());
         }
         names.push(name.to_owned());
     }
     if names.is_empty() || names.len() > 3 {
-        return Err(api_error(StatusCode::BAD_REQUEST, "invalid_track_names"));
+        return Err(());
     }
     Ok(names)
 }
@@ -247,11 +245,11 @@ async fn voice_sfu_create_session(
     };
     let channel_id = match parse_channel_id(&body) {
         Ok(id) => id,
-        Err(response) => return response,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_channel_id"),
     };
     let track_names = match parse_track_names(&body) {
         Ok(names) => names,
-        Err(response) => return response,
+        Err(()) => return api_error(StatusCode::BAD_REQUEST, "invalid_track_names"),
     };
     let (sfu, registry) = match sfu_dependencies(&state) {
         Ok(deps) => deps,
