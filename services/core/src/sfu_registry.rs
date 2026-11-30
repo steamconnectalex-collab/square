@@ -121,11 +121,13 @@ impl SfuRegistry {
         bearer_token: &str,
         channel_id: uuid::Uuid,
     ) -> Result<Vec<SfuPublication>, SfuRegistryError> {
-        let response = self.rpc_response(
-            "voice_sfu_list",
-            bearer_token,
-            serde_json::json!({ "p_channel": channel_id }),
-        ).await?;
+        let response = self
+            .rpc_response(
+                "voice_sfu_list",
+                bearer_token,
+                serde_json::json!({ "p_channel": channel_id }),
+            )
+            .await?;
         Ok(response.json::<Vec<SfuPublication>>().await?)
     }
 
@@ -134,11 +136,13 @@ impl SfuRegistry {
         bearer_token: &str,
         channel_id: uuid::Uuid,
     ) -> Result<Vec<SfuOwnPublication>, SfuRegistryError> {
-        let response = self.rpc_response(
-            "voice_sfu_get_own",
-            bearer_token,
-            serde_json::json!({ "p_channel": channel_id }),
-        ).await?;
+        let response = self
+            .rpc_response(
+                "voice_sfu_get_own",
+                bearer_token,
+                serde_json::json!({ "p_channel": channel_id }),
+            )
+            .await?;
         Ok(response.json::<Vec<SfuOwnPublication>>().await?)
     }
 
@@ -151,7 +155,8 @@ impl SfuRegistry {
             "voice_sfu_unregister",
             bearer_token,
             serde_json::json!({ "p_channel": channel_id }),
-        ).await?;
+        )
+        .await?;
         Ok(())
     }
 }
@@ -162,12 +167,14 @@ mod tests {
 
     #[test]
     fn builds_only_known_rpc_endpoints() {
-        let registry = SfuRegistry::new(
-            "https://example-project.supabase.co",
-            "sb_publishable_test",
-        ).expect("valid registry");
+        let registry =
+            SfuRegistry::new("https://example-project.supabase.co", "sb_publishable_test")
+                .expect("valid registry");
         assert_eq!(
-            registry.rpc_url("voice_sfu_list").expect("known RPC").as_str(),
+            registry
+                .rpc_url("voice_sfu_list")
+                .expect("known RPC")
+                .as_str(),
             "https://example-project.supabase.co/rest/v1/rpc/voice_sfu_list"
         );
         assert!(registry.rpc_url("arbitrary_function").is_err());

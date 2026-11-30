@@ -32,10 +32,9 @@ pub struct CloudflareSfu {
 
 impl CloudflareSfu {
     pub fn from_env() -> Result<Self, SfuError> {
-        let app_id = std::env::var("REALTIME_SFU_APP_ID")
-            .map_err(|_| SfuError::InvalidConfig)?;
-        let app_secret = std::env::var("REALTIME_SFU_BEARER_TOKEN")
-            .map_err(|_| SfuError::InvalidConfig)?;
+        let app_id = std::env::var("REALTIME_SFU_APP_ID").map_err(|_| SfuError::InvalidConfig)?;
+        let app_secret =
+            std::env::var("REALTIME_SFU_BEARER_TOKEN").map_err(|_| SfuError::InvalidConfig)?;
 
         if !valid_path_segment(&app_id) || app_secret.trim().is_empty() {
             return Err(SfuError::InvalidConfig);
@@ -57,7 +56,9 @@ impl CloudflareSfu {
     fn endpoint(&self, parts: &[&str]) -> Result<Url, SfuError> {
         let mut url = self.base_url.clone();
         {
-            let mut segments = url.path_segments_mut().map_err(|_| SfuError::InvalidConfig)?;
+            let mut segments = url
+                .path_segments_mut()
+                .map_err(|_| SfuError::InvalidConfig)?;
             segments.pop_if_empty();
             segments.push("apps");
             segments.push(&self.app_id);
@@ -78,7 +79,8 @@ impl CloudflareSfu {
         body: Option<&Value>,
     ) -> Result<Value, SfuError> {
         let url = self.endpoint(parts)?;
-        let mut request = self.http
+        let mut request = self
+            .http
             .request(method, url)
             .bearer_auth(&self.app_secret)
             .header(reqwest::header::CONTENT_TYPE, "application/json");
@@ -90,7 +92,10 @@ impl CloudflareSfu {
         if !status.is_success() {
             return Err(SfuError::Rejected(status));
         }
-        response.json::<Value>().await.map_err(|_| SfuError::InvalidResponse)
+        response
+            .json::<Value>()
+            .await
+            .map_err(|_| SfuError::InvalidResponse)
     }
 
     /// Cria uma sessão SFU vazia. A aplicação deve guardar o sessionId
@@ -110,34 +115,29 @@ impl CloudflareSfu {
             Method::POST,
             &["sessions", session_id, "tracks", "new"],
             Some(payload),
-        ).await
+        )
+        .await
     }
 
     /// Envia a resposta SDP produzida pelo endpoint após uma oferta do SFU.
-    pub async fn renegotiate(
-        &self,
-        session_id: &str,
-        payload: &Value,
-    ) -> Result<Value, SfuError> {
+    pub async fn renegotiate(&self, session_id: &str, payload: &Value) -> Result<Value, SfuError> {
         self.request(
             Method::PUT,
             &["sessions", session_id, "renegotiate"],
             Some(payload),
-        ).await
+        )
+        .await
     }
 
     /// Fecha tracks de uma sessão. O chamador deve garantir que a sessão
     /// pertence ao usuário autenticado antes de chamar este método.
-    pub async fn close_tracks(
-        &self,
-        session_id: &str,
-        payload: &Value,
-    ) -> Result<Value, SfuError> {
+    pub async fn close_tracks(&self, session_id: &str, payload: &Value) -> Result<Value, SfuError> {
         self.request(
             Method::PUT,
             &["sessions", session_id, "tracks", "close"],
             Some(payload),
-        ).await
+        )
+        .await
     }
 
     /// Consulta recursos da sessão para reconciliação; não resolve por si só

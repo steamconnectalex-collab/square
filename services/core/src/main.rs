@@ -1,8 +1,8 @@
 pub mod attachments;
 pub mod auth;
-pub mod storage;
 pub mod sfu;
 pub mod sfu_registry;
+pub mod storage;
 
 use axum::{
     body::Bytes,
@@ -13,9 +13,8 @@ use axum::{
     Json, Router,
 };
 use serde::Serialize;
-use serde_json::Value;
-use uuid::Uuid;
 use serde_json::json;
+use serde_json::Value;
 use std::{env, net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
 use tower_http::{
@@ -23,13 +22,14 @@ use tower_http::{
     trace::TraceLayer,
 };
 use tracing_subscriber::EnvFilter;
+use uuid::Uuid;
 
 use crate::{
     attachments::{validate_image, AttachmentError},
     auth::{AuthError, SupabaseClaims, SupabaseJwtVerifier},
-    storage::{StorageError, StorageProxy},
     sfu::CloudflareSfu,
     sfu_registry::SfuRegistry,
+    storage::{StorageError, StorageProxy},
 };
 
 const MAX_REQUEST_BYTES: usize = attachments::MAX_ATTACHMENT_BYTES;
@@ -98,7 +98,6 @@ async fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<SupabaseC
         })
 }
 
-
 /// Cliente server-side para gerar credenciais ICE temporárias do Cloudflare.
 #[derive(Clone)]
 struct CloudflareTurn {
@@ -113,7 +112,9 @@ impl CloudflareTurn {
         let api_token = env::var("CLOUDFLARE_TURN_API_TOKEN").map_err(|_| ())?;
         if key_id.is_empty()
             || key_id.len() > 128
-            || !key_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            || !key_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
             || api_token.trim().is_empty()
         {
             return Err(());
@@ -123,7 +124,11 @@ impl CloudflareTurn {
             .https_only(true)
             .build()
             .map_err(|_| ())?;
-        Ok(Self { client, key_id, api_token })
+        Ok(Self {
+            client,
+            key_id,
+            api_token,
+        })
     }
 
     async fn generate_ice_servers(&self) -> Result<serde_json::Value, ()> {
@@ -131,7 +136,8 @@ impl CloudflareTurn {
             "https://rtc.live.cloudflare.com/v1/turn/keys/{}/credentials/generate-ice-servers",
             self.key_id
         );
-        let response = self.client
+        let response = self
+            .client
             .post(url)
             .bearer_auth(&self.api_token)
             .json(&json!({ "ttl": 3600 }))
@@ -142,7 +148,8 @@ impl CloudflareTurn {
             return Err(());
         }
         let payload: serde_json::Value = response.json().await.map_err(|_| ())?;
-        let servers = payload.get("iceServers")
+        let servers = payload
+            .get("iceServers")
             .filter(|value| value.is_array() && !value.as_array().unwrap().is_empty())
             .cloned()
             .ok_or(())?;
@@ -154,7 +161,11 @@ async fn voice_ice_servers(State(state): State<AppState>, headers: HeaderMap) ->
     if let Err(status) = authenticate(&headers, &state).await {
         return api_error(
             status,
-            if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" },
+            if status == StatusCode::UNAUTHORIZED {
+                "unauthorized"
+            } else {
+                "auth_unavailable"
+            },
         );
     }
     let turn = match state.turn.as_ref() {
@@ -168,8 +179,14 @@ async fn voice_ice_servers(State(state): State<AppState>, headers: HeaderMap) ->
 }
 
 fn sfu_dependencies(state: &AppState) -> Result<(&CloudflareSfu, &SfuRegistry), StatusCode> {
-    let sfu = state.sfu.as_deref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-    let registry = state.sfu_registry.as_deref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let sfu = state
+        .sfu
+        .as_deref()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let registry = state
+        .sfu_registry
+        .as_deref()
+        .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
     Ok((sfu, registry))
 }
 
@@ -191,12 +208,18 @@ fn parse_channel_id(body: &Value) -> Result<Uuid, Response> {
 }
 
 fn parse_track_names(body: &Value) -> Result<Vec<String>, Response> {
-    let tracks = body.get("trackNames").and_then(Value::as_array)
+    let tracks = body
+        .get("trackNames")
+        .and_then(Value::as_array)
         .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "invalid_track_names"))?;
     let mut names = Vec::new();
     for track in tracks {
-        let name = track.as_str().ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "invalid_track_names"))?;
-        if !matches!(name, "audio" | "video" | "screen") || names.iter().any(|existing| existing == name) {
+        let name = track
+            .as_str()
+            .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "invalid_track_names"))?;
+        if !matches!(name, "audio" | "video" | "screen")
+            || names.iter().any(|existing| existing == name)
+        {
             return Err(api_error(StatusCode::BAD_REQUEST, "invalid_track_names"));
         }
         names.push(name.to_owned());
@@ -240,15 +263,23 @@ async fn voice_sfu_create_session(
         Some(id) if !id.is_empty() && id.len() <= 128 => id,
         _ => return api_error(StatusCode::BAD_GATEWAY, "sfu_invalid_session"),
     };
-    if registry.register(token, channel_id, session_id, &track_names).await.is_err() {
+    if registry
+        .register(token, channel_id, session_id, &track_names)
+        .await
+        .is_err()
+    {
         // A sessão órfã será recolhida pela política de inatividade da Cloudflare.
         return api_error(StatusCode::FORBIDDEN, "voice_membership_required");
     }
-    (StatusCode::CREATED, Json(json!({
-        "ok": true,
-        "sessionId": session_id,
-        "trackNames": track_names
-    }))).into_response()
+    (
+        StatusCode::CREATED,
+        Json(json!({
+            "ok": true,
+            "sessionId": session_id,
+            "trackNames": track_names
+        })),
+    )
+        .into_response()
 }
 
 /// Publica somente tracks locais na sessão que pertence ao usuário autenticado.
@@ -281,7 +312,13 @@ async fn voice_sfu_publish_tracks(
     let description = match body.get("sessionDescription") {
         Some(value)
             if value.get("type").and_then(Value::as_str) == Some("offer")
-                && value.get("sdp").and_then(Value::as_str).is_some_and(|sdp| !sdp.is_empty() && sdp.len() <= 1_000_000) => value.clone(),
+                && value
+                    .get("sdp")
+                    .and_then(Value::as_str)
+                    .is_some_and(|sdp| !sdp.is_empty() && sdp.len() <= 1_000_000) =>
+        {
+            value.clone()
+        }
         _ => return api_error(StatusCode::BAD_REQUEST, "invalid_session_description"),
     };
     let tracks = match body.get("tracks").and_then(Value::as_array) {
@@ -293,7 +330,11 @@ async fn voice_sfu_publish_tracks(
         let mid = track.get("mid").and_then(Value::as_str);
         if track.get("location").and_then(Value::as_str) != Some("local")
             || !name.is_some_and(|name| session.track_names.iter().any(|allowed| allowed == name))
-            || !mid.is_some_and(|mid| !mid.is_empty() && mid.len() <= 16 && mid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+            || !mid.is_some_and(|mid| {
+                !mid.is_empty()
+                    && mid.len() <= 16
+                    && mid.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            })
         {
             return api_error(StatusCode::BAD_REQUEST, "invalid_local_track");
         }
@@ -352,7 +393,10 @@ async fn voice_sfu_subscribe(
         let allowed = publisher.zip(name).is_some_and(|(session_id, track_name)| {
             publications.iter().any(|publication| {
                 publication.session_id == session_id
-                    && publication.track_names.iter().any(|allowed_name| allowed_name == track_name)
+                    && publication
+                        .track_names
+                        .iter()
+                        .any(|allowed_name| allowed_name == track_name)
             })
         });
         if track.get("location").and_then(Value::as_str) != Some("remote") || !allowed {
@@ -368,7 +412,10 @@ async fn voice_sfu_subscribe(
         Some(sfu) => sfu,
         None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
     };
-    match sfu.create_tracks(&own.session_id, &json!({ "tracks": tracks })).await {
+    match sfu
+        .create_tracks(&own.session_id, &json!({ "tracks": tracks }))
+        .await
+    {
         Ok(response) => (StatusCode::OK, Json(response)).into_response(),
         Err(error) => sfu_error_response(error),
     }
@@ -394,7 +441,13 @@ async fn voice_sfu_renegotiate(
     let description = match body.get("sessionDescription") {
         Some(value)
             if value.get("type").and_then(Value::as_str) == Some("answer")
-                && value.get("sdp").and_then(Value::as_str).is_some_and(|sdp| !sdp.is_empty() && sdp.len() <= 1_000_000) => value.clone(),
+                && value
+                    .get("sdp")
+                    .and_then(Value::as_str)
+                    .is_some_and(|sdp| !sdp.is_empty() && sdp.len() <= 1_000_000) =>
+        {
+            value.clone()
+        }
         _ => return api_error(StatusCode::BAD_REQUEST, "invalid_session_description"),
     };
     let registry = match state.sfu_registry.as_deref() {
@@ -412,7 +465,13 @@ async fn voice_sfu_renegotiate(
         Some(sfu) => sfu,
         None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
     };
-    match sfu.renegotiate(&own.session_id, &json!({ "sessionDescription": description })).await {
+    match sfu
+        .renegotiate(
+            &own.session_id,
+            &json!({ "sessionDescription": description }),
+        )
+        .await
+    {
         Ok(response) => (StatusCode::OK, Json(response)).into_response(),
         Err(error) => sfu_error_response(error),
     }
@@ -694,7 +753,9 @@ async fn main() {
             Some(Arc::new(client))
         }
         Err(_) => {
-            tracing::warn!("Cloudflare TURN configuration missing or invalid; TURN relay is unavailable");
+            tracing::warn!(
+                "Cloudflare TURN configuration missing or invalid; TURN relay is unavailable"
+            );
             None
         }
     };
@@ -723,11 +784,19 @@ async fn main() {
             }
         },
         _ => {
-            tracing::warn!("Supabase SFU registry unavailable; SFU session operations remain disabled");
+            tracing::warn!(
+                "Supabase SFU registry unavailable; SFU session operations remain disabled"
+            );
             None
         }
     };
-    let state = AppState { jwt, storage, turn, sfu, sfu_registry };
+    let state = AppState {
+        jwt,
+        storage,
+        turn,
+        sfu,
+        sfu_registry,
+    };
 
     let app = Router::new()
         .route("/healthz", get(healthz))
