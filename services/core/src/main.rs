@@ -210,10 +210,7 @@ fn parse_channel_id(body: &Value) -> Result<Uuid, ()> {
 }
 
 fn parse_track_names(body: &Value) -> Result<Vec<String>, ()> {
-    let tracks = body
-        .get("trackNames")
-        .and_then(Value::as_array)
-        .ok_or(())?;
+    let tracks = body.get("trackNames").and_then(Value::as_array).ok_or(())?;
     let mut names = Vec::new();
     for track in tracks {
         let name = track.as_str().ok_or(())?;
