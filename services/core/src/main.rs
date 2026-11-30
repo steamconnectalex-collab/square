@@ -309,6 +309,115 @@ async fn voice_sfu_publish_tracks(
     }
 }
 
+/// Solicita somente publicações pertencentes a outros membros ativos da mesma sala.
+async fn voice_sfu_subscribe(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    let registry = match state.sfu_registry.as_deref() {
+        Some(registry) => registry,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let own = match registry.get_own(token, channel_id).await {
+        Ok(rows) => match rows.into_iter().next() {
+            Some(row) => row,
+            None => return api_error(StatusCode::FORBIDDEN, "sfu_session_not_owned"),
+        },
+        Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    };
+    let publications = match registry.list(token, channel_id).await {
+        Ok(rows) => rows,
+        Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    };
+    let requested = match body.get("tracks").and_then(Value::as_array) {
+        Some(tracks) if !tracks.is_empty() && tracks.len() <= 27 => tracks,
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_tracks"),
+    };
+    let mut tracks = Vec::with_capacity(requested.len());
+    for track in requested {
+        let publisher = track.get("sessionId").and_then(Value::as_str);
+        let name = track.get("trackName").and_then(Value::as_str);
+        let allowed = publisher.zip(name).is_some_and(|(session_id, track_name)| {
+            publications.iter().any(|publication| {
+                publication.session_id == session_id
+                    && publication.track_names.iter().any(|allowed_name| allowed_name == track_name)
+            })
+        });
+        if track.get("location").and_then(Value::as_str) != Some("remote") || !allowed {
+            return api_error(StatusCode::FORBIDDEN, "publication_not_authorized");
+        }
+        tracks.push(json!({
+            "location": "remote",
+            "sessionId": publisher.unwrap(),
+            "trackName": name.unwrap()
+        }));
+    }
+    let sfu = match state.sfu.as_deref() {
+        Some(sfu) => sfu,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    match sfu.create_tracks(&own.session_id, &json!({ "tracks": tracks })).await {
+        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
+        Err(error) => sfu_error_response(error),
+    }
+}
+
+/// Finaliza uma renegociação respondendo à oferta do SFU na sessão do próprio usuário.
+async fn voice_sfu_renegotiate(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(status, "unauthorized");
+    }
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
+    let channel_id = match parse_channel_id(&body) {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    let description = match body.get("sessionDescription") {
+        Some(value)
+            if value.get("type").and_then(Value::as_str) == Some("answer")
+                && value.get("sdp").and_then(Value::as_str).is_some_and(|sdp| !sdp.is_empty() && sdp.len() <= 1_000_000) => value.clone(),
+        _ => return api_error(StatusCode::BAD_REQUEST, "invalid_session_description"),
+    };
+    let registry = match state.sfu_registry.as_deref() {
+        Some(registry) => registry,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    let own = match registry.get_own(token, channel_id).await {
+        Ok(rows) => match rows.into_iter().next() {
+            Some(row) => row,
+            None => return api_error(StatusCode::FORBIDDEN, "sfu_session_not_owned"),
+        },
+        Err(_) => return api_error(StatusCode::FORBIDDEN, "voice_membership_required"),
+    };
+    let sfu = match state.sfu.as_deref() {
+        Some(sfu) => sfu,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
+    };
+    match sfu.renegotiate(&own.session_id, &json!({ "sessionDescription": description })).await {
+        Ok(response) => (StatusCode::OK, Json(response)).into_response(),
+        Err(error) => sfu_error_response(error),
+    }
+}
+
 fn parse_allowed_origins(raw: &str) -> Option<Vec<HeaderValue>> {
     let mut origins = Vec::new();
     for origin in raw.split(',').map(str::trim) {
@@ -627,6 +736,8 @@ async fn main() {
         .route("/v1/voice/ice-servers", post(voice_ice_servers))
         .route("/v1/voice/sfu/session", post(voice_sfu_create_session))
         .route("/v1/voice/sfu/publish", post(voice_sfu_publish_tracks))
+        .route("/v1/voice/sfu/subscribe", post(voice_sfu_subscribe))
+        .route("/v1/voice/sfu/renegotiate", post(voice_sfu_renegotiate))
         .route("/v1/attachments/validate", post(validate_attachment))
         .route("/v1/attachments/upload", post(upload_attachment))
         .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
