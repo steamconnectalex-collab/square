@@ -32,6 +32,7 @@ const MAX_REQUEST_BYTES: usize = attachments::MAX_ATTACHMENT_BYTES;
 struct AppState {
     jwt: Option<Arc<SupabaseJwtVerifier>>,
     storage: Option<Arc<StorageProxy>>,
+    turn: Option<Arc<CloudflareTurn>>,
 }
 
 #[derive(Serialize)]
@@ -87,6 +88,75 @@ async fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<SupabaseC
             AuthError::InvalidToken => StatusCode::UNAUTHORIZED,
             _ => StatusCode::SERVICE_UNAVAILABLE,
         })
+}
+
+
+/// Cliente server-side para gerar credenciais ICE temporárias do Cloudflare.
+#[derive(Clone)]
+struct CloudflareTurn {
+    client: reqwest::Client,
+    key_id: String,
+    api_token: String,
+}
+
+impl CloudflareTurn {
+    fn from_env() -> Result<Self, ()> {
+        let key_id = env::var("CLOUDFLARE_TURN_KEY_ID").map_err(|_| ())?;
+        let api_token = env::var("CLOUDFLARE_TURN_API_TOKEN").map_err(|_| ())?;
+        if key_id.is_empty()
+            || key_id.len() > 128
+            || !key_id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            || api_token.trim().is_empty()
+        {
+            return Err(());
+        }
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(8))
+            .https_only(true)
+            .build()
+            .map_err(|_| ())?;
+        Ok(Self { client, key_id, api_token })
+    }
+
+    async fn generate_ice_servers(&self) -> Result<serde_json::Value, ()> {
+        let url = format!(
+            "https://rtc.live.cloudflare.com/v1/turn/keys/{}/credentials/generate-ice-servers",
+            self.key_id
+        );
+        let response = self.client
+            .post(url)
+            .bearer_auth(&self.api_token)
+            .json(&json!({ "ttl": 3600 }))
+            .send()
+            .await
+            .map_err(|_| ())?;
+        if !response.status().is_success() {
+            return Err(());
+        }
+        let payload: serde_json::Value = response.json().await.map_err(|_| ())?;
+        let servers = payload.get("iceServers")
+            .filter(|value| value.is_array() && !value.as_array().unwrap().is_empty())
+            .cloned()
+            .ok_or(())?;
+        Ok(json!({ "ok": true, "iceServers": servers }))
+    }
+}
+
+async fn voice_ice_servers(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return api_error(
+            status,
+            if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" },
+        );
+    }
+    let turn = match state.turn.as_ref() {
+        Some(turn) => turn,
+        None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "turn_unavailable"),
+    };
+    match turn.generate_ice_servers().await {
+        Ok(payload) => (StatusCode::OK, Json(payload)).into_response(),
+        Err(()) => api_error(StatusCode::BAD_GATEWAY, "turn_credentials_failed"),
+    }
 }
 
 fn parse_allowed_origins(raw: &str) -> Option<Vec<HeaderValue>> {
@@ -359,12 +429,23 @@ async fn main() {
             None
         }
     };
-    let state = AppState { jwt, storage };
+    let turn = match CloudflareTurn::from_env() {
+        Ok(client) => {
+            tracing::info!("Cloudflare TURN credential service configured");
+            Some(Arc::new(client))
+        }
+        Err(_) => {
+            tracing::warn!("Cloudflare TURN configuration missing or invalid; TURN relay is unavailable");
+            None
+        }
+    };
+    let state = AppState { jwt, storage, turn };
 
     let app = Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/v1/me", get(me))
+        .route("/v1/voice/ice-servers", post(voice_ice_servers))
         .route("/v1/attachments/validate", post(validate_attachment))
         .route("/v1/attachments/upload", post(upload_attachment))
         .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
@@ -451,6 +532,7 @@ mod tests {
         let state = AppState {
             jwt: None,
             storage: None,
+            turn: None,
         };
 
         assert_eq!(
