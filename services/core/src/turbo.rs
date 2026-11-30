@@ -367,12 +367,7 @@ async fn process_authorized_payment(svc: &TurboService, invoice_id: &str) -> Res
     if mapped_payment == "approved" {
         record["paid_at"] = invoice.get("date_created").cloned().unwrap_or(Value::Null);
     }
-    if svc.db_post("turbo_payments", record).await.is_err() {
-        let exists = svc.db_get("turbo_payments", &format!(
-            "select=id&provider=eq.mercadopago&provider_event_id=eq.{}&limit=1", invoice_id
-        )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
-        if exists.is_empty() { return Err(StatusCode::BAD_GATEWAY); }
-    }
+    svc.db_upsert_payment(record).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
     let status = if mapped_payment == "approved" && subscription.status == "authorized" {
         "active"
     } else if mapped_payment == "failed" {
