@@ -33,6 +33,8 @@ pub struct SupabaseClaims {
     pub aud: serde_json::Value,
     pub exp: u64,
     pub nbf: Option<u64>,
+    #[serde(default)]
+    pub app_metadata: serde_json::Value,
 }
 
 struct CachedJwks {
