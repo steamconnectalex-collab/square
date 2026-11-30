@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Query, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -29,9 +29,10 @@ pub struct TurboService {
 pub struct TurboState(pub Option<Arc<TurboService>>, pub Option<Arc<crate::auth::SupabaseJwtVerifier>>);
 
 #[derive(Deserialize)]
-pub struct CheckoutRequest {
-    plan_code: String,
-}
+pub struct CheckoutRequest { plan_code: String }
+
+#[derive(Deserialize)]
+pub struct PlanUpdateRequest { price_cents: i64, currency: String, is_active: bool }
 
 #[derive(Deserialize)]
 pub struct WebhookQuery {
@@ -238,6 +239,65 @@ fn verify_signature(signature: &str, request_id: &str, data_id: &str, secret: &s
     expected.as_bytes().ct_eq(hash.as_bytes()).into()
 }
 
+
+fn is_admin(claims: &crate::auth::SupabaseClaims) -> bool {
+    claims.app_metadata.get("role").and_then(Value::as_str) == Some("admin")
+        || claims.app_metadata.get("is_admin").and_then(Value::as_bool) == Some(true)
+        || claims.app_metadata.get("is_admin").and_then(Value::as_str) == Some("true")
+}
+
+pub async fn update_plan(
+    State(state): State<TurboState>, headers: HeaderMap, Path(code): Path<String>,
+    Json(input): Json<PlanUpdateRequest>,
+) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
+    if !is_admin(&claims) { return error(StatusCode::FORBIDDEN, "admin_required"); }
+    if !matches!(code.as_str(), "monthly" | "annual") || input.price_cents <= 0
+        || input.price_cents > 100_000_000 || input.currency.len() != 3
+        || !input.currency.bytes().all(|b| b.is_ascii_uppercase()) {
+        return error(StatusCode::BAD_REQUEST, "invalid_plan_configuration");
+    }
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    let before = match svc.db_get("turbo_plans", &format!("select=id,code,name,price_cents,currency,is_active&code=eq.{}&limit=1", code)).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "plan_lookup_failed"),
+    };
+    let Some(old) = before.first() else { return error(StatusCode::NOT_FOUND, "plan_not_found") };
+    if svc.db_patch("turbo_plans", &format!("code=eq.{}", code), json!({
+        "price_cents":input.price_cents,"currency":input.currency,"is_active":input.is_active
+    })).await.is_err() { return error(StatusCode::BAD_GATEWAY, "plan_update_failed"); }
+    let _ = svc.db_post("turbo_admin_audit", json!({
+        "actor_id":claims.sub,"action":"update_plan_price","entity_type":"turbo_plan",
+        "entity_id":code,"before_data":old,
+        "after_data":{"price_cents":input.price_cents,"currency":input.currency,"is_active":input.is_active}
+    })).await;
+    (StatusCode::OK, Json(json!({"ok":true,"plan": {
+        "code":code,"price_cents":input.price_cents,"currency":input.currency,"is_active":input.is_active
+    }}))).into_response()
+}
+
+pub async fn cancel_subscription(State(state): State<TurboState>, headers: HeaderMap) -> Response {
+    let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(r) => return r };
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    let rows = match svc.db_get("turbo_subscriptions", &format!(
+        "select=id,provider_subscription_id,current_period_end,status&user_id=eq.{}&status=in.(active,pending)&order=created_at.desc&limit=1", claims.sub
+    )).await { Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "subscription_lookup_failed") };
+    let Some(row) = rows.first() else { return error(StatusCode::NOT_FOUND, "subscription_not_found") };
+    let provider_id = match row.get("provider_subscription_id").and_then(Value::as_str) {
+        Some(v) => v, None => return error(StatusCode::CONFLICT, "subscription_not_linked"),
+    };
+    let result = svc.http.put(format!("https://api.mercadopago.com/preapproval/{}", provider_id))
+        .bearer_auth(&svc.mp_token).json(&json!({"status":"cancelled"})).send().await;
+    match result {
+        Ok(r) if r.status().is_success() => {
+            if svc.db_patch("turbo_subscriptions", &format!("id=eq.{}", row["id"]), json!({
+                "status":"cancel_at_period_end","cancel_requested_at":"now()"
+            })).await.is_err() { return error(StatusCode::BAD_GATEWAY, "subscription_update_failed"); }
+            (StatusCode::OK, Json(json!({"ok":true,"access_until":row.get("current_period_end")}))).into_response()
+        },
+        _ => error(StatusCode::BAD_GATEWAY, "provider_cancel_failed"),
+    }
+}
+
 pub async fn webhook(
     State(state): State<TurboState>,
     headers: HeaderMap,
@@ -247,7 +307,7 @@ pub async fn webhook(
     let Some(secret) = svc.webhook_secret.as_deref() else { return error(StatusCode::SERVICE_UNAVAILABLE, "webhook_secret_missing") };
     let data_id = match query.data_id.as_deref().filter(|v| !v.is_empty()) { Some(v) => v, None => return error(StatusCode::BAD_REQUEST, "missing_data_id") };
     let topic = query.topic.as_deref().unwrap_or("");
-    if !matches!(topic, "subscription_preapproval" | "subscription_authorized_payment" | "payment") {
+    if topic != "subscription_preapproval" {
         return StatusCode::OK.into_response();
     }
     let signature = headers.get("x-signature").and_then(|v| v.to_str().ok()).unwrap_or("");
@@ -263,7 +323,7 @@ pub async fn webhook(
         return error(StatusCode::BAD_REQUEST, "missing_external_reference");
     };
     let sub_id = match Uuid::parse_str(external) { Ok(v) => v, Err(_) => return error(StatusCode::BAD_REQUEST, "invalid_external_reference") };
-    let rows = match svc.db_get("turbo_subscriptions", &format!("select=id,user_id,price_cents,currency& id=eq.{}&provider=eq.mercadopago&limit=1", sub_id)).await {
+    let rows = match svc.db_get("turbo_subscriptions", &format!("select=id,user_id,price_cents,currency&id=eq.{}&provider=eq.mercadopago&limit=1", sub_id)).await {
         Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "subscription_lookup_failed"),
     };
     let Some(local) = rows.first() else { return error(StatusCode::NOT_FOUND, "subscription_not_found") };
