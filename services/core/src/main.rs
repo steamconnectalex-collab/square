@@ -41,6 +41,8 @@ struct AppState {
     turn: Option<Arc<CloudflareTurn>>,
     sfu: Option<Arc<CloudflareSfu>>,
     sfu_registry: Option<Arc<SfuRegistry>>,
+    // Serializa mutações SFU até existir lock granular por sessionId.
+    sfu_operation_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Serialize)]
@@ -255,6 +257,7 @@ async fn voice_sfu_create_session(
         Ok(deps) => deps,
         Err(status) => return api_error(status, "sfu_unavailable"),
     };
+    let _sfu_operation = state.sfu_operation_lock.lock().await;
     let created = match sfu.create_session().await {
         Ok(value) => value,
         Err(error) => return sfu_error_response(error),
@@ -344,6 +347,7 @@ async fn voice_sfu_publish_tracks(
         None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
     };
     let payload = json!({ "sessionDescription": description, "tracks": tracks });
+    let _sfu_operation = state.sfu_operation_lock.lock().await;
     match sfu.create_tracks(&session.session_id, &payload).await {
         Ok(response) => (StatusCode::OK, Json(response)).into_response(),
         Err(error) => sfu_error_response(error),
@@ -412,6 +416,7 @@ async fn voice_sfu_subscribe(
         Some(sfu) => sfu,
         None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
     };
+    let _sfu_operation = state.sfu_operation_lock.lock().await;
     match sfu
         .create_tracks(&own.session_id, &json!({ "tracks": tracks }))
         .await
@@ -465,6 +470,7 @@ async fn voice_sfu_renegotiate(
         Some(sfu) => sfu,
         None => return api_error(StatusCode::SERVICE_UNAVAILABLE, "sfu_unavailable"),
     };
+    let _sfu_operation = state.sfu_operation_lock.lock().await;
     match sfu
         .renegotiate(
             &own.session_id,
@@ -796,6 +802,7 @@ async fn main() {
         turn,
         sfu,
         sfu_registry,
+        sfu_operation_lock: Arc::new(tokio::sync::Mutex::new(())),
     };
 
     let app = Router::new()
@@ -896,6 +903,7 @@ mod tests {
             turn: None,
             sfu: None,
             sfu_registry: None,
+            sfu_operation_lock: Arc::new(tokio::sync::Mutex::new(())),
         };
 
         assert_eq!(
