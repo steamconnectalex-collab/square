@@ -1,0 +1,34 @@
+name: Core Rust
+
+on:
+  push:
+    branches:
+      - main
+      - feat/cloudflare-sfu-voice
+    paths:
+      - "services/core/**"
+      - ".github/workflows/core-rust.yml"
+  pull_request:
+    paths:
+      - "services/core/**"
+      - ".github/workflows/core-rust.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/core
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run tests
+        run: cargo test --locked
