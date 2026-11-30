@@ -181,7 +181,15 @@ create policy turbo_catalog_admin_manage on public.turbo_catalog_items
 drop policy if exists turbo_purchases_read_own_when_entitled on public.turbo_purchases;
 create policy turbo_purchases_read_own_when_entitled on public.turbo_purchases
   for select to authenticated
-  using (user_id = (select auth.uid()) and revoked_at is null and public.has_active_turbo());
+  using (
+    user_id = (select auth.uid())
+    and revoked_at is null
+    and exists (
+      select 1 from public.turbo_catalog_items i
+      where i.id = item_id
+        and (not i.requires_turbo or public.has_active_turbo())
+    )
+  );
 drop policy if exists turbo_purchases_admin_read on public.turbo_purchases;
 create policy turbo_purchases_admin_read on public.turbo_purchases
   for select to authenticated using (public.is_turbo_admin());
