@@ -4,9 +4,9 @@
 /* =====================================================================
    Shiqi. — Loja (Destaques, Navegar, Loja de Pontos), Missões e Shiqi Plus.
    As páginas são desenhadas aqui e encaixadas no menu principal pelo app.js
-   (window.SQ_SHOP.shopHTML / questsHTML / plusHTML). Ainda não existe pagamento:
-   comprar, assinar e cumprir missões mostram um aviso "em breve".
-   Os itens são de exemplo (arte feita só com CSS, nomes inventados).
+   (window.SQ_SHOP.shopHTML / questsHTML / plusHTML). O Shiqi Turbo possui
+   checkout recorrente integrado ao Mercado Pago em ambiente de teste.
+   O catálogo de itens e missões permanece demonstrativo.
    ===================================================================== */
 
 const api = () => window.SQ_API || {};
@@ -312,10 +312,10 @@ async function loadTurboUI() {
     const cancel = document.querySelector('[data-lj="turbo-cancel"]');
     if (sub && ['active','cancel_at_period_end'].includes(sub.status)) {
       if (label) label.textContent = sub.status === 'cancel_at_period_end' ? 'Assinatura cancelada; acesso até ' + (sub.current_period_end || 'o fim do período') : 'Sua assinatura Shiqi Turbo está ativa.';
-      if (cancel) cancel.hidden = sub.status === 'cancel_at_period_end';
+      if (cancel) cancel.hidden = sub.status !== 'active';
       const subscribeButton = document.querySelector('[data-lj="turbo-subscribe"]');
       if (subscribeButton) subscribeButton.hidden = sub.status === 'active' || sub.status === 'cancel_at_period_end';
-    } else { if (label) label.textContent = 'Você ainda não possui uma assinatura ativa.'; const subscribeButton = document.querySelector('[data-lj="turbo-subscribe"]');
+    } else { if (label) label.textContent = 'Você ainda não possui uma assinatura ativa.'; if (cancel) cancel.hidden = true; const subscribeButton = document.querySelector('[data-lj="turbo-subscribe"]');
       if (subscribeButton) subscribeButton.hidden = false; }
     try {
       const admin = await coreJson('/v1/turbo/admin/plans');
@@ -327,13 +327,14 @@ async function loadTurboUI() {
       }
     } catch (_) { /* usuário sem permissão administrativa */ }
   } catch (e) {
+    turboLoaded = false;
     const label = document.getElementById('turbo-subscription-status');
-    if (label) label.textContent = 'Assinaturas indisponíveis neste ambiente no momento.';
+    if (label) label.textContent = 'Não foi possível carregar as assinaturas. Tente novamente em instantes.';
   }
 }
 async function startTurboCheckout() {
   const result = await coreJson('/v1/turbo/checkout', { method: 'POST', body: { plan_code: turboSelectedPlan } });
-  if (!result.checkout_url || !/^https:\/\//i.test(result.checkout_url)) throw new Error('checkout_url_invalid');
+  if (!result.checkout_url || !/^https:\/\//i.test(result.checkout_url)) throw new Error('Não foi possível validar o endereço seguro do checkout.');
   window.location.assign(result.checkout_url);
 }
 async function cancelTurboSubscription() {
@@ -389,14 +390,15 @@ document.addEventListener('click', (e) => {
   if (k === 'subscribe' || k === 'turbo-open' || k === 'turbo-subscribe') { openTurboModal(el.dataset.plan); return; }
   if (k === 'turbo-close') { if (el.classList.contains('tb-modal-backdrop') && e.target.closest('.tb-modal')) return; turboModalStep=0; renderTurboModal(); return; }
   if (k === 'turbo-select') { turboSelectedPlan=el.dataset.plan; renderTurboModal(); return; }
-  if (k === 'turbo-next') { turboModalStep=2; renderTurboModal(); return; }
+  if (k === 'turbo-next') { if (!['monthly','annual'].every((code) => turboPlanCache.some((p) => p.code === code && p.is_active !== false && Number.isFinite(Number(p.price_cents)) && Number(p.price_cents) > 0))) { soon('Os planos ainda estão carregando. Tente novamente em instantes.'); turboLoaded = false; loadTurboUI(); return; } turboModalStep=2; renderTurboModal(); return; }
   if (k === 'turbo-back') { turboModalStep=1; renderTurboModal(); return; }
-  if (k === 'turbo-confirm') { turboCheckoutBusy=true; renderTurboModal(); startTurboCheckout().catch((err) => { turboCheckoutBusy=false; renderTurboModal(); soon(err.message || 'Não foi possível iniciar a assinatura.'); }); return; }
-  if (k === 'turbo-cancel') { cancelTurboSubscription().catch((err) => soon(err.message || 'Não foi possível cancelar.')); return; }
+  if (k === 'turbo-confirm') { if (turboCheckoutBusy) return; turboCheckoutBusy=true; renderTurboModal(); startTurboCheckout().catch((err) => { turboCheckoutBusy=false; renderTurboModal(); soon(err.message || 'Não foi possível iniciar a assinatura.'); }); return; }
+  if (k === 'turbo-cancel') { if (!window.confirm('Deseja cancelar a renovação do Shiqi Turbo? Seu acesso continuará até o fim do período já pago.')) return; el.disabled = true; cancelTurboSubscription().catch((err) => soon(err.message || 'Não foi possível cancelar.')).finally(() => { el.disabled = false; }); return; }
   if (k === 'turbo-save') { saveTurboPrices().catch((err) => { const label = document.getElementById('turbo-admin-status'); if (label) label.textContent = err.message || 'Falha ao salvar.'; }); return; }
 });
 document.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.jt[data-lj="item"]')) { e.preventDefault(); ST.item = e.target.dataset.id; full(); }
+  if (e.key === 'Escape' && turboModalStep) { turboModalStep = 0; turboCheckoutBusy = false; renderTurboModal(); return; }
   if (e.key === 'Escape' && ST.item) { ST.item = null; full(); }
 });
 document.addEventListener('change', (e) => {
