@@ -417,12 +417,17 @@ async function mountTurboThreeScene() {
     // Franja em pontas.
     for (let i=0;i<4;i++) add(new THREE.ConeGeometry(0.16,0.38,5), hair, head, [-0.34+i*0.22,0.28,0.51], [1,1,0.55], [0,0,Math.PI]);
 
-    // Olhos grandes, sobrancelhas, nariz e sorriso amigável.
+    // Olhos expressivos com pupilas móveis e pálpebras para piscadas naturais.
+    const pupils = [], eyelids = [];
     for (const side of [-1,1]) {
       sphere(head, white, [side*0.29,-0.03,0.49], [0.205,0.25,0.11], 20);
-      sphere(head, eye, [side*0.28,-0.06,0.59], [0.13,0.18,0.075], 20);
+      const pupil = sphere(head, eye, [side*0.28,-0.06,0.59], [0.13,0.18,0.075], 20);
+      pupil.userData.baseX = side*0.28;
+      pupils.push(pupil);
       sphere(head, eyeShine, [side*0.31,0.02,0.66], [0.045,0.055,0.025], 12);
-      const brow = add(new THREE.CapsuleGeometry(0.045,0.2,3,8), hair, head, [side*0.29,0.27,0.52], [1,1,1], [0,0,side*-0.18]);
+      const lid = sphere(head, skin, [side*0.29,-0.03,0.585], [0.208,0.002,0.12], 20);
+      eyelids.push(lid);
+      add(new THREE.CapsuleGeometry(0.045,0.2,3,8), hair, head, [side*0.29,0.27,0.52], [1,1,1], [0,0,side*-0.18]);
     }
     sphere(head, skinLight, [0,-0.19,0.64], [0.09,0.075,0.07], 14);
     const mouth = add(new THREE.TorusGeometry(0.16,0.025,8,24,Math.PI), dark, head, [0,-0.37,0.57], [1,0.65,0.5], [0,0,Math.PI]);
@@ -449,7 +454,22 @@ async function mountTurboThreeScene() {
     const draw=()=>{
       if(disposed)return;
       if(visible){
-        if(!reduced){mascot.position.y=Math.sin(frame*0.018)*0.045;mascot.rotation.y=Math.sin(frame*0.006)*0.075;head.rotation.z=Math.sin(frame*0.009)*0.018;sparkle.rotation.y=frame*0.012;sparkle.position.y=1.75+Math.sin(frame*0.014)*0.12;halo.rotation.z=frame*0.0015;}
+        if(!reduced){
+          const breath = Math.sin(frame*0.018);
+          mascot.position.y=breath*0.045;
+          mascot.rotation.y=Math.sin(frame*0.006)*0.075;
+          mascot.scale.y=1+breath*0.004;
+          head.rotation.z=Math.sin(frame*0.009)*0.018;
+          const blinkPhase=frame%300;
+          const blink=blinkPhase<9?Math.sin((blinkPhase/9)*Math.PI):0;
+          eyelids.forEach(lid=>{lid.scale.y=0.002+blink*0.235;});
+          pupils.forEach(pupil=>{pupil.position.x=pupil.userData.baseX+Math.sin(frame*0.003)*0.014;});
+          phone.rotation.z=-0.12+Math.sin(frame*0.018)*0.025;
+          phone.position.y=0.27+Math.sin(frame*0.018)*0.025;
+          sparkle.rotation.y=frame*0.012;
+          sparkle.position.y=1.75+Math.sin(frame*0.014)*0.12;
+          halo.rotation.z=frame*0.0015;
+        }
         renderer.render(scene,camera); frame++;
       }
       if(!reduced) raf=requestAnimationFrame(draw);
