@@ -67,12 +67,12 @@ impl SfuRegistry {
         Ok(url)
     }
 
-    async fn rpc<T: for<'de> Deserialize<'de>>(
+    async fn rpc_response(
         &self,
         function: &str,
         bearer_token: &str,
         body: serde_json::Value,
-    ) -> Result<T, SfuRegistryError> {
+    ) -> Result<reqwest::Response, SfuRegistryError> {
         let response = self.http
             .post(self.rpc_url(function)?)
             .header("apikey", &self.publishable_key)
@@ -84,7 +84,7 @@ impl SfuRegistry {
         if !status.is_success() {
             return Err(SfuRegistryError::Rejected(status));
         }
-        Ok(response.json::<T>().await?)
+        Ok(response)
     }
 
     pub async fn register(
@@ -94,7 +94,7 @@ impl SfuRegistry {
         session_id: &str,
         track_names: &[String],
     ) -> Result<(), SfuRegistryError> {
-        let _: serde_json::Value = self.rpc(
+        self.rpc_response(
             "voice_sfu_register",
             bearer_token,
             serde_json::json!({
@@ -111,11 +111,12 @@ impl SfuRegistry {
         bearer_token: &str,
         channel_id: uuid::Uuid,
     ) -> Result<Vec<SfuPublication>, SfuRegistryError> {
-        self.rpc(
+        let response = self.rpc_response(
             "voice_sfu_list",
             bearer_token,
             serde_json::json!({ "p_channel": channel_id }),
-        ).await
+        ).await?;
+        Ok(response.json::<Vec<SfuPublication>>().await?)
     }
 
     pub async fn unregister(
@@ -123,7 +124,7 @@ impl SfuRegistry {
         bearer_token: &str,
         channel_id: uuid::Uuid,
     ) -> Result<(), SfuRegistryError> {
-        let _: serde_json::Value = self.rpc(
+        self.rpc_response(
             "voice_sfu_unregister",
             bearer_token,
             serde_json::json!({ "p_channel": channel_id }),
