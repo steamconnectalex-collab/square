@@ -45,7 +45,7 @@ begin
      or cardinality(p_track_names) > 3
      or not (p_track_names <@ array['audio', 'video', 'screen']::text[])
      or cardinality(p_track_names) <> (
-       select count(distinct x) from unnest(p_track_names) as x
+       select count(distinct track_name) from unnest(p_track_names) as t(track_name)
      ) then
     raise exception 'invalid_sfu_publication';
   end if;
@@ -116,6 +116,40 @@ begin
 end;
 $function$;
 
+create or replace function public.voice_sfu_get_own(p_channel uuid)
+returns table (
+  session_id text,
+  track_names text[]
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+declare uid uuid := auth.uid();
+begin
+  perform private.assert_aal2();
+  if uid is null then raise exception 'not_authenticated'; end if;
+
+  if not exists (
+    select 1
+    from public.channels c
+    join public.voice_members vm on vm.channel_id = c.id
+    where c.id = p_channel
+      and c.kind = 'voice'
+      and vm.user_id = uid
+      and vm.seen_at > now() - interval '45 seconds'
+  ) then
+    raise exception 'not_in_voice';
+  end if;
+
+  return query
+    select s.session_id, s.track_names
+    from public.voice_sfu_sessions s
+    where s.channel_id = p_channel and s.user_id = uid;
+end;
+$function$;
+
 create or replace function public.voice_sfu_unregister(p_channel uuid)
 returns void
 language plpgsql
@@ -134,8 +168,10 @@ $function$;
 revoke all on function public.voice_sfu_register(uuid, text, text[]) from public, anon;
 revoke all on function public.voice_sfu_list(uuid) from public, anon;
 revoke all on function public.voice_sfu_unregister(uuid) from public, anon;
+revoke all on function public.voice_sfu_get_own(uuid) from public, anon;
 grant execute on function public.voice_sfu_register(uuid, text, text[]) to authenticated;
 grant execute on function public.voice_sfu_list(uuid) to authenticated;
 grant execute on function public.voice_sfu_unregister(uuid) to authenticated;
+grant execute on function public.voice_sfu_get_own(uuid) to authenticated;
 
 commit;
