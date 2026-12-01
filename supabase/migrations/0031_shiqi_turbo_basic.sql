@@ -80,7 +80,7 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $
+as $$
   select exists (
     select 1
     from public.turbo_catalog_items i
@@ -92,7 +92,7 @@ as $
         or (i.minimum_plan = 'turbo' and public.has_active_turbo())
       )
   );
-$;
+$$;
 
 -- Ownership only proves that the user bought the item. Equipping it on the
 -- profile additionally requires an active FULL Turbo subscription (not Basic).
@@ -102,7 +102,7 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $
+as $$
   select exists (
     select 1
     from public.turbo_purchases p
@@ -110,7 +110,7 @@ as $
       and p.user_id = (select auth.uid())
       and p.revoked_at is null
   );
-$;
+$$;
 
 create or replace function public.turbo_can_equip_item(p_item_id uuid)
 returns boolean
@@ -118,10 +118,10 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $
+as $$
   select public.has_active_turbo()
      and public.turbo_can_access_item(p_item_id);
-$;
+$$;
 
 drop policy if exists turbo_purchases_read_own_when_entitled on public.turbo_purchases;
 create policy turbo_purchases_read_own_when_entitled on public.turbo_purchases
