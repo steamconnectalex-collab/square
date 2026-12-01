@@ -80,7 +80,7 @@ async function createSubscription(req: Request) {
     }),
   });
   const checkoutUrl = result?.sandbox_init_point || result?.init_point;
-  if (!result?.id || typeof checkoutUrl !== "string" || !/^https:\/\/([a-z0-9-]+\\.)*mercadopago\\.(com\\.br|com)(\\/|$)/i.test(checkoutUrl)) {
+  if (!result?.id || typeof checkoutUrl !== "string" || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(checkoutUrl)) {
     throw new Error("Mercado Pago não retornou um link de assinatura válido.");
   }
   const { error: dbError } = await admin.from("billing_subscriptions").insert({
