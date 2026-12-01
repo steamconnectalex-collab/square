@@ -96,6 +96,10 @@ const uid = () => (api().me && api().me() && api().me().id) || 'anon';
 const wishKey = () => 'sq.wish.' + uid();
 let wish = null;
 let shopBuyBusy = "";
+let shopInventory = new Set();
+let shopInventoryLoaded = false;
+let shopInventoryLoading = false;
+let shopGiftOpen = false;
 const getWish = () => { if (!wish) { try { wish = JSON.parse(localStorage.getItem(wishKey()) || '[]') || []; } catch (e) { wish = []; } } return wish; };
 const toggleWish = (id) => { const w = getWish(), i = w.indexOf(id); if (i >= 0) w.splice(i, 1); else w.push(id); try { localStorage.setItem(wishKey(), JSON.stringify(w)); } catch (e) { /* sem armazenamento */ } };
 const soon = (msg) => { const t = api().toast; if (t) t(msg || 'Isso chega em breve'); };
@@ -103,7 +107,7 @@ const soon = (msg) => { const t = api().toast; if (t) t(msg || 'Isso chega em br
 /* ------------------------------------------------------------ peças */
 function tile(it) {
   const on = getWish().includes(it.id);
-  return `<div class="jt" role="button" tabindex="0" data-lj="item" data-id="${it.id}" aria-label="${esc(it.n)}">${it.excl ? `<span class="jx">${ic(I.coin, 11, '#1D1D22', 2)}EXCLUSIVO PARA PONTOS</span>` : ''}<button type="button" class="jh${on ? ' on' : ''}" data-lj="wish" data-id="${it.id}" aria-pressed="${on}" aria-label="Lista de desejos">${ic(I.heart, 15, on ? '#fff' : '#33333A', 2)}</button><span class="jart">${art(it)}</span><span class="jn">${esc(it.n)}</span>${priceHTML(it)}</div>`;
+  return `<div class="jt" role="button" tabindex="0" data-lj="item" data-id="${it.id}" aria-label="${esc(it.n)}">${it.excl ? `<span class="jx">${ic(I.coin, 11, '#1D1D22', 2)}EXCLUSIVO PARA PONTOS</span>` : ''}<button type="button" class="jh${on ? ' on' : ''}" data-lj="wish" data-id="${it.id}" aria-pressed="${on}" aria-label="Lista de desejos">${ic(I.heart, 15, on ? '#fff' : '#33333A', 2)}</button><span class="jart">${art(it)}</span><span class="jn">${esc(it.n)}</span>${shopInventory.has(it.id) ? '<span class="jowned-tag">Adquirido</span>' : ''}${priceHTML(it)}</div>`;
 }
 const grid = (list, cls) => `<div class="jg${cls ? ' ' + cls : ''}">${list.map(tile).join('')}</div>`;
 function sortList(list) {
@@ -202,9 +206,10 @@ function itemModal() {
   const it = byId(ST.item); if (!it) return '';
   const on = getWish().includes(it.id);
   const cashItem = Number.isInteger(it.p) && !it.excl;
+  const owned = shopInventory.has(it.id);
   return `<div class="jmod" data-lj="closeitem"><div class="jmb" role="dialog" aria-modal="true" aria-label="${esc(it.n)}"><button type="button" class="hov sq jx2" data-lj="closeitem" aria-label="Fechar">${ic(I.x, 16, '#55555F', 1.8)}</button>
   <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Item digital permanente. Após a confirmação do pagamento, ele será adicionado ao seu inventário e poderá ser equipado sem assinatura Turbo.</p>
-  <div class="jact">${cashItem ? `<button type="button" class="mbtn" data-lj="buy" data-id="${esc(it.id)}">${shopBuyBusy === it.id ? 'Conectando…' : 'Comprar por ' + money(it.p)}</button>` : `<button type="button" class="mbtn" data-lj="soon" data-msg="Este item é resgatado com Pontos. O resgate será conectado à carteira de Pontos.">Resgatar com Pontos</button>`}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div></div></div></div>`;
+  <div class="jact">${owned ? `<span class="jowned-status" role="status">${ic(I.check, 14, '#27845A', 2)} Você já adquiriu este item</span><button type="button" class="mbtn" data-lj="giftform" data-id="${esc(it.id)}">Presentear outro usuário</button>` : cashItem ? `<button type="button" class="mbtn" data-lj="buy" data-id="${esc(it.id)}">${shopBuyBusy === it.id ? 'Conectando…' : 'Comprar por ' + money(it.p)}</button>` : `<button type="button" class="mbtn" data-lj="soon" data-msg="Este item é resgatado com Pontos. O resgate será conectado à carteira de Pontos.">Resgatar com Pontos</button>`}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div>${owned && shopGiftOpen ? `<div class="jgift-form"><label for="lj-gift-username">Nome de usuário de quem receberá</label><input id="lj-gift-username" type="text" maxlength="20" autocomplete="off" placeholder="Digite o @usuário exato"><button type="button" class="mbtn" data-lj="sendgift" data-id="${esc(it.id)}">Continuar para presentear</button><small>O item será enviado à conta informada somente após a confirmação do pagamento.</small></div>` : ''}</div></div></div>`;
 }
 function shopPurchaseNotice() {
   const status = new URLSearchParams(window.location.search).get('purchase');
@@ -213,7 +218,16 @@ function shopPurchaseNotice() {
   if (status === 'failure') return '<div class="lj-purchase-note" role="status">A compra não foi concluída. Você pode tentar novamente quando quiser.</div>';
   return '';
 }
+function ensureShopInventory() {
+  if (shopInventoryLoaded || shopInventoryLoading || uid() === "anon" || !api().authFetch) return;
+  shopInventoryLoading = true;
+  api().authFetch("/functions/v1/mercadopago", { method: "POST", body: { action: "shop_inventory" } })
+    .then(async (response) => { const data = await response.json().catch(() => ({})); if (response.ok && Array.isArray(data.items)) shopInventory = new Set(data.items.map((x) => x.item_id)); })
+    .catch(() => {})
+    .finally(() => { shopInventoryLoaded = true; shopInventoryLoading = false; full(); });
+}
 function shopHTML() {
+  ensureShopInventory();
   return `${shopPurchaseNotice()}${shopHead()}<div class="x-pb"><div class="lj" id="lj"><div id="lj-body">${bodyHTML()}</div></div></div>${itemModal()}`;
 }
 
@@ -309,6 +323,24 @@ async function startSubscription(button) {
   }
 }
 
+async function startShopGift(button) {
+  if (shopBuyBusy) return;
+  const itemId = button?.dataset?.id || "";
+  const item = byId(itemId);
+  const username = document.getElementById("lj-gift-username")?.value?.trim() || "";
+  if (!item || !shopInventory.has(itemId)) return;
+  if (!/^[A-Za-z0-9._]{3,20}$/.test(username)) { soon("Digite o nome de usuário exato (3 a 20 caracteres)."); return; }
+  shopBuyBusy = itemId; full();
+  try {
+    if (!api().authFetch) throw new Error("Entre na sua conta para presentear.");
+    const response = await api().authFetch("/functions/v1/mercadopago", { method: "POST", body: { action: "shop_gift_purchase", item_id: itemId, recipient_username: username } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || (data.error === "recipient_not_found" ? "Não encontramos esse usuário." : "Não foi possível iniciar o presente."));
+    if (!data.checkout_url || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(data.checkout_url)) throw new Error("O Mercado Pago não retornou um endereço de checkout válido.");
+    window.location.assign(data.checkout_url);
+  } catch (error) { soon(error?.message || "Não foi possível iniciar o presente."); shopBuyBusy = ""; shopGiftOpen = true; full(); }
+}
+
 async function startShopPurchase(button) {
   if (shopBuyBusy) return;
   const itemId = button?.dataset?.id || "";
@@ -365,6 +397,8 @@ document.addEventListener('click', (e) => {
   if (k === 'quest') { const i = el.dataset.i; ST.qdone[i] = !ST.qdone[i]; full(); soon(ST.qdone[i] ? 'Missão aceita. As recompensas chegam junto com os Pontos.' : 'Missão cancelada'); return; }
   if (k === 'goto') { const t = document.getElementById(el.dataset.t), l = document.getElementById('lj'); if (t && l) l.scrollTo({ top: t.offsetTop - 8, behavior: 'smooth' }); return; }
   if (k === 'buy') { e.preventDefault(); startShopPurchase(el); return; }
+  if (k === 'giftform') { e.preventDefault(); shopGiftOpen = true; full(); return; }
+  if (k === 'sendgift') { e.preventDefault(); startShopGift(el); return; }
   if (k === 'subscribe') { e.preventDefault(); startSubscription(el); return; }
 });
 document.addEventListener('keydown', (e) => {
