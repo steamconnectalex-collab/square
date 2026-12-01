@@ -246,3 +246,4 @@ create policy turbo_equipped_read_own on public.turbo_equipped_items
 revoke all on public.turbo_equipped_items from anon, authenticated;
 grant select on public.turbo_equipped_items to authenticated;
 grant all on public.turbo_equipped_items to service_role;
+grant all on public.turbo_catalog_items, public.turbo_purchases, public.turbo_payments to service_role;
