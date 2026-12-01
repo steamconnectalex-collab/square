@@ -54,7 +54,7 @@ async function createSubscription(req: Request) {
   const body = await req.json().catch(() => ({}));
   const planCode = body?.plan_code as keyof typeof plans;
   const period = body?.billing_period as "month" | "year";
-  if (!(planCode in plans) || !["month", "year"].includes(period)) return reply({ error: "invalid_plan" }, 400);
+  if (!planCode || !Object.prototype.hasOwnProperty.call(plans, planCode) || !["month", "year"].includes(period)) return reply({ error: "invalid_plan" }, 400);
   const plan = plans[planCode];
   const amount = plan[period];
   const externalReference = `shiqi:${user.id}:${planCode}:${period}:${crypto.randomUUID()}`;
@@ -68,15 +68,15 @@ async function createSubscription(req: Request) {
       back_url: SITE_URL + "/app?billing=return",
     }),
   });
-  if (!result?.id || !result?.init_point) throw new Error("Mercado Pago não retornou o link de assinatura.");
+  const checkoutUrl = result?.sandbox_init_point || result?.init_point;\n  if (!result?.id || !checkoutUrl) throw new Error("Mercado Pago não retornou o link de assinatura.");
   const { error: dbError } = await admin.from("billing_subscriptions").insert({
     user_id: user.id, provider_preapproval_id: String(result.id), external_reference: externalReference,
     plan_code: planCode, billing_period: period, amount, currency: "BRL",
-    status: result.status === "authorized" ? "authorized" : "pending", checkout_url: result.init_point,
+    status: result.status === "authorized" ? "authorized" : "pending", checkout_url: checkoutUrl,
     next_payment_date: result.next_payment_date || null,
   });
   if (dbError) throw dbError;
-  return reply({ checkout_url: result.init_point, status: result.status || "pending" });
+  return reply({ checkout_url: checkoutUrl, status: result.status || "pending" });
 }
 async function handleWebhook(req: Request) {
   if (!MP_WEBHOOK_SECRET || !MP_TOKEN) return reply({ error: "webhook_not_configured" }, 503);
