@@ -355,3 +355,5 @@ html.pf-reduce .stk.an,html.pf-reduce .stk.hv:hover{animation:none}
 .altlogin{align-self:center;display:inline-flex;align-items:center;gap:7px;margin-top:2px;padding:7px 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;max-width:100%}
 .altlogin span{overflow-wrap:anywhere;text-align:left}
 .altlogin:hover,.altlogin:focus-visible{background:rgba(29,29,34,.06);color:var(--ink)}
+
+.pcosmetics{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 2px}.pcosmetic{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:10px;background:rgba(157,140,207,.12);font-size:11px;font-weight:650}.pcosmetic .jart{width:28px;height:28px;flex:0 0 28px}.pcosmetic small{font-size:11px}.pcosmetics-loading{margin:10px 0;color:var(--soft);font-size:12px}
