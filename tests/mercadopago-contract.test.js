@@ -19,7 +19,7 @@ const checks = [
   ["planos são validados no backend", /hasOwnProperty\.call\(plans, planCode\)/.test(fn)],
   ["webhook valida assinatura HMAC", /crypto\.subtle\.sign\("HMAC"/.test(fn) && /validSignature\(req, resourceId\)/.test(fn)],
   ["endpoint de teste rejeita evento live", /payload\?\.live_mode === true/.test(fn)],
-  ["webhook associado à criação da assinatura", /notification_url:\s*SUPABASE_URL/.test(fn)],
+  ["webhook recebe notificações no endpoint dedicado", /url\.pathname\.endsWith\("\/webhook"\)/.test(fn)],
   ["checkout pendente é solicitado explicitamente", /status:\s*"pending"/.test(fn)],
   ["webhook rejeita assinatura fora da janela de cinco minutos", /Math\.abs\(Date\.now\(\) \/ 1000 - timestamp\) > 300/.test(fn)],
   ["HMAC usa o data.id da query string oficial", /url\.searchParams\.get\("data\.id"\)/.test(fn)],
