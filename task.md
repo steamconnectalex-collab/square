@@ -332,3 +332,16 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Frontend: cache do inventário agora é separado por usuário autenticado para evitar exibir posse de uma conta após alternar para outra; mensagens de erro de checkout foram traduzidas para estados compreensíveis.
 - CI: Rust core CI aprovado no commit `a19135798be751c00e1bef6313e98407d49d2b5d`; site smoke do ajuste de cache ainda em execução no run `46558111720`.
 - Ainda pendente: deploy do backend atualizado em ambiente de teste, credenciais de vendedor Mercado Pago de teste + URL pública de webhook, e execução de pagamento aprovado/rejeitado/reembolso. Não implantar produção nem migrar schema de produção sem autorização específica.
+
+
+## Backend da Loja sem dependência de Railway — 2026-12-01
+
+- Criada Edge Function `supabase/functions/shiqi-store/index.ts` para catálogo, inventário, checkout avulso, equipar/remover e webhook Mercado Pago.
+- A função valida JWT do usuário com Supabase Auth; usa service role somente no servidor; calcula preço a partir do catálogo; cria pedido pendente; reutiliza preferência existente; consulta o pagamento diretamente no Mercado Pago; valida assinatura do webhook, valor e moeda; concede posse somente após aprovação; reembolso/chargeback revoga somente a posse ligada ao pagamento exato.
+- A função inclui endpoint `/health` (informa apenas se as credenciais estão configuradas) e página `/return` própria, sem depender de deploy da interface para o retorno do checkout.
+- Edge Function implantada no Supabase de desenvolvimento `ujdosskjycrdkcgsswfa`, versão 3, ativa, `verify_jwt=false` com autenticação JWT manual nas rotas de usuário e HMAC obrigatório no webhook.
+- Frontend: `storeFetch` usa a Edge Function diretamente em localhost e previews; assinatura Turbo continua no Core existente. O fluxo da Loja não precisa de novo deploy Railway.
+- CI Deno `deno check` aprovado no commit `a4c08fb45b697f4b9d95bdcc24c2b30fd35a963d`.
+- Smoke Playwright foi ampliado para simular o catálogo e confirmar que conta Free vê a ação de compra avulsa; execução `46558815123` ainda pendente no momento deste registro.
+- **Ação de configuração necessária antes de pagamento real de teste:** no Supabase de desenvolvimento, em Edge Functions → Secrets, cadastrar `MERCADO_PAGO_ACCESS_TOKEN` (token da conta vendedora de teste) e `MERCADO_PAGO_WEBHOOK_SECRET` (segredo de assinatura do webhook). Não enviar esses valores pelo chat. `SHIQI_TURBO_RETURN_URL` é opcional; por padrão o retorno é a página segura da própria Edge Function.
+- O preview Vercel ainda apontava para o commit `3be19a6` na última consulta; portanto não representa as últimas alterações de frontend. Não houve deploy manual, publicação de produção ou uso de Railway nesta etapa.
