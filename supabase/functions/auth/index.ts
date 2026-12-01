@@ -536,7 +536,7 @@ function corsHeaders(req: Request) {
   const o = req.headers.get("origin") ?? "";
   // Permite apenas previews dos dois projetos Vercel deste repositório.
   // Cada hostname contém um identificador de deployment aleatório.
-  const isProjectPreview = /^https:\/\/(?:shiqi-parallel|square-chat)-[a-z0-9]+-steamconnectalex-9536\\.vercel\\.app$/.test(o);
+  const isProjectPreview = /^https:\/\/(?:shiqi-parallel|square-chat)-[a-z0-9]+-steamconnectalex-9536\.vercel\.app$/.test(o);
   return {
     "access-control-allow-origin": ALLOWED_ORIGINS.has(o) || isProjectPreview ? o : SITE_URL,
     "access-control-allow-headers": "authorization, content-type, apikey, x-client-info",
