@@ -1,0 +1,149 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const MP_TOKEN = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN_TEST") || "";
+const MP_WEBHOOK_SECRET = Deno.env.get("MERCADOPAGO_WEBHOOK_SECRET_TEST") || "";
+const SITE_URL = (Deno.env.get("SITE_URL") || "https://shiqi.com.br").replace(/\/+$/, "");
+const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+const plans = {
+  turbo_basic: { month: 8.90, year: 89.90, label: "Turbo Basic" },
+  turbo: { month: 24.99, year: 249.99, label: "Turbo" },
+} as const;
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const cors = { "access-control-allow-origin": "https://shiqi.com.br", "access-control-allow-headers": "authorization, apikey, content-type, x-request-id, x-signature", "access-control-allow-methods": "POST, OPTIONS" };
+const reply = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...cors, "content-type": "application/json", "cache-control": "no-store" } });
+const enc = new TextEncoder();
+const hex = (b: Uint8Array) => [...b].map(v => v.toString(16).padStart(2, "0")).join("");
+function safeEqual(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let diff = 0; for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+async function validSignature(req: Request, dataId: string) {
+  const signature = req.headers.get("x-signature") || "";
+  const requestId = req.headers.get("x-request-id") || "";
+  const parts = Object.fromEntries(signature.split(",").map(p => p.trim().split("=", 2) as [string,string]));
+  if (!parts.ts || !parts.v1 || !requestId || !dataId || !MP_WEBHOOK_SECRET) return false;
+  const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${parts.ts};`;
+  const key = await crypto.subtle.importKey("raw", enc.encode(MP_WEBHOOK_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(manifest))));
+  return safeEqual(digest, parts.v1.toLowerCase());
+}
+async function mp(path: string, init: RequestInit = {}) {
+  if (!MP_TOKEN) throw new Error("MERCADOPAGO_ACCESS_TOKEN_TEST ausente");
+  const r = await fetch("https://api.mercadopago.com" + path, {
+    ...init, headers: { authorization: "Bearer " + MP_TOKEN, "content-type": "application/json", ...(init.headers || {}) },
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("Mercado Pago API " + r.status + ": " + JSON.stringify(body).slice(0, 500));
+  return body;
+}
+async function createSubscription(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return reply({ error: "unauthorized" }, 401);
+  const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false }, global: { headers: { Authorization: auth } },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  const user = userData?.user;
+  if (userError || !user?.id || !user.email) return reply({ error: "unauthorized" }, 401);
+  const body = await req.json().catch(() => ({}));
+  const planCode = body?.plan_code as keyof typeof plans;
+  const period = body?.billing_period as "month" | "year";
+  if (!(planCode in plans) || !["month", "year"].includes(period)) return reply({ error: "invalid_plan" }, 400);
+  const plan = plans[planCode];
+  const amount = plan[period];
+  const externalReference = `shiqi:${user.id}:${planCode}:${period}:${crypto.randomUUID()}`;
+  const result = await mp("/preapproval", {
+    method: "POST",
+    body: JSON.stringify({
+      reason: `Assinatura Shiqi ${plan.label}`,
+      external_reference: externalReference,
+      payer_email: user.email,
+      auto_recurring: { frequency: period === "month" ? 1 : 12, frequency_type: "months", transaction_amount: amount, currency_id: "BRL" },
+      back_url: SITE_URL + "/app?billing=return",
+    }),
+  });
+  if (!result?.id || !result?.init_point) throw new Error("Mercado Pago não retornou o link de assinatura.");
+  const { error: dbError } = await admin.from("billing_subscriptions").insert({
+    user_id: user.id, provider_preapproval_id: String(result.id), external_reference: externalReference,
+    plan_code: planCode, billing_period: period, amount, currency: "BRL",
+    status: result.status === "authorized" ? "authorized" : "pending", checkout_url: result.init_point,
+    next_payment_date: result.next_payment_date || null,
+  });
+  if (dbError) throw dbError;
+  return reply({ checkout_url: result.init_point, status: result.status || "pending" });
+}
+async function handleWebhook(req: Request) {
+  if (!MP_WEBHOOK_SECRET || !MP_TOKEN) return reply({ error: "webhook_not_configured" }, 503);
+  const url = new URL(req.url);
+  const payload = await req.json().catch(() => ({}));
+  const type = String(payload?.type || payload?.topic || url.searchParams.get("type") || "");
+  const resourceId = String(payload?.data?.id || url.searchParams.get("data.id") || url.searchParams.get("id") || "");
+  if (!resourceId || !await validSignature(req, resourceId)) return reply({ error: "invalid_signature" }, 401);
+  if (!["subscription_preapproval", "subscription_authorized_payment"].includes(type)) return reply({ received: true, ignored: true });
+  const eventKey = type + ":" + resourceId;
+  const { data: prior } = await admin.from("billing_webhook_events").select("processed_at").eq("event_key", eventKey).maybeSingle();
+  if (prior?.processed_at) return reply({ received: true, duplicate: true });
+  const { error: inboxError } = await admin.from("billing_webhook_events").upsert({
+    event_key: eventKey, event_type: type, resource_id: resourceId, payload, last_error: null,
+  }, { onConflict: "event_key" });
+  if (inboxError) throw inboxError;
+  try {
+    if (type === "subscription_preapproval") {
+      const sub = await mp("/preapproval/" + encodeURIComponent(resourceId));
+      const { error } = await admin.from("billing_subscriptions").update({
+        status: ["authorized","paused","cancelled","pending"].includes(sub.status) ? sub.status : "pending",
+        next_payment_date: sub.next_payment_date || null, updated_at: new Date().toISOString(),
+      }).eq("provider_preapproval_id", String(sub.id));
+      if (error) throw error;
+    } else {
+      const payment = await mp("/authorized_payments/" + encodeURIComponent(resourceId));
+      const preapprovalId = String(payment.preapproval_id || payment.preapproval?.id || "");
+      if (!preapprovalId) throw new Error("Pagamento sem referência de assinatura.");
+      const { data: sub, error: subError } = await admin.from("billing_subscriptions")
+        .select("*").eq("provider_preapproval_id", preapprovalId).maybeSingle();
+      if (subError || !sub) throw subError || new Error("Assinatura não localizada.");
+      const amount = Number(payment.transaction_amount ?? payment.amount ?? 0);
+      const currency = String(payment.currency_id || "BRL");
+      const approved = payment.status === "approved" && amount === Number(sub.amount) && currency === "BRL";
+      const { error: payError } = await admin.from("billing_payments").upsert({
+        subscription_id: sub.id, user_id: sub.user_id, provider_payment_id: String(payment.id || resourceId),
+        status: String(payment.status || "unknown"), amount, currency,
+        approved_at: approved ? (payment.date_approved || new Date().toISOString()) : null,
+      }, { onConflict: "provider_payment_id" });
+      if (payError) throw payError;
+      if (approved) {
+        const planValue = sub.plan_code === "turbo" ? "turbo" : "turbo_basic";
+        const { error: profileError } = await admin.from("profiles").update({ plan: planValue }).eq("id", sub.user_id);
+        if (profileError) throw profileError;
+        const { error: subUpdateError } = await admin.from("billing_subscriptions").update({
+          status: "authorized", updated_at: new Date().toISOString(),
+        }).eq("id", sub.id);
+        if (subUpdateError) throw subUpdateError;
+      }
+    }
+    const { error: doneError } = await admin.from("billing_webhook_events").update({ processed_at: new Date().toISOString(), last_error: null }).eq("event_key", eventKey);
+    if (doneError) throw doneError;
+    return reply({ received: true });
+  } catch (error) {
+    await admin.from("billing_webhook_events").update({ last_error: String(error).slice(0, 1000) }).eq("event_key", eventKey);
+    throw error;
+  }
+}
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+  try {
+    const url = new URL(req.url);
+    if (url.pathname.endsWith("/webhook")) return await handleWebhook(req);
+    return await createSubscription(req);
+  } catch (error) {
+    console.error("mercadopago:", error instanceof Error ? error.message : error);
+    return reply({ error: "billing_unavailable", message: "Não foi possível iniciar a assinatura. Tente novamente." }, 500);
+  }
+});
