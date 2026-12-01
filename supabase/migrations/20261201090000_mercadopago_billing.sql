@@ -9,7 +9,7 @@ create table if not exists public.billing_subscriptions (
   billing_period text not null check (billing_period in ('month','year')),
   amount numeric(10,2) not null check (amount > 0),
   currency text not null default 'BRL' check (currency = 'BRL'),
-  status text not null default 'pending' check (status in ('pending','authorized','paused','cancelled','expired','rejected')),
+  status text not null default 'pending' check (status in ('pending','authorized','paused','cancelled','canceled','expired','rejected')),
   checkout_url text,
   next_payment_date timestamptz,
   created_at timestamptz not null default now(),
