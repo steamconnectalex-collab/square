@@ -238,6 +238,7 @@ function render(o = {}) {
   if (S.view === 'app' && A) updateTyping();
   if (S.view === 'app' && VC) attachVideos();
   if (S.view === 'app' && A && A.view === 'plus' && window.SQ_SHOP && window.SQ_SHOP.loadTurboUI) window.SQ_SHOP.loadTurboUI();
+  if (S.view === 'app' && A && A.view === 'shop' && window.SQ_SHOP && window.SQ_SHOP.loadStoreCatalog) window.SQ_SHOP.loadStoreCatalog();
   if (S.view === 'app') hydrateAttachmentImages($root);
 }
 
