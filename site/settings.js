@@ -301,7 +301,7 @@ function onClick(ev) {
   const k = t.dataset.k;
   if (k && t.classList.contains('stg')) { if (t.disabled) return; const v = !P(k); setP(k, v); if (SET.onToggle) SET.onToggle(k, v); return; }
   if (k && t.classList.contains('sradio')) { if (t.disabled) return; setP(k, t.dataset.v); return; }
-  if (k && t.classList.contains('sicon')) { if (t.dataset.lock === '1') { api().toast && api().toast('Mais ícones chegam com o Shiqi Plus (pagamentos ainda não existem).'); return; } setP(k, Number(t.dataset.v)); return; }
+  if (k && t.classList.contains('sicon')) { if (t.dataset.lock === '1') { api().toast && api().toast('Mais ícones chegam com o Shiqi Turbo (consulte os planos Turbo).'); return; } setP(k, Number(t.dataset.v)); return; }
   if (k && t.classList.contains('stab')) { state['tab_' + k] = t.dataset.v; drawMain(true); return; }
   const a = t.dataset.sa; if (!a) return;
   if (a === 'close-bg') { if (ev.target === t) SET.close(); return; }
