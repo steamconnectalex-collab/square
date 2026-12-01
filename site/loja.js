@@ -206,8 +206,15 @@ function itemModal() {
   <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Item digital permanente. Após a confirmação do pagamento, ele será adicionado ao seu inventário e poderá ser equipado sem assinatura Turbo.</p>
   <div class="jact">${cashItem ? `<button type="button" class="mbtn" data-lj="buy" data-id="${esc(it.id)}">${shopBuyBusy === it.id ? 'Conectando…' : 'Comprar por ' + money(it.p)}</button>` : `<button type="button" class="mbtn" data-lj="soon" data-msg="Este item é resgatado com Pontos. O resgate será conectado à carteira de Pontos.">Resgatar com Pontos</button>`}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div></div></div></div>`;
 }
+function shopPurchaseNotice() {
+  const status = new URLSearchParams(window.location.search).get('purchase');
+  if (status === 'success') return '<div class="lj-purchase-note" role="status">Recebemos seu retorno do Mercado Pago. Estamos confirmando o pagamento; o item será liberado no inventário assim que a confirmação chegar.</div>';
+  if (status === 'pending') return '<div class="lj-purchase-note" role="status">Seu pagamento está em processamento. O item será liberado após a confirmação do Mercado Pago.</div>';
+  if (status === 'failure') return '<div class="lj-purchase-note" role="status">A compra não foi concluída. Você pode tentar novamente quando quiser.</div>';
+  return '';
+}
 function shopHTML() {
-  return `${shopHead()}<div class="x-pb"><div class="lj" id="lj"><div id="lj-body">${bodyHTML()}</div></div></div>${itemModal()}`;
+  return `${shopPurchaseNotice()}${shopHead()}<div class="x-pb"><div class="lj" id="lj"><div id="lj-body">${bodyHTML()}</div></div></div>${itemModal()}`;
 }
 
 /* ------------------------------------------------------------ missões */
