@@ -491,26 +491,25 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       currency: 'BRL', turbo_catalog_items: { sku, name: sku }
     }));
     const equipped = {};
+    const response = (body, status = 200) => ({ ok: status >= 200 && status < 300, json: async () => body });
     window.__storeTest = { rows, equipped, calls: [] };
     window.SQ_API.coreFetch = async (path, options = {}) => {
       window.__storeTest.calls.push(path);
       if (path.endsWith('/inventory')) {
-        return new Response(JSON.stringify({
-          ok: true, items: rows,
-          equipped: Object.entries(equipped).map(([slot, sku]) => ({ slot, item_id: sku, turbo_catalog_items: { sku, name: sku } }))
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
+        return response({ ok: true, items: rows,
+          equipped: Object.entries(equipped).map(([slot, sku]) => ({ slot, item_id: sku, turbo_catalog_items: { sku, name: sku } })) });
       }
       if (path.endsWith('/equip')) {
         const sku = options.body.sku;
         const slots = { 'neo-d0': 'avatar_decoration', 'neo-e0': 'profile_effect', 'neo-f0': 'profile_theme', 'neo-p0': 'nameplate' };
         equipped[slots[sku]] = sku;
-        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+        return response({ ok: true });
       }
       if (path.endsWith('/unequip')) {
         delete equipped[options.body.slot];
         return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
       }
-      return new Response(JSON.stringify({ ok: false }), { status: 404, headers: { 'content-type': 'application/json' } });
+      return response({ ok: false }, 404);
     };
   });
   // editar o próprio perfil
