@@ -3,10 +3,16 @@ const assert = require("node:assert/strict");
 
 const fn = fs.readFileSync("supabase/functions/mercadopago/index.ts", "utf8");
 const sql = fs.readFileSync("supabase/migrations/20261201090000_mercadopago_billing.sql", "utf8");
+const settings = fs.readFileSync("site/settings-pages.js", "utf8");
+const shop = fs.readFileSync("site/loja.js", "utf8");
 
 const checks = [
   ["preços oficiais Turbo Basic e Turbo", /turbo_basic:\s*\{\s*month:\s*8\.90,\s*year:\s*89\.90/.test(fn)],
   ["preços oficiais Turbo", /turbo:\s*\{\s*month:\s*24\.99,\s*year:\s*249\.99/.test(fn)],
+  ["configurações direcionam para a página de planos Turbo", /SET\.acts\.turbo = \(\) => \{ SET\.close\(\); const go = api\(\)\.go; if \(go\) go\('plus'\)/.test(settings)],
+  ["página de configurações usa os preços anuais aprovados", /R\$ 89,90\/ano/.test(settings) && /R\$ 249,99\/ano/.test(settings)],
+  ["opção de presentear não inicia uma cobrança", /SET\.acts\.gift = \(\) => toast/.test(settings)],
+  ["loja não mantém o rótulo antigo da insígnia", !/Insígnia de perfil Plus/.test(shop) && /Insígnia de perfil Turbo/.test(shop)],
   ["checkout exige token de usuário validado", /auth\.getUser\(auth\.slice\(7\)\)/.test(fn)],
   ["planos são validados no backend", /hasOwnProperty\.call\(plans, planCode\)/.test(fn)],
   ["webhook valida assinatura HMAC", /crypto\.subtle\.sign\("HMAC"/.test(fn) && /validSignature\(req, resourceId\)/.test(fn)],
