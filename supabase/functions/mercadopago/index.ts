@@ -35,7 +35,18 @@ function buildShopCatalog(): Map<string, ShopItem> {
 }
 const SHOP_CATALOG = buildShopCatalog();
 
-async function createShopPurchase(req: Request) {
+async function createShopInventory(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return reply({ error: "unauthorized" }, 401);
+  const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false }, global: { headers: { Authorization: auth } } });
+  const { data, error } = await userClient.auth.getUser(auth.slice(7));
+  if (error || !data?.user?.id) return reply({ error: "unauthorized" }, 401);
+  const { data: items, error: inventoryError } = await admin.from("shop_user_inventory").select("item_id,item_type").eq("user_id", data.user.id);
+  if (inventoryError) throw inventoryError;
+  return reply({ items: items || [] });
+}
+
+async function createShopPurchase(req: Request, giftMode = false) {
   const auth = req.headers.get("authorization") || "";
   if (!auth.startsWith("Bearer ")) return reply({ error: "unauthorized" }, 401);
   const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -52,7 +63,22 @@ async function createShopPurchase(req: Request) {
   const { data: owned, error: ownedError } = await admin.from("shop_user_inventory")
     .select("id").eq("user_id", user.id).eq("item_id", item.id).maybeSingle();
   if (ownedError) throw ownedError;
-  if (owned) return reply({ error: "already_owned", message: "Você já possui este item." }, 409);
+  if (giftMode && !owned) return reply({ error: "gift_requires_ownership", message: "Você precisa adquirir este item antes de enviá-lo como presente." }, 409);
+  if (!giftMode && owned) return reply({ error: "already_owned", message: "Você já possui este item. Use a opção de presentear outro usuário." }, 409);
+
+  let recipientUserId: string | null = null;
+  if (giftMode) {
+    const username = String(body?.recipient_username || "").replace(/^@/, "").trim();
+    if (!/^[A-Za-z0-9._]{3,20}$/.test(username)) return reply({ error: "invalid_recipient", message: "Informe o nome de usuário exato." }, 400);
+    const { data: recipient, error: recipientError } = await admin.from("profiles").select("id").eq("username", username).is("deactivated_at", null).maybeSingle();
+    if (recipientError) throw recipientError;
+    if (!recipient?.id) return reply({ error: "recipient_not_found", message: "Não encontramos esse usuário." }, 404);
+    if (recipient.id === user.id) return reply({ error: "cannot_gift_self", message: "Você não pode presentear a própria conta." }, 400);
+    const { data: recipientOwns, error: recipientOwnsError } = await admin.from("shop_user_inventory").select("id").eq("user_id", recipient.id).eq("item_id", item.id).maybeSingle();
+    if (recipientOwnsError) throw recipientOwnsError;
+    if (recipientOwns) return reply({ error: "recipient_already_owns", message: "Esse usuário já possui este item." }, 409);
+    recipientUserId = recipient.id;
+  }
 
   const { data: pending, error: pendingError } = await admin.from("shop_orders")
     .select("id,checkout_url").eq("user_id", user.id).eq("item_id", item.id).eq("status", "pending").maybeSingle();
@@ -60,7 +86,7 @@ async function createShopPurchase(req: Request) {
   if (pending?.checkout_url) return reply({ checkout_url: pending.checkout_url, order_id: pending.id, reused: true });
 
   const { data: order, error: orderError } = await admin.from("shop_orders").insert({
-    user_id: user.id, item_id: item.id, item_type: item.item_type, item_title: item.title,
+    user_id: user.id, recipient_user_id: recipientUserId, item_id: item.id, item_type: item.item_type, item_title: item.title,
     amount_cents: item.amount, currency: "BRL", status: "pending",
   }).select("id").single();
   if (orderError?.code === "23505") {
@@ -132,7 +158,7 @@ async function processShopPayment(req: Request, resourceId: string, payload: Rec
   if (amount !== Number(order.amount_cents) || currency !== "BRL") throw new Error("Valor ou moeda do pagamento não confere.");
   if (status === "approved") {
     const { error: grantError } = await admin.rpc("grant_shop_item", {
-      p_user_id: order.user_id, p_item_id: order.item_id, p_item_type: order.item_type,
+      p_user_id: order.recipient_user_id || order.user_id, p_item_id: order.item_id, p_item_type: order.item_type,
       p_source: "purchase", p_source_ref: String(order.id),
     });
     if (grantError) throw grantError;
@@ -326,14 +352,16 @@ Deno.serve(async (req: Request) => {
     const url = new URL(req.url);
     if (url.pathname.endsWith("/webhook")) return await handleWebhook(req);
     const body = await req.clone().json().catch(() => ({}));
-    shopRequest = body?.action === "shop_purchase";
-    if (shopRequest) return await createShopPurchase(req);
+    shopRequest = ["shop_purchase", "shop_gift_purchase", "shop_inventory"].includes(body?.action);
+    if (body?.action === "shop_inventory") return await createShopInventory(req);
+    if (body?.action === "shop_gift_purchase") return await createShopPurchase(req, true);
+    if (body?.action === "shop_purchase") return await createShopPurchase(req);
     return await createSubscription(req);
   } catch (error) {
     console.error("mercadopago:", error instanceof Error ? error.message : error);
     return reply({
       error: shopRequest ? "shop_purchase_unavailable" : "billing_unavailable",
-      message: shopRequest ? "Não foi possível iniciar a compra do item. Tente novamente." : "Não foi possível iniciar a assinatura. Tente novamente.",
+      message: shopRequest ? "Não foi possível concluir a operação da loja. Tente novamente." : "Não foi possível iniciar a assinatura. Tente novamente.",
     }, 500);
   }
 });
