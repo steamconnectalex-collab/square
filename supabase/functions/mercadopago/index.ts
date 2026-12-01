@@ -63,6 +63,13 @@ async function createShopPurchase(req: Request) {
     user_id: user.id, item_id: item.id, item_type: item.item_type, item_title: item.title,
     amount_cents: item.amount, currency: "BRL", status: "pending",
   }).select("id").single();
+  if (orderError?.code === "23505") {
+    const { data: racedOrder, error: racedError } = await admin.from("shop_orders")
+      .select("id,checkout_url").eq("user_id", user.id).eq("item_id", item.id).eq("status", "pending").maybeSingle();
+    if (racedError) throw racedError;
+    if (racedOrder?.checkout_url) return reply({ checkout_url: racedOrder.checkout_url, order_id: racedOrder.id, reused: true });
+    throw new Error("Já existe uma compra deste item em processamento. Aguarde alguns instantes.");
+  }
   if (orderError) throw orderError;
 
   try {
@@ -81,7 +88,8 @@ async function createShopPurchase(req: Request) {
         notification_url: SUPABASE_URL + "/functions/v1/mercadopago/webhook",
       }),
     });
-    const checkoutUrl = result?.sandbox_init_point || result?.init_point;
+    // Checkout de itens permanece estritamente em sandbox; nunca use init_point live como fallback.
+    const checkoutUrl = result?.sandbox_init_point;
     if (!result?.id || typeof checkoutUrl !== "string" ||
         !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(checkoutUrl)) {
       throw new Error("Mercado Pago não retornou um link de checkout válido.");
@@ -321,6 +329,11 @@ Deno.serve(async (req: Request) => {
     return await createSubscription(req);
   } catch (error) {
     console.error("mercadopago:", error instanceof Error ? error.message : error);
-    return reply({ error: "billing_unavailable", message: "Não foi possível iniciar a assinatura. Tente novamente." }, 500);
+    const requestBody = await req.clone().json().catch(() => ({}));
+    const shopRequest = requestBody?.action === "shop_purchase";
+    return reply({
+      error: shopRequest ? "shop_purchase_unavailable" : "billing_unavailable",
+      message: shopRequest ? "Não foi possível iniciar a compra do item. Tente novamente." : "Não foi possível iniciar a assinatura. Tente novamente.",
+    }, 500);
   }
 });
