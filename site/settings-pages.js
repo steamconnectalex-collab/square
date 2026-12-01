@@ -336,7 +336,9 @@ page({ id: 'plus', label: 'Turbo', title: 'Turbo', icon: 'plus', kw: 'plano assi
 <div class="splus-foot"><button type="button" class="splus-btn" data-sa="turbo">Escolher plano</button><button type="button" class="splus-btn ghost" data-sa="gift">Presentear Turbo</button></div>`;
   }
 });
-SET.acts.turbo = () => { SET.close(); const go = api().go; if (go) go('plus'); else toast('Abra Turbo pela Loja para escolher seu plano.'); };\nSET.acts.gift = () => toast('Presentear Turbo estará disponível em uma próxima atualização.');\nSET.acts.pay = () => toast('Esta opção de pagamento ainda não está disponível.');
+SET.acts.turbo = () => { SET.close(); const go = api().go; if (go) go('plus'); else toast('Abra Turbo pela Loja para escolher seu plano.'); };
+SET.acts.gift = () => toast('Presentear Turbo estará disponível em uma próxima atualização.');
+SET.acts.pay = () => toast('Esta opção de pagamento ainda não está disponível.');
 
 /* ============================================================ IMPULSO */
 page({ id: 'boost', label: 'Impulso de servidor', title: 'Impulso de servidor', icon: 'boost', kw: 'boost nível servidor',
