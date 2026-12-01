@@ -113,3 +113,60 @@ end;
 $$;
 revoke all on function public.admin_decide_subscription_refund(uuid,uuid,text,text) from public, anon, authenticated;
 grant execute on function public.admin_decide_subscription_refund(uuid,uuid,text,text) to service_role;
+
+
+-- Criação transacional da solicitação e do primeiro evento de auditoria.
+create or replace function public.create_subscription_refund_request(
+  p_user_id uuid,
+  p_subscription_id uuid,
+  p_payment_id uuid,
+  p_request_type text,
+  p_reason text
+)
+returns table(request_id uuid, request_status text, request_type text, review_deadline_at timestamptz)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  created public.subscription_refund_requests%rowtype;
+begin
+  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+    raise exception 'service_role_required' using errcode = '42501';
+  end if;
+  if p_request_type not in ('commercial','legal_withdrawal') then
+    raise exception 'invalid_request_type' using errcode = '22023';
+  end if;
+  if char_length(trim(coalesce(p_reason,''))) not between 5 and 2000 then
+    raise exception 'invalid_reason' using errcode = '22023';
+  end if;
+
+  insert into public.subscription_refund_requests
+    (user_id, subscription_id, payment_id, plan_code, billing_period, amount, currency, request_type, reason)
+  select s.user_id, s.id, p.id, s.plan_code, s.billing_period, p.amount, p.currency, p_request_type, trim(p_reason)
+    from public.billing_subscriptions s
+    join public.billing_payments p on p.subscription_id = s.id
+   where s.id = p_subscription_id
+     and s.user_id = p_user_id
+     and s.plan_code = 'turbo'
+     and p.id = p_payment_id
+     and p.user_id = p_user_id
+     and p.status = 'approved'
+     and p.currency = 'BRL'
+   returning * into created;
+
+  if not found then
+    raise exception 'eligible_payment_not_found' using errcode = 'P0002';
+  end if;
+
+  insert into public.subscription_refund_review_events
+    (request_id, actor_user_id, event_type, reason, details)
+  values
+    (created.id, p_user_id, 'created', created.reason,
+     jsonb_build_object('request_type', created.request_type, 'payment_id', created.payment_id));
+
+  return query select created.id, created.status, created.request_type, created.review_deadline_at;
+end;
+$$;
+revoke all on function public.create_subscription_refund_request(uuid,uuid,uuid,text,text) from public, anon, authenticated;
+grant execute on function public.create_subscription_refund_request(uuid,uuid,uuid,text,text) to service_role;
