@@ -171,7 +171,7 @@ Pessoa conferir o novo menu principal no ar (desktop e celular) e dizer onde fic
 - [ ] **Certificado de assinatura de código (Windows)** (~US$100–300/ano) para tirar o aviso do SmartScreen; **conta Apple Developer** (US$99/ano) se quiser versão para Mac.
 
 Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo externo fica aqui.
-- [ ] **Pagamentos, planos (Square Plus), Pontos, Impulso pago, Assinaturas, Cobrança, compra de itens da Loja e presentes:** precisa de um processador de pagamento (ex.: Stripe, Mercado Pago) e conta de empresa.
+- [ ] **Pagamentos e planos Shiqi Turbo, Pontos, Impulso pago, assinaturas, cobrança, compra de itens da Loja e presentes:** integrar e validar com Mercado Pago; o Turbo substitui o antigo Plus.
 - [ ] **Filtro de conteúdo sensível em imagens:** precisa de um serviço de moderação de imagem (ex.: Google Vision SafeSearch, AWS Rekognition).
 - [ ] **Seletor de GIFs:** precisa de chave de um serviço (ex.: Tenor/Giphy) e liberar no CSP.
 - [ ] **Apps conectados (Spotify, Twitch, YouTube, Steam etc.):** precisa registrar app de desenvolvedor em cada serviço (OAuth).
@@ -239,3 +239,13 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - **Correção:** adicionado reconhecimento por padrão dos hosts de preview do projeto `square-chat`, mantendo a seleção do Supabase de desenvolvimento e o bloqueio de hosts desconhecidos. Produção não foi alterada.
 - **Commit da correção:** `142d23a239c132751958fb5b2371f3355e055e45`.
 - **Validação pendente:** aguardar a nova prévia e abrir a aplicação para confirmar login e renderização; deployment READY isoladamente não comprova funcionamento do frontend.
+
+
+### 2026-11-30 — Unificação do plano Shiqi Turbo
+- **Decisão da pessoa:** Shiqi Turbo substitui o Shiqi Plus; não haverá dois planos de assinatura paralelos.
+- **Interface atualizada na branch `shiqi-integration`:** menu principal, cabeçalho, loja, benefícios, avisos de perfil, prévia do perfil e configurações passam a chamar o plano de Shiqi Turbo.
+- **Configurações:** a página antiga com tiers Basic/Plus e preços legados foi removida. A seção de cobrança agora direciona para a página única do Turbo, que apresenta os planos mensal e anual do backend.
+- **Benefícios:** os recursos anteriormente marcados como Plus passam a ser apresentados como benefícios Turbo; itens e compras individuais continuam com seus próprios registros.
+- **Verificação do banco:** o projeto de produção não contém tabelas, colunas ou registros de assinatura Plus/Turbo para migrar. As tabelas Turbo existem apenas no ambiente de desenvolvimento; produção não foi alterada.
+- **Testes:** smoke tests atualizados para os rótulos Turbo e para o caminho Configurações → Shiqi Turbo. A validação visual/Playwright e o novo preview ainda dependem da disponibilidade de deploy da Vercel.
+- **Próximo:** executar a suíte smoke quando houver ambiente de preview, validar o clique da página de cobrança para a tela Turbo, mapear cada benefício Turbo para a checagem real de permissões e concluir checkout sandbox Mercado Pago. Não aplicar migração nem publicar em produção sem validação e autorização específica.
