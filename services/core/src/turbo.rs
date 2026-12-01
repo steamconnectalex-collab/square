@@ -144,6 +144,10 @@ impl TurboService {
         self.http.get(format!("https://api.mercadopago.com/preapproval/{}", id))
             .bearer_auth(&self.mp_token).send().await?.error_for_status()?.json().await
     }
+    async fn mp_get_preference(&self, id: &str) -> Result<Value, reqwest::Error> {
+        self.http.get(format!("https://api.mercadopago.com/checkout/preferences/{}", id))
+            .bearer_auth(&self.mp_token).send().await?.error_for_status()?.json().await
+    }
 }
 
 
@@ -564,6 +568,35 @@ pub async fn store_checkout(
     };
     if !owned.is_empty() { return error(StatusCode::CONFLICT, "item_already_owned"); }
 
+    // Reuse an open preference for this user/item instead of creating duplicate charges.
+    let pending_orders = match svc.db_get("turbo_store_orders", &format!(
+        "select=id,provider_preference_id,amount_cents,currency&user_id=eq.{}&item_id=eq.{}&status=eq.pending&order=created_at.desc&limit=1",
+        claims.sub, item["id"]
+    )).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "store_order_lookup_failed"),
+    };
+    if let Some(pending) = pending_orders.first() {
+        if let Some(preference_id) = pending.get("provider_preference_id").and_then(Value::as_str) {
+            let preference = match svc.mp_get_preference(preference_id).await {
+                Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "existing_checkout_unavailable"),
+            };
+            if let Some(url) = preference.get("init_point").and_then(Value::as_str).filter(|v| v.starts_with("https://")) {
+                return (StatusCode::OK, Json(json!({
+                    "ok":true,"checkout_url":url,"order_id":pending["id"],
+                    "item_name":item["name"],"amount_cents":pending["amount_cents"],
+                    "currency":pending["currency"],"reused":true
+                }))).into_response();
+            }
+            return error(StatusCode::BAD_GATEWAY, "existing_checkout_url_missing");
+        }
+        // An order without a provider preference never exposed a payable link.
+        if let Some(id) = pending.get("id").and_then(Value::as_str) {
+            if svc.db_patch("turbo_store_orders", &format!("id=eq.{}", id), json!({"status":"canceled"})).await.is_err() {
+                return error(StatusCode::BAD_GATEWAY, "stale_order_cleanup_failed");
+            }
+        }
+    }
+
     let token = headers.get("authorization").and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer ")).unwrap_or("");
     let user: Value = match svc.http.get(format!("{}/auth/v1/user", svc.supabase_url))
@@ -629,6 +662,16 @@ pub async fn store_checkout(
     }))).into_response()
 }
 
+fn store_payment_status(provider_status: &str) -> &'static str {
+    match provider_status {
+        "approved" => "approved",
+        "rejected" | "cancelled" => "failed",
+        "refunded" => "refunded",
+        "charged_back" => "chargeback",
+        _ => "pending",
+    }
+}
+
 async fn process_store_payment(svc: &TurboService, payment_id: &str) -> Result<(), StatusCode> {
     if !payment_id.bytes().all(|b| b.is_ascii_digit()) { return Err(StatusCode::BAD_REQUEST); }
     let payment = svc.mp_get_payment(payment_id).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
@@ -639,13 +682,7 @@ async fn process_store_payment(svc: &TurboService, payment_id: &str) -> Result<(
     )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
     let Some(order) = orders.first() else { return Ok(()) };
     let provider_status = payment.get("status").and_then(Value::as_str).unwrap_or("pending");
-    let mapped = match provider_status {
-        "approved" => "approved",
-        "rejected" | "cancelled" => "failed",
-        "refunded" => "refunded",
-        "charged_back" => "chargeback",
-        _ => "pending",
-    };
+    let mapped = store_payment_status(provider_status);
     let amount = payment.get("transaction_amount").and_then(|v| {
         v.as_str().and_then(|s| s.parse::<f64>().ok()).or_else(|| v.as_f64())
     }).unwrap_or(0.0);
@@ -801,6 +838,17 @@ mod tests {
     fn failed_renewal_preserves_the_already_paid_period() {
         assert_eq!(payment_access_status("failed", "authorized", false, "active"), "active");
         assert_eq!(payment_access_status("failed", "authorized", false, "pending"), "past_due");
+    }
+
+    #[test]
+    fn maps_store_payment_states_without_granting_pending_or_failed_orders() {
+        assert_eq!(store_payment_status("approved"), "approved");
+        assert_eq!(store_payment_status("pending"), "pending");
+        assert_eq!(store_payment_status("in_process"), "pending");
+        assert_eq!(store_payment_status("rejected"), "failed");
+        assert_eq!(store_payment_status("cancelled"), "failed");
+        assert_eq!(store_payment_status("refunded"), "refunded");
+        assert_eq!(store_payment_status("charged_back"), "chargeback");
     }
 
     #[test]
