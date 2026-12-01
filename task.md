@@ -249,3 +249,10 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - **Verificação do banco:** o projeto de produção não contém tabelas, colunas ou registros de assinatura Plus/Turbo para migrar. As tabelas Turbo existem apenas no ambiente de desenvolvimento; produção não foi alterada.
 - **Testes:** smoke tests atualizados para os rótulos Turbo e para o caminho Configurações → Shiqi Turbo. A validação visual/Playwright e o novo preview ainda dependem da disponibilidade de deploy da Vercel.
 - **Próximo:** executar a suíte smoke quando houver ambiente de preview, validar o clique da página de cobrança para a tela Turbo, mapear cada benefício Turbo para a checagem real de permissões e concluir checkout sandbox Mercado Pago. Não aplicar migração nem publicar em produção sem validação e autorização específica.
+
+
+### 2026-12-01 — Validação de interface do Turbo
+- **CI de navegador adicionado:** workflow `.github/workflows/site-smoke.yml` instala Chromium, verifica sintaxe de todos os JS do site e executa `tests/smoke.js`.
+- **Causa do primeiro bloqueio do smoke:** o ambiente local `localhost:3100` não estava na lista de hosts autorizados de desenvolvimento; a configuração falhava fechada e impedia o login simulado.
+- **Correção:** `localhost` e `127.0.0.1` agora usam somente a configuração Supabase/Railway de desenvolvimento. Domínios desconhecidos continuam bloqueados; produção não foi alterada.
+- **Teste:** `node --check` passou em todos os JS do site e no teste. A nova execução Playwright está em andamento; ainda não declarar smoke completo até o resultado final.
