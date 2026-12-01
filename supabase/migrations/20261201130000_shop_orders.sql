@@ -23,6 +23,9 @@ create index if not exists shop_orders_user_created_idx
   on public.shop_orders (user_id, created_at desc);
 create index if not exists shop_orders_pending_item_idx
   on public.shop_orders (user_id, item_id, status);
+create unique index if not exists shop_orders_one_pending_per_item_idx
+  on public.shop_orders (user_id, item_id)
+  where status = 'pending';
 
 alter table public.shop_orders enable row level security;
 drop policy if exists shop_orders_read_own on public.shop_orders;
