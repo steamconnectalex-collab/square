@@ -9,6 +9,8 @@ const smoke = fs.readFileSync("tests/smoke.js", "utf8");
 const app = fs.readFileSync("site/app.js", "utf8");
 const profile = fs.readFileSync("site/perfil.js", "utf8");
 const inventorySql = fs.readFileSync("supabase/migrations/20261201120000_shop_inventory_equipment.sql", "utf8");
+const giftingSql = fs.readFileSync("supabase/migrations/20261201140000_shop_gifting.sql", "utf8");
+const refundSql = fs.readFileSync("supabase/migrations/20261201150000_shop_refunds.sql", "utf8");
 const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8");
 
 const checks = [
@@ -25,10 +27,12 @@ const checks = [
   ["presente valida usuário exato, não permite auto-presente ou duplicidade", /eq\("username", username\)/.test(fn) && /cannot_gift_self/.test(fn) && /recipient_already_owns/.test(fn)],
   ["checkout pendente é separado por destinatário do presente", /is\("recipient_user_id", recipientUserId\)/.test(fn) && /shop_orders_one_pending_per_item_recipient_idx/.test(fs.readFileSync("supabase/migrations/20261201140000_shop_gifting.sql", "utf8"))],
   ["webhook concede presente ao destinatário após pagamento aprovado", /p_user_id: order\.recipient_user_id \|\| order\.user_id/.test(fn)],
+  ["reembolso e chargeback revogam apenas o item concedido pelo pedido correspondente", /status === "refunded" \|\| status === "charged_back"/.test(fn) && /revoke_shop_item/.test(fn) && /p_source_ref: String\(order\.id\)/.test(fn) && /source_ref = p_source_ref/.test(refundSql)],
+  ["função de revogação é exclusiva de service_role", /revoke all on function public\.revoke_shop_item\(uuid, text, text\) from public, anon, authenticated/.test(refundSql) && /grant execute on function public\.revoke_shop_item\(uuid, text, text\) to service_role/.test(refundSql)],
   ["checkout de itens exige link sandbox e não faz fallback para produção", /const checkoutUrl = result\?\.sandbox_init_point;/.test(fn.slice(fn.indexOf("async function createShopPurchase"), fn.indexOf("async function processShopPayment"))) && !/sandbox_init_point \|\| result\?\.init_point/.test(fn.slice(fn.indexOf("async function createShopPurchase"), fn.indexOf("async function processShopPayment")))],
   ["pedidos pendentes concorrentes são limitados por usuário e item", /shop_orders_one_pending_per_item_idx/.test(shopOrdersSql) && /orderError\?\.code === "23505"/.test(fn)],
   ["retorno do checkout não presume aprovação sem webhook", /Estamos confirmando o pagamento/.test(shop) && /Seu pagamento está em processamento/.test(shop)],
-  ["erro de checkout mantém tipo da operação sem reler corpo consumido", /let shopRequest = false;/.test(fn) && /shopRequest = body\?\.action === "shop_purchase";/.test(fn) && !/const requestBody = await req\.clone\(\)/.test(fn)],
+  ["erro de checkout mantém tipo da operação sem reler corpo consumido", /let shopRequest = false;/.test(fn) && /shopRequest = \["shop_purchase", "shop_gift_purchase", "shop_inventory"\]\.includes\(body\?\.action\);/.test(fn) && !/const requestBody = await req\.clone\(\)/.test(fn)],
   ["preços oficiais Turbo Basic e Turbo", /turbo_basic:\s*\{\s*month:\s*8\.90,\s*year:\s*89\.90/.test(fn)],
   ["perfil carrega o código do plano a partir de profiles", /profile_updated_at,plan&id=in\.\(/.test(app)],
   ["plano carregado é propagado para o estado autenticado", /w\.plan = w\.me\.plan \|\| 'free'/.test(app) && /plan: \(p && p\.plan\) \|\| 'free'/.test(app)],
