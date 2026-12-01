@@ -215,7 +215,7 @@ function modalHTML() {
 }
 
 function saveBar() {
-  if (!dirty() && !hasAp()) return '';
+  if (!dirty()) return '';
   return `<div class="pf-save" role="status"><span>Cuidado — você tem alterações não salvas!</span><button type="button" class="plnk" data-pf="reset">Redefinir</button><button type="button" class="mbtn" data-pf="save"${P.busy ? ' disabled' : ''}>${P.busy ? 'Salvando…' : 'Salvar alterações'}</button></div>`;
 }
 
@@ -319,7 +319,6 @@ function onClick(e) {
     case 'img': P.modal = { k: 'img' }; P.err = ''; P.picker = false; paint(); break;
     case 'decor': case 'effect': case 'frame': case 'plate': P.modal = { k, sel: equippedSku(k) }; P.picker = false; paint(); break;
     case 'mapply': applyEquippedItem(P.modal.k, P.modal.sel || '').catch((err) => toast(err.message || 'Não foi possível aplicar o item.')); break;
-    case 'warnx': P.warn = false; paint(); break;
     case 'msel': P.modal.sel = el.dataset.id; paint(); break;
     case 'mclose': P.modal = null; P.crop = null; paint(); break;
     case 'recent': { const src = (P.x.recents || [])[Number(el.dataset.i)]; if (src) { const im = new Image(); im.onload = () => startCrop(im); im.src = src; } break; }
