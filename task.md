@@ -263,3 +263,11 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - **Correção do teste:** mock atualizado para interceptar `ujdosskjycrdkcgsswfa.supabase.co` (desenvolvimento), sem chamadas reais de login.
 - **CORS de desenvolvimento:** origem `http://localhost:3100` e loopback `127.0.0.1:3100` incluídos na função `auth`; versão 9 implantada apenas no projeto Supabase de desenvolvimento `ujdosskjycrdkcgsswfa`. Produção permanece intacta.
 - **Validação:** sintaxe JS aprovada; suíte Playwright foi disparada novamente após corrigir o mock. Resultado final ainda pendente.
+
+
+## 2026-12-01 — Turbo Básico
+- Definidos quatro SKUs independentes: Básico mensal/anual e Turbo completo mensal/anual.
+- Preços configurados na migration 0031: R$ 9,90/mês; R$ 93,90/ano; Turbo completo mantém R$ 24,90/mês e R$ 238,80/ano.
+- Checkout e administração aceitam os quatro códigos; a interface apresenta quatro opções e comparação de níveis.
+- Migration criada no branch de integração, ainda não aplicada a nenhum projeto Supabase; nenhuma alteração de produção nem deploy efetuado.
+- Benefícios básicos exibidos como proposta inicial; a autorização efetiva por recurso/limite ainda exige integração de entitlement no backend.
