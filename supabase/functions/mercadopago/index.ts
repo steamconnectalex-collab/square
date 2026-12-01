@@ -512,7 +512,7 @@ async function adminRefundProcess(req: Request) {
   if (requestError) throw requestError;
   if (!request) return reply({ error: "request_not_found" }, 404);
   if (request.status === "refunded") return reply({ ok: true, already_refunded: true, refund_id: request.provider_refund_id });
-  if (!["approved", "failed"].includes(request.status)) {
+  if (!["approved", "failed", "processing"].includes(request.status)) {
     return reply({ error: "request_not_approved", message: "A solicitação precisa estar aprovada antes do processamento financeiro." }, 409);
   }
 
@@ -520,99 +520,98 @@ async function adminRefundProcess(req: Request) {
     .select("id,user_id,subscription_id,provider_invoice_id,status,amount,currency")
     .eq("id", request.payment_id).eq("user_id", request.user_id).eq("subscription_id", request.subscription_id).maybeSingle();
   if (paymentError) throw paymentError;
-  if (!payment || payment.status !== "approved" || payment.currency !== "BRL" ||
+  if (!payment || !["approved", "refunded"].includes(payment.status) || payment.currency !== "BRL" ||
       Number(payment.amount) !== Number(request.amount) || !/^\d+$/.test(String(payment.provider_invoice_id || ""))) {
     return reply({ error: "payment_validation_failed", message: "Não foi possível validar o pagamento original para reembolso." }, 409);
   }
 
   const paymentId = String(payment.provider_invoice_id);
   const providerPayment = await mp("/v1/payments/" + encodeURIComponent(paymentId));
-  if (String(providerPayment.id || "") !== paymentId || String(providerPayment.status || "") !== "approved" ||
+  if (String(providerPayment.id || "") !== paymentId || !["approved", "refunded"].includes(String(providerPayment.status || "")) ||
       String(providerPayment.currency_id || "") !== "BRL" ||
       Number(providerPayment.transaction_amount) !== Number(request.amount)) {
     return reply({ error: "provider_payment_mismatch", message: "O Mercado Pago não confirmou o pagamento original com os mesmos dados e valor." }, 409);
   }
 
-  const { error: markError } = await admin.from("subscription_refund_requests")
-    .update({ status: "processing", updated_at: new Date().toISOString() })
-    .eq("id", request.id).in("status", ["approved", "failed"]);
-  if (markError) throw markError;
+  await admin.from("subscription_refund_requests").update({
+    status: "processing", updated_at: new Date().toISOString(),
+  }).eq("id", request.id).in("status", ["approved", "failed", "processing"]);
   await admin.from("subscription_refund_review_events").insert({
     request_id: request.id, actor_user_id: access.user.id, event_type: "processing",
     reason: "Processamento financeiro iniciado no Mercado Pago.",
     details: { payment_id: paymentId },
   });
 
+  let refund: any;
   try {
-    const refund = await mp("/v1/payments/" + encodeURIComponent(paymentId) + "/refunds", {
+    refund = await mp("/v1/payments/" + encodeURIComponent(paymentId) + "/refunds", {
       method: "POST",
       headers: { "X-Idempotency-Key": "shiqi-subscription-refund-" + request.id },
       body: JSON.stringify({}),
     });
-    const refundStatus = String(refund.status || "pending");
-    const finalStatus = refundStatus === "approved" ? "refunded" : "processing";
-    const refundId = refund.id == null ? null : String(refund.id);
-    const { error: updateError } = await admin.from("subscription_refund_requests").update({
-      status: finalStatus, provider_refund_id: refundId, provider_refund_status: refundStatus,
-      updated_at: new Date().toISOString(),
-    }).eq("id", request.id);
-    if (updateError) throw updateError;
-
-    if (finalStatus === "refunded") {
-      const { data: subscription, error: subscriptionError } = await admin.from("billing_subscriptions")
-        .select("id,provider_preapproval_id").eq("id", request.subscription_id).maybeSingle();
-      if (subscriptionError) throw subscriptionError;
-      await admin.from("billing_payments").update({ status: "refunded" }).eq("id", request.payment_id);
-
-      let providerSubscriptionCancelled = false;
-      if (subscription?.provider_preapproval_id) {
-        try {
-          const cancelled = await mp("/preapproval/" + encodeURIComponent(subscription.provider_preapproval_id), {
-            method: "PUT", body: JSON.stringify({ status: "cancelled" }),
-          });
-          providerSubscriptionCancelled = ["cancelled", "canceled"].includes(String(cancelled.status || "").toLowerCase());
-          if (!providerSubscriptionCancelled) throw new Error("Mercado Pago não confirmou o cancelamento da assinatura.");
-        } catch (cancelError) {
-          await admin.from("subscription_refund_review_events").insert({
-            request_id: request.id, actor_user_id: access.user.id, event_type: "note",
-            reason: "Reembolso confirmado; cancelamento da renovação requer conferência.",
-            details: { subscription_cancel_error: String(cancelError).slice(0, 500) },
-          });
-        }
-      } else {
-        await admin.from("subscription_refund_review_events").insert({
-          request_id: request.id, actor_user_id: access.user.id, event_type: "note",
-          reason: "Reembolso confirmado; assinatura sem identificador de cancelamento do provedor.",
-          details: {},
-        });
-      }
-
-      if (providerSubscriptionCancelled) {
-        await admin.from("billing_subscriptions").update({
-          status: "cancelled", updated_at: new Date().toISOString(),
-        }).eq("id", request.subscription_id);
-        await admin.from("profiles").update({ plan: "free" }).eq("id", request.user_id);
-      }
-    }
-
-    await admin.from("subscription_refund_review_events").insert({
-      request_id: request.id, actor_user_id: access.user.id,
-      event_type: finalStatus === "refunded" ? "refunded" : "processing",
-      reason: "Resposta do Mercado Pago: " + refundStatus,
-      details: { provider_refund_id: refundId, provider_status: refundStatus, payment_id: paymentId },
-    });
-    return reply({ ok: true, status: finalStatus, refund_id: refundId, provider_status: refundStatus });
   } catch (error) {
     await admin.from("subscription_refund_requests").update({
       status: "failed", provider_refund_status: "error", updated_at: new Date().toISOString(),
     }).eq("id", request.id);
     await admin.from("subscription_refund_review_events").insert({
       request_id: request.id, actor_user_id: access.user.id, event_type: "failed",
-      reason: "Falha ao processar o reembolso no Mercado Pago.",
+      reason: "Falha ao solicitar o reembolso no Mercado Pago.",
       details: { error: String(error).slice(0, 500), payment_id: paymentId },
     });
     throw error;
   }
+
+  const refundStatus = String(refund.status || "pending");
+  const finalStatus = refundStatus === "approved" ? "refunded" : "processing";
+  const refundId = refund.id == null ? null : String(refund.id);
+
+  if (finalStatus === "refunded") {
+    const { data: subscription, error: subscriptionError } = await admin.from("billing_subscriptions")
+      .select("id,provider_preapproval_id").eq("id", request.subscription_id).maybeSingle();
+    if (subscriptionError) throw subscriptionError;
+    let providerSubscriptionCancelled = false;
+    if (subscription?.provider_preapproval_id) {
+      try {
+        const cancelled = await mp("/preapproval/" + encodeURIComponent(subscription.provider_preapproval_id), {
+          method: "PUT", body: JSON.stringify({ status: "cancelled" }),
+        });
+        providerSubscriptionCancelled = ["cancelled", "canceled"].includes(String(cancelled.status || "").toLowerCase());
+        if (!providerSubscriptionCancelled) throw new Error("Mercado Pago não confirmou o cancelamento da assinatura.");
+      } catch (cancelError) {
+        await admin.from("subscription_refund_review_events").insert({
+          request_id: request.id, actor_user_id: access.user.id, event_type: "note",
+          reason: "Reembolso confirmado; cancelamento da renovação requer conferência.",
+          details: { subscription_cancel_error: String(cancelError).slice(0, 500) },
+        });
+      }
+    } else {
+      await admin.from("subscription_refund_review_events").insert({
+        request_id: request.id, actor_user_id: access.user.id, event_type: "note",
+        reason: "Reembolso confirmado; assinatura sem identificador de cancelamento do provedor.",
+        details: {},
+      });
+    }
+    if (providerSubscriptionCancelled) {
+      await admin.from("billing_subscriptions").update({
+        status: "cancelled", updated_at: new Date().toISOString(),
+      }).eq("id", request.subscription_id);
+      await admin.from("profiles").update({ plan: "free" }).eq("id", request.user_id);
+    }
+    await admin.from("billing_payments").update({ status: "refunded" }).eq("id", request.payment_id);
+  }
+
+  const { error: updateError } = await admin.from("subscription_refund_requests").update({
+    status: finalStatus, provider_refund_id: refundId, provider_refund_status: refundStatus,
+    updated_at: new Date().toISOString(),
+  }).eq("id", request.id);
+  if (updateError) throw updateError;
+  await admin.from("subscription_refund_review_events").insert({
+    request_id: request.id, actor_user_id: access.user.id,
+    event_type: finalStatus === "refunded" ? "refunded" : "processing",
+    reason: "Resposta do Mercado Pago: " + refundStatus,
+    details: { provider_refund_id: refundId, provider_status: refundStatus, payment_id: paymentId },
+  });
+  return reply({ ok: true, status: finalStatus, refund_id: refundId, provider_status: refundStatus });
 }
 
 Deno.serve(async (req: Request) => {
