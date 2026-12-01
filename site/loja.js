@@ -248,7 +248,7 @@ function questsHTML() {
 
 /* ------------------------------------------------------------ Turbo */
 const PLUS_ROWS = [
-  ['Exiba o seu estilo', [['Insígnia de perfil Plus', 1, 1], ['Perfis personalizados por servidores', 0, 1], ['Sons de entrada personalizados', 0, 1], ['Estilos de nome exibido', 0, 1]]],
+  ['Exiba o seu estilo', [['Insígnia de perfil Turbo', 1, 1], ['Perfis personalizados por servidores', 0, 1], ['Sons de entrada personalizados', 0, 1], ['Estilos de nome exibido', 0, 1]]],
   ['Torne este lugar o seu espaço', [['Emojis animados e personalizados em qualquer lugar', 1, 1], ['Figurinhas personalizadas em qualquer lugar', 1, 1], ['Ícones personalizados do aplicativo', 1, 1], ['Sons de efeitos sonoros personalizados em qualquer lugar', 0, 1], ['+ de 20 temas coloridos do aplicativo', 0, 1]]],
   ['Sem limites, pura diversão', [['Envio de arquivos maiores', '50 MB', '1 GB'], ['Vídeos de fundo personalizados', 1, 1], ['Super-reações', 1, 1], ['Mantenha as recompensas de decoração de avatar de missão por mais tempo', 0, 1], ['Transmissões em HD', 0, 1], ['2 impulsos + 30% de desconto em impulsos adicionais', 0, 1], ['3 Passes de amigo Turbo', 0, 1], ['Preços para membros da loja e itens exclusivos', 0, 1], ['Acesso antecipado', 0, 1], ['Mensagens mais longas, de até 4000 caracteres', 0, 1], ['Entre em até 200 servidores', 0, 1]]]
 ];
