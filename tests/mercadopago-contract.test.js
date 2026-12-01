@@ -22,6 +22,7 @@ const checks = [
   ["pedidos individuais têm RLS e leitura limitada ao proprietário", /create table if not exists public\.shop_orders/.test(fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8")) && /user_id = \(select auth\.uid\(\)\)/.test(fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8"))],
   ["loja oferece checkout para itens com preço monetário", /data-lj="buy"/.test(shop) && /action: "shop_purchase"/.test(shop)],
   ["inventário identifica itens já adquiridos e remove opção de recompra", /shop_inventory/.test(shop) && /shopInventory\.has\(it\.id\)/.test(shop) && /Você já adquiriu este item/.test(shop)],
+  ["inventário é isolado por usuário e respostas antigas não contaminam outra sessão", /shopInventoryUser !== currentUser/.test(shop) && /uid\(\) === requestedUser/.test(shop) && /shopInventory = new Set\(\)/.test(shop)],
   ["usuário proprietário só vê opção de presentear no lugar de comprar", /data-lj="giftform"/.test(shop) && /data-lj="sendgift"/.test(shop) && /action: "shop_gift_purchase"/.test(shop)],
   ["backend bloqueia recompra e exige propriedade para presentear", /if \(!giftMode && owned\) return reply\(\{ error: "already_owned"/.test(fn) && /if \(giftMode && !owned\)/.test(fn)],
   ["presente valida usuário exato, não permite auto-presente ou duplicidade", /eq\("username", username\)/.test(fn) && /cannot_gift_self/.test(fn) && /recipient_already_owns/.test(fn)],
