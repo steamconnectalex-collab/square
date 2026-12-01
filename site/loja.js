@@ -330,7 +330,7 @@ async function startSubscription(button) {
   const planCode = planCard && !planCard.classList.contains('pop') ? 'turbo_basic' : 'turbo';
   const billingPeriod = planCode === 'turbo' ? (ST.plan === 'month' ? 'month' : 'year') : (ST.planb === 'month' ? 'month' : 'year');
   billingBusy = true;
-  if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
+  if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); /* Preserve the visible CTA label while the request is pending. */ }
   try {
     if (!api().authFetch) throw new Error('Sessão indisponível. Entre novamente na sua conta.');
     const response = await api().authFetch('/functions/v1/mercadopago', { method: 'POST', body: { plan_code: planCode, billing_period: billingPeriod } });
