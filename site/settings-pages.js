@@ -362,7 +362,7 @@ ${sv.length ? `<b class="sgl big">Estes servidores precisam de um impulso</b><di
 page({ id: 'subs', label: 'Assinaturas', title: 'Assinaturas', icon: 'subs', kw: 'plano crédito',
   render() {
     return `${h2('sb-a', 'Suas assinaturas', 'Estas são suas assinaturas atuais. Elas são cobradas no mesmo ciclo de cobrança. Você pode alterar qualquer uma delas a qualquer momento.')}
-${box(`<span class="sdice">${dice}</span><b>${paid() ? 'Shiqi Plus (concedido pela equipe)' : 'Você não tem assinaturas ativas'}</b>`, 'row')}
+${box(`<span class="sdice">${dice}</span><b>${paid() ? 'Turbo (concedido pela equipe)' : 'Você não tem assinaturas ativas'}</b>`, 'row')}
 ${h2('sb-b', 'Crédito de assinatura', 'Quando você aceita um presente enquanto tem uma assinatura ativa, resgata uma promoção ou se aceita um presente diferente da sua assinatura atual, ele aparece aqui como crédito.')}
 ${box(`<span class="sdice">${dice}</span><b>Você não tem créditos para usar</b>`, 'row')}
 <hr class="shr">`;
