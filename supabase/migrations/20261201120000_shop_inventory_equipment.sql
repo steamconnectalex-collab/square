@@ -58,7 +58,7 @@ returns table (
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   select i.item_id, i.item_type, i.acquired_at,
          (e.item_id is not null) as equipped
@@ -73,7 +73,7 @@ create or replace function public.equip_shop_item(p_item_id text, p_item_type te
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -110,7 +110,7 @@ create or replace function public.unequip_shop_item(p_item_type text)
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -137,7 +137,7 @@ create or replace function public.grant_shop_item(
 returns boolean
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
