@@ -242,7 +242,7 @@ create table if not exists public.turbo_equipped_items (
 alter table public.turbo_equipped_items enable row level security;
 drop policy if exists turbo_equipped_read_own on public.turbo_equipped_items;
 create policy turbo_equipped_read_own on public.turbo_equipped_items
-  for select to authenticated using (user_id = (select auth.uid()));
+  for select to authenticated using (true);
 revoke all on public.turbo_equipped_items from anon, authenticated;
 grant select on public.turbo_equipped_items to authenticated;
 grant all on public.turbo_equipped_items to service_role;
