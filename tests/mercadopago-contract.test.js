@@ -23,6 +23,7 @@ const checks = [
   ["usuário proprietário só vê opção de presentear no lugar de comprar", /data-lj="giftform"/.test(shop) && /data-lj="sendgift"/.test(shop) && /action: "shop_gift_purchase"/.test(shop)],
   ["backend bloqueia recompra e exige propriedade para presentear", /if \(!giftMode && owned\) return reply\(\{ error: "already_owned"/.test(fn) && /if \(giftMode && !owned\)/.test(fn)],
   ["presente valida usuário exato, não permite auto-presente ou duplicidade", /eq\("username", username\)/.test(fn) && /cannot_gift_self/.test(fn) && /recipient_already_owns/.test(fn)],
+  ["checkout pendente é separado por destinatário do presente", /is\("recipient_user_id", recipientUserId\)/.test(fn) && /shop_orders_one_pending_per_item_recipient_idx/.test(fs.readFileSync("supabase/migrations/20261201140000_shop_gifting.sql", "utf8"))],
   ["webhook concede presente ao destinatário após pagamento aprovado", /p_user_id: order\.recipient_user_id \|\| order\.user_id/.test(fn)],
   ["checkout de itens exige link sandbox e não faz fallback para produção", /const checkoutUrl = result\?\.sandbox_init_point;/.test(fn.slice(fn.indexOf("async function createShopPurchase"), fn.indexOf("async function processShopPayment"))) && !/sandbox_init_point \|\| result\?\.init_point/.test(fn.slice(fn.indexOf("async function createShopPurchase"), fn.indexOf("async function processShopPayment")))],
   ["pedidos pendentes concorrentes são limitados por usuário e item", /shop_orders_one_pending_per_item_idx/.test(shopOrdersSql) && /orderError\?\.code === "23505"/.test(fn)],
