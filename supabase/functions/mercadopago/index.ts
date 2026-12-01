@@ -257,7 +257,7 @@ async function createSubscription(req: Request) {
     .select("id").eq("user_id", user.id).in("status", ["pending", "authorized", "paused"]).limit(1);
   if (existingError) throw existingError;
   if (existingSubscriptions?.length) return reply({ error: "subscription_exists", message: "Você já tem uma assinatura pendente ou ativa. Gerencie essa assinatura antes de iniciar outra." }, 409);
-  if (!MP_TEST_PAYER_EMAIL || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(MP_TEST_PAYER_EMAIL)) {
+  if (!MP_TEST_PAYER_EMAIL || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(MP_TEST_PAYER_EMAIL)) {
     return reply({ error: "test_payer_not_configured", message: "A conta compradora de teste do Mercado Pago ainda não foi configurada." }, 503);
   }
   const plan = plans[planCode];
