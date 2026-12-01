@@ -265,9 +265,9 @@ async function createSubscription(req: Request) {
     testPayerEmail = String(savedBuyer?.email || "");
     if (!testPayerEmail) {
       // Cria automaticamente um comprador Sandbox brasileiro. A senha retornada pelo MP nunca é persistida.
-      const createdBuyer = await mp("/users/test_user", {
+      const createdBuyer = await mp("/users/test", {
         method: "POST",
-        body: JSON.stringify({ site_id: "MLB" }),
+        body: JSON.stringify({ site_id: "MLB", description: "Shiqi Sandbox Buyer" }),
       });
       const generatedEmail = String(createdBuyer?.email || "");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(generatedEmail)) {
