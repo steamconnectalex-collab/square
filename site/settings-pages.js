@@ -362,9 +362,12 @@ ${sv.length ? `<b class="sgl big">Estes servidores precisam de um impulso</b><di
 page({ id: 'subs', label: 'Assinaturas', title: 'Assinaturas', icon: 'subs', kw: 'plano crédito reembolso',
   render() {
     const isTurbo = plan() === 'turbo';
+    const me = (api().me && api().me()) || {};
+    const isOwner = me.id === '47245b03-dec0-4777-9051-5f691eefe55a';
     return `${h2('sb-a', 'Suas assinaturas', 'Estas são suas assinaturas atuais. Elas são cobradas no mesmo ciclo de cobrança. Você pode alterar qualquer uma delas a qualquer momento.')}
 ${box(`<span class="sdice">${dice}</span><b>${paid() ? 'Turbo (concedido pela equipe)' : 'Você não tem assinaturas ativas'}</b>`, 'row')}
 ${isTurbo ? `<div class="srow big"><div class="stx"><b>Precisa solicitar um reembolso?</b><small>Envie uma solicitação para análise administrativa. O pedido será registrado com o histórico da assinatura e do pagamento.</small></div><button type="button" class="sbtn" data-sa="refund-request">Solicitar análise</button></div>` : ''}
+${isOwner ? `<div class="srow big"><div class="stx"><b>Administração Shiqi</b><small>Área privada de análise financeira e antifraude.</small></div><a class="sbtn" href="/admin-refunds.html">Abrir painel</a></div>` : ''}
 ${h2('sb-b', 'Crédito de assinatura', 'Quando você aceita um presente enquanto tem uma assinatura ativa, resgata uma promoção ou se aceita um presente diferente da sua assinatura atual, ele aparece aqui como crédito.')}
 ${box(`<span class="sdice">${dice}</span><b>Você não tem créditos para usar</b>`, 'row')}
 <hr class="shr">`;
