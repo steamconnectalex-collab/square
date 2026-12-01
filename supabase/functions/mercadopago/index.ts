@@ -393,18 +393,19 @@ async function adminRefundDashboard(req: Request) {
   const requests = all || [];
   const userIds = [...new Set(requests.map((r: any) => r.user_id))];
   const subIds = [...new Set(requests.map((r: any) => r.subscription_id))];
-  const [profilesResult, subscriptionsResult, paymentsResult, eventsResult] = await Promise.all([
+  const [profilesResult, subscriptionsResult, paymentsResult, eventsResult, historyResult] = await Promise.all([
     userIds.length ? admin.from("profiles").select("id,username,display_name,created_at").in("id", userIds) : Promise.resolve({ data: [], error: null }),
     subIds.length ? admin.from("billing_subscriptions").select("id,created_at,status,next_payment_date,plan_code,billing_period,amount").in("id", subIds) : Promise.resolve({ data: [], error: null }),
     userIds.length ? admin.from("billing_payments").select("id,user_id,subscription_id,status,amount,approved_at,created_at").in("user_id", userIds) : Promise.resolve({ data: [], error: null }),
     admin.from("subscription_refund_review_events").select("request_id,event_type,reason,created_at,actor_user_id").order("created_at", { ascending: true }).limit(1000),
+    userIds.length ? admin.from("subscription_refund_requests").select("id,user_id,status,amount,requested_at,reason,decision_reason").in("user_id", userIds).order("requested_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
   ]);
-  for (const result of [profilesResult, subscriptionsResult, paymentsResult, eventsResult]) if (result.error) throw result.error;
+  for (const result of [profilesResult, subscriptionsResult, paymentsResult, eventsResult, historyResult]) if (result.error) throw result.error;
   const profiles = new Map((profilesResult.data || []).map((x: any) => [x.id, x]));
   const subscriptions = new Map((subscriptionsResult.data || []).map((x: any) => [x.id, x]));
   const payments = paymentsResult.data || [];
   const historyByUser = new Map<string, any[]>();
-  for (const row of requests) {
+  for (const row of (historyResult.data || [])) {
     const list = historyByUser.get(row.user_id) || [];
     list.push(row); historyByUser.set(row.user_id, list);
   }
