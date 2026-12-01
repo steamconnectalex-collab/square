@@ -329,6 +329,27 @@ function turboModalHTML() {
 function renderTurboModal() { const root=document.getElementById('turbo-modal-root'); if(root) root.innerHTML=turboModalStep ? turboModalHTML() : ''; }
 function openTurboModal(plan) { if(plan && ['basic_monthly','basic_annual','monthly','annual'].includes(plan)) turboSelectedPlan=plan; turboModalStep=1; renderTurboModal(); }
 let turboPlanCache = [];
+async function storeJson(path, options) {
+  if (!api().storeFetch) throw new Error('store_api_unavailable');
+  const response = await api().storeFetch(path, options || {});
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) { const messages = {
+    unauthorized: 'Entre na sua conta para continuar.',
+    payment_provider_unconfigured: 'O pagamento ainda não foi configurado no ambiente de testes.',
+    payment_provider_error: 'Não foi possível comunicar com o Mercado Pago.',
+    item_already_owned: 'Você já possui este item no seu inventário.',
+    item_not_owned: 'Este item ainda não está no seu inventário.',
+    item_not_available: 'Este item não está mais disponível para compra.',
+    item_price_not_configured: 'O preço deste item ainda não foi configurado.',
+    item_checkout_pending: 'Você já tem um pagamento em andamento para este item.',
+    store_checkout_initializing: 'Estamos preparando seu pagamento. Aguarde alguns segundos e tente novamente.',
+    existing_checkout_url_missing: 'O link do pagamento anterior não está disponível. Tente novamente.',
+    store_order_lookup_failed: 'Não foi possível verificar suas compras pendentes.',
+    store_catalog_unavailable: 'Não foi possível carregar a Loja agora.',
+    store_inventory_unavailable: 'Não foi possível carregar seu inventário agora.'
+  }; throw new Error(messages[data.error] || data.message || data.error || 'Não foi possível concluir a operação.'); }
+  return data;
+}
 async function coreJson(path, options) {
   if (!api().coreFetch) throw new Error('core_api_unavailable');
   const response = await api().coreFetch(path, options || {});
@@ -659,8 +680,8 @@ async function loadStoreCatalog() {
   storeEquippedBySku = Object.create(null);
   try {
     const [result, inventory] = await Promise.all([
-      coreJson('/v1/turbo/store/catalog'),
-      coreJson('/v1/turbo/store/inventory')
+      storeJson('/catalog'),
+      storeJson('/inventory')
     ]);
     if (requestId !== storeCatalogRequest || storeCatalogUserId !== userId) return;
     storeCatalogBySku = Object.create(null);
@@ -689,8 +710,8 @@ async function startStoreEquip(sku) {
   storeEquipBusy = true;
   full();
   try {
-    await coreJson('/v1/turbo/store/equip', { method: 'POST', body: { sku } });
-    const inventory = await coreJson('/v1/turbo/store/inventory');
+    await storeJson('/equip', { method: 'POST', body: { sku } });
+    const inventory = await storeJson('/inventory');
     storeOwnedBySku = Object.create(null);
     storeEquippedBySku = Object.create(null);
     for (const purchase of inventory.items || []) {
@@ -715,7 +736,7 @@ async function startStoreCheckout(sku) {
   storeCheckoutBusy = true;
   full();
   try {
-    const result = await coreJson('/v1/turbo/store/checkout', { method: 'POST', body: { sku } });
+    const result = await storeJson('/checkout', { method: 'POST', body: { sku } });
     if (!result.checkout_url || !/^https:\/\/(?:www\.)?mercadopago\.com(?:\.br)?\//i.test(result.checkout_url)) {
       throw new Error('Não foi possível validar o endereço seguro do pagamento.');
     }
