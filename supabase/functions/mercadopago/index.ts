@@ -87,13 +87,15 @@ async function handleWebhook(req: Request) {
   const resourceId = String(payload?.data?.id || url.searchParams.get("data.id") || url.searchParams.get("id") || "");
   if (!resourceId || !await validSignature(req, resourceId)) return reply({ error: "invalid_signature" }, 401);
   if (!["subscription_preapproval", "subscription_authorized_payment"].includes(type)) return reply({ received: true, ignored: true });
-  const eventKey = type + ":" + resourceId;
+  const requestId = req.headers.get("x-request-id") || crypto.randomUUID();
+  const eventKey = type + ":" + resourceId + ":" + requestId;
   const { data: prior } = await admin.from("billing_webhook_events").select("processed_at").eq("event_key", eventKey).maybeSingle();
   if (prior?.processed_at) return reply({ received: true, duplicate: true });
   const { error: inboxError } = await admin.from("billing_webhook_events").upsert({
     event_key: eventKey, event_type: type, resource_id: resourceId, payload, last_error: null,
   }, { onConflict: "event_key" });
   if (inboxError) throw inboxError;
+  let keepPending = false;
   try {
     if (type === "subscription_preapproval") {
       const sub = await mp("/preapproval/" + encodeURIComponent(resourceId));
@@ -114,6 +116,7 @@ async function handleWebhook(req: Request) {
       const finalPaymentStatus = String(payment.payment?.status || payment.status || "unknown");
       const finalPaymentId = String(payment.payment?.id || payment.id || resourceId);
       const approved = finalPaymentStatus === "approved" && amount === Number(sub.amount) && currency === "BRL";
+      keepPending = !["approved", "rejected", "cancelled", "refunded", "charged_back"].includes(finalPaymentStatus);
       const { error: payError } = await admin.from("billing_payments").upsert({
         subscription_id: sub.id, user_id: sub.user_id, provider_payment_id: finalPaymentId,
         status: finalPaymentStatus, amount, currency,
@@ -130,8 +133,10 @@ async function handleWebhook(req: Request) {
         if (subUpdateError) throw subUpdateError;
       }
     }
-    const { error: doneError } = await admin.from("billing_webhook_events").update({ processed_at: new Date().toISOString(), last_error: null }).eq("event_key", eventKey);
-    if (doneError) throw doneError;
+    if (!keepPending) {
+      const { error: doneError } = await admin.from("billing_webhook_events").update({ processed_at: new Date().toISOString(), last_error: null }).eq("event_key", eventKey);
+      if (doneError) throw doneError;
+    }
     return reply({ received: true });
   } catch (error) {
     await admin.from("billing_webhook_events").update({ last_error: String(error).slice(0, 1000) }).eq("event_key", eventKey);
