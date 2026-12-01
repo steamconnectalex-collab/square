@@ -629,6 +629,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('menção ao próprio @usuário aparece destacada', true);
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act="attach"]')]);
   await fc.setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: png });
+  await page.waitForSelector('[data-att-path]', { timeout: 6000 });
+  const showAttachment = page.locator('[data-act="att-show"][data-att-path]').last();
+  if (await showAttachment.count()) await showAttachment.click();
   await page.waitForSelector('.att img', { timeout: 6000 });
   ok('imagem enviada ao Storage e aparece na mensagem', storageCalls.some((c) => c[0] === 'POST' && /\/attachments\/u1\/[0-9a-f-]+\.jpg$/.test(c[1])) && world.messages.some((x) => /^u1\//.test(x.attachment_path || '')));
   await page.click('.xsearch');
