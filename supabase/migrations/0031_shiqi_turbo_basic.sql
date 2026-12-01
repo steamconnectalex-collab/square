@@ -80,14 +80,14 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $
+as $$
   select exists (
     select 1
     from public.turbo_catalog_items i
     where i.id = p_item_id
       and i.is_active
   );
-$;
+$$;
 
 -- Purchased items remain owned and equipable permanently, regardless of
 -- Free, Turbo Básico, or full Turbo subscription status.
@@ -97,7 +97,7 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $
+as $$
   select exists (
     select 1
     from public.turbo_purchases p
@@ -105,7 +105,7 @@ as $
       and p.user_id = (select auth.uid())
       and p.revoked_at is null
   );
-$;
+$$;
 
 create or replace function public.turbo_can_equip_item(p_item_id uuid)
 returns boolean
@@ -113,9 +113,9 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $
+as $$
   select public.turbo_can_access_item(p_item_id);
-$;
+$$;
 
 drop policy if exists turbo_purchases_read_own_when_entitled on public.turbo_purchases;
 create policy turbo_purchases_read_own_when_entitled on public.turbo_purchases
