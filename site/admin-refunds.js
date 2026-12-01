@@ -15,7 +15,7 @@ function detail(x){
   selected=x;
   const legal=x.request_type==='legal_withdrawal';
   const actions=x.status==='pending_review'
-    ? '<button class="button primary" id="approve">Aprovar</button>'+(legal?'':'<button class="button secondary" id="deny">Negar</button>')
+    ? '<button class="button primary" id="approve">Aprovar</button><button class="button secondary" id="deny">Negar</button>'
     : (['approved','failed'].includes(x.status)?'<button class="button primary" id="process-refund">Processar reembolso</button>':'');
   $('detail').hidden=false;
   $('detail').innerHTML='<div class="detail-head"><div><h2>Análise da solicitação</h2><p class="muted">'+esc(x.id)+'</p></div><button class="close" id="close">×</button></div>'+
@@ -29,7 +29,6 @@ function detail(x){
   '<div><dt>Decisões anteriores</dt><dd>'+x.prior_approved_count+' aprovadas · '+x.prior_denied_count+' negadas</dd></div>'+
   '<div><dt>Pagamentos aprovados</dt><dd>'+x.approved_payment_count+'</dd></div>'+
   '<div><dt>Valor aprovado histórico</dt><dd>'+money(x.approved_payment_total)+'</dd></div></dl>'+
-  (legal?'<div class="notice">Este pedido foi classificado na janela de arrependimento legal e não pode ser negado por esta rotina administrativa.</div>':'')+
   '<h3>Justificativa do usuário</h3><p>'+esc(x.reason)+'</p><h3>Histórico</h3>'+
   (x.history||[]).map(h=>'<div class="history"><b>'+esc(statusLabel(h.status))+'</b><p>'+date(h.requested_at)+' · '+money(h.amount)+'</p><p>'+esc(h.decision_reason||h.reason||'')+'</p></div>').join('')+
   '<h3>Eventos de auditoria</h3>'+
