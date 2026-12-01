@@ -10,10 +10,10 @@
   ]);
   // Vercel cria um hostname imutável por deployment; aceitar somente URLs
   // geradas para o projeto shiqi-parallel, sempre apontando ao ambiente de teste.
-  const isShiqiParallelPreview = /^shiqi-parallel-[a-z0-9]+-steamconnectalex-9536\.vercel\.app$/.test(host);
+  const isProjectPreview = /^(?:shiqi-parallel|square-chat)-[a-z0-9]+-steamconnectalex-9536\.vercel\.app$/.test(host);
   const productionHosts = new Set(['shiqi.com.br', 'www.shiqi.com.br']);
 
-  if (previewHosts.has(host) || isShiqiParallelPreview) {
+  if (previewHosts.has(host) || isProjectPreview) {
     window.SQ_CONFIG = {
       SUPABASE_URL: 'https://ujdosskjycrdkcgsswfa.supabase.co',
       SUPABASE_KEY: 'sb_publishable_UQ7cDdGJCo7g1orsJbaFHg_dwW-xlOE',
