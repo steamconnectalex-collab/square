@@ -375,7 +375,7 @@ ${box(`<span class="sdice">${dice}</span><b>Você não tem créditos para usar</
 });
 SET.acts['refund-request'] = () => SET.modal({
   title: 'Solicitar análise de reembolso',
-  body: '<p>Descreva o motivo da solicitação. A equipe analisará os dados da assinatura e do pagamento.</p><label class="sgl" for="refund-reason">Motivo da solicitação</label><textarea id="refund-reason" class="sinp" maxlength="2000" rows="5" placeholder="Conte o que aconteceu..."></textarea><label class="srow"><input id="refund-legal" type="checkbox"> Estou invocando um direito legal de arrependimento ou outro direito previsto em lei.</label><small class="sgd">Prazo administrativo estimado: até 48 horas. Marcar esta opção encaminha o pedido para revisão jurídica separada; não limita direitos legais.</small><p class="smerr" id="refund-error" role="alert"></p>',
+  body: '<p>Descreva o motivo da solicitação. A equipe analisará os dados da assinatura e do pagamento.</p><label class="sgl" for="refund-reason">Motivo da solicitação</label><textarea id="refund-reason" class="sinp" maxlength="2000" rows="5" placeholder="Conte o que aconteceu..."></textarea><small class="sgd">Prazo administrativo estimado: até 48 horas. Todas as solicitações serão encaminhadas ao painel administrativo para análise, sem prejuízo dos direitos previstos na legislação aplicável.</small><p class="smerr" id="refund-error" role="alert"></p>',
   actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Enviar solicitação', act: 'refund-request-send', cls: 'primary' }]
 });
 SET.acts['refund-request-send'] = async () => {
@@ -383,7 +383,7 @@ SET.acts['refund-request-send'] = async () => {
   const errorNode = document.getElementById('refund-error');
   if (reason.length < 5) { if (errorNode) errorNode.textContent = 'Explique o motivo em pelo menos 5 caracteres.'; return; }
   try {
-    const response = await api().authFetch('/functions/v1/mercadopago', { method: 'POST', body: { action: 'refund_request_create', reason, legal_withdrawal: document.getElementById('refund-legal')?.checked === true } });
+    const response = await api().authFetch('/functions/v1/mercadopago', { method: 'POST', body: { action: 'refund_request_create', reason } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível enviar a solicitação.');
     SET.modal(null);
