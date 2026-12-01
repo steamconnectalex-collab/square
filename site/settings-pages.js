@@ -359,15 +359,37 @@ ${sv.length ? `<b class="sgl big">Estes servidores precisam de um impulso</b><di
 });
 
 /* ============================================================ ASSINATURAS / PRESENTES / COBRANÇA */
-page({ id: 'subs', label: 'Assinaturas', title: 'Assinaturas', icon: 'subs', kw: 'plano crédito',
+page({ id: 'subs', label: 'Assinaturas', title: 'Assinaturas', icon: 'subs', kw: 'plano crédito reembolso',
   render() {
+    const isTurbo = plan() === 'turbo';
     return `${h2('sb-a', 'Suas assinaturas', 'Estas são suas assinaturas atuais. Elas são cobradas no mesmo ciclo de cobrança. Você pode alterar qualquer uma delas a qualquer momento.')}
 ${box(`<span class="sdice">${dice}</span><b>${paid() ? 'Turbo (concedido pela equipe)' : 'Você não tem assinaturas ativas'}</b>`, 'row')}
+${isTurbo ? `<div class="srow big"><div class="stx"><b>Precisa solicitar um reembolso?</b><small>Envie uma solicitação para análise administrativa. O pedido será registrado com o histórico da assinatura e do pagamento.</small></div><button type="button" class="sbtn" data-sa="refund-request">Solicitar análise</button></div>` : ''}
 ${h2('sb-b', 'Crédito de assinatura', 'Quando você aceita um presente enquanto tem uma assinatura ativa, resgata uma promoção ou se aceita um presente diferente da sua assinatura atual, ele aparece aqui como crédito.')}
 ${box(`<span class="sdice">${dice}</span><b>Você não tem créditos para usar</b>`, 'row')}
 <hr class="shr">`;
   }
 });
+SET.acts['refund-request'] = () => SET.modal({
+  title: 'Solicitar análise de reembolso',
+  body: '<p>Descreva o motivo da solicitação. A equipe analisará os dados da assinatura e do pagamento.</p><label class="sgl" for="refund-reason">Motivo da solicitação</label><textarea id="refund-reason" class="sinp" maxlength="2000" rows="5" placeholder="Conte o que aconteceu..."></textarea><small class="sgd">Prazo administrativo estimado: até 48 horas. Quando aplicável, os direitos legais de arrependimento permanecem preservados.</small><p class="smerr" id="refund-error" role="alert"></p>',
+  actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Enviar solicitação', act: 'refund-request-send', cls: 'primary' }]
+});
+SET.acts['refund-request-send'] = async () => {
+  const reason = (document.getElementById('refund-reason')?.value || '').trim();
+  const errorNode = document.getElementById('refund-error');
+  if (reason.length < 5) { if (errorNode) errorNode.textContent = 'Explique o motivo em pelo menos 5 caracteres.'; return; }
+  try {
+    const response = await api().authFetch('/functions/v1/mercadopago', { method: 'POST', body: { action: 'refund_request_create', reason } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível enviar a solicitação.');
+    SET.modal(null);
+    toast('Solicitação enviada para análise. Você poderá acompanhar o andamento pelo suporte.');
+    SET.redraw();
+  } catch (e) {
+    if (errorNode) errorNode.textContent = e.message || 'Não foi possível enviar a solicitação.';
+  }
+};
 page({ id: 'gifts', label: 'Inventário de presentes', title: 'Inventário de presentes', icon: 'gifts', kw: 'presente gift',
   render() { return `${h2('gf', 'Inventário de presentes', 'Presentes que você recebeu aparecem aqui. Você poderá resgatá-los ou dá-los a um amigo.')}${box(`<span class="sdice">${dice}</span><b>Você não tem presentes para resgatar</b>`, 'row')}`; }
 });
