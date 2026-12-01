@@ -61,7 +61,7 @@ function leftHTML() {
   <div class="pf-lh"><button type="button" class="pf-prof" data-pf="profmenu" aria-haspopup="true" aria-expanded="${!!P.profMenu}">Perfil principal ${ic(I.d, 14, 'currentColor', 2.2)}</button><button type="button" class="hov sq pf-col" data-pf="collapse" aria-label="${P.collapsed ? 'Mostrar' : 'Recolher'} editor" title="${P.collapsed ? 'Mostrar' : 'Recolher'}">${ic(P.collapsed ? I.rr : I.ll, 17, '#55555F', 2)}</button>
   ${P.profMenu ? `<div class="pop pf-pm" role="menu"><button type="button" class="pi" data-pf="profmenu"><span class="tx"><b>Perfil principal</b></span></button><button type="button" class="pi" data-pf="soon" data-msg="Perfis por servidor chegam em breve, junto com o Shiqi Turbo"><span class="tx"><b>Perfis por servidor</b><small>Shiqi Turbo</small></span></button></div>` : ''}</div>
   <div class="pf-ls">
-  <button type="button" class="pf-prev${P.pv ? ' on' : ''}" data-pf="${P.pv ? 'pvoff' : 'pvon'}">${ic(I.coin, 15, '#fff', 1.8)} ${P.pv ? 'Sair da prévia' : 'Prévia do Shiqi Turbo'}</button>
+  <button type="button" class="pf-prev" data-pf="shop">${ic(I.shop, 15, '#fff', 1.8)} Ver itens na Loja</button>
   <h4>Placa de identificação</h4>${slot('plate', `<span class="pplate"><i class="pdot"></i><i class="pbar"></i><span class="padd">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`, 'wide')}
   <h4>Avatar e decorações</h4><div class="pf-two">${slot('img', `<span class="pcell">${decAv(64)}</span>`)}${slot('decor', `<span class="pcell dash">${avatarBox(56, 'dim')}<span class="padd c">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`)}</div>
   <h4>Cor da faixa</h4><div class="pf-colwrap"><button type="button" class="pcolor" data-pf="picker" style="background:${esc(P.accent)}" aria-label="Escolher a cor da faixa" aria-expanded="${!!P.picker}"></button>${P.picker ? pickerHTML() : ''}</div>
@@ -124,7 +124,6 @@ const PLUS_EXTRA = [{ id: 'px1', n: 'Fones Neon', t: 'decor', a: ['#7DB8CF', '#9
 const PLUS_FX = [{ id: 'fx1', n: 'Cubo Neon', t: 'effect', a: ['#9D8CCF', '#E897AB', '#7DB8CF'] }, { id: 'fx2', n: 'Planeta Verde', t: 'effect', a: ['#78BE9D', '#EBBA6C', '#7DB8CF'] }];
 
 const findItem = (id) => (!id ? null : String(id).startsWith('plus:') ? [...PLUS_EXTRA, ...PLUS_FX].find((x) => 'plus:' + x.id === id) : (shop() && shop().byId(id)));
-const hasAp = () => !!(P.pv && P.ap && Object.keys(P.ap).some((k) => P.ap[k]));
 function decAv(px, cls) {
   const it = activeItem('decor'), S = shop();
   if (!it || !S) return avatarBox(px, cls);
@@ -215,10 +214,6 @@ function modalHTML() {
   return `<div class="pmback" data-pf="mback">${inner}</div>`;
 }
 
-function warnHTML() {
-  if (!P.warn) return '';
-  return `<div class="pmback"><div class="pm" role="alertdialog" aria-modal="true" aria-label="Itens do modo prévia"><div class="pmh"><h2>Não dá para salvar com a prévia</h2></div><div class="pmc one"><p>Você está usando itens do Shiqi Turbo só para visualizar. Para salvar o perfil com eles, assine o Shiqi Turbo. Ou saia do modo prévia para salvar o resto.</p></div><div class="pmf"><button type="button" class="mbtn ghost" data-pf="pvoff">Sair do modo prévia</button><button type="button" class="mbtn" data-pf="plus">Assinar o Shiqi Turbo</button></div></div></div>`;
-}
 function saveBar() {
   if (!dirty() && !hasAp()) return '';
   return `<div class="pf-save" role="status"><span>Cuidado — você tem alterações não salvas!</span><button type="button" class="plnk" data-pf="reset">Redefinir</button><button type="button" class="mbtn" data-pf="save"${P.busy ? ' disabled' : ''}>${P.busy ? 'Salvando…' : 'Salvar alterações'}</button></div>`;
@@ -230,7 +225,7 @@ function paint() {
   const act = ae && ae.id && root.contains(ae) ? { id: ae.id, s: typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null } : null;
   ['pf-scroll', 'pf-lscroll'].forEach((id) => { const e = document.getElementById(id); if (e) keep[id] = e.scrollTop; });
   root.innerHTML = `<div class="pback"><div class="pwin${P.collapsed ? ' col' : ''}" role="dialog" aria-modal="true" aria-label="Editar perfil"><button type="button" class="pclose" data-pf="close" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button>
-  ${P.pv ? '<div class="pf-pvbar" role="status"><span>Modo prévia do Shiqi Turbo: só você vê, nada é salvo.</span><button type="button" class="plnk" data-pf="pvoff">Sair da prévia</button></div>' : ''}<div class="pcols" id="pf-scroll">${leftHTML()}<div class="pf-rest">${cardHTML()}${rightHTML()}</div></div>${saveBar()}</div>${modalHTML()}${warnHTML()}</div>`;
+  <div class="pcols" id="pf-scroll">${leftHTML()}<div class="pf-rest">${cardHTML()}${rightHTML()}</div></div>${saveBar()}</div>${modalHTML()}</div>`;
   Object.keys(keep).forEach((id) => { const e = document.getElementById(id); if (e) e.scrollTop = keep[id]; });
   if (act) { const e = document.getElementById(act.id); if (e) { e.focus(); if (act.s && e.setSelectionRange) { try { e.setSelectionRange(act.s[0], act.s[1]); } catch (er) { /* tipo sem seleção */ } } } }
   if (P.modal && P.modal.k === 'crop') drawCrop();
@@ -284,7 +279,6 @@ function applyCrop() {
 /* ------------------------------------------------------------ ações */
 async function save() {
   if (P.busy) return;
-  if (hasAp()) { P.warn = true; paint(); return; }
   const name = P.name.trim();
   if (!name) { toast('Informe um nome exibido.'); return; }
   if (!isHex(P.accent)) { toast('A cor precisa ter 6 letras ou números, como 9D8CCF.'); return; }
@@ -324,8 +318,6 @@ function onClick(e) {
     case 'eyedrop': if (window.EyeDropper) { new window.EyeDropper().open().then((r) => { P.accent = r.sRGBHex; paint(); }).catch(() => {}); } else toast('Seu navegador não tem conta-gotas.'); break;
     case 'img': P.modal = { k: 'img' }; P.err = ''; P.picker = false; paint(); break;
     case 'decor': case 'effect': case 'frame': case 'plate': P.modal = { k, sel: equippedSku(k) }; P.picker = false; paint(); break;
-    case 'pvon': P.pv = true; P.ap = {}; toast('Modo prévia: os itens da Loja estão liberados só para você ver. Nada é salvo.'); paint(); break;
-    case 'pvoff': P.pv = false; P.ap = {}; P.warn = false; paint(); break;
     case 'mapply': applyEquippedItem(P.modal.k, P.modal.sel || '').catch((err) => toast(err.message || 'Não foi possível aplicar o item.')); break;
     case 'warnx': P.warn = false; paint(); break;
     case 'msel': P.modal.sel = el.dataset.id; paint(); break;
@@ -402,7 +394,7 @@ function open() {
   if (!me().id) { toast('Entre na sua conta para editar o perfil.'); return; }
   root = document.getElementById('perfroot');
   if (!root) { root = document.createElement('div'); root.id = 'perfroot'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('pointerdown', dragStart); root.addEventListener('keydown', onKey); }
-  P = { tab: 'mural', collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, pv: false, ap: {}, warn: false, inventory: [], equippedBySlot: Object.create(null), x: getX() };
+  P = { tab: 'mural', collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, inventory: [], equippedBySlot: Object.create(null), x: getX() };
   fromMe(); document.body.classList.add('perfil-open'); root.hidden = false; paint();
   loadInventory().then(() => { if (P) paint(); }).catch(() => { if (P) toast('Não foi possível carregar seus itens agora.'); });
   const c = root.querySelector('.pclose'); if (c) c.focus();
