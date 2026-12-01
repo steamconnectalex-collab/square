@@ -37,6 +37,9 @@ pub struct StoreCheckoutRequest { sku: String }
 pub struct StoreEquipRequest { sku: String }
 
 #[derive(Deserialize)]
+pub struct StoreUnequipRequest { slot: String }
+
+#[derive(Deserialize)]
 pub struct PlanUpdateRequest { price_cents: i64, currency: String, is_active: bool }
 
 #[derive(Deserialize)]
@@ -112,6 +115,14 @@ impl TurboService {
             .bearer_auth(&self.service_key)
             .header("Prefer", "resolution=merge-duplicates,return=minimal")
             .json(&body).send().await?.error_for_status()?;
+        Ok(())
+    }
+
+    async fn db_delete(&self, table: &str, query: &str) -> Result<(), reqwest::Error> {
+        self.http.delete(format!("{}/rest/v1/{}?{}", self.supabase_url, table, query))
+            .header("apikey", &self.service_key)
+            .bearer_auth(&self.service_key)
+            .send().await?.error_for_status()?;
         Ok(())
     }
 
@@ -459,6 +470,22 @@ pub async fn store_inventory(State(state): State<TurboState>, headers: HeaderMap
         Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "store_equipped_unavailable"),
     };
     (StatusCode::OK, Json(json!({"ok":true,"items":purchases,"equipped":equipped}))).into_response()
+}
+
+pub async fn store_unequip(
+    State(state): State<TurboState>, headers: HeaderMap, Json(input): Json<StoreUnequipRequest>,
+) -> Response {
+    let claims = match authenticate(&headers, &state).await {
+        Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }),
+    };
+    if !matches!(input.slot.as_str(), "profile_badge" | "profile_effect" | "profile_theme" | "avatar_decoration" | "nameplate") {
+        return error(StatusCode::BAD_REQUEST, "invalid_equipment_slot");
+    }
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    match svc.db_delete("turbo_equipped_items", &format!("user_id=eq.{}&slot=eq.{}", claims.sub, input.slot)).await {
+        Ok(()) => (StatusCode::OK, Json(json!({"ok":true,"slot":input.slot}))).into_response(),
+        Err(_) => error(StatusCode::BAD_GATEWAY, "item_unequip_failed"),
+    }
 }
 
 pub async fn store_equip(
