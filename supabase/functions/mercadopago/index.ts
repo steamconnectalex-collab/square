@@ -75,8 +75,6 @@ async function createSubscription(req: Request) {
       status: "pending",
       auto_recurring: { frequency: period === "month" ? 1 : 12, frequency_type: "months", transaction_amount: amount, currency_id: "BRL" },
       back_url: SITE_URL + "/app?billing=return",
-      // Assinaturas exigem a URL de notificação associada à criação da assinatura.
-      notification_url: SUPABASE_URL + "/functions/v1/mercadopago/webhook",
     }),
   });
   const checkoutUrl = result?.sandbox_init_point || result?.init_point;
