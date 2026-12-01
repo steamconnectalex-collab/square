@@ -72,27 +72,43 @@ as $$
   select public.has_active_turbo_basic() or public.has_active_turbo();
 $$;
 
-create or replace function public.turbo_can_access_item(p_item_id uuid)
+-- A subscription only grants eligibility to buy tier-restricted catalog items.
+-- Ownership is a separate, permanent purchase record and survives subscription expiry.
+create or replace function public.turbo_can_purchase_item(p_item_id uuid)
 returns boolean
 language sql
 stable
 security invoker
 set search_path = ''
-as $$
+as $
   select exists (
     select 1
     from public.turbo_catalog_items i
-    join public.turbo_purchases p on p.item_id = i.id
     where i.id = p_item_id
-      and p.user_id = (select auth.uid())
-      and p.revoked_at is null
+      and i.is_active
       and (
         not i.requires_turbo
         or (i.minimum_plan = 'basic' and public.has_any_turbo())
         or (i.minimum_plan = 'turbo' and public.has_active_turbo())
       )
   );
-$$;
+$;
+
+create or replace function public.turbo_can_access_item(p_item_id uuid)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $
+  select exists (
+    select 1
+    from public.turbo_purchases p
+    where p.item_id = p_item_id
+      and p.user_id = (select auth.uid())
+      and p.revoked_at is null
+  );
+$;
 
 drop policy if exists turbo_purchases_read_own_when_entitled on public.turbo_purchases;
 create policy turbo_purchases_read_own_when_entitled on public.turbo_purchases
@@ -102,23 +118,16 @@ create policy turbo_purchases_read_own_when_entitled on public.turbo_purchases
     or (
       user_id = (select auth.uid())
       and revoked_at is null
-      and exists (
-        select 1 from public.turbo_catalog_items i
-        where i.id = item_id
-          and (
-            not i.requires_turbo
-            or (i.minimum_plan = 'basic' and public.has_any_turbo())
-            or (i.minimum_plan = 'turbo' and public.has_active_turbo())
-          )
-      )
     )
   );
 
 revoke all on function public.has_active_turbo_basic() from public, anon;
 revoke all on function public.has_active_turbo() from public, anon;
 revoke all on function public.has_any_turbo() from public, anon;
+revoke all on function public.turbo_can_purchase_item(uuid) from public, anon;
 revoke all on function public.turbo_can_access_item(uuid) from public, anon;
 grant execute on function public.has_active_turbo_basic() to authenticated;
 grant execute on function public.has_active_turbo() to authenticated;
 grant execute on function public.has_any_turbo() to authenticated;
+grant execute on function public.turbo_can_purchase_item(uuid) to authenticated;
 grant execute on function public.turbo_can_access_item(uuid) to authenticated;
