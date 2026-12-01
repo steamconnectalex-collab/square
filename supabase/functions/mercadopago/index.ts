@@ -379,9 +379,12 @@ async function requireAdmin(req: Request) {
   const { data, error } = await client.auth.getUser(auth.slice(7));
   const user = data?.user;
   if (error || !user?.id) return { error: reply({ error: "unauthorized" }, 401) };
-  // A autorização vem de app_metadata, nunca de user_metadata editável pelo próprio usuário.
-  const meta = user.app_metadata || {};
-  if (meta.is_admin !== true && meta.role !== "admin") return { error: reply({ error: "forbidden", message: "Acesso restrito à administração." }, 403) };
+  // Exclusividade por identidade imutável: somente a conta principal do proprietário.
+  // O e-mail é conferido junto ao UUID para impedir acesso por qualquer outra conta.
+  if (user.id !== "47245b03-dec0-4777-9051-5f691eefe55a" ||
+      (user.email || "").toLowerCase() !== "alexsnowthh22@gmail.com") {
+    return { error: reply({ error: "forbidden", message: "Acesso administrativo exclusivo do proprietário." }, 403) };
+  }
   return { user };
 }
 async function adminRefundDashboard(req: Request) {
