@@ -1014,7 +1014,7 @@ function person(p, uid, role) {
   const status = (p && p.status_text) || '';
   const av = (p && p.avatar_path) || '';
   return {
-    id: uid, upd: (p && p.profile_updated_at) || '', name, user: (p && p.username) || '', bio: (p && p.bio) || '', status, accent: (p && p.accent) || '#9D8CCF',
+    id: uid, upd: (p && p.profile_updated_at) || '', plan: (p && p.plan) || 'free', name, user: (p && p.username) || '', bio: (p && p.bio) || '', status, accent: (p && p.accent) || '#9D8CCF',
     since: (p && p.created_at) || '', role: role || '', me, on, presence: me ? pres : (on ? pres : 'off'), st: on ? (pres === 'idle' ? 'Ausente' : pres === 'dnd' ? 'Não perturbe' : (status || 'Online')) : 'Offline',
     avatar: av, g: avBg(av, me ? G.lilac : gradFor(uid)), ini: av ? '' : name.charAt(0).toUpperCase()
   };
@@ -1083,14 +1083,15 @@ async function loadWorld(paint) {
     const other = (f) => (f.user_a === myId() ? f.user_b : f.user_a);
     const ids = Array.from(new Set(mem.map((m) => m.user_id).concat(fr.map(other), blk.map((b) => b.blocked), dmm.map((m) => m.user_id), [myId()])));
     const [profsBase, profsFull] = await Promise.all([
-      sb('/rest/v1/profiles?select=id,username,display_name,avatar_path,last_seen,presence,deactivated_at,profile_updated_at&id=in.(' + ids.join(',') + ')'),
+      sb('/rest/v1/profiles?select=id,username,display_name,avatar_path,last_seen,presence,deactivated_at,profile_updated_at,plan&id=in.(' + ids.join(',') + ')'),
       sb('/rest/v1/rpc/profiles_full', { method: 'POST', body: { p_ids: ids.slice(0, 200) } }).catch(() => [])
     ]);
     const fullBy = {}; (profsFull || []).forEach((x) => { fullBy[x.id] = x; });
     const profs = profsBase.map((p) => Object.assign({ bio: '', status_text: '', accent: '#9D8CCF', created_at: null }, p, fullBy[p.id] || {}));
     if (A !== w) return;
     const P = {}; profs.forEach((p) => { P[p.id] = p; });
-    w.me = person(P[myId()] || { display_name: displayName(), username: S.profile && S.profile.username }, myId(), '');
+    w.me = person(P[myId()] || { display_name: displayName(), username: S.profile && S.profile.username, plan: 'free' }, myId(), '');
+    w.plan = w.me.plan || 'free';
     const dmByUser = {}, dmUser = {};
     dmc.forEach((c) => { const o = dmm.find((x) => x.channel_id === c.id && x.user_id !== myId()); if (o) { dmByUser[o.user_id] = c.id; dmUser[c.id] = o.user_id; } });
     const known = {};
