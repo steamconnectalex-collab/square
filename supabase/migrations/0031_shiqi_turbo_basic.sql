@@ -72,37 +72,32 @@ as $$
   select public.has_active_turbo_basic() or public.has_active_turbo();
 $$;
 
--- A subscription only grants eligibility to buy tier-restricted catalog items.
--- Ownership is a separate, permanent purchase record and survives subscription expiry.
+-- Store purchases are independent of subscriptions: any authenticated user
+-- may buy an active catalog item. Ownership is permanent unless refunded/revoked.
 create or replace function public.turbo_can_purchase_item(p_item_id uuid)
 returns boolean
 language sql
 stable
 security invoker
 set search_path = ''
-as $$
+as $
   select exists (
     select 1
     from public.turbo_catalog_items i
     where i.id = p_item_id
       and i.is_active
-      and (
-        not i.requires_turbo
-        or (i.minimum_plan = 'basic' and public.has_any_turbo())
-        or (i.minimum_plan = 'turbo' and public.has_active_turbo())
-      )
   );
-$$;
+$;
 
--- Ownership only proves that the user bought the item. Equipping it on the
--- profile additionally requires an active FULL Turbo subscription (not Basic).
+-- Purchased items remain owned and equipable permanently, regardless of
+-- Free, Turbo Básico, or full Turbo subscription status.
 create or replace function public.turbo_can_access_item(p_item_id uuid)
 returns boolean
 language sql
 stable
 security invoker
 set search_path = ''
-as $$
+as $
   select exists (
     select 1
     from public.turbo_purchases p
@@ -110,7 +105,7 @@ as $$
       and p.user_id = (select auth.uid())
       and p.revoked_at is null
   );
-$$;
+$;
 
 create or replace function public.turbo_can_equip_item(p_item_id uuid)
 returns boolean
@@ -118,10 +113,9 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $$
-  select public.has_active_turbo()
-     and public.turbo_can_access_item(p_item_id);
-$$;
+as $
+  select public.turbo_can_access_item(p_item_id);
+$;
 
 drop policy if exists turbo_purchases_read_own_when_entitled on public.turbo_purchases;
 create policy turbo_purchases_read_own_when_entitled on public.turbo_purchases
