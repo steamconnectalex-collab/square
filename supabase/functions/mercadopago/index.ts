@@ -91,8 +91,11 @@ async function handleWebhook(req: Request) {
   const resourceId = String(payload?.data?.id || url.searchParams.get("data.id") || url.searchParams.get("id") || "");
   if (!resourceId || !await validSignature(req, resourceId)) return reply({ error: "invalid_signature" }, 401);
   if (!["subscription_preapproval", "subscription_authorized_payment"].includes(type)) return reply({ received: true, ignored: true });
+  // Esta versão usa credenciais TEST; nunca aceite notificações de produção aqui.
+  if (payload?.live_mode === true) return reply({ received: true, ignored: true, reason: "test_endpoint" }, 202);
   const requestId = req.headers.get("x-request-id") || crypto.randomUUID();
-  const eventKey = type + ":" + resourceId + ":" + requestId;
+  // O ID da notificação distingue atualizações legítimas do mesmo recurso e deduplica retries.
+  const eventKey = String(payload?.id || (type + ":" + resourceId + ":" + requestId));
   const { data: prior } = await admin.from("billing_webhook_events").select("processed_at").eq("event_key", eventKey).maybeSingle();
   if (prior?.processed_at) return reply({ received: true, duplicate: true });
   const { error: inboxError } = await admin.from("billing_webhook_events").upsert({
@@ -103,18 +106,23 @@ async function handleWebhook(req: Request) {
   try {
     if (type === "subscription_preapproval") {
       const sub = await mp("/preapproval/" + encodeURIComponent(resourceId));
+      const normalizedStatus = ["authorized","paused","cancelled","canceled","pending","expired","rejected"].includes(String(sub.status))
+        ? String(sub.status) : "pending";
+      const { data: localSub, error: localLookupError } = await admin.from("billing_subscriptions")
+        .select("user_id").eq("provider_preapproval_id", String(sub.id)).maybeSingle();
+      if (localLookupError) throw localLookupError;
       const { error } = await admin.from("billing_subscriptions").update({
-        status: ["authorized","paused","cancelled","canceled","pending"].includes(sub.status) ? sub.status : "pending",
+        status: normalizedStatus,
         next_payment_date: sub.next_payment_date || null, updated_at: new Date().toISOString(),
       }).eq("provider_preapproval_id", String(sub.id));
       if (error) throw error;
-      if (["cancelled", "canceled"].includes(String(sub.status))) {
+      if (localSub?.user_id && ["cancelled", "canceled", "expired", "rejected", "paused"].includes(normalizedStatus)) {
         const { data: otherActive, error: otherError } = await admin.from("billing_subscriptions")
-          .select("plan_code").eq("user_id", sub.external_reference.split(":")[1] || "").eq("status", "authorized")
+          .select("plan_code").eq("user_id", localSub.user_id).eq("status", "authorized")
           .neq("provider_preapproval_id", String(sub.id)).limit(1);
         if (otherError) throw otherError;
         const nextPlan = otherActive?.[0]?.plan_code || "free";
-        const { error: profileError } = await admin.from("profiles").update({ plan: nextPlan }).eq("id", sub.external_reference.split(":")[1] || "");
+        const { error: profileError } = await admin.from("profiles").update({ plan: nextPlan }).eq("id", localSub.user_id);
         if (profileError) throw profileError;
       }
     } else {
