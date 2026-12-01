@@ -484,6 +484,34 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForSelector('#mf-link');
   ok('convite mostra o link com código', /#join\?c=abc123def0/.test(await page.inputValue('#mf-link')));
   await page.click('[data-act="modal-close"]');
+  // Mock do inventário comprado: conta Free pode equipar sem Turbo.
+  await page.evaluate(() => {
+    const rows = ['neo-d0', 'neo-e0', 'neo-f0', 'neo-p0'].map((sku) => ({
+      id: sku, item_id: sku, purchased_at: new Date().toISOString(), paid_amount_cents: 2899,
+      currency: 'BRL', turbo_catalog_items: { sku, name: sku }
+    }));
+    const equipped = {};
+    window.__storeTest = { rows, equipped };
+    window.SQ_API.coreFetch = async (path, options = {}) => {
+      if (path.endsWith('/inventory')) {
+        return new Response(JSON.stringify({
+          ok: true, items: rows,
+          equipped: Object.entries(equipped).map(([slot, sku]) => ({ slot, item_id: sku, turbo_catalog_items: { sku, name: sku } }))
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (path.endsWith('/equip')) {
+        const sku = options.body.sku;
+        const slots = { 'neo-d0': 'avatar_decoration', 'neo-e0': 'profile_effect', 'neo-f0': 'profile_theme', 'neo-p0': 'nameplate' };
+        equipped[slots[sku]] = sku;
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (path.endsWith('/unequip')) {
+        delete equipped[options.body.slot];
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ ok: false }), { status: 404, headers: { 'content-type': 'application/json' } });
+    };
+  });
   // editar o próprio perfil
   await page.click('.ub-me');
   await page.waitForSelector('.upop');
@@ -494,30 +522,36 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('editor de perfil abre com os blocos das fotos', /Placa de identificação/.test(await page.textContent('#perfroot')) && /Avatar e decorações/.test(await page.textContent('#perfroot')) && /Cor da faixa/.test(await page.textContent('#perfroot')) && /Efeitos de perfil e molduras/.test(await page.textContent('#perfroot')) && /Mural/.test(await page.textContent('#perfroot')) && /Membro desde/.test(await page.textContent('#perfroot')));
   ok('sem alterações não aparece a barra de salvar', (await page.locator('#perfroot .pf-save').count()) === 0);
   await page.screenshot({ path: OUT + '/3a-perfil.png' });
-  // janelas de decoração, efeito, moldura e placa
-  for (const [k, titulo] of [['decor', 'Mudar decoração de avatar'], ['effect', 'Alterar o efeito de perfil'], ['frame', 'Alterar moldura de perfil'], ['plate', 'Alterar placa de identificação']]) {
+  // Equipar itens comprados: não há exigência de assinatura.
+  for (const [k, titulo, selector] of [
+    ['decor', 'Mudar decoração de avatar', '.pcard .mpd'],
+    ['effect', 'Alterar o efeito de perfil', '.pcard .mpfx'],
+    ['frame', 'Alterar moldura de perfil', '.pcard .pvfr'],
+    ['plate', 'Alterar placa de identificação', '.pcard .pvpl']
+  ]) {
     await page.click(`#perfroot [data-pf="${k}"]`);
     await page.waitForSelector('#perfroot .pm.wide');
     ok('janela "' + titulo + '"', (await page.textContent('#perfroot .pm.wide')).includes(titulo));
-    if (process.env.DBG) await page.screenshot({ path: OUT + '/dbg-' + k + '.png' });
-    await page.click('#perfroot .mgrid.sc .mit >> nth=1');
-    ok('item da Loja aparece bloqueado com "Ir para a Loja" (' + k + ')', /Acesse a Loja para comprar/.test(await page.textContent('#perfroot .pm')) && /Ir para a Loja/.test(await page.textContent('#perfroot .pm')));
-    if (k === 'decor') await page.screenshot({ path: OUT + '/3b-decoracao.png' });
-    if (k === 'frame') await page.screenshot({ path: OUT + '/3c-moldura.png' });
-    await page.click('#perfroot .pmf [data-pf="mclose"] >> nth=0');
+    await page.waitForSelector('#perfroot .mgrid.sc .mit');
+    await page.click('#perfroot .mgrid.sc .mit >> nth=0');
+    ok('item comprado aparece como permanente e pode ser aplicado (' + k + ')',
+      /Item comprado e permanente/.test(await page.textContent('#perfroot .pm')) &&
+      (await page.locator('#perfroot .pmf [data-pf="mapply"]').count()) === 1);
+    await page.click('#perfroot .pmf [data-pf="mapply"]');
+    await page.waitForSelector('#perfroot ' + selector);
+    ok('item equipado aparece na prévia do perfil (' + k + ')', true);
   }
-  // modo prévia do Shiqi Turbo
-  await page.click('#perfroot [data-pf="pvon"]');
+  ok('conta Free equipa itens comprados sem Turbo',
+    world.plan === 'free' && (await page.evaluate(() => Object.keys(window.__storeTest.equipped).length)) === 4);
+  // Remover equipamento também é persistido no inventário.
   await page.click('#perfroot [data-pf="decor"]');
-  await page.click('#perfroot .mgrid.sc .mit >> nth=1');
-  ok('prévia: item liberado com "Aplicar"', /Modo prévia/.test(await page.textContent('#perfroot .pm')) && (await page.locator('#perfroot .pmf [data-pf="mapply"]').count()) === 1);
+  await page.click('#perfroot .mgrid .mit.pick[data-id=""]');
   await page.click('#perfroot .pmf [data-pf="mapply"]');
-  ok('prévia: decoração aparece no cartão', (await page.locator('#perfroot .pcard .mpd .ja').count()) > 0);
-  await page.click('#perfroot .pf-save [data-pf="save"]');
-  ok('prévia: salvar pede assinatura ou sair da prévia', /Assinar o Shiqi Turbo/.test(await page.textContent('#perfroot')) && /Sair do modo prévia/.test(await page.textContent('#perfroot')));
-  await page.screenshot({ path: OUT + '/3e-previa.png' });
-  await page.click('#perfroot .pm [data-pf="pvoff"]');
-  ok('sair da prévia tira os itens', (await page.locator('#perfroot .pcard .mpd .ja').count()) === 0 && (await page.locator('#perfroot .pf-save').count()) === 0);
+  await page.waitForFunction(() => !document.querySelector('#perfroot .pcard .mpd'));
+  ok('usuário pode remover item equipado sem perder a posse',
+    (await page.evaluate(() => window.__storeTest.rows.length)) === 4 &&
+    (await page.evaluate(() => !window.__storeTest.equipped.avatar_decoration)));
+  await page.screenshot({ path: OUT + '/3b-itens-equipados.png' });
   // cor da faixa
   await page.click('#perfroot [data-pf="picker"]');
   await page.fill('#phexi', '78BE9D');
@@ -921,7 +955,6 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('desativar conta com senha errada mostra erro', true);
   await page.click('#setroot [data-sa="modal-close"]');
   await page.click('#setroot [data-sa="page"][data-id="plus"]'); await page.click('#setroot .splus-hero [data-sa="open-turbo"]');
-  console.log('DEBUG TURBO CTA', JSON.stringify(await page.evaluate(() => ({ shop: !!window.SQ_SHOP, apiGo: typeof (window.SQ_API || {}).go, settingsHidden: document.getElementById('setroot')?.hidden, main: document.querySelector('.x-main')?.innerText.slice(0,220), lj: !!document.querySelector('#lj'), turbo: !!document.querySelector('#lj .tb-plan-section') }))));
   await page.waitForSelector('#lj .tb-plan-section');
   ok('Configurações direcionam para a página única Shiqi Turbo', /Turbo Mensal/.test(await page.textContent('#lj')) && /Turbo Anual/.test(await page.textContent('#lj')));
   await page.keyboard.press('Escape');
