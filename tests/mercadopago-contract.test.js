@@ -15,6 +15,7 @@ const deliverySql = fs.readFileSync("supabase/migrations/20261201160000_shop_del
 const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8");
 const refundReviewSql = fs.readFileSync("supabase/migrations/20261201170000_subscription_refund_review.sql", "utf8");
 const adminPage = fs.readFileSync("site/admin-refunds.js", "utf8");
+const adminHtml = fs.readFileSync("site/admin-refunds.html", "utf8");
 
 const checks = [
   ["catálogo de compra no backend reproduz IDs e preços da loja", /buildShopCatalog\(\)/.test(fn) && /amount: price/.test(fn) && /collection\.id \+ "-k" \+ i/.test(fn)],
@@ -77,6 +78,7 @@ const checks = [
   ["painel antifraude permite somente o UUID e e-mail do proprietário", fn.includes("47245b03-dec0-4777-9051-5f691eefe55a") && fn.includes("alexsnowthh22@gmail.com") && fn.includes("Acesso administrativo exclusivo do proprietário")],
   ["todas as rotas administrativas exigem verificação do proprietário", fn.includes("async function adminRefundDashboard") && fn.includes("async function adminRefundDecide") && fn.includes("async function adminRefundProcess") && fn.includes("requireAdmin(req)")],
   ["painel administrativo usa Edge Function Mercado Pago e trata 401/403", adminPage.includes("/functions/v1/mercadopago") && adminPage.includes("status===401") && adminPage.includes("status===403")],
+  ["interface administrativa permanece oculta até autorização do backend", adminHtml.includes('id="admin-shell" class="admin-shell" hidden') && adminPage.includes("$("admin-shell").hidden=false")],
   ["solicitação de reembolso é criada somente para assinatura Turbo ativa", fn.includes('eq("plan_code", "turbo")') && fn.includes('eq("status", "authorized")') && fn.includes("refund_request_create")],
   ["janela de 7 dias é classificada sem negar direitos legais fora dela", fn.includes("7 * 24 * 60 * 60 * 1000") && fn.includes("legal_withdrawal") && fn.includes("commercial")],
   ["solicitação e evento inicial são gravados na mesma transação", refundReviewSql.includes("create_subscription_refund_request") && refundReviewSql.includes("'created'")],
