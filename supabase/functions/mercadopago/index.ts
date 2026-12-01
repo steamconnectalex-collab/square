@@ -157,11 +157,30 @@ async function processShopPayment(req: Request, resourceId: string, payload: Rec
   if (payload?.live_mode === true || payment.live_mode === true) throw new Error("Pagamento live rejeitado pelo endpoint de testes.");
   if (amount !== Number(order.amount_cents) || currency !== "BRL") throw new Error("Valor ou moeda do pagamento não confere.");
   if (status === "approved") {
-    const { error: grantError } = await admin.rpc("grant_shop_item", {
+    const paymentId = String(payment.id || resourceId);
+    const { data: granted, error: grantError } = await admin.rpc("grant_shop_item", {
       p_user_id: order.recipient_user_id || order.user_id, p_item_id: order.item_id, p_item_type: order.item_type,
       p_source: "purchase", p_source_ref: String(order.id),
     });
     if (grantError) throw grantError;
+    if (granted !== true) {
+      // A conta destinatária adquiriu o item por outra via enquanto o checkout estava pendente.
+      // Não cobramos por uma entrega duplicada: solicitamos reembolso integral com chave idempotente.
+      const refund = await mp("/v1/payments/" + encodeURIComponent(paymentId) + "/refunds", {
+        method: "POST",
+        headers: { "X-Idempotency-Key": String(order.id) },
+        body: JSON.stringify({}),
+      });
+      if (String(refund.payment_id || "") !== paymentId || String(refund.status || "") !== "approved") {
+        throw new Error("Reembolso automático ainda não foi confirmado pelo Mercado Pago.");
+      }
+      const { error: refundUpdateError } = await admin.from("shop_orders").update({
+        status: "refunded", provider_status: "refunded", provider_payment_id: paymentId,
+        provider_refund_id: String(refund.id || ""), updated_at: new Date().toISOString(),
+      }).eq("id", order.id);
+      if (refundUpdateError) throw refundUpdateError;
+      return "refunded";
+    }
   }
   if (status === "refunded" || status === "charged_back") {
     const { error: revokeError } = await admin.rpc("revoke_shop_item", {
