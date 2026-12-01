@@ -7,6 +7,8 @@ const settings = fs.readFileSync("site/settings-pages.js", "utf8");
 const shop = fs.readFileSync("site/loja.js", "utf8");
 const smoke = fs.readFileSync("tests/smoke.js", "utf8");
 const app = fs.readFileSync("site/app.js", "utf8");
+const profile = fs.readFileSync("site/perfil.js", "utf8");
+const inventorySql = fs.readFileSync("supabase/migrations/20261201120000_shop_inventory_equipment.sql", "utf8");
 
 const checks = [
   ["preços oficiais Turbo Basic e Turbo", /turbo_basic:\s*\{\s*month:\s*8\.90,\s*year:\s*89\.90/.test(fn)],
@@ -33,7 +35,15 @@ const checks = [
   ["tabelas de cobrança têm RLS habilitado", (sql.match(/enable row level security/gi) || []).length === 3],
   ["anon e authenticated não recebem acesso às tabelas de cobrança", (sql.match(/revoke all on public\.billing_/g) || []).length === 3],
   ["migração restringe os códigos de plano", /plan_code in \('turbo_basic','turbo'\)/.test(sql)],
-  ["integração não usa credenciais de produção", !/MERCADOPAGO_ACCESS_TOKEN(?!_TEST)|MERCADOPAGO_WEBHOOK_SECRET(?!_TEST)/.test(fn)]
+  ["integração não usa credenciais de produção", !/MERCADOPAGO_ACCESS_TOKEN(?!_TEST)|MERCADOPAGO_WEBHOOK_SECRET(?!_TEST)/.test(fn)],
+  ["inventário permanente por usuário", /create table if not exists public\.shop_user_inventory/.test(inventorySql) && /unique \(user_id, item_id\)/.test(inventorySql)],
+  ["equipamento só referencia item pertencente ao usuário", /foreign key \(user_id, item_id\)[\s\S]*references public\.shop_user_inventory/.test(inventorySql) && /shop_item_not_owned/.test(inventorySql)],
+  ["usuários não podem conceder itens a si mesmos", /revoke all on public\.shop_user_inventory from anon, authenticated/.test(inventorySql) && /grant execute on function public\.grant_shop_item[\s\S]*to service_role/.test(inventorySql)],
+  ["consulta de inventário é restrita à sessão autenticada", /where i\.user_id = \(select auth\.uid\(\)\)/.test(inventorySql) && /grant execute on function public\.get_my_shop_inventory\(\) to authenticated/.test(inventorySql)],
+  ["editor carrega inventário persistente via RPC", /get_my_shop_inventory/.test(profile) && /loadInventory\(\)\.then/.test(profile)],
+  ["equipar item chama RPC de propriedade validada", /equip_shop_item/.test(profile) && /inventoryHas\(itemId, kind\)/.test(profile)],
+  ["remover equipamento não remove propriedade do item", /unequip_shop_item/.test(profile) && /delete from public\.shop_profile_equipment/.test(inventorySql)],
+  ["itens comprados não exigem assinatura para equipar", /Item adquirido\. Você pode equipá-lo permanentemente, sem assinatura\./.test(profile) && !/plan\(\).*equip_shop_item/.test(profile)]
 ];
 
 let failed = 0;
