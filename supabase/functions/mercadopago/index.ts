@@ -440,25 +440,18 @@ async function adminRefundDecide(req: Request) {
   if (!requestId || !["approved","denied"].includes(decision) || (decision === "denied" && reason.length < 5)) {
     return reply({ error: "invalid_decision", message: "Decisão inválida ou motivo da negativa ausente." }, 400);
   }
-  const { data: current, error: lookupError } = await admin.from("subscription_refund_requests")
-    .select("id,status,user_id").eq("id", requestId).maybeSingle();
-  if (lookupError) throw lookupError;
-  if (!current || current.status !== "pending_review") return reply({ error: "request_not_pending", message: "A solicitação já foi analisada ou não existe." }, 409);
-  const now = new Date().toISOString();
-  const { data: updated, error: updateError } = await admin.from("subscription_refund_requests").update({
-    status: decision, decided_by: access.user.id, decided_at: now,
-    decision_reason: reason || null, updated_at: now,
-  }).eq("id", requestId).eq("status", "pending_review").select("id,status").maybeSingle();
-  if (updateError) throw updateError;
-  if (!updated) return reply({ error: "request_not_pending", message: "A solicitação foi alterada por outro administrador." }, 409);
-  const { error: eventError } = await admin.from("subscription_refund_review_events").insert({
-    request_id: requestId, actor_user_id: access.user.id, event_type: decision, reason: reason || null,
-    details: { decision_source: "admin_panel" },
+  const { data, error } = await admin.rpc("admin_decide_subscription_refund", {
+    p_request_id: requestId, p_admin_user_id: access.user.id,
+    p_decision: decision, p_reason: reason || null,
   });
-  if (eventError) throw eventError;
-  return reply({ request: updated, message: "Decisão registrada. O processamento financeiro permanece separado desta etapa." });
+  if (error) {
+    const code = String(error.message || "");
+    if (code.includes("request_not_pending")) return reply({ error: "request_not_pending", message: "A solicitação já foi analisada ou não existe." }, 409);
+    if (code.includes("legal_withdrawal_requires_separate_legal_review")) return reply({ error: "legal_review_required", message: "Pedidos de arrependimento legal não podem ser negados por esta análise administrativa." }, 409);
+    throw error;
+  }
+  return reply({ request: data?.[0] || null, message: "Decisão registrada na trilha de auditoria. O processamento financeiro permanece separado desta etapa." });
 }
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
