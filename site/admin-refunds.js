@@ -24,7 +24,7 @@ function detail(x){
   '<div><dt>Plano / valor</dt><dd>Turbo · '+money(x.amount)+'</dd></div>'+
   '<div><dt>Assinatura</dt><dd>'+date(x.subscription_created_at)+'</dd></div>'+
   '<div><dt>Pagamento original</dt><dd>'+esc(x.payment_id||'—')+'</dd></div>'+
-  '<div><dt>Tipo de solicitação</dt><dd>'+(legal?'Fundamento legal declarado / revisão jurídica':'Comercial')+'</dd></div>'+
+  '<div><dt>Tipo de solicitação</dt><dd>'+(legal?'Prazo legal de arrependimento':'Comercial')+'</dd></div>'+
   '<div><dt>Solicitações anteriores</dt><dd>'+x.prior_request_count+'</dd></div>'+
   '<div><dt>Decisões anteriores</dt><dd>'+x.prior_approved_count+' aprovadas · '+x.prior_denied_count+' negadas</dd></div>'+
   '<div><dt>Pagamentos aprovados</dt><dd>'+x.approved_payment_count+'</dd></div>'+
