@@ -256,3 +256,10 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - **Causa do primeiro bloqueio do smoke:** o ambiente local `localhost:3100` não estava na lista de hosts autorizados de desenvolvimento; a configuração falhava fechada e impedia o login simulado.
 - **Correção:** `localhost` e `127.0.0.1` agora usam somente a configuração Supabase/Railway de desenvolvimento. Domínios desconhecidos continuam bloqueados; produção não foi alterada.
 - **Teste:** `node --check` passou em todos os JS do site e no teste. A nova execução Playwright está em andamento; ainda não declarar smoke completo até o resultado final.
+
+
+### 2026-12-01 — Correção do mock de autenticação local
+- **Causa do segundo bloqueio do smoke:** o teste ainda interceptava o host Supabase de produção, enquanto `localhost` agora seleciona corretamente o projeto de desenvolvimento. O navegador acabava chamando o Supabase real e falhava por CORS.
+- **Correção do teste:** mock atualizado para interceptar `ujdosskjycrdkcgsswfa.supabase.co` (desenvolvimento), sem chamadas reais de login.
+- **CORS de desenvolvimento:** origem `http://localhost:3100` e loopback `127.0.0.1:3100` incluídos na função `auth`; versão 9 implantada apenas no projeto Supabase de desenvolvimento `ujdosskjycrdkcgsswfa`. Produção permanece intacta.
+- **Validação:** sintaxe JS aprovada; suíte Playwright foi disparada novamente após corrigir o mock. Resultado final ainda pendente.
