@@ -183,6 +183,16 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     const url = new URL(req.url());
     let body = {}; try { body = req.postData() ? JSON.parse(req.postData()) : {}; } catch (e) { body = {}; }
     const p = url.pathname.replace('/functions/v1/auth', '');
+    if (url.pathname.startsWith('/functions/v1/shiqi-store/')) {
+      const storeRoute = url.pathname.split('/functions/v1/shiqi-store/')[1];
+      if (storeRoute === 'catalog') return send(200, { ok: true, items: [
+        { sku: 'neo-k0', name: '3x Pacote Sakura Néon', description: 'Pacote permanente', item_type: 'other', price_cents: 4999, currency: 'BRL', metadata: { store_type: 'pack' } }
+      ] });
+      if (storeRoute === 'inventory') return send(200, { ok: true, items: [], equipped: [] });
+      if (storeRoute === 'checkout') return send(201, { ok: true, checkout_url: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=test', order_id: 'test-order' });
+      if (storeRoute === 'equip' || storeRoute === 'unequip') return send(200, { ok: true });
+      return send(404, { ok: false, error: 'not_found' });
+    }
     if (world.slow && req.method() === 'GET' && /\/rest\/v1\/(messages|profiles|servers)/.test(url.pathname)) await new Promise((r) => setTimeout(r, world.slow));
     calls.push([req.method(), p, body]);
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
@@ -593,6 +603,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.cn:has-text("Loja")');
   await page.waitForSelector('#lj .jhero');
   ok('Loja abre em Destaques com faixa e carrossel', (await page.locator('#lj .jtrack .jt').count()) >= 4 && /Encontre seu estilo/.test(await page.textContent('#lj')));
+  await page.click('#lj .jt[data-id="neo-k0"]');
+  await page.waitForSelector('.jmod [data-lj="store-buy"]');
+  ok('usuário Free pode comprar item avulso sem assinatura', /Comprar · item permanente/.test(await page.textContent('.jmod')));
+  await page.click('.jmod [data-lj="closeitem"].jx2');
   await page.screenshot({ path: OUT + '/4a-loja.png' });
   await page.click('.lj-h [data-lj="dd"][data-k="browse"]');
   await page.click('.jmenu [data-lj="browse"][data-type="frame"]');
