@@ -491,8 +491,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       currency: 'BRL', turbo_catalog_items: { sku, name: sku }
     }));
     const equipped = {};
-    window.__storeTest = { rows, equipped };
+    window.__storeTest = { rows, equipped, calls: [] };
     window.SQ_API.coreFetch = async (path, options = {}) => {
+      window.__storeTest.calls.push(path);
       if (path.endsWith('/inventory')) {
         return new Response(JSON.stringify({
           ok: true, items: rows,
@@ -531,6 +532,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ]) {
     await page.click(`#perfroot [data-pf="${k}"]`);
     await page.waitForSelector('#perfroot .pm.wide');
+    console.log('DEBUG PROFILE INVENTORY', JSON.stringify(await page.evaluate(() => ({ calls: window.__storeTest.calls, catalog: window.SQ_SHOP && window.SQ_SHOP.catalog.filter(x => ['neo-d0','neo-e0','neo-f0','neo-p0'].includes(x.id)).map(x => x.id), modal: document.querySelector('#perfroot .pm')?.innerText }))));
     ok('janela "' + titulo + '"', (await page.textContent('#perfroot .pm.wide')).includes(titulo));
     await page.waitForSelector('#perfroot .mgrid.sc .mit');
     await page.click('#perfroot .mgrid.sc .mit >> nth=0');
