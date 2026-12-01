@@ -23,6 +23,9 @@ class HttpError extends Error {
 
 const opts = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, opts);
+const ADMIN_ACCOUNT_ID = "47245b03-dec0-4777-9051-5f691eefe55a";
+const ADMIN_ACCOUNT_EMAIL = "alexsnowthh22@gmail.com";
+
 const anonClient = () => createClient(SUPABASE_URL, ANON_KEY, opts);
 
 // ---------- utilidades ----------
@@ -526,6 +529,91 @@ async function mfaDisable(req: Request, body: Record<string, unknown>) {
   return { ok: true };
 }
 
+
+const ADMIN_REFUND_SELECT_LIMIT = 500;
+async function requireShiqiAdmin(req: Request) {
+  const user = await requireUser(req);
+  if (user.id !== ADMIN_ACCOUNT_ID || (user.email ?? "").toLowerCase() !== ADMIN_ACCOUNT_EMAIL) {
+    throw new HttpError(403, "admin_forbidden", "Acesso administrativo não autorizado.");
+  }
+  return user;
+}
+async function adminRefundDashboard(req: Request) {
+  await requireShiqiAdmin(req);
+  const { data: requests, error: requestError } = await admin.from("subscription_refund_requests")
+    .select("*").order("requested_at", { ascending: false }).limit(ADMIN_REFUND_SELECT_LIMIT);
+  if (requestError) throw requestError;
+  const rows = requests ?? [];
+  const userIds = [...new Set(rows.map((r: any) => r.user_id))];
+  const subscriptionIds = [...new Set(rows.map((r: any) => r.subscription_id))];
+  const [profilesResult, subscriptionsResult, paymentsResult] = await Promise.all([
+    userIds.length ? admin.from("profiles").select("id,username,display_name,created_at").in("id", userIds) : Promise.resolve({data:[],error:null}),
+    subscriptionIds.length ? admin.from("billing_subscriptions").select("id,created_at,plan_code,billing_period,amount,status").in("id", subscriptionIds) : Promise.resolve({data:[],error:null}),
+    userIds.length ? admin.from("billing_payments").select("id,user_id,status,amount,approved_at,created_at").in("user_id", userIds).eq("status", "approved") : Promise.resolve({data:[],error:null}),
+  ]);
+  if (profilesResult.error) throw profilesResult.error;
+  if (subscriptionsResult.error) throw subscriptionsResult.error;
+  if (paymentsResult.error) throw paymentsResult.error;
+  const profiles = new Map((profilesResult.data ?? []).map((p: any) => [p.id,p]));
+  const subscriptions = new Map((subscriptionsResult.data ?? []).map((p: any) => [p.id,p]));
+  const paymentsByUser = new Map<string, any[]>();
+  for (const payment of paymentsResult.data ?? []) {
+    const list = paymentsByUser.get(payment.user_id) ?? [];
+    list.push(payment); paymentsByUser.set(payment.user_id,list);
+  }
+  const requestsByUser = new Map<string, any[]>();
+  for (const request of rows) {
+    const list = requestsByUser.get(request.user_id) ?? [];
+    list.push(request); requestsByUser.set(request.user_id,list);
+  }
+  const result = rows.map((request: any) => {
+    const profile: any = profiles.get(request.user_id) ?? {};
+    const subscription: any = subscriptions.get(request.subscription_id) ?? {};
+    const history = requestsByUser.get(request.user_id) ?? [];
+    const prior = history.filter((item: any) => item.id !== request.id);
+    const payments = paymentsByUser.get(request.user_id) ?? [];
+    const approved = payments.filter((p: any) => p.status === "approved");
+    return {
+      ...request,
+      username: profile.username ?? null,
+      display_name: profile.display_name ?? null,
+      account_created_at: profile.created_at ?? null,
+      subscription_created_at: subscription.created_at ?? null,
+      plan_code: request.plan_code ?? subscription.plan_code ?? null,
+      billing_period: request.billing_period ?? subscription.billing_period ?? null,
+      prior_request_count: prior.length,
+      user_request_count: history.length,
+      prior_approved_count: prior.filter((x: any) => ["approved","processing","refunded"].includes(x.status)).length,
+      prior_denied_count: prior.filter((x: any) => x.status === "denied").length,
+      approved_payment_count: approved.length,
+      approved_payment_total: approved.reduce((sum: number,p: any) => sum + Number(p.amount || 0),0),
+      history: history.filter((x: any) => x.id !== request.id).map((x: any) => ({
+        id:x.id,status:x.status,requested_at:x.requested_at,amount:x.amount,
+        reason:x.reason,decision_reason:x.decision_reason
+      })),
+    };
+  });
+  return { ok:true, requests:result, total:result.length };
+}
+async function adminRefundDecision(req: Request, body: Record<string, unknown>) {
+  const user = await requireShiqiAdmin(req);
+  const requestId = String(body.request_id ?? "");
+  const decision = String(body.decision ?? "");
+  const reason = String(body.decision_reason ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new HttpError(400,"invalid_request","Solicitação inválida.");
+  if (decision !== "approved" && decision !== "denied") throw new HttpError(400,"invalid_decision","Decisão inválida.");
+  if (decision === "denied" && reason.length < 5) throw new HttpError(400,"decision_reason_required","Informe uma justificativa com pelo menos 5 caracteres.");
+  const { data, error } = await admin.rpc("admin_decide_subscription_refund", {
+    p_request_id:requestId,p_admin_user_id:user.id,p_decision:decision,p_reason:reason || null
+  });
+  if (error) {
+    if (error.message?.includes("legal_withdrawal")) throw new HttpError(409,"legal_withdrawal_protected","Solicitações de arrependimento legal seguem fluxo próprio e não podem ser negadas por esta rotina.");
+    if (error.message?.includes("request_not_pending")) throw new HttpError(409,"request_not_pending","Esta solicitação já foi analisada ou não está disponível.");
+    throw error;
+  }
+  return { ok:true, result:data };
+}
+
 // ---------- servidor ----------
 const ALLOWED_ORIGINS = new Set([
   SITE_URL, "https://shiqi.com.br", "https://www.shiqi.com.br", "https://square-chat-silk.vercel.app", "https://square-chat-steamconnectalex-9536.vercel.app",
@@ -579,6 +667,8 @@ Deno.serve(async (req) => {
       case "/mfa/enrolled-notification": out = await mfaEnrolledNotification(req); break;
       case "/mfa/recovery": out = await mfaRecovery(req); break;
       case "/mfa/disable": out = await mfaDisable(req, body); break;
+      case "/admin/refunds/dashboard": out = await adminRefundDashboard(req); break;
+      case "/admin/refunds/decision": out = await adminRefundDecision(req, body); break;
       default: throw new HttpError(404, "not_found", "Rota não encontrada.");
     }
     return json(out, 200, cors);
