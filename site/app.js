@@ -778,6 +778,16 @@ window.SQ_API = {
       body: o.body !== undefined ? JSON.stringify(o.body) : undefined
     });
   },
+  storeFetch: async (path, o = {}) => {
+    const t = await freshToken();
+    const base = C.TURBO_STORE_API_URL;
+    if (!t || !base || !/^https:\/\//i.test(base)) throw new Error('store_api_unavailable');
+    return fetch(base.replace(/\/$/, '') + path, {
+      method: o.method || 'GET',
+      headers: { apikey: C.SUPABASE_KEY, authorization: 'Bearer ' + t, 'content-type': 'application/json' },
+      body: o.body !== undefined ? JSON.stringify(o.body) : undefined
+    });
+  },
   editProfile: () => { if (window.SQ_PERFIL) window.SQ_PERFIL.open(); },
   esc, ic, D,
   render: () => { if (A && S.view === 'app') render(); },
