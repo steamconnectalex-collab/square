@@ -247,3 +247,16 @@ revoke all on public.turbo_equipped_items from anon, authenticated;
 grant select on public.turbo_equipped_items to authenticated;
 grant all on public.turbo_equipped_items to service_role;
 grant all on public.turbo_catalog_items, public.turbo_purchases, public.turbo_payments to service_role;
+
+-- Keep metadata readable for cosmetics already equipped, even if removed from sale.
+drop policy if exists turbo_catalog_read_active on public.turbo_catalog_items;
+create policy turbo_catalog_read_active on public.turbo_catalog_items
+  for select to authenticated
+  using (
+    (is_active and price_cents is not null)
+    or public.is_turbo_admin()
+    or exists (
+      select 1 from public.turbo_equipped_items e
+      where e.item_id = turbo_catalog_items.id
+    )
+  );
