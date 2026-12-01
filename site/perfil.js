@@ -181,9 +181,9 @@ function itemsModal(kind) {
   return `<div class="pm wide" role="dialog" aria-modal="true" aria-label="${c[0]}"><div class="pmh"><h2>${c[0]}</h2><button type="button" class="hov sq" data-pf="mclose" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button></div>
   <div class="pmc"><div class="pml"><h3>${c[1]}</h3><div class="mgrid">${none}</div>
   ${extra.length ? `<h3>Exclusivo do Turbo</h3><div class="mgrid">${extra.map((x) => tile(x, true)).join('')}</div>` : ''}
-  <h3>${c[2]}</h3><div class="mgrid sc">${shopItems(kind).map((x) => tile(x)).join('')}</div></div>
+  <h3>${P.pv ? 'Itens para prévia' : c[2]}</h3><div class="mgrid sc">${shopItems(kind).map((x) => tile(x)).join('')}${!P.pv && !shopItems(kind).length ? '<small class="phint">Você ainda não possui itens desta categoria. Itens adquiridos ficam disponíveis permanentemente, sem assinatura.</small>' : ''}</div></div>
   <div class="pmr">${previewOf(kind, sel)}${sel ? `<div class="mdesc"><b>${esc(sel.n)}</b><span>${P.pv ? 'Modo prévia: só você vê, nada disso é salvo.' : inventoryHas(m.sel, kind) ? 'Item adquirido. Você pode equipá-lo permanentemente, sem assinatura.' : isPlus ? 'Exclusivo do Turbo.' : 'Este item ainda não pertence ao seu inventário.'}</span></div>` : ''}</div></div>
-  <div class="pmf"><button type="button" class="mbtn ghost" data-pf="mclose">Cancelar</button>${locked ? `<button type="button" class="mbtn" data-pf="${isPlus ? 'plus' : 'shop'}">${isPlus ? 'Obter o Turbo' : 'Ir para a Loja'}</button>` : `<button type="button" class="mbtn" data-pf="${P.pv ? 'mapply' : 'mclose'}">Aplicar</button>`}</div></div>`;
+  <div class="pmf"><button type="button" class="mbtn ghost" data-pf="mclose">Cancelar</button>${locked ? `<button type="button" class="mbtn" data-pf="${isPlus ? 'plus' : 'shop'}">${isPlus ? 'Obter o Turbo' : 'Ir para a Loja'}</button>` : `<button type="button" class="mbtn" data-pf="mapply">Aplicar</button>`}</div></div>`;
 }
 function imgModal() {
   const rec = P.x.recents || [];
