@@ -9,6 +9,7 @@ const smoke = fs.readFileSync("tests/smoke.js", "utf8");
 const app = fs.readFileSync("site/app.js", "utf8");
 const profile = fs.readFileSync("site/perfil.js", "utf8");
 const inventorySql = fs.readFileSync("supabase/migrations/20261201120000_shop_inventory_equipment.sql", "utf8");
+const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8");
 
 const checks = [
   ["catálogo de compra no backend reproduz IDs e preços da loja", /buildShopCatalog\(\)/.test(fn) && /amount: price/.test(fn) && /collection\.id \+ "-k" \+ i/.test(fn)],
@@ -17,6 +18,10 @@ const checks = [
   ["webhook de pagamentos da loja valida HMAC e consulta API de pagamentos", /"payment"/.test(fn) && /validSignature\(req, resourceId\)/.test(fn) && /\/v1\/payments\//.test(fn)],
   ["pedidos individuais têm RLS e leitura limitada ao proprietário", /create table if not exists public\.shop_orders/.test(fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8")) && /user_id = \(select auth\.uid\(\)\)/.test(fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8"))],
   ["loja oferece checkout para itens com preço monetário", /data-lj="buy"/.test(shop) && /action: "shop_purchase"/.test(shop)],
+  ["checkout de itens exige link sandbox e não faz fallback para produção", /const checkoutUrl = result\?\.sandbox_init_point;/.test(fn) && !/sandbox_init_point \|\| result\?\.init_point/.test(fn)],
+  ["pedidos pendentes concorrentes são limitados por usuário e item", /shop_orders_one_pending_per_item_idx/.test(shopOrdersSql) && /error\?\.code === "23505"/.test(fn)],
+  ["retorno do checkout não presume aprovação sem webhook", /Estamos confirmando o pagamento/.test(shop) && /Seu pagamento está em processamento/.test(shop)],
+  ["erro de checkout mantém tipo da operação sem reler corpo consumido", /let shopRequest = false;/.test(fn) && /shopRequest = body\?\.action === "shop_purchase";/.test(fn) && !/const requestBody = await req\.clone\(\)/.test(fn)],
   ["preços oficiais Turbo Basic e Turbo", /turbo_basic:\s*\{\s*month:\s*8\.90,\s*year:\s*89\.90/.test(fn)],
   ["perfil carrega o código do plano a partir de profiles", /profile_updated_at,plan&id=in\.\(/.test(app)],
   ["plano carregado é propagado para o estado autenticado", /w\.plan = w\.me\.plan \|\| 'free'/.test(app) && /plan: \(p && p\.plan\) \|\| 'free'/.test(app)],
