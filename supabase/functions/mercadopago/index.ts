@@ -512,7 +512,9 @@ async function adminRefundProcess(req: Request) {
   if (requestError) throw requestError;
   if (!request) return reply({ error: "request_not_found" }, 404);
   if (request.status === "refunded") return reply({ ok: true, already_refunded: true, refund_id: request.provider_refund_id });
-  if (!["approved", "failed"].includes(request.status)) return reply({ error: "request_not_approved", message: "A solicitação precisa estar aprovada antes do processamento financeiro." }, 409);
+  if (!["approved", "failed"].includes(request.status)) {
+    return reply({ error: "request_not_approved", message: "A solicitação precisa estar aprovada antes do processamento financeiro." }, 409);
+  }
 
   const { data: payment, error: paymentError } = await admin.from("billing_payments")
     .select("id,user_id,subscription_id,provider_invoice_id,status,amount,currency")
@@ -555,10 +557,13 @@ async function adminRefundProcess(req: Request) {
       updated_at: new Date().toISOString(),
     }).eq("id", request.id);
     if (updateError) throw updateError;
+
     if (finalStatus === "refunded") {
       const { data: subscription, error: subscriptionError } = await admin.from("billing_subscriptions")
         .select("id,provider_preapproval_id").eq("id", request.subscription_id).maybeSingle();
       if (subscriptionError) throw subscriptionError;
+      await admin.from("billing_payments").update({ status: "refunded" }).eq("id", request.payment_id);
+
       let providerSubscriptionCancelled = false;
       if (subscription?.provider_preapproval_id) {
         try {
@@ -574,34 +579,22 @@ async function adminRefundProcess(req: Request) {
             details: { subscription_cancel_error: String(cancelError).slice(0, 500) },
           });
         }
-      }
-      await admin.from("billing_payments").update({ status: "refunded" }).eq("id", request.payment_id);
-      if (providerSubscriptionCancelled) {
-        await admin.from("billing_subscriptions").update({
-          status: "cancelled", updated_at: new Date().toISOString(),
-        }).eq("id", request.subscription_id);
-        await admin.from("profiles").update({ plan: "free" }).eq("id", request.user_id);
-      } else if (!subscription?.provider_preapproval_id) {
+      } else {
         await admin.from("subscription_refund_review_events").insert({
           request_id: request.id, actor_user_id: access.user.id, event_type: "note",
           reason: "Reembolso confirmado; assinatura sem identificador de cancelamento do provedor.",
           details: {},
         });
       }
-    }
-    await admin.from("subscription_refund_review_events").insert({
-            request_id: request.id, actor_user_id: access.user.id, event_type: "note",
-            reason: "O reembolso foi confirmado, mas o cancelamento da renovação precisa de conferência.",
-            details: { subscription_cancel_error: String(cancelError).slice(0, 500) },
-          });
-        }
+
+      if (providerSubscriptionCancelled) {
+        await admin.from("billing_subscriptions").update({
+          status: "cancelled", updated_at: new Date().toISOString(),
+        }).eq("id", request.subscription_id);
+        await admin.from("profiles").update({ plan: "free" }).eq("id", request.user_id);
       }
-      await admin.from("billing_subscriptions").update({
-        status: "cancelled", updated_at: new Date().toISOString(),
-      }).eq("id", request.subscription_id);
-      await admin.from("billing_payments").update({ status: "refunded" }).eq("id", request.payment_id);
-      await admin.from("profiles").update({ plan: "free" }).eq("id", request.user_id);
     }
+
     await admin.from("subscription_refund_review_events").insert({
       request_id: request.id, actor_user_id: access.user.id,
       event_type: finalStatus === "refunded" ? "refunded" : "processing",
