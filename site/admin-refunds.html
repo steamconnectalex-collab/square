@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Shiqi — Análise de reembolsos</title>
+<link rel="stylesheet" href="/admin-refunds.css">
+</head>
+<body>
+<main id="admin-shell" class="admin-shell" hidden>
+  <header class="admin-head"><div><p class="eyebrow">SHIQI · ADMINISTRAÇÃO</p><h1>Análise de reembolsos</h1><p class="muted">Fila de solicitações e histórico de recorrência</p></div><button id="refresh" class="button secondary">Atualizar</button></header>
+  <section id="access" class="notice" hidden>Área restrita. Entre com uma conta administrativa autorizada.</section>
+  <section id="error" class="notice error" hidden></section>
+  <section id="stats" class="stats" aria-live="polite"></section>
+  <section class="toolbar"><input id="search" type="search" placeholder="Buscar por usuário, ID ou justificativa"><select id="status"><option value="all">Todos os status</option><option value="pending_review">Aguardando análise</option><option value="approved">Aprovados</option><option value="denied">Negados</option><option value="processing">Em processamento</option><option value="refunded">Reembolsados</option><option value="failed">Falha</option></select></section>
+  <section id="queue" class="queue" aria-live="polite"><div class="empty">Carregando solicitações…</div></section>
+  <aside id="detail" class="detail" hidden></aside>
+  <footer>Dados restritos à equipe autorizada. Indicadores são fatos históricos, não uma classificação automática de intenção.</footer>
+</main>
+<script src="/config.js"></script><script src="/admin-refunds.js"></script>
+</body></html>

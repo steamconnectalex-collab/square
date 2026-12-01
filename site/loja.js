@@ -2,10 +2,10 @@
 'use strict';
 
 /* =====================================================================
-   Shiqi. — Loja (Destaques, Navegar, Loja de Pontos), Missões e Shiqi Plus.
+   Shiqi. — Loja (Destaques, Navegar, Loja de Pontos), Missões e Turbo.
    As páginas são desenhadas aqui e encaixadas no menu principal pelo app.js
-   (window.SQ_SHOP.shopHTML / questsHTML / plusHTML). Ainda não existe pagamento:
-   comprar, assinar e cumprir missões mostram um aviso "em breve".
+   (window.SQ_SHOP.shopHTML / questsHTML / plusHTML). Assinaturas Turbo
+   integradas ao Mercado Pago (ambiente de teste durante a validação).
    Os itens são de exemplo (arte feita só com CSS, nomes inventados).
    ===================================================================== */
 
@@ -55,7 +55,7 @@ COLS.forEach((c, ci) => {
   });
 });
 const PONTOS = [
-  ['credit', 'Crédito Shiqi Plus de 3 dias', 1400, ['#9D8CCF', '#E897AB', '#7DB8CF'], 1], ['badge', 'Insígnia de Aprendiz dos Pontos', 120, ['#7DB8CF', '#9D8CCF', '#fff'], 1],
+  ['credit', 'Crédito Turbo de 3 dias', 1400, ['#9D8CCF', '#E897AB', '#7DB8CF'], 1], ['badge', 'Insígnia de Aprendiz dos Pontos', 120, ['#7DB8CF', '#9D8CCF', '#fff'], 1],
   ['pack', '3x Pacote Turbilhão Infinito', 8900, ['#9D8CCF', '#7DB8CF', '#E897AB'], 1, 15], ['plate', 'Névoas Mágicas', 3500, ['#7DB8CF', '#9D8CCF', '#E897AB'], 1],
   ['decor', 'Névoas Mágicas', 3500, ['#9D8CCF', '#7DB8CF', '#E897AB'], 1], ['plate', 'Turbilhão Infinito', 3500, ['#9D8CCF', '#E897AB', '#7DB8CF'], 1],
   ['decor', 'Turbilhão Infinito', 3500, ['#7DB8CF', '#9D8CCF', '#E897AB'], 1], ['effect', 'Névoas Mágicas', 3500, ['#9D8CCF', '#E897AB', '#7DB8CF'], 1],
@@ -95,6 +95,12 @@ const ST = { tab: 'feat', sort: 'foryou', seed: 1, types: [], theme: '', color: 
 const uid = () => (api().me && api().me() && api().me().id) || 'anon';
 const wishKey = () => 'sq.wish.' + uid();
 let wish = null;
+let shopBuyBusy = "";
+let shopInventory = new Set();
+let shopInventoryUser = "";
+let shopInventoryLoaded = false;
+let shopInventoryLoading = false;
+let shopGiftOpen = false;
 const getWish = () => { if (!wish) { try { wish = JSON.parse(localStorage.getItem(wishKey()) || '[]') || []; } catch (e) { wish = []; } } return wish; };
 const toggleWish = (id) => { const w = getWish(), i = w.indexOf(id); if (i >= 0) w.splice(i, 1); else w.push(id); try { localStorage.setItem(wishKey(), JSON.stringify(w)); } catch (e) { /* sem armazenamento */ } };
 const soon = (msg) => { const t = api().toast; if (t) t(msg || 'Isso chega em breve'); };
@@ -102,7 +108,7 @@ const soon = (msg) => { const t = api().toast; if (t) t(msg || 'Isso chega em br
 /* ------------------------------------------------------------ peças */
 function tile(it) {
   const on = getWish().includes(it.id);
-  return `<div class="jt" role="button" tabindex="0" data-lj="item" data-id="${it.id}" aria-label="${esc(it.n)}">${it.excl ? `<span class="jx">${ic(I.coin, 11, '#1D1D22', 2)}EXCLUSIVO PARA PONTOS</span>` : ''}<button type="button" class="jh${on ? ' on' : ''}" data-lj="wish" data-id="${it.id}" aria-pressed="${on}" aria-label="Lista de desejos">${ic(I.heart, 15, on ? '#fff' : '#33333A', 2)}</button><span class="jart">${art(it)}</span><span class="jn">${esc(it.n)}</span>${priceHTML(it)}</div>`;
+  return `<div class="jt" role="button" tabindex="0" data-lj="item" data-id="${it.id}" aria-label="${esc(it.n)}">${it.excl ? `<span class="jx">${ic(I.coin, 11, '#1D1D22', 2)}EXCLUSIVO PARA PONTOS</span>` : ''}<button type="button" class="jh${on ? ' on' : ''}" data-lj="wish" data-id="${it.id}" aria-pressed="${on}" aria-label="Lista de desejos">${ic(I.heart, 15, on ? '#fff' : '#33333A', 2)}</button><span class="jart">${art(it)}</span><span class="jn">${esc(it.n)}</span>${shopInventory.has(it.id) ? '<span class="jowned-tag">Adquirido</span>' : ''}${priceHTML(it)}</div>`;
 }
 const grid = (list, cls) => `<div class="jg${cls ? ' ' + cls : ''}">${list.map(tile).join('')}</div>`;
 function sortList(list) {
@@ -200,12 +206,51 @@ function bodyHTML() {
 function itemModal() {
   const it = byId(ST.item); if (!it) return '';
   const on = getWish().includes(it.id);
+  const cashItem = Number.isInteger(it.p) && !it.excl;
+  const owned = shopInventory.has(it.id);
   return `<div class="jmod" data-lj="closeitem"><div class="jmb" role="dialog" aria-modal="true" aria-label="${esc(it.n)}"><button type="button" class="hov sq jx2" data-lj="closeitem" aria-label="Fechar">${ic(I.x, 16, '#55555F', 1.8)}</button>
-  <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Visual de exemplo da coleção ${esc((COLS.find((c) => c.id === it.col) || { n: 'Pontos' }).n)}. A compra de itens ainda não está disponível.</p>
-  <div class="jact"><button type="button" class="mbtn" data-lj="soon" data-msg="A compra de itens chega em breve">${it.pts ? 'Resgatar com Pontos' : 'Comprar'}</button><button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div></div></div></div>`;
+  <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Item digital permanente. Após a confirmação do pagamento, ele será adicionado ao seu inventário e poderá ser equipado sem assinatura Turbo.</p>
+  <div class="jact">${owned ? `<span class="jowned-status" role="status">${ic(I.check, 14, '#27845A', 2)} Você já adquiriu este item</span>${cashItem ? `<button type="button" class="mbtn" data-lj="giftform" data-id="${esc(it.id)}">Presentear outro usuário</button>` : '<small>O envio como presente ainda não está disponível para este tipo de item.</small>'}` : cashItem ? `<button type="button" class="mbtn" data-lj="buy" data-id="${esc(it.id)}">${shopBuyBusy === it.id ? 'Conectando…' : 'Comprar por ' + money(it.p)}</button>` : `<button type="button" class="mbtn" data-lj="soon" data-msg="Este item é resgatado com Pontos. O resgate será conectado à carteira de Pontos.">Resgatar com Pontos</button>`}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div>${owned && shopGiftOpen ? `<div class="jgift-form"><label for="lj-gift-username">Nome de usuário de quem receberá</label><input id="lj-gift-username" type="text" maxlength="20" autocomplete="off" placeholder="Digite o @usuário exato"><button type="button" class="mbtn" data-lj="sendgift" data-id="${esc(it.id)}">Continuar para presentear</button><small>O item será enviado à conta informada somente após a confirmação do pagamento.</small></div>` : ''}</div></div></div>`;
+}
+function shopPurchaseNotice() {
+  const status = new URLSearchParams(window.location.search).get('purchase');
+  if (status === 'success') return '<div class="lj-purchase-note" role="status">Recebemos seu retorno do Mercado Pago. Estamos confirmando o pagamento; o item será liberado no inventário assim que a confirmação chegar.</div>';
+  if (status === 'pending') return '<div class="lj-purchase-note" role="status">Seu pagamento está em processamento. O item será liberado após a confirmação do Mercado Pago.</div>';
+  if (status === 'failure') return '<div class="lj-purchase-note" role="status">A compra não foi concluída. Você pode tentar novamente quando quiser.</div>';
+  return '';
+}
+function ensureShopInventory() {
+  const currentUser = uid();
+  if (shopInventoryUser !== currentUser) {
+    shopInventoryUser = currentUser;
+    shopInventory = new Set();
+    shopInventoryLoaded = false;
+    shopInventoryLoading = false;
+    shopGiftOpen = false;
+    shopBuyBusy = "";
+  }
+  if (currentUser === "anon" || !api().authFetch || shopInventoryLoaded || shopInventoryLoading) return;
+  const requestedUser = currentUser;
+  shopInventoryLoading = true;
+  api().authFetch("/functions/v1/mercadopago", { method: "POST", body: { action: "shop_inventory" } })
+    .then(async (response) => {
+      const data = await response.json().catch(() => ({}));
+      if (uid() === requestedUser && shopInventoryUser === requestedUser && response.ok && Array.isArray(data.items)) {
+        shopInventory = new Set(data.items.map((x) => x.item_id));
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      if (uid() === requestedUser && shopInventoryUser === requestedUser) {
+        shopInventoryLoaded = true;
+        shopInventoryLoading = false;
+        full();
+      }
+    });
 }
 function shopHTML() {
-  return `${shopHead()}<div class="x-pb"><div class="lj" id="lj"><div id="lj-body">${bodyHTML()}</div></div></div>${itemModal()}`;
+  ensureShopInventory();
+  return `${shopPurchaseNotice()}${shopHead()}<div class="x-pb"><div class="lj" id="lj"><div id="lj-body">${bodyHTML()}</div></div></div>${itemModal()}`;
 }
 
 /* ------------------------------------------------------------ missões */
@@ -239,18 +284,18 @@ function questsHTML() {
   if (ST.qtab === 'done') return `${head2}<div class="x-pb"><div class="lj" id="lj"><div class="jempty">Você ainda não resgatou nenhuma missão. Aceite uma missão para começar a juntar Pontos.</div></div></div>`;
   return `${head2}<div class="x-pb"><div class="lj" id="lj">
   <section class="jqh" style="--a:#8F7BD8;--b:#E897AB;--c:#7DB8CF"><span class="jtag">Patrocinado</span><div class="jqht"><span class="jlogo">COSTA<br>NEON</span><h1>COSTA NEON II</h1><p>A cidade nunca dorme. Jade e Rafa sempre souberam que as cartas estavam contra eles. Mas quando um golpe fácil dá errado, os dois se veem no lado mais sombrio da metrópole, obrigados a confiar um no outro mais do que nunca quiseram.</p><button type="button" class="jcta wh" data-lj="soon" data-msg="Isto é um exemplo: não há compra aqui">Comprar agora</button></div></section>
-  <div class="jqrow"><section class="jpromo"><div class="jpa"><span class="jpad"></span></div><div class="jpb"><h2>Dê à Shiqi um novo visual no estilo Costa Neon</h2><p>Deixe a Shiqi com a cara de Costa Neon por tempo limitado, durante o evento de lançamento. Fica disponível para todos até 13/12/2026 e, para quem tem Shiqi Plus, até 20/02/2027.</p><ul><li>${ic(I.pal, 14, '#33333A', 1.8)} Tema colorido</li><li><b>Aa</b> Estilo do nome exibido</li><li>${ic(I.user, 14, '#33333A', 1.8)} Ícone do aplicativo</li></ul><button type="button" class="mbtn" data-lj="soon" data-msg="Pré-visualização de temas chega em breve">Pré-visualizar tema</button></div></section>
+  <div class="jqrow"><section class="jpromo"><div class="jpa"><span class="jpad"></span></div><div class="jpb"><h2>Dê à Shiqi um novo visual no estilo Costa Neon</h2><p>Deixe a Shiqi com a cara de Costa Neon por tempo limitado, durante o evento de lançamento. Fica disponível para todos até 13/12/2026 e, para quem tem Turbo, até 20/02/2027.</p><ul><li>${ic(I.pal, 14, '#33333A', 1.8)} Tema colorido</li><li><b>Aa</b> Estilo do nome exibido</li><li>${ic(I.user, 14, '#33333A', 1.8)} Ícone do aplicativo</li></ul><button type="button" class="mbtn" data-lj="soon" data-msg="Pré-visualização de temas chega em breve">Pré-visualizar tema</button></div></section>
   <section class="jdeco"><small class="jdt"><b>DECORAÇÃO DE AVATAR</b><em>${ic(I.quest, 11, '#33333A', 2)} 16D 13H</em></small><div class="jdc">${art({ t: 'decor', a: ['#E897AB', '#9D8CCF', '#7DB8CF'] }, true)}</div><b>Avatar Costa Neon</b><small>${ic(I.check, 11, '#1B6B47', 2.6)} Estúdio Maré · 0%</small></section></div>
   <div class="jsec"><h2>Missões disponíveis</h2><span class="jctl"><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Ordenação de missões chega em breve">Sugestões ${ic(I.d, 13, '#1D1D22', 2.2)}</button><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Filtros de missões chegam em breve">Filtros ${ic(I.sliders, 14, '#1D1D22', 1.8)}</button></span></div>
   <div class="jqg">${QG.map(questCard).join('')}</div>
   <section class="jqf"><span class="jlogo big">COSTA<br>NEON</span></section></div></div>`;
 }
 
-/* ------------------------------------------------------------ Shiqi Plus */
+/* ------------------------------------------------------------ Turbo */
 const PLUS_ROWS = [
-  ['Exiba o seu estilo', [['Insígnia de perfil Plus', 1, 1], ['Perfis personalizados por servidores', 0, 1], ['Sons de entrada personalizados', 0, 1], ['Estilos de nome exibido', 0, 1]]],
+  ['Exiba o seu estilo', [['Insígnia de perfil Turbo', 1, 1], ['Perfis personalizados por servidores', 0, 1], ['Sons de entrada personalizados', 0, 1], ['Estilos de nome exibido', 0, 1]]],
   ['Torne este lugar o seu espaço', [['Emojis animados e personalizados em qualquer lugar', 1, 1], ['Figurinhas personalizadas em qualquer lugar', 1, 1], ['Ícones personalizados do aplicativo', 1, 1], ['Sons de efeitos sonoros personalizados em qualquer lugar', 0, 1], ['+ de 20 temas coloridos do aplicativo', 0, 1]]],
-  ['Sem limites, pura diversão', [['Envio de arquivos maiores', '50 MB', '1 GB'], ['Vídeos de fundo personalizados', 1, 1], ['Super-reações', 1, 1], ['Mantenha as recompensas de decoração de avatar de missão por mais tempo', 0, 1], ['Transmissões em HD', 0, 1], ['2 impulsos + 30% de desconto em impulsos adicionais', 0, 1], ['3 Passes de amigo Plus', 0, 1], ['Preços para membros da loja e itens exclusivos', 0, 1], ['Acesso antecipado', 0, 1], ['Mensagens mais longas, de até 4000 caracteres', 0, 1], ['Entre em até 200 servidores', 0, 1]]]
+  ['Sem limites, pura diversão', [['Envio de arquivos maiores', '50 MB', '1 GB'], ['Vídeos de fundo personalizados', 1, 1], ['Super-reações', 1, 1], ['Mantenha as recompensas de decoração de avatar de missão por mais tempo', 0, 1], ['Transmissões em HD', 0, 1], ['2 impulsos + 30% de desconto em impulsos adicionais', 0, 1], ['3 Passes de amigo Turbo', 0, 1], ['Preços para membros da loja e itens exclusivos', 0, 1], ['Acesso antecipado', 0, 1], ['Mensagens mais longas, de até 4000 caracteres', 0, 1], ['Entre em até 200 servidores', 0, 1]]]
 ];
 const cell = (v) => (typeof v === 'string' ? v : v ? ic(I.check, 14, '#1B6B47', 2.6) : ic(I.x, 13, '#9A9AA7', 2.2));
 function plusHTML() {
@@ -258,23 +303,89 @@ function plusHTML() {
     <label class="jrad${pop && yr || !pop && ST.planb !== 'month' ? ' on' : ''}"><input type="radio" name="p-${k}" data-lj-plan="${k}:year"${(pop ? yr : ST.planb !== 'month') ? ' checked' : ''}><span></span><b>Anual</b>${sub ? `<small>${sub}</small>` : ''}<em>${ya}</em></label>
     <label class="jrad${(pop ? !yr : ST.planb === 'month') ? ' on' : ''}"><input type="radio" name="p-${k}" data-lj-plan="${k}:month"${(pop ? !yr : ST.planb === 'month') ? ' checked' : ''}><span></span><b>Mensal</b><em>${ma}</em></label>
     <button type="button" class="jcta${pop ? ' wh' : ' ghost'}" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button></div>`;
-  return `<header class="x-ph lj-h"><div class="pt">${ic(I.coin, 22, '#33333A', 1.6)}</div><i class="dotsep" aria-hidden="true"></i>${[['top', 'Início'], ['news', 'Novidades'], ['best', 'Melhor do Plus'], ['plans', 'Planos'], ['cmp', 'Comparar']].map((x) => `<button type="button" class="ftab" data-lj="goto" data-t="jp-${x[0]}">${x[1]}</button>`).join('')}<span class="tsp"></span><button type="button" class="hov sq" data-lj="soon" data-msg="Sua lista de desejos do Plus chega em breve" aria-label="Lista de desejos">${ic(I.heart, 18, '#33333A', 1.8)}</button><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 15, '#1D1D22', 1.8)} Presentear Plus</button></header>
+  return `<header class="x-ph lj-h"><div class="pt">${ic(I.coin, 22, '#33333A', 1.6)}</div><i class="dotsep" aria-hidden="true"></i>${[['top', 'Início'], ['news', 'Novidades'], ['best', 'Melhor do Turbo'], ['plans', 'Planos'], ['cmp', 'Comparar']].map((x) => `<button type="button" class="ftab" data-lj="goto" data-t="jp-${x[0]}">${x[1]}</button>`).join('')}<span class="tsp"></span><button type="button" class="hov sq" data-lj="soon" data-msg="Sua lista de desejos do Turbo chega em breve" aria-label="Lista de desejos">${ic(I.heart, 18, '#33333A', 1.8)}</button><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 15, '#1D1D22', 1.8)} Presentear Turbo</button></header>
   <div class="x-pb"><div class="lj plus" id="lj">
-  <section class="jp-hero" id="jp-top"><h1>DESBLOQUEIE UM MUNDO DE VANTAGENS COM SHIQI PLUS</h1><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Plus</button></div><small>O Shiqi Plus é uma assinatura automática. Você pode cancelar a qualquer momento nas configurações.</small><span class="jgem" aria-hidden="true"></span></section>
+  <section class="jp-hero" id="jp-top"><h1>DESBLOQUEIE UM MUNDO DE VANTAGENS COM TURBO</h1><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Turbo</button></div><small>O Turbo é uma assinatura automática. Você pode cancelar a qualquer momento nas configurações.</small><span class="jgem" aria-hidden="true"></span></section>
   <h2 class="jp-h" id="jp-news">NOVIDADES</h2>
-  <div class="jp-card wide"><div><span class="jlogo sm">COSTA<br>NEON</span><h3>Carregue junto com o seu equipamento</h3><p>Obtenha um projeto exclusivo para assinantes do Shiqi Plus.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Ofertas chegam em breve">Desbloquear oferta</button></div><span class="jp-art a1" aria-hidden="true"></span></div>
-  <div class="jp-two"><div class="jp-card"><span class="jp-art a2" aria-hidden="true"></span><h3>Dê à Shiqi um novo visual no estilo Costa Neon</h3><p>Assinantes do Plus mantêm o tema por mais tempo. Disponível para todos até 13 de dezembro e para membros Plus até 20 de fevereiro.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Temas chegam em breve">Experimentar</button></div>
-  <div class="jp-card"><span class="jp-art a3" aria-hidden="true"></span><h3>Ganhe mais Pontos com o Plus</h3><p>Transforme vitórias em megavitórias com recompensas de 1,2x ao assinar o Plus. Cancele a qualquer momento.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div></div>
-  <h2 class="jp-h" id="jp-best">MELHOR DO PLUS</h2>
+  <div class="jp-card wide"><div><span class="jlogo sm">COSTA<br>NEON</span><h3>Carregue junto com o seu equipamento</h3><p>Obtenha um projeto exclusivo para assinantes do Turbo.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Ofertas chegam em breve">Desbloquear oferta</button></div><span class="jp-art a1" aria-hidden="true"></span></div>
+  <div class="jp-two"><div class="jp-card"><span class="jp-art a2" aria-hidden="true"></span><h3>Dê à Shiqi um novo visual no estilo Costa Neon</h3><p>Assinantes Turbo mantêm o tema por mais tempo. Disponível para todos até 13 de dezembro e para membros Turbo até 20 de fevereiro.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Temas chegam em breve">Experimentar</button></div>
+  <div class="jp-card"><span class="jp-art a3" aria-hidden="true"></span><h3>Ganhe mais Pontos com o Turbo</h3><p>Transforme vitórias em megavitórias com recompensas de 1,2x ao assinar o Turbo. Cancele a qualquer momento.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div></div>
+  <h2 class="jp-h" id="jp-best">MELHOR DO TURBO</h2>
   <div class="jp-card wide"><div><h3>Exiba o seu estilo</h3><p>Adicione um avatar animado, tema de perfil, imagem de faixa e muito mais.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div><span class="jp-art a4" aria-hidden="true"></span></div>
   <div class="jp-card wide rev"><span class="jp-art a5" aria-hidden="true"></span><div><h3>Torne este lugar o seu espaço</h3><p>Escolha entre mais de 20 temas de cores e ícones de aplicativo personalizados.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div></div>
   <div class="jp-two"><div class="jp-card"><span class="jp-art a6" aria-hidden="true"></span><h3>Melhore seu jogo de emojis</h3><p>Empolgue, zoe e mande memes com emojis personalizados em qualquer lugar.</p></div><div class="jp-card"><span class="jp-art a7" aria-hidden="true"></span><h3>Sem limites, pura diversão</h3><p>Envie arquivos maiores e transmita em HD até 4K e 60FPS.</p></div></div>
   <h2 class="jp-h" id="jp-plans">ESCOLHA SEU PLANO</h2>
-  <div class="jp-two plans">${pl('b', 'SHIQI PLUS BÁSICO', 'R$ 89,90', 'R$ 8,90', '', ['50 MB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Insígnia Plus especial no seu perfil'], false)}${pl('p', 'SHIQI PLUS', 'R$ 249,99', 'R$ 24,99', 'R$ 20,83/mês cobrado anualmente', ['Tudo que está incluso no Básico, além de', '1 GB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Transmissão de vídeo em HD', '2 impulsos de servidor', 'Perfis personalizados e muito mais!'], true)}</div>
+  <div class="jp-two plans">${pl('b', 'TURBO BASIC', 'R$ 89,90', 'R$ 8,90', '', ['50 MB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Insígnia Turbo especial no seu perfil'], false)}${pl('p', 'TURBO', 'R$ 249,99', 'R$ 24,99', 'R$ 20,83/mês cobrado anualmente', ['Tudo que está incluso no Básico, além de', '1 GB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Transmissão de vídeo em HD', '2 impulsos de servidor', 'Perfis personalizados e muito mais!'], true)}</div>
   <h2 class="jp-h" id="jp-cmp">COMPARE NOSSOS PLANOS</h2>
-  <div class="jtab" role="table"><div class="jtr jth2" role="row"><span>Preços e funcionalidades</span><span><b>Básico</b><small>R$ 8,90</small></span><span class="pop"><i>POPULAR</i><b>Plus</b><small>R$ 24,99</small></span></div>
+  <div class="jtab" role="table"><div class="jtr jth2" role="row"><span>Preços e funcionalidades</span><span><b>Turbo Basic</b><small>R$ 8,90</small></span><span class="pop"><i>POPULAR</i><b>Turbo</b><small>R$ 24,99</small></span></div>
   ${PLUS_ROWS.map((g) => `<div class="jtg">${g[0]}</div>${g[1].map((r) => `<div class="jtr" role="row"><span>${r[0]}</span><span>${cell(r[1])}</span><span class="pop">${cell(r[2])}</span></div>`).join('')}`).join('')}</div>
-  <section class="jp-end"><h2>O QUE VOCÊ ESTÁ ESPERANDO?</h2><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Plus</button></div></section></div></div>`;
+  <section class="jp-end"><h2>O QUE VOCÊ ESTÁ ESPERANDO?</h2><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Turbo</button></div></section></div></div>`;
+}
+
+/* ------------------------------------------------------------ assinaturas */
+let billingBusy = false;
+async function startSubscription(button) {
+  if (billingBusy) return;
+  const planCard = button && button.closest('.jplan');
+  const planCode = planCard && !planCard.classList.contains('pop') ? 'turbo_basic' : 'turbo';
+  const billingPeriod = planCode === 'turbo' ? (ST.plan === 'month' ? 'month' : 'year') : (ST.planb === 'month' ? 'month' : 'year');
+  billingBusy = true;
+  if (button) { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = 'Conectando ao Mercado Pago…'; }
+  try {
+    if (!api().authFetch) throw new Error('Sessão indisponível. Entre novamente na sua conta.');
+    const response = await api().authFetch('/functions/v1/mercadopago', { method: 'POST', body: { plan_code: planCode, billing_period: billingPeriod } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível iniciar a assinatura.');
+    if (!data.checkout_url || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(data.checkout_url)) throw new Error('O Mercado Pago não retornou um endereço de checkout válido.');
+    window.location.assign(data.checkout_url);
+  } catch (error) {
+    soon(error && error.message ? error.message : 'Não foi possível iniciar a assinatura. Tente novamente.');
+    if (button) { button.disabled = false; button.textContent = button.dataset.originalText || 'Inscrever-se'; }
+    billingBusy = false;
+  }
+}
+
+async function startShopGift(button) {
+  if (shopBuyBusy) return;
+  const itemId = button?.dataset?.id || "";
+  const item = byId(itemId);
+  const username = (document.getElementById("lj-gift-username")?.value?.trim() || "").replace(/^@/, "");
+  if (!item || !shopInventory.has(itemId)) return;
+  if (!/^[A-Za-z0-9._]{3,20}$/.test(username)) { soon("Digite o nome de usuário exato (3 a 20 caracteres)."); return; }
+  shopBuyBusy = itemId; full();
+  try {
+    if (!api().authFetch) throw new Error("Entre na sua conta para presentear.");
+    const response = await api().authFetch("/functions/v1/mercadopago", { method: "POST", body: { action: "shop_gift_purchase", item_id: itemId, recipient_username: username } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || (data.error === "recipient_not_found" ? "Não encontramos esse usuário." : "Não foi possível iniciar o presente."));
+    if (!data.checkout_url || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(data.checkout_url)) throw new Error("O Mercado Pago não retornou um endereço de checkout válido.");
+    window.location.assign(data.checkout_url);
+  } catch (error) { soon(error?.message || "Não foi possível iniciar o presente."); shopBuyBusy = ""; shopGiftOpen = true; full(); }
+}
+
+async function startShopPurchase(button) {
+  if (shopBuyBusy) return;
+  const itemId = button?.dataset?.id || "";
+  const item = byId(itemId);
+  if (!item || !Number.isInteger(item.p) || item.excl) return;
+  shopBuyBusy = itemId;
+  full();
+  try {
+    if (!api().authFetch) throw new Error("Entre na sua conta para comprar itens.");
+    const response = await api().authFetch("/functions/v1/mercadopago", {
+      method: "POST", body: { action: "shop_purchase", item_id: itemId },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || (data.error === "already_owned" ? "Você já possui este item." : "Não foi possível iniciar a compra."));
+    if (!data.checkout_url || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(data.checkout_url)) {
+      throw new Error("O Mercado Pago não retornou um endereço de checkout válido.");
+    }
+    window.location.assign(data.checkout_url);
+  } catch (error) {
+    soon(error?.message || "Não foi possível iniciar a compra. Tente novamente.");
+    shopBuyBusy = "";
+    full();
+  }
 }
 
 /* ------------------------------------------------------------ eventos */
@@ -290,8 +401,8 @@ document.addEventListener('click', (e) => {
   const k = el.dataset.lj;
   if (k === 'soon') { e.preventDefault(); soon(el.dataset.msg); return; }
   if (k === 'wish') { e.stopPropagation(); toggleWish(el.dataset.id); if (ST.item) full(); else paint(); return; }
-  if (k === 'item') { ST.item = el.dataset.id; full(); return; }
-  if (k === 'closeitem') { if (e.target === el || el.classList.contains('jx2') || e.target.closest('.jx2')) { ST.item = null; full(); } return; }
+  if (k === 'item') { ST.item = el.dataset.id; shopGiftOpen = false; full(); return; }
+  if (k === 'closeitem') { if (e.target === el || el.classList.contains('jx2') || e.target.closest('.jx2')) { ST.item = null; shopGiftOpen = false; full(); } return; }
   if (k === 'tab') { ST.tab = el.dataset.k; ST.q = ''; ST.dd = null; ST.item = null; if (ST.tab === 'browse') resetFilters(); full(); return; }
   if (k === 'dd') { ST.dd = ST.dd === el.dataset.k ? null : el.dataset.k; full(); return; }
   if (k === 'browse') { ST.tab = 'browse'; ST.q = ''; ST.dd = null; resetFilters(); if (el.dataset.type) ST.types = [el.dataset.type]; full(); top(); return; }
@@ -307,7 +418,10 @@ document.addEventListener('click', (e) => {
   if (k === 'qtab') { ST.qtab = el.dataset.k; full(); return; }
   if (k === 'quest') { const i = el.dataset.i; ST.qdone[i] = !ST.qdone[i]; full(); soon(ST.qdone[i] ? 'Missão aceita. As recompensas chegam junto com os Pontos.' : 'Missão cancelada'); return; }
   if (k === 'goto') { const t = document.getElementById(el.dataset.t), l = document.getElementById('lj'); if (t && l) l.scrollTo({ top: t.offsetTop - 8, behavior: 'smooth' }); return; }
-  if (k === 'subscribe') soon('Os pagamentos do Shiqi Plus ainda não existem. Chega em breve!');
+  if (k === 'buy') { e.preventDefault(); startShopPurchase(el); return; }
+  if (k === 'giftform') { e.preventDefault(); shopGiftOpen = true; full(); return; }
+  if (k === 'sendgift') { e.preventDefault(); startShopGift(el); return; }
+  if (k === 'subscribe') { e.preventDefault(); startSubscription(el); return; }
 });
 document.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.jt[data-lj="item"]')) { e.preventDefault(); ST.item = e.target.dataset.id; full(); }

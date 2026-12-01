@@ -5,7 +5,7 @@
    Shiqi. — Perfil do usuário (editor). Abre por "Editar perfil" (window.SQ_PERFIL.open()).
    Grava no banco: nome exibido, status, bio, cor da faixa e foto.
    Guardado só neste navegador (por conta): pronomes, "última música", nota, widgets e fotos recentes.
-   Decorações, efeitos, molduras e placas são itens da Loja; como ainda não há compra, ficam bloqueados.
+   Decorações, efeitos, molduras e placas são itens da Loja; o editor carrega a propriedade do inventário e permite equipar itens adquiridos.
    ===================================================================== */
 
 const api = () => window.SQ_API || {};
@@ -59,18 +59,18 @@ function leftHTML() {
   const slot = (act, inner, cls, msg) => `<button type="button" class="pslot ${cls || ''}" data-pf="${act}"${msg ? ` data-msg="${esc(msg)}"` : ''}>${inner}</button>`;
   return `<aside class="pf-left" aria-label="Editar perfil">
   <div class="pf-lh"><button type="button" class="pf-prof" data-pf="profmenu" aria-haspopup="true" aria-expanded="${!!P.profMenu}">Perfil principal ${ic(I.d, 14, 'currentColor', 2.2)}</button><button type="button" class="hov sq pf-col" data-pf="collapse" aria-label="${P.collapsed ? 'Mostrar' : 'Recolher'} editor" title="${P.collapsed ? 'Mostrar' : 'Recolher'}">${ic(P.collapsed ? I.rr : I.ll, 17, '#55555F', 2)}</button>
-  ${P.profMenu ? `<div class="pop pf-pm" role="menu"><button type="button" class="pi" data-pf="profmenu"><span class="tx"><b>Perfil principal</b></span></button><button type="button" class="pi" data-pf="soon" data-msg="Perfis por servidor chegam em breve, junto com o Shiqi Plus"><span class="tx"><b>Perfis por servidor</b><small>Shiqi Plus</small></span></button></div>` : ''}</div>
+  ${P.profMenu ? `<div class="pop pf-pm" role="menu"><button type="button" class="pi" data-pf="profmenu"><span class="tx"><b>Perfil principal</b></span></button><button type="button" class="pi" data-pf="soon" data-msg="Perfis por servidor chegam em breve, junto com o Turbo"><span class="tx"><b>Perfis por servidor</b><small>Turbo</small></span></button></div>` : ''}</div>
   <div class="pf-ls">
-  <button type="button" class="pf-prev${P.pv ? ' on' : ''}" data-pf="${P.pv ? 'pvoff' : 'pvon'}">${ic(I.coin, 15, '#fff', 1.8)} ${P.pv ? 'Sair da prévia' : 'Prévia do Shiqi Plus'}</button>
-  <h4>Placa de identificação</h4>${slot('plate', `<span class="pplate"><i class="pdot"></i><i class="pbar"></i><span class="padd">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`, 'wide')}
-  <h4>Avatar e decorações</h4><div class="pf-two">${slot('img', `<span class="pcell">${decAv(64)}<span class="pslot-hint">Alterar foto</span></span>`)}${slot('decor', `<span class="pcell dash">${avatarBox(56, 'dim')}<span class="padd c">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`)}</div>
+  <button type="button" class="pf-prev${P.pv ? ' on' : ''}" data-pf="${P.pv ? 'pvoff' : 'pvon'}">${ic(I.coin, 15, '#fff', 1.8)} ${P.pv ? 'Sair da prévia' : 'Prévia do Turbo'}</button>
+  <h4>Placa de identificação</h4>${slot('plate', equippedSlot('plate') || `<span class="pplate"><i class="pdot"></i><i class="pbar"></i><span class="padd">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`, 'wide')}
+  <h4>Avatar e decorações</h4><div class="pf-two">${slot('img', `<span class="pcell">${decAv(64)}<span class="pslot-hint">Alterar foto</span></span>`)}${slot('decor', equippedSlot('decor') || `<span class="pcell dash">${avatarBox(56, 'dim')}<span class="padd c">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`)}</div>
   <h4>Cor da faixa</h4><div class="pf-colwrap"><button type="button" class="pcolor" data-pf="picker" style="background:${esc(P.accent)}" aria-label="Escolher a cor da faixa" aria-expanded="${!!P.picker}"></button>${P.picker ? pickerHTML() : ''}</div>
-  <h4>Efeitos de perfil e molduras</h4><div class="pf-two">${slot('effect', `<span class="pcell card">${ic(I.plus, 13, '#1D1D22', 2.4)}</span>`)}${slot('frame', `<span class="pcell card">${ic(I.plus, 13, '#1D1D22', 2.4)}</span>`)}</div>
+  <h4>Efeitos de perfil e molduras</h4><div class="pf-two">${slot('effect', equippedSlot('effect') || `<span class="pcell card">${ic(I.plus, 13, '#1D1D22', 2.4)}</span>`)}${slot('frame', equippedSlot('frame') || `<span class="pcell card">${ic(I.plus, 13, '#1D1D22', 2.4)}</span>`)}</div>
   <h4>Estilo do nome exibido <em class="pnew">NOVO</em></h4><small class="phint">Experimente a fonte de um jogo de aventura</small>
-  ${slot('soon', `<span class="pstyle">${esc(P.name || 'nome')}</span>`, 'wide', 'Os estilos de nome chegam com o Shiqi Plus')}
-  <div class="pf-lock">${ic(I.lock, 16, '#1D1D22', 2)}<h5>Eleve seu visual, somente com o Shiqi Plus</h5>
+  ${slot('soon', `<span class="pstyle">${esc(P.name || 'nome')}</span>`, 'wide', 'Os estilos de nome chegam com o Turbo')}
+  <div class="pf-lock">${ic(I.lock, 16, '#1D1D22', 2)}<h5>Eleve seu visual, somente com o Turbo</h5>
     <h4>Tema de perfil</h4><span class="pthemeb"><i></i><i></i></span><h4>Faixa do perfil</h4><span class="pbanner"></span><h4>Avatar animado</h4><span class="panim">${avatarBox(56, 'dim')}</span>
-    <button type="button" class="pf-plus" data-pf="plus">${ic(I.coin, 15, 'currentColor', 1.8)} Obter o Shiqi Plus</button></div>
+    <button type="button" class="pf-plus" data-pf="plus">${ic(I.coin, 15, 'currentColor', 1.8)} Obter o Turbo</button></div>
   </div></aside>`;
 }
 
@@ -83,10 +83,10 @@ function pickerHTML() {
 }
 
 function cardHTML() {
-  const x = P.x, m = me();
-  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${P.pv && P.ap.frame ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${P.pv && P.ap.effect && shop() ? `<span class="mpfx pvfx">${shop().art(findItem(P.ap.effect), true)}</span>` : ''}${P.pv && P.ap.frame && shop() ? `<span class="pvfr">${shop().art(findItem(P.ap.frame), true)}</span>` : ''}
+  const x = P.x, m = me(), active = activeEquipment();
+  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${active.frame ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${active.effect && shop() ? `<span class="mpfx pvfx">${shop().art(findItem(active.effect), true)}</span>` : ''}${active.frame && shop() ? `<span class="pvfr">${shop().art(findItem(active.frame), true)}</span>` : ''}
   <div class="pcav"><button type="button" class="pcav-edit" data-pf="img" aria-label="Alterar foto do perfil" title="Clique para alterar a foto">${decAv(92, 'ring')}<span class="pcav-hint">Alterar foto</span></button><i class="pon" aria-hidden="true"></i><label class="pmus"><span>${ic(I.plus, 12, '#fff', 2.4)}</span><input id="pf-music" value="${esc(x.music || '')}" maxlength="40" placeholder="Última música que não sai da sua cabeça?" aria-label="Última música"></label></div>
-  <div class="pbody"><small class="pedit-help">Edite os campos abaixo. Clique no avatar para trocar sua foto.</small><input class="pname" id="pf-name" value="${esc(P.name)}" maxlength="32" aria-label="Nome exibido" placeholder="Nome exibido">${P.pv && P.ap.plate && shop() ? `<span class="pvpl">${shop().art(findItem(P.ap.plate))}</span>` : ''}
+  <div class="pbody"><small class="pedit-help">Edite os campos abaixo. Clique no avatar para trocar sua foto.</small><input class="pname" id="pf-name" value="${esc(P.name)}" maxlength="32" aria-label="Nome exibido" placeholder="Nome exibido">${active.plate && shop() ? `<span class="pvpl">${shop().art(findItem(active.plate))}</span>` : ''}
   <div class="pun"><span>${esc(m.user || '')}</span><i>•</i><input id="pf-pron" value="${esc(x.pron || '')}" maxlength="20" placeholder="Adicionar pronomes" aria-label="Pronomes"></div>
   <button type="button" class="pchip" data-pf="soon" data-msg="As insígnias chegam em breve">${ic(I.plus, 12, '#1D1D22', 2.4)} Insígnias</button>
   <div class="pbtns"><span class="pmsg">${ic(I.chat, 15, '#fff', 1.9)} Mensagem</span><span class="psq">${ic(I.gift, 16, '#fff', 1.8)}</span><span class="psq">${ic(I.dots, 16, '#fff', 1.8)}</span></div>
@@ -124,14 +124,45 @@ const PLUS_EXTRA = [{ id: 'px1', n: 'Fones Neon', t: 'decor', a: ['#7DB8CF', '#9
 const PLUS_FX = [{ id: 'fx1', n: 'Cubo Neon', t: 'effect', a: ['#9D8CCF', '#E897AB', '#7DB8CF'] }, { id: 'fx2', n: 'Planeta Verde', t: 'effect', a: ['#78BE9D', '#EBBA6C', '#7DB8CF'] }];
 
 const findItem = (id) => (!id ? null : String(id).startsWith('plus:') ? [...PLUS_EXTRA, ...PLUS_FX].find((x) => 'plus:' + x.id === id) : (shop() && shop().byId(id)));
+const activeEquipment = () => P.pv ? (P.ap || {}) : (P.equipped || {});
+function inventoryHas(itemId, kind) { return !!(P.inventory || []).some((x) => x.item_id === itemId && x.item_type === kind); }
+function equippedSlot(kind) { const S = shop(), id = activeEquipment()[kind], it = id && findItem(id); return it && S ? '<span class="pcell">' + S.art(it) + '<small class="pslot-hint">Equipado</small></span>' : null; }
+async function loadInventory() {
+  const owner = P;
+  if (!api().rpc) throw new Error('inventory_api_unavailable');
+  const rows = await api().rpc('get_my_shop_inventory', {});
+  if (P !== owner) return;
+  P.inventory = Array.isArray(rows) ? rows : [];
+  P.equipped = {};
+  P.inventory.forEach((x) => { if (x.equipped) P.equipped[x.item_type] = x.item_id; });
+  P.invLoaded = true;
+}
+async function applyEquipment() {
+  if (!P || !P.modal || P.busy) return;
+  const owner = P, kind = P.modal.k, itemId = P.modal.sel || '';
+  if (P.pv) { P.ap[kind] = itemId || null; P.modal = null; paint(); return; }
+  if (itemId && !inventoryHas(itemId, kind)) { toast('Esse item não pertence ao seu inventário.'); return; }
+  P.busy = true; paint();
+  try {
+    if (itemId) await api().rpc('equip_shop_item', { p_item_id: itemId, p_item_type: kind });
+    else await api().rpc('unequip_shop_item', { p_item_type: kind });
+    await loadInventory();
+    if (P !== owner) return;
+    P.modal = null; P.busy = false; paint(); toast(itemId ? 'Item equipado permanentemente no seu perfil.' : 'Item removido do perfil.');
+  } catch (error) {
+    if (P !== owner) return;
+    P.busy = false; paint();
+    toast(error && error.message === 'shop_item_not_owned' ? 'Você ainda não possui esse item.' : 'Não foi possível atualizar o equipamento. Tente novamente.');
+  }
+}
 const hasAp = () => !!(P.pv && P.ap && Object.keys(P.ap).some((k) => P.ap[k]));
 function decAv(px, cls) {
-  const it = P.pv && P.ap.decor ? findItem(P.ap.decor) : null, S = shop();
+  const it = activeEquipment().decor ? findItem(activeEquipment().decor) : null, S = shop();
   if (!it || !S) return avatarBox(px, cls);
   const o = Math.round(px * 1.28);
   return `<span class="mpd" style="width:${o}px;height:${o}px;--bw:${Math.max(2, Math.round(px * 0.075))}px;--sp:${Math.max(5, Math.round(px * 0.09))}px">${avatarBox(px, cls)}${S.art(it, 'ov')}</span>`;
 }
-function shopItems(kind) { const S = shop(); if (!S) return []; return S.catalog.filter((x) => x.t === kind).slice(0, kind === 'frame' ? 18 : 12); }
+function shopItems(kind) { const S = shop(); if (!S) return []; if (P.pv) return S.catalog.filter((x) => x.t === kind).slice(0, kind === 'frame' ? 18 : 12); return (P.inventory || []).filter((x) => x.item_type === kind).map((x) => S.byId(x.item_id)).filter(Boolean); }
 function previewOf(kind, it) {
   const S = shop();
   if (kind === 'decor') {
@@ -146,13 +177,13 @@ function itemsModal(kind) {
   const tile = (it, plus) => `<button type="button" class="mit${m.sel === (plus ? 'plus:' : '') + it.id ? ' on' : ''}" data-pf="msel" data-id="${plus ? 'plus:' : ''}${it.id}" aria-label="${esc(it.n)}" aria-pressed="${m.sel === (plus ? 'plus:' : '') + it.id}"><span class="jart">${S ? S.art(it) : ''}</span><i class="mlk">${ic(plus ? I.coin : I.lock, 11, '#fff', 2)}</i></button>`;
   const extra = kind === 'decor' ? PLUS_EXTRA : kind === 'effect' ? PLUS_FX : [];
   const none = `<button type="button" class="mit pick${!m.sel ? ' on' : ''}" data-pf="msel" data-id="" aria-pressed="${!m.sel}">${ic(I.none, 24, '#1D1D22', 1.8)}<b>Nenhum</b></button><button type="button" class="mit pick" data-pf="shop">${ic(I.shop, 24, '#1D1D22', 1.8)}<b>Loja</b></button>`;
-  const locked = !!sel && !P.pv, isPlus = m.sel && m.sel.startsWith('plus:');
+  const locked = !!sel && !P.pv && !inventoryHas(m.sel, kind), isPlus = m.sel && m.sel.startsWith('plus:');
   return `<div class="pm wide" role="dialog" aria-modal="true" aria-label="${c[0]}"><div class="pmh"><h2>${c[0]}</h2><button type="button" class="hov sq" data-pf="mclose" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button></div>
   <div class="pmc"><div class="pml"><h3>${c[1]}</h3><div class="mgrid">${none}</div>
-  ${extra.length ? `<h3>Exclusivo do Shiqi Plus</h3><div class="mgrid">${extra.map((x) => tile(x, true)).join('')}</div>` : ''}
-  <h3>${c[2]}</h3><div class="mgrid sc">${shopItems(kind).map((x) => tile(x)).join('')}</div></div>
-  <div class="pmr">${previewOf(kind, sel)}${sel ? `<div class="mdesc"><b>${esc(sel.n)}</b><span>${P.pv ? 'Modo prévia: só você vê, nada disso é salvo.' : isPlus ? 'Exclusivo do Shiqi Plus. Assine para usar este item.' : 'Acesse a Loja para comprar e coletar este item.'}</span></div>` : ''}</div></div>
-  <div class="pmf"><button type="button" class="mbtn ghost" data-pf="mclose">Cancelar</button>${locked ? `<button type="button" class="mbtn" data-pf="${isPlus ? 'plus' : 'shop'}">${isPlus ? 'Obter o Shiqi Plus' : 'Ir para a Loja'}</button>` : `<button type="button" class="mbtn" data-pf="${P.pv ? 'mapply' : 'mclose'}">Aplicar</button>`}</div></div>`;
+  ${extra.length ? `<h3>Exclusivo do Turbo</h3><div class="mgrid">${extra.map((x) => tile(x, true)).join('')}</div>` : ''}
+  <h3>${P.pv ? 'Itens para prévia' : c[2]}</h3><div class="mgrid sc">${shopItems(kind).map((x) => tile(x)).join('')}${!P.pv && !shopItems(kind).length ? '<small class="phint">Você ainda não possui itens desta categoria. Itens adquiridos ficam disponíveis permanentemente, sem assinatura.</small>' : ''}</div></div>
+  <div class="pmr">${previewOf(kind, sel)}${sel ? `<div class="mdesc"><b>${esc(sel.n)}</b><span>${P.pv ? 'Modo prévia: só você vê, nada disso é salvo.' : inventoryHas(m.sel, kind) ? 'Item adquirido. Você pode equipá-lo permanentemente, sem assinatura.' : isPlus ? 'Exclusivo do Turbo.' : 'Este item ainda não pertence ao seu inventário.'}</span></div>` : ''}</div></div>
+  <div class="pmf"><button type="button" class="mbtn ghost" data-pf="mclose">Cancelar</button>${locked ? `<button type="button" class="mbtn" data-pf="${isPlus ? 'plus' : 'shop'}">${isPlus ? 'Obter o Turbo' : 'Ir para a Loja'}</button>` : `<button type="button" class="mbtn" data-pf="mapply">Aplicar</button>`}</div></div>`;
 }
 function imgModal() {
   const rec = P.x.recents || [];
@@ -163,14 +194,14 @@ function imgModal() {
   <h3>Avatares Recentes</h3><small class="phint">Acesse seus envios de Avatar mais recentes 6.</small>
   <div class="prec">${Array.from({ length: 6 }, (_, i) => (rec[i] ? `<button type="button" class="prc" data-pf="recent" data-i="${i}" aria-label="Usar avatar recente ${i + 1}"><img src="${esc(rec[i])}" alt=""></button>` : `<span class="prc empty">${ic(I.user, 30, '#9A9AA7', 1.6)}</span>`)).join('')}</div>
   ${(me().avatar || P.pendingAvatar) ? '<button type="button" class="mbtn ghost sm" data-pf="rmavatar">Remover foto</button>' : ''}
-  <div class="pplus">Anime seu avatar com <a href="#" data-pf="plus">Shiqi Plus</a><button type="button" class="pf-plus wh" data-pf="plus">${ic(I.coin, 14, 'currentColor', 1.8)} Obter o Shiqi Plus</button></div></div></div>`;
+  <div class="pplus">Anime seu avatar com <a href="#" data-pf="plus">Turbo</a><button type="button" class="pf-plus wh" data-pf="plus">${ic(I.coin, 14, 'currentColor', 1.8)} Obter o Turbo</button></div></div></div>`;
 }
 function cropModal() {
   const c = P.crop;
   return `<div class="pm" role="dialog" aria-modal="true" aria-label="Editar imagem"><div class="pmh"><h2>Editar imagem</h2><button type="button" class="hov sq" data-pf="mclose" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button></div>
   <div class="pmc one"><div class="pcrop"><canvas id="pf-cv" width="340" height="280" aria-label="Arraste para posicionar a imagem"></canvas></div>
   <div class="pzoom">${ic(I.img, 13, '#55555F', 1.8)}<input type="range" id="pf-zoom" min="100" max="400" value="${Math.round(c.z * 100)}" aria-label="Zoom">${ic(I.img, 19, '#55555F', 1.8)}<button type="button" class="hov sq" data-pf="rot" aria-label="Girar" title="Girar">${ic(I.rot, 17, '#55555F', 1.9)}</button></div>
-  <div class="pplus">Anime seu avatar com <a href="#" data-pf="plus">Shiqi Plus</a><button type="button" class="pf-plus wh" data-pf="plus">${ic(I.coin, 14, 'currentColor', 1.8)} Obter o Shiqi Plus</button></div></div>
+  <div class="pplus">Anime seu avatar com <a href="#" data-pf="plus">Turbo</a><button type="button" class="pf-plus wh" data-pf="plus">${ic(I.coin, 14, 'currentColor', 1.8)} Obter o Turbo</button></div></div>
   <div class="pmf split"><button type="button" class="plnk" data-pf="creset">Redefinir</button><span class="tsp"></span><button type="button" class="mbtn ghost" data-pf="mclose">Cancelar</button><button type="button" class="mbtn" data-pf="capply">Aplicar</button></div></div>`;
 }
 function widgetModal() {
@@ -187,7 +218,7 @@ function modalHTML() {
 
 function warnHTML() {
   if (!P.warn) return '';
-  return `<div class="pmback"><div class="pm" role="alertdialog" aria-modal="true" aria-label="Itens do modo prévia"><div class="pmh"><h2>Não dá para salvar com a prévia</h2></div><div class="pmc one"><p>Você está usando itens do Shiqi Plus só para visualizar. Para salvar o perfil com eles, assine o Shiqi Plus. Ou saia do modo prévia para salvar o resto.</p></div><div class="pmf"><button type="button" class="mbtn ghost" data-pf="pvoff">Sair do modo prévia</button><button type="button" class="mbtn" data-pf="plus">Assinar o Shiqi Plus</button></div></div></div>`;
+  return `<div class="pmback"><div class="pm" role="alertdialog" aria-modal="true" aria-label="Itens do modo prévia"><div class="pmh"><h2>Não dá para salvar com a prévia</h2></div><div class="pmc one"><p>Você está usando itens do Turbo só para visualizar. Para salvar o perfil com eles, assine o Turbo. Ou saia do modo prévia para salvar o resto.</p></div><div class="pmf"><button type="button" class="mbtn ghost" data-pf="pvoff">Sair do modo prévia</button><button type="button" class="mbtn" data-pf="plus">Assinar o Turbo</button></div></div></div>`;
 }
 function saveBar() {
   if (!dirty() && !hasAp()) return '';
@@ -200,7 +231,7 @@ function paint() {
   const act = ae && ae.id && root.contains(ae) ? { id: ae.id, s: typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null } : null;
   ['pf-scroll', 'pf-lscroll'].forEach((id) => { const e = document.getElementById(id); if (e) keep[id] = e.scrollTop; });
   root.innerHTML = `<div class="pback"><div class="pwin${P.collapsed ? ' col' : ''}" role="dialog" aria-modal="true" aria-label="Editar perfil"><button type="button" class="pclose" data-pf="close" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button>
-  ${P.pv ? '<div class="pf-pvbar" role="status"><span>Modo prévia do Shiqi Plus: só você vê, nada é salvo.</span><button type="button" class="plnk" data-pf="pvoff">Sair da prévia</button></div>' : ''}<div class="pcols" id="pf-scroll">${leftHTML()}<div class="pf-rest">${cardHTML()}${rightHTML()}</div></div>${saveBar()}</div>${modalHTML()}${warnHTML()}</div>`;
+  ${P.pv ? '<div class="pf-pvbar" role="status"><span>Modo prévia do Turbo: só você vê, nada é salvo.</span><button type="button" class="plnk" data-pf="pvoff">Sair da prévia</button></div>' : ''}<div class="pcols" id="pf-scroll">${leftHTML()}<div class="pf-rest">${cardHTML()}${rightHTML()}</div></div>${saveBar()}</div>${modalHTML()}${warnHTML()}</div>`;
   Object.keys(keep).forEach((id) => { const e = document.getElementById(id); if (e) e.scrollTop = keep[id]; });
   if (act) { const e = document.getElementById(act.id); if (e) { e.focus(); if (act.s && e.setSelectionRange) { try { e.setSelectionRange(act.s[0], act.s[1]); } catch (er) { /* tipo sem seleção */ } } } }
   if (P.modal && P.modal.k === 'crop') drawCrop();
@@ -331,7 +362,7 @@ function onClick(e) {
     case 'soon': toast(el.dataset.msg || 'Isso chega em breve'); break;
     case 'plus': goTo('plus'); break;
     case 'shop': goTo('shop'); break;
-    case 'plusgif': toast('Escolher GIF faz parte do Shiqi Plus'); break;
+    case 'plusgif': toast('Escolher GIF faz parte do Turbo'); break;
     case 'profmenu': P.profMenu = !P.profMenu; paint(); break;
     case 'collapse': P.collapsed = !P.collapsed; paint(); break;
     case 'tab': P.tab = el.dataset.k; paint(); break;
@@ -339,10 +370,10 @@ function onClick(e) {
     case 'color': P.accent = el.dataset.c; paint(); break;
     case 'eyedrop': if (window.EyeDropper) { new window.EyeDropper().open().then((r) => { P.accent = r.sRGBHex; paint(); }).catch(() => {}); } else toast('Seu navegador não tem conta-gotas.'); break;
     case 'img': P.modal = { k: 'img' }; P.err = ''; P.picker = false; paint(); break;
-    case 'decor': case 'effect': case 'frame': case 'plate': P.modal = { k, sel: (P.pv && P.ap[k]) || '' }; P.picker = false; paint(); break;
+    case 'decor': case 'effect': case 'frame': case 'plate': P.modal = { k, sel: (P.pv ? P.ap[k] : P.equipped[k]) || '' }; P.picker = false; paint(); break;
     case 'pvon': P.pv = true; P.ap = {}; toast('Modo prévia: os itens da Loja estão liberados só para você ver. Nada é salvo.'); paint(); break;
     case 'pvoff': P.pv = false; P.ap = {}; P.warn = false; paint(); break;
-    case 'mapply': P.ap[P.modal.k] = P.modal.sel || null; P.modal = null; paint(); break;
+    case 'mapply': applyEquipment(); break;
     case 'warnx': P.warn = false; paint(); break;
     case 'msel': P.modal.sel = el.dataset.id; paint(); break;
     case 'mclose': P.modal = null; P.crop = null; paint(); break;
@@ -418,8 +449,9 @@ function open() {
   if (!me().id) { toast('Entre na sua conta para editar o perfil.'); return; }
   root = document.getElementById('perfroot');
   if (!root) { root = document.createElement('div'); root.id = 'perfroot'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('pointerdown', dragStart); root.addEventListener('keydown', onKey); }
-  P = { tab: 'mural', collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, pv: false, ap: {}, warn: false, x: getX() };
+  P = { tab: 'mural', collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, pv: false, ap: {}, inventory: [], equipped: {}, invLoaded: false, warn: false, x: getX() };
   fromMe(); document.body.classList.add('perfil-open'); root.hidden = false; paint();
+  loadInventory().then(() => { if (P) paint(); }).catch(() => { if (P) { P.invLoaded = true; paint(); } });
   const c = root.querySelector('.pclose'); if (c) c.focus();
 }
 function close() {

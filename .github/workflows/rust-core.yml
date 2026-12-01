@@ -6,11 +6,15 @@ on:
     paths:
       - "services/core/**"
       - "site/**"
+      - "tests/**"
+      - "supabase/**"
       - ".github/workflows/rust-core.yml"
   pull_request:
     paths:
       - "services/core/**"
       - "site/**"
+      - "tests/**"
+      - "supabase/**"
       - ".github/workflows/rust-core.yml"
 
 permissions:
@@ -40,6 +44,17 @@ jobs:
       - name: Release build
         run: cargo build --release
 
+  deno-edge:
+    name: Mercado Pago Edge Function type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Mercado Pago Edge Function
+        run: deno check --no-lock supabase/functions/mercadopago/index.ts
+
   frontend:
     name: Frontend JavaScript syntax
     runs-on: ubuntu-latest
@@ -50,3 +65,5 @@ jobs:
           node-version: 22
       - name: Check all frontend JavaScript files
         run: find site -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
+      - name: Run Mercado Pago contract tests
+        run: node tests/mercadopago-contract.test.js
