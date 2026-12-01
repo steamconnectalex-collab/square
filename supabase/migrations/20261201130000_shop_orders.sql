@@ -9,6 +9,7 @@ create table if not exists public.shop_orders (
   item_title text not null,
   amount_cents integer not null check (amount_cents > 0),
   currency text not null default 'BRL' check (currency = 'BRL'),
+  provider_status text,
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'cancelled', 'refunded', 'charged_back', 'failed')),
   provider_preference_id text unique,
   provider_payment_id text unique,
