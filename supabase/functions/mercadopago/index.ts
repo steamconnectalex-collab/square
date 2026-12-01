@@ -460,7 +460,6 @@ async function adminRefundDecide(req: Request) {
   if (error) {
     const code = String(error.message || "");
     if (code.includes("request_not_pending")) return reply({ error: "request_not_pending", message: "A solicitação já foi analisada ou não existe." }, 409);
-    if (code.includes("legal_withdrawal_requires_separate_legal_review")) return reply({ error: "legal_review_required", message: "Pedidos de arrependimento legal não podem ser negados por esta análise administrativa." }, 409);
     throw error;
   }
   return reply({ request: data?.[0] || null, message: "Decisão registrada na trilha de auditoria. O processamento financeiro permanece separado desta etapa." });
@@ -496,8 +495,8 @@ async function createRefundRequest(req: Request) {
   const referenceDate = Date.parse(payment.approved_at || payment.created_at || subscription.created_at);
   const elapsedSincePayment = Date.now() - referenceDate;
   const legalWindow = Number.isFinite(referenceDate) && elapsedSincePayment >= 0 && elapsedSincePayment <= 7 * 24 * 60 * 60 * 1000;
-  // A declaração do consumidor também preserva a análise jurídica quando ele invoca outro fundamento legal.
-  const requestType = legalWindow || body?.legal_withdrawal === true ? "legal_withdrawal" : "commercial";
+  // Classificação informativa para o administrador; não cria fila nem fluxo decisório separado.
+  const requestType = legalWindow ? "legal_withdrawal" : "commercial";
   const { data: created, error: createError } = await admin.rpc("create_subscription_refund_request", {
     p_user_id: user.id, p_subscription_id: subscription.id, p_payment_id: payment.id,
     p_request_type: requestType, p_reason: reason,
@@ -508,7 +507,7 @@ async function createRefundRequest(req: Request) {
     throw createError;
   }
   const request = Array.isArray(created) ? created[0] : created;
-  return reply({ ok: true, request, message: "Sua solicitação foi enviada para análise. O prazo administrativo é de até 48 horas; isso não limita direitos legais aplicáveis." });
+  return reply({ ok: true, request, message: "Sua solicitação foi enviada ao administrador do Shiqi. O prazo administrativo estimado é de até 48 horas." });
 }
 
 async function adminRefundProcess(req: Request) {
