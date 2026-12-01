@@ -167,7 +167,7 @@ pub async fn checkout(
 ) -> Response {
     let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
     let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
-    if !matches!(input.plan_code.as_str(), "monthly" | "annual") {
+    if !matches!(input.plan_code.as_str(), "basic_monthly" | "basic_annual" | "monthly" | "annual") {
         return error(StatusCode::BAD_REQUEST, "invalid_plan");
     }
     let token = headers.get("authorization").and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).unwrap_or("");
@@ -310,7 +310,7 @@ pub async fn update_plan(
 ) -> Response {
     let claims = match authenticate(&headers, &state).await { Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }) };
     if !is_admin(&claims) { return error(StatusCode::FORBIDDEN, "admin_required"); }
-    if !matches!(code.as_str(), "monthly" | "annual") || input.price_cents <= 0
+    if !matches!(code.as_str(), "basic_monthly" | "basic_annual" | "monthly" | "annual") || input.price_cents <= 0
         || input.price_cents > 100_000_000 || input.currency.len() != 3
         || !input.currency.bytes().all(|b| b.is_ascii_uppercase()) {
         return error(StatusCode::BAD_REQUEST, "invalid_plan_configuration");
