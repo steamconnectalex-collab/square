@@ -656,11 +656,15 @@ async fn process_store_payment(svc: &TurboService, payment_id: &str) -> Result<(
         )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
         if let Some(existing) = owned.first() {
             if !existing.get("revoked_at").unwrap_or(&Value::Null).is_null() {
-                svc.db_patch("turbo_purchases", &format!("id=eq.{}", existing["id"]), json!({
+                let mut ownership_patch = json!({
                     "payment_id":db_payment_id,"paid_amount_cents":amount_cents,"currency":currency,
-                    "purchased_at":payment.get("date_approved").cloned().unwrap_or(Value::Null),
                     "revoked_at":Value::Null
-                })).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+                });
+                if let Some(approved_at) = payment.get("date_approved") {
+                    ownership_patch["purchased_at"] = approved_at.clone();
+                }
+                svc.db_patch("turbo_purchases", &format!("id=eq.{}", existing["id"]), ownership_patch)
+                    .await.map_err(|_| StatusCode::BAD_GATEWAY)?;
             }
         } else {
             svc.db_post("turbo_purchases", json!({
