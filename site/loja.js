@@ -6,7 +6,7 @@
    As páginas são desenhadas aqui e encaixadas no menu principal pelo app.js
    (window.SQ_SHOP.shopHTML / questsHTML / plusHTML). O Shiqi Turbo possui
    checkout recorrente integrado ao Mercado Pago em ambiente de teste.
-   O catálogo de itens e missões permanece demonstrativo.
+   O catálogo de itens é sincronizado com o backend; missões continuam demonstrativas.
    ===================================================================== */
 
 const api = () => window.SQ_API || {};
@@ -96,6 +96,8 @@ const uid = () => (api().me && api().me() && api().me().id) || 'anon';
 const wishKey = () => 'sq.wish.' + uid();
 let wish = null;
 let storeCatalogLoaded = false;
+let storeCatalogUserId = '';
+let storeCatalogRequest = 0;
 let storeCatalogBySku = Object.create(null);
 let storeOwnedBySku = Object.create(null);
 let storeEquippedBySku = Object.create(null);
@@ -331,7 +333,22 @@ async function coreJson(path, options) {
   if (!api().coreFetch) throw new Error('core_api_unavailable');
   const response = await api().coreFetch(path, options || {});
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) { const messages = { unauthorized: 'Entre na sua conta para continuar.', email_required: 'Adicione e confirme um e-mail na sua conta antes de assinar.', turbo_unavailable: 'O serviço de assinatura está temporariamente indisponível.', checkout_unavailable: 'Não foi possível abrir o pagamento agora. Tente novamente.' }; throw new Error(messages[data.error] || data.message || data.error || 'Não foi possível concluir a solicitação.'); }
+  if (!response.ok) { const messages = {
+    unauthorized: 'Entre na sua conta para continuar.',
+    email_required: 'Adicione e confirme um e-mail na sua conta antes de assinar.',
+    turbo_unavailable: 'O serviço está temporariamente indisponível.',
+    checkout_unavailable: 'Não foi possível abrir o pagamento agora. Tente novamente.',
+    item_already_owned: 'Você já possui este item no seu inventário.',
+    item_not_owned: 'Este item ainda não está no seu inventário.',
+    item_not_available: 'Este item não está mais disponível para compra.',
+    item_price_not_configured: 'O preço deste item ainda não foi configurado.',
+    item_checkout_pending: 'Você já tem um pagamento em andamento para este item.',
+    existing_checkout_unavailable: 'Não foi possível recuperar seu pagamento em andamento. Tente novamente em instantes.',
+    existing_checkout_url_missing: 'O link do pagamento anterior não está disponível. Tente novamente.',
+    store_order_lookup_failed: 'Não foi possível verificar suas compras pendentes.',
+    store_catalog_unavailable: 'Não foi possível carregar a Loja agora.',
+    store_inventory_unavailable: 'Não foi possível carregar seu inventário agora.'
+  }; throw new Error(messages[data.error] || data.message || data.error || 'Não foi possível concluir a solicitação.'); }
   return data;
 }
 let turboSceneAttempted = false;
@@ -631,13 +648,20 @@ async function mountTurboThreeScene() {
   } catch (err) { console.warn('Shiqi Turbo 3D indisponível; mantendo ilustração CSS.', err); }
 }
 async function loadStoreCatalog() {
-  if (storeCatalogLoaded) return;
+  const userId = (api().me && api().me() && api().me().id) || '';
+  if (storeCatalogLoaded && storeCatalogUserId === userId) return;
+  const requestId = ++storeCatalogRequest;
   storeCatalogLoaded = true;
+  storeCatalogUserId = userId;
+  storeCatalogBySku = Object.create(null);
+  storeOwnedBySku = Object.create(null);
+  storeEquippedBySku = Object.create(null);
   try {
     const [result, inventory] = await Promise.all([
       coreJson('/v1/turbo/store/catalog'),
       coreJson('/v1/turbo/store/inventory')
     ]);
+    if (requestId !== storeCatalogRequest || storeCatalogUserId !== userId) return;
     storeCatalogBySku = Object.create(null);
     storeOwnedBySku = Object.create(null);
     storeEquippedBySku = Object.create(null);
@@ -652,7 +676,10 @@ async function loadStoreCatalog() {
     }
     full();
   } catch (err) {
-    storeCatalogLoaded = false;
+    if (requestId === storeCatalogRequest) {
+      storeCatalogLoaded = false;
+      storeCatalogUserId = '';
+    }
     console.warn('Catálogo da Loja indisponível:', err);
   }
 }
