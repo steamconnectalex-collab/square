@@ -4,8 +4,9 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MP_TOKEN = Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN") ?? "";
 const MP_WEBHOOK_SECRET = Deno.env.get("MERCADO_PAGO_WEBHOOK_SECRET") ?? "";
-const SITE_URL = (Deno.env.get("SITE_URL") ?? "https://shiqi.com.br").replace(/\/+$/, "");
-const RETURN_URL = (Deno.env.get("SHIQI_TURBO_RETURN_URL") ?? "https://shiqi.com.br/loja").replace(/\/+$/, "");
+const DEV_SITE_URL = "https://square-chat-git-shiqi-integration-steamconnectalex-9536.vercel.app";
+const SITE_URL = (Deno.env.get("SITE_URL") ?? DEV_SITE_URL).replace(/\/+$/, "");
+const RETURN_URL = (Deno.env.get("SHIQI_TURBO_RETURN_URL") ?? DEV_SITE_URL + "/loja").replace(/\/+$/, "");
 const WEBHOOK_URL = SUPABASE_URL.replace(/\/+$/, "") + "/functions/v1/shiqi-store";
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
