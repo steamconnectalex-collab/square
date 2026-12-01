@@ -320,7 +320,7 @@ page({ id: 'plus', label: 'Shiqi Turbo', title: 'Shiqi Turbo', icon: 'plus', kw:
 <div class="sinfo"><span>Assinatura mensal ou anual, pagamento seguro pelo Mercado Pago e cancelamento da renovação quando quiser. O acesso permanece até o fim do período pago.</span></div>`;
   }
 });
-SET.acts.openTurbo = () => { SET.close(); setTimeout(() => { const a = api(); if (typeof a.go === 'function') a.go('plus'); else if (a.toast) a.toast('Abra Shiqi Turbo pelo menu principal.'); }, 0); };
+SET.acts['open-turbo'] = () => { SET.close(); setTimeout(() => { const a = api(); if (typeof a.go === 'function') a.go('plus'); else if (a.toast) a.toast('Abra Shiqi Turbo pelo menu principal.'); }, 0); };
 
 /* ============================================================ IMPULSO */
 page({ id: 'boost', label: 'Impulso de servidor', title: 'Impulso de servidor', icon: 'boost', kw: 'boost nível servidor',
