@@ -4,8 +4,8 @@
 /* =====================================================================
    Shiqi. — Loja (Destaques, Navegar, Loja de Pontos), Missões e Turbo.
    As páginas são desenhadas aqui e encaixadas no menu principal pelo app.js
-   (window.SQ_SHOP.shopHTML / questsHTML / plusHTML). Ainda não existe pagamento:
-   comprar, assinar e cumprir missões mostram um aviso "em breve".
+   (window.SQ_SHOP.shopHTML / questsHTML / plusHTML). Assinaturas Turbo
+   integradas ao Mercado Pago (ambiente de teste durante a validação).
    Os itens são de exemplo (arte feita só com CSS, nomes inventados).
    ===================================================================== */
 
@@ -277,6 +277,27 @@ function plusHTML() {
   <section class="jp-end"><h2>O QUE VOCÊ ESTÁ ESPERANDO?</h2><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Turbo</button></div></section></div></div>`;
 }
 
+/* ------------------------------------------------------------ assinaturas */
+let billingBusy = false;
+async function startSubscription(button) {
+  if (billingBusy) return;
+  const planCode = document.querySelector('input[data-lj-plan="p:month"]:checked, input[data-lj-plan="p:year"]:checked') ? 'turbo' : 'turbo_basic';
+  const billingPeriod = planCode === 'turbo' ? (ST.plan === 'month' ? 'month' : 'year') : (ST.planb === 'month' ? 'month' : 'year');
+  billingBusy = true;
+  if (button) { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = 'Conectando ao Mercado Pago…'; }
+  try {
+    if (!api().authFetch) throw new Error('Sessão indisponível. Entre novamente na sua conta.');
+    const response = await api().authFetch('/functions/v1/mercadopago', { method: 'POST', body: { plan_code: planCode, billing_period: billingPeriod } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível iniciar a assinatura.');
+    if (!data.checkout_url || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\./i.test(data.checkout_url)) throw new Error('O Mercado Pago não retornou um endereço de checkout válido.');
+    window.location.assign(data.checkout_url);
+  } catch (error) {
+    soon(error && error.message ? error.message : 'Não foi possível iniciar a assinatura. Tente novamente.');
+    if (button) { button.disabled = false; button.textContent = button.dataset.originalText || 'Inscrever-se'; }
+    billingBusy = false;
+  }
+}
 /* ------------------------------------------------------------ eventos */
 const paint = () => { const b = document.getElementById('lj-body'); if (b) b.innerHTML = bodyHTML(); };
 const full = () => { if (api().render) api().render(); };
@@ -307,7 +328,7 @@ document.addEventListener('click', (e) => {
   if (k === 'qtab') { ST.qtab = el.dataset.k; full(); return; }
   if (k === 'quest') { const i = el.dataset.i; ST.qdone[i] = !ST.qdone[i]; full(); soon(ST.qdone[i] ? 'Missão aceita. As recompensas chegam junto com os Pontos.' : 'Missão cancelada'); return; }
   if (k === 'goto') { const t = document.getElementById(el.dataset.t), l = document.getElementById('lj'); if (t && l) l.scrollTo({ top: t.offsetTop - 8, behavior: 'smooth' }); return; }
-  if (k === 'subscribe') soon('Os pagamentos do Turbo ainda não existem. Chega em breve!');
+  if (k === 'subscribe') { e.preventDefault(); startSubscription(el); return; }
 });
 document.addEventListener('keydown', (e) => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.jt[data-lj="item"]')) { e.preventDefault(); ST.item = e.target.dataset.id; full(); }
