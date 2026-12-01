@@ -458,7 +458,8 @@ async function adminRefundDecide(req: Request) {
   if (eventError) throw eventError;
   return reply({ request: updated, message: "Decisão registrada. O processamento financeiro permanece separado desta etapa." });
 }
-\nDeno.serve(async (req: Request) => {
+
+Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
   let shopRequest = false;
