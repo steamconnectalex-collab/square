@@ -97,6 +97,7 @@ const wishKey = () => 'sq.wish.' + uid();
 let wish = null;
 let shopBuyBusy = "";
 let shopInventory = new Set();
+let shopInventoryUser = "";
 let shopInventoryLoaded = false;
 let shopInventoryLoading = false;
 let shopGiftOpen = false;
@@ -219,12 +220,33 @@ function shopPurchaseNotice() {
   return '';
 }
 function ensureShopInventory() {
-  if (shopInventoryLoaded || shopInventoryLoading || uid() === "anon" || !api().authFetch) return;
+  const currentUser = uid();
+  if (shopInventoryUser !== currentUser) {
+    shopInventoryUser = currentUser;
+    shopInventory = new Set();
+    shopInventoryLoaded = false;
+    shopInventoryLoading = false;
+    shopGiftOpen = false;
+    shopBuyBusy = "";
+  }
+  if (currentUser === "anon" || !api().authFetch || shopInventoryLoaded || shopInventoryLoading) return;
+  const requestedUser = currentUser;
   shopInventoryLoading = true;
   api().authFetch("/functions/v1/mercadopago", { method: "POST", body: { action: "shop_inventory" } })
-    .then(async (response) => { const data = await response.json().catch(() => ({})); if (response.ok && Array.isArray(data.items)) shopInventory = new Set(data.items.map((x) => x.item_id)); })
+    .then(async (response) => {
+      const data = await response.json().catch(() => ({}));
+      if (uid() === requestedUser && shopInventoryUser === requestedUser && response.ok && Array.isArray(data.items)) {
+        shopInventory = new Set(data.items.map((x) => x.item_id));
+      }
+    })
     .catch(() => {})
-    .finally(() => { shopInventoryLoaded = true; shopInventoryLoading = false; full(); });
+    .finally(() => {
+      if (uid() === requestedUser && shopInventoryUser === requestedUser) {
+        shopInventoryLoaded = true;
+        shopInventoryLoading = false;
+        full();
+      }
+    });
 }
 function shopHTML() {
   ensureShopInventory();
