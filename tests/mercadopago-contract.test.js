@@ -13,6 +13,7 @@ const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_o
 
 const checks = [
   ["catálogo de compra no backend reproduz IDs e preços da loja", /buildShopCatalog\(\)/.test(fn) && /amount: price/.test(fn) && /collection\.id \+ "-k" \+ i/.test(fn)],
+  ["preços e quantidades dos pacotes coincidem com o catálogo visual", /const p = \[4999, 7290, 4999, 4099\]\[\(i \+ ci\) % 4\]/.test(shop) && /const amount = \[4999, 7290, 4999, 4099\]\[\(i \+ ci\) % 4\]/.test(fn) && /const k = \[3, 4, 3, 2\]\[i\]/.test(shop) && /const count = \[3, 4, 3, 2\]\[i\]/.test(fn)],
   ["checkout individual usa preço do servidor e preferência Checkout Pro", /body\?\.action === "shop_purchase"/.test(fn) && /api\.mercadopago\.com/.test(fn) && /amount \/ 100/.test(fn) && /checkout\/preferences/.test(fn)],
   ["pagamento da loja só concede inventário após aprovação confirmada", /payment\.status/.test(fn) && /status === "approved"/.test(fn) && /grant_shop_item/.test(fn) && /transaction_amount/.test(fn)],
   ["webhook de pagamentos da loja valida HMAC e consulta API de pagamentos", /"payment"/.test(fn) && /validSignature\(req, resourceId\)/.test(fn) && /\/v1\/payments\//.test(fn)],
@@ -50,6 +51,7 @@ const checks = [
   ["inventário permanente por usuário", /create table if not exists public\.shop_user_inventory/.test(inventorySql) && /unique \(user_id, item_id\)/.test(inventorySql)],
   ["equipamento só referencia item pertencente ao usuário", /foreign key \(user_id, item_id\)[\s\S]*references public\.shop_user_inventory/.test(inventorySql) && /shop_item_not_owned/.test(inventorySql)],
   ["usuários não podem conceder itens a si mesmos", /revoke all on public\.shop_user_inventory from anon, authenticated/.test(inventorySql) && /grant execute on function public\.grant_shop_item[\s\S]*to service_role/.test(inventorySql)],
+  ["concessão privilegiada valida claim service_role sem auth.role depreciado", /current_setting\('request\.jwt\.claim\.role', true\)/.test(inventorySql) && !/auth\.role\(\)/.test(inventorySql)],
   ["consulta de inventário é restrita à sessão autenticada", /where i\.user_id = \(select auth\.uid\(\)\)/.test(inventorySql) && /grant execute on function public\.get_my_shop_inventory\(\) to authenticated/.test(inventorySql)],
   ["editor carrega inventário persistente via RPC", /get_my_shop_inventory/.test(profile) && /loadInventory\(\)\.then/.test(profile)],
   ["equipar item chama RPC de propriedade validada", /equip_shop_item/.test(profile) && /inventoryHas\(itemId, kind\)/.test(profile)],
