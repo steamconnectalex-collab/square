@@ -28,6 +28,9 @@ async function validSignature(req: Request, dataId: string) {
   const requestId = req.headers.get("x-request-id") || "";
   const parts = Object.fromEntries(signature.split(",").map(p => p.trim().split("=", 2) as [string,string]));
   if (!parts.ts || !parts.v1 || !requestId || !dataId || !MP_WEBHOOK_SECRET) return false;
+  // Mercado Pago assina timestamps em segundos; rejeita assinaturas antigas/repetidas.
+  const timestamp = Number(parts.ts);
+  if (!Number.isSafeInteger(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) return false;
   const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${parts.ts};`;
   const key = await crypto.subtle.importKey("raw", enc.encode(MP_WEBHOOK_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const digest = hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(manifest))));
@@ -68,6 +71,8 @@ async function createSubscription(req: Request) {
       reason: `Assinatura Shiqi ${plan.label}`,
       external_reference: externalReference,
       payer_email: user.email,
+      // Checkout sem meio de pagamento pré-associado: o usuário conclui a autorização no MP.
+      status: "pending",
       auto_recurring: { frequency: period === "month" ? 1 : 12, frequency_type: "months", transaction_amount: amount, currency_id: "BRL" },
       back_url: SITE_URL + "/app?billing=return",
       // Assinaturas exigem a URL de notificação associada à criação da assinatura.
@@ -75,7 +80,9 @@ async function createSubscription(req: Request) {
     }),
   });
   const checkoutUrl = result?.sandbox_init_point || result?.init_point;
-  if (!result?.id || !checkoutUrl) throw new Error("Mercado Pago não retornou o link de assinatura.");
+  if (!result?.id || typeof checkoutUrl !== "string" || !/^https:\/\/([a-z0-9-]+\\.)*mercadopago\\.(com\\.br|com)(\\/|$)/i.test(checkoutUrl)) {
+    throw new Error("Mercado Pago não retornou um link de assinatura válido.");
+  }
   const { error: dbError } = await admin.from("billing_subscriptions").insert({
     user_id: user.id, provider_preapproval_id: String(result.id), external_reference: externalReference,
     plan_code: planCode, billing_period: period, amount, currency: "BRL",
@@ -90,7 +97,8 @@ async function handleWebhook(req: Request) {
   const url = new URL(req.url);
   const payload = await req.json().catch(() => ({}));
   const type = String(payload?.type || payload?.topic || url.searchParams.get("type") || "");
-  const resourceId = String(payload?.data?.id || url.searchParams.get("data.id") || url.searchParams.get("id") || "");
+  // O data.id da query string é o identificador usado no manifesto HMAC oficial.
+  const resourceId = String(url.searchParams.get("data.id") || "");
   if (!resourceId || !await validSignature(req, resourceId)) return reply({ error: "invalid_signature" }, 401);
   if (!["subscription_preapproval", "subscription_authorized_payment"].includes(type)) return reply({ received: true, ignored: true });
   // Esta versão usa credenciais TEST; nunca aceite notificações de produção aqui.
@@ -113,12 +121,14 @@ async function handleWebhook(req: Request) {
       const { data: localSub, error: localLookupError } = await admin.from("billing_subscriptions")
         .select("user_id").eq("provider_preapproval_id", String(sub.id)).maybeSingle();
       if (localLookupError) throw localLookupError;
+      // O MP pode notificar antes de o INSERT local terminar; responder erro força retry.
+      if (!localSub?.user_id) throw new Error("Assinatura ainda não registrada localmente; aguarde nova tentativa do webhook.");
       const { error } = await admin.from("billing_subscriptions").update({
         status: normalizedStatus,
         next_payment_date: sub.next_payment_date || null, updated_at: new Date().toISOString(),
       }).eq("provider_preapproval_id", String(sub.id));
       if (error) throw error;
-      if (localSub?.user_id && ["cancelled", "canceled", "expired", "rejected", "paused"].includes(normalizedStatus)) {
+      if (localSub.user_id && ["cancelled", "canceled", "expired", "rejected"].includes(normalizedStatus)) {
         const { data: otherActive, error: otherError } = await admin.from("billing_subscriptions")
           .select("plan_code").eq("user_id", localSub.user_id).eq("status", "authorized")
           .neq("provider_preapproval_id", String(sub.id)).limit(1);
