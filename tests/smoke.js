@@ -27,7 +27,6 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-  page.on('requestfailed', (req) => console.log('REQUEST FAILED', req.url(), req.failure()?.errorText));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });
 
   const calls = [];
@@ -179,7 +178,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await ctx.route('https://is1-ssl.mzstatic.com/**', (r) => r.fulfill({ status: 200, headers: itCors, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64') }));
   await ctx.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.route('https://fonts.gstatic.com/**', (r) => r.abort());
-  await ctx.route('https://vjkqyqdabypdylhoupha.supabase.co/**', async (route) => {
+  await ctx.route('https://ujdosskjycrdkcgsswfa.supabase.co/**', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     let body = {}; try { body = req.postData() ? JSON.parse(req.postData()) : {}; } catch (e) { body = {}; }
@@ -280,7 +279,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.fill('#login-id', 'mfa@exemplo.com');
   await page.fill('#login-pw', 'Senha1234!');
   await page.click('button.btn[type=submit]');
-  await page.waitForSelector('#login-code', { timeout: 5000 }).catch(async (e) => { console.error('DEBUG MFA LOGIN', await page.locator('body').innerText(), calls.slice(-8), await page.evaluate(() => ({ config: window.SQ_CONFIG, url: location.href })), errors); throw e; });
+  await page.waitForSelector('#login-code', { timeout: 5000 });
   ok('conta com 2 etapas pede o código depois da senha', true);
   await page.fill('#login-code', '000000');
   await page.click('button.btn[type=submit]');
