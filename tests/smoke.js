@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+// Local browser tests run on localhost:3100; the development auth function explicitly allows this origin.
 const ROOT = path.join(__dirname, '..', 'site');
 const OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
