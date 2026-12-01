@@ -209,7 +209,7 @@ function itemModal() {
   const owned = shopInventory.has(it.id);
   return `<div class="jmod" data-lj="closeitem"><div class="jmb" role="dialog" aria-modal="true" aria-label="${esc(it.n)}"><button type="button" class="hov sq jx2" data-lj="closeitem" aria-label="Fechar">${ic(I.x, 16, '#55555F', 1.8)}</button>
   <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Item digital permanente. Após a confirmação do pagamento, ele será adicionado ao seu inventário e poderá ser equipado sem assinatura Turbo.</p>
-  <div class="jact">${owned ? `<span class="jowned-status" role="status">${ic(I.check, 14, '#27845A', 2)} Você já adquiriu este item</span><button type="button" class="mbtn" data-lj="giftform" data-id="${esc(it.id)}">Presentear outro usuário</button>` : cashItem ? `<button type="button" class="mbtn" data-lj="buy" data-id="${esc(it.id)}">${shopBuyBusy === it.id ? 'Conectando…' : 'Comprar por ' + money(it.p)}</button>` : `<button type="button" class="mbtn" data-lj="soon" data-msg="Este item é resgatado com Pontos. O resgate será conectado à carteira de Pontos.">Resgatar com Pontos</button>`}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div>${owned && shopGiftOpen ? `<div class="jgift-form"><label for="lj-gift-username">Nome de usuário de quem receberá</label><input id="lj-gift-username" type="text" maxlength="20" autocomplete="off" placeholder="Digite o @usuário exato"><button type="button" class="mbtn" data-lj="sendgift" data-id="${esc(it.id)}">Continuar para presentear</button><small>O item será enviado à conta informada somente após a confirmação do pagamento.</small></div>` : ''}</div></div></div>`;
+  <div class="jact">${owned ? `<span class="jowned-status" role="status">${ic(I.check, 14, '#27845A', 2)} Você já adquiriu este item</span>${cashItem ? `<button type="button" class="mbtn" data-lj="giftform" data-id="${esc(it.id)}">Presentear outro usuário</button>` : '<small>O envio como presente ainda não está disponível para este tipo de item.</small>'}` : cashItem ? `<button type="button" class="mbtn" data-lj="buy" data-id="${esc(it.id)}">${shopBuyBusy === it.id ? 'Conectando…' : 'Comprar por ' + money(it.p)}</button>` : `<button type="button" class="mbtn" data-lj="soon" data-msg="Este item é resgatado com Pontos. O resgate será conectado à carteira de Pontos.">Resgatar com Pontos</button>`}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div>${owned && shopGiftOpen ? `<div class="jgift-form"><label for="lj-gift-username">Nome de usuário de quem receberá</label><input id="lj-gift-username" type="text" maxlength="20" autocomplete="off" placeholder="Digite o @usuário exato"><button type="button" class="mbtn" data-lj="sendgift" data-id="${esc(it.id)}">Continuar para presentear</button><small>O item será enviado à conta informada somente após a confirmação do pagamento.</small></div>` : ''}</div></div></div>`;
 }
 function shopPurchaseNotice() {
   const status = new URLSearchParams(window.location.search).get('purchase');
@@ -327,7 +327,7 @@ async function startShopGift(button) {
   if (shopBuyBusy) return;
   const itemId = button?.dataset?.id || "";
   const item = byId(itemId);
-  const username = document.getElementById("lj-gift-username")?.value?.trim() || "";
+  const username = (document.getElementById("lj-gift-username")?.value?.trim() || "").replace(/^@/, "");
   if (!item || !shopInventory.has(itemId)) return;
   if (!/^[A-Za-z0-9._]{3,20}$/.test(username)) { soon("Digite o nome de usuário exato (3 a 20 caracteres)."); return; }
   shopBuyBusy = itemId; full();
@@ -379,8 +379,8 @@ document.addEventListener('click', (e) => {
   const k = el.dataset.lj;
   if (k === 'soon') { e.preventDefault(); soon(el.dataset.msg); return; }
   if (k === 'wish') { e.stopPropagation(); toggleWish(el.dataset.id); if (ST.item) full(); else paint(); return; }
-  if (k === 'item') { ST.item = el.dataset.id; full(); return; }
-  if (k === 'closeitem') { if (e.target === el || el.classList.contains('jx2') || e.target.closest('.jx2')) { ST.item = null; full(); } return; }
+  if (k === 'item') { ST.item = el.dataset.id; shopGiftOpen = false; full(); return; }
+  if (k === 'closeitem') { if (e.target === el || el.classList.contains('jx2') || e.target.closest('.jx2')) { ST.item = null; shopGiftOpen = false; full(); } return; }
   if (k === 'tab') { ST.tab = el.dataset.k; ST.q = ''; ST.dd = null; ST.item = null; if (ST.tab === 'browse') resetFilters(); full(); return; }
   if (k === 'dd') { ST.dd = ST.dd === el.dataset.k ? null : el.dataset.k; full(); return; }
   if (k === 'browse') { ST.tab = 'browse'; ST.q = ''; ST.dd = null; resetFilters(); if (el.dataset.type) ST.types = [el.dataset.type]; full(); top(); return; }
