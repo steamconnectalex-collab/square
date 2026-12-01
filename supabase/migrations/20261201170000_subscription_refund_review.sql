@@ -59,3 +59,57 @@ comment on table public.subscription_refund_requests is
   'Solicitações de reembolso do Turbo para análise administrativa; dados acessíveis somente pelo backend.';
 comment on table public.subscription_refund_review_events is
   'Trilha append-only de decisões e eventos da análise de reembolso.';
+
+-- Atualização da decisão e inclusão do evento na mesma transação.
+create or replace function public.admin_decide_subscription_refund(
+  p_request_id uuid,
+  p_admin_user_id uuid,
+  p_decision text,
+  p_reason text default null
+)
+returns table(request_id uuid, new_status text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  current_request public.subscription_refund_requests%rowtype;
+begin
+  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+    raise exception 'service_role_required' using errcode = '42501';
+  end if;
+  if p_decision not in ('approved','denied') then
+    raise exception 'invalid_decision' using errcode = '22023';
+  end if;
+  if p_decision = 'denied' and char_length(trim(coalesce(p_reason,''))) < 5 then
+    raise exception 'decision_reason_required' using errcode = '22023';
+  end if;
+
+  select * into current_request
+    from public.subscription_refund_requests
+   where id = p_request_id
+   for update;
+  if not found or current_request.status <> 'pending_review' then
+    raise exception 'request_not_pending' using errcode = 'P0002';
+  end if;
+  if current_request.request_type = 'legal_withdrawal' and p_decision = 'denied' then
+    raise exception 'legal_withdrawal_requires_separate_legal_review' using errcode = '42501';
+  end if;
+
+  update public.subscription_refund_requests
+     set status = p_decision, decided_by = p_admin_user_id, decided_at = now(),
+         decision_reason = nullif(trim(coalesce(p_reason,'')), ''),
+         updated_at = now()
+   where id = p_request_id;
+
+  insert into public.subscription_refund_review_events
+    (request_id, actor_user_id, event_type, reason, details)
+  values
+    (p_request_id, p_admin_user_id, p_decision, nullif(trim(coalesce(p_reason,'')), ''),
+     jsonb_build_object('decision_source','admin_panel'));
+
+  return query select p_request_id, p_decision;
+end;
+$$;
+revoke all on function public.admin_decide_subscription_refund(uuid,uuid,text,text) from public, anon, authenticated;
+grant execute on function public.admin_decide_subscription_refund(uuid,uuid,text,text) to service_role;
