@@ -343,6 +343,7 @@ async function coreJson(path, options) {
     item_not_available: 'Este item não está mais disponível para compra.',
     item_price_not_configured: 'O preço deste item ainda não foi configurado.',
     item_checkout_pending: 'Você já tem um pagamento em andamento para este item.',
+    store_checkout_initializing: 'Estamos preparando seu pagamento. Aguarde alguns segundos e tente novamente.',
     existing_checkout_unavailable: 'Não foi possível recuperar seu pagamento em andamento. Tente novamente em instantes.',
     existing_checkout_url_missing: 'O link do pagamento anterior não está disponível. Tente novamente.',
     store_order_lookup_failed: 'Não foi possível verificar suas compras pendentes.',
