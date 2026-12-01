@@ -310,3 +310,14 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 
 - Complemento da integração de perfil: equipamentos salvos agora são consultados no cartão público do perfil; a política permite leitura autenticada apenas dos dados cosméticos equipados. Itens arquivados continuam equipáveis e exibíveis se já pertencem ao usuário.
 - O smoke test foi atualizado para simular inventário comprado em uma conta Free, testar equipar/remover os quatro tipos e refletir a nova grade de itens possuídos. Resultado dessa rodada ainda pendente.
+
+
+## Validação em desenvolvimento — Loja permanente (2026-12-01)
+
+- Corrigido o SQL da migração `0031_shiqi_turbo_basic.sql`: três funções tinham delimitadores dollar-quote incompletos; agora todas usam `$$ ... $$`.
+- Aplicadas no Supabase de desenvolvimento `ujdosskjycrdkcgsswfa` as migrações `shiqi_turbo_basic`, `shiqi_store_purchases` e `shiqi_store_purchase_hardening`. A primeira tentativa de 0031 foi rejeitada sem alteração; a versão corrigida foi aplicada com sucesso.
+- Verificação SQL confirmou: 168 itens ativos com preço; coluna `price_cents`; tabelas `turbo_store_orders` e `turbo_equipped_items`; funções de compra/acesso/equipamento presentes.
+- Migração adicional `0034_shiqi_store_purchase_hardening.sql`: índices para FKs de equipamentos/pedidos e política explícita de negação para clientes na tabela de pedidos, que permanece exclusiva do service role.
+- Advisors depois da correção: desapareceram os avisos de tabela de pedidos sem política e de FKs sem índice. Permanecem avisos anteriores do projeto (39 funções SECURITY DEFINER, proteção de senha vazada desativada e políticas de voz SFU com initplan), sem relação nova com a Loja.
+- CI: Rust core passou; browser smoke passou no commit `4aab92e4719e0009530760e56865b215788055f9`, incluindo fluxo de conta Free equipando e removendo itens comprados.
+- **Somente desenvolvimento foi alterado.** Produção Supabase não recebeu migrações; backend não foi implantado e checkout/webhook real do Mercado Pago ainda aguarda sandbox/configuração e teste integrado.
