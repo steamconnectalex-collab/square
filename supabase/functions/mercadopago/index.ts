@@ -163,6 +163,12 @@ async function processShopPayment(req: Request, resourceId: string, payload: Rec
     });
     if (grantError) throw grantError;
   }
+  if (status === "refunded" || status === "charged_back") {
+    const { error: revokeError } = await admin.rpc("revoke_shop_item", {
+      p_user_id: order.recipient_user_id || order.user_id, p_item_id: order.item_id, p_source_ref: String(order.id),
+    });
+    if (revokeError) throw revokeError;
+  }
   const { error: updateError } = await admin.from("shop_orders").update({
     status, provider_status: providerStatus, provider_payment_id: String(payment.id || resourceId),
     approved_at: status === "approved" ? (payment.date_approved || new Date().toISOString()) : null,
