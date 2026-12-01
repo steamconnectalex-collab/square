@@ -58,14 +58,11 @@ async function requireUser(req: Request) {
 }
 async function mpRequest(path: string, init: RequestInit = {}) {
   requireMp();
+  const headers = new Headers(init.headers);
+  headers.set("authorization", "Bearer " + MP_TOKEN);
+  headers.set("content-type", "application/json");
   const response = await fetch("https://api.mercadopago.com" + path, {
-    ...init,
-    headers: {
-      authorization: "Bearer " + MP_TOKEN,
-      "content-type": "application/json",
-      ...(init.headers ?? {}),
-    },
-    signal: AbortSignal.timeout(12_000),
+    ...init, headers, signal: AbortSignal.timeout(12_000),
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -203,7 +200,10 @@ async function checkout(user: { id: string; email?: string | null }, body: Recor
   }
   const { error: linkError } = await admin.from("turbo_store_orders")
     .update({ provider_preference_id: preferenceId }).eq("id", order.id);
-  if (linkError) throw linkError;
+  if (linkError) {
+    await admin.from("turbo_store_orders").update({ status: "canceled" }).eq("id", order.id);
+    throw linkError;
+  }
   return json({ ok: true, checkout_url: url, order_id: order.id, item_name: item.name, amount_cents: price, currency });
 }
 
@@ -295,7 +295,7 @@ async function processPayment(paymentId: string) {
   return json({ ok: true });
 }
 async function webhook(req: Request, url: URL) {
-  const type = url.searchParams.get("type") ?? "";
+  const type = url.searchParams.get("type") ?? url.searchParams.get("topic") ?? "";
   const dataId = url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? "";
   if (type !== "payment") return json({ ok: true, ignored: true });
   const signature = req.headers.get("x-signature") ?? "";
