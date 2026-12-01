@@ -5,7 +5,7 @@
    Shiqi. — Perfil do usuário (editor). Abre por "Editar perfil" (window.SQ_PERFIL.open()).
    Grava no banco: nome exibido, status, bio, cor da faixa e foto.
    Guardado só neste navegador (por conta): pronomes, "última música", nota, widgets e fotos recentes.
-   Decorações, efeitos, molduras e placas são itens da Loja; como ainda não há compra, ficam bloqueados.
+   Decorações, efeitos, molduras e placas são itens comprados separadamente e ficam vinculados permanentemente à conta.
    ===================================================================== */
 
 const api = () => window.SQ_API || {};
@@ -84,7 +84,7 @@ function pickerHTML() {
 
 function cardHTML() {
   const x = P.x, m = me();
-  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${activeItem('frame') ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${activeItem('effect') && shop() ? `<span class="mpfx pvfx">${shop().art(activeItem('effect'), true)}</span>` : ''}${P.pv && P.ap.frame && shop() ? `<span class="pvfr">${shop().art(findItem(P.ap.frame), true)}</span>` : ''}
+  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${activeItem('frame') ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${activeItem('effect') && shop() ? `<span class="mpfx pvfx">${shop().art(activeItem('effect'), true)}</span>` : ''}${activeItem('frame') && shop() ? `<span class="pvfr">${shop().art(activeItem('frame'), true)}</span>` : ''}
   <div class="pcav">${decAv(92, 'ring')}<i class="pon" aria-hidden="true"></i><label class="pmus"><span>${ic(I.plus, 12, '#fff', 2.4)}</span><input id="pf-music" value="${esc(x.music || '')}" maxlength="40" placeholder="Última música que não sai da sua cabeça?" aria-label="Última música"></label></div>
   <div class="pbody"><input class="pname" id="pf-name" value="${esc(P.name)}" maxlength="32" aria-label="Nome exibido" placeholder="Nome exibido">${activeItem('plate') && shop() ? `<span class="pvpl">${shop().art(activeItem('plate'))}</span>` : ''}
   <div class="pun"><span>${esc(m.user || '')}</span><i>•</i><input id="pf-pron" value="${esc(x.pron || '')}" maxlength="20" placeholder="Adicionar pronomes" aria-label="Pronomes"></div>
@@ -176,7 +176,7 @@ function previewOf(kind, it) {
 function itemsModal(kind) {
   const S = shop(), c = CAT[kind], m = P.modal, sel = m.sel ? findItem(m.sel) : null;
   const owned = shopItems(kind);
-  const tile = (it) => `<button type="button" class="mit${m.sel === it.id ? ' on' : ''}" data-pf="msel" data-id="${it.id}" aria-label="${esc(it.n)}" aria-pressed="${m.sel === it.id}"><span class="jart">${S ? S.art(it) : ''}</span><i class="mlk">${ic(I.lock, 11, '#fff', 2)}</i></button>`;
+  const tile = (it) => `<button type="button" class="mit${m.sel === it.id ? ' on' : ''}" data-pf="msel" data-id="${it.id}" aria-label="${esc(it.n)}" aria-pressed="${m.sel === it.id}"><span class="jart">${S ? S.art(it) : ''}</span></button>`;
   const none = `<button type="button" class="mit pick${!m.sel ? ' on' : ''}" data-pf="msel" data-id="" aria-pressed="${!m.sel}">${ic(I.none, 24, '#1D1D22', 1.8)}<b>Nenhum</b></button>`;
   const choices = owned.length ? owned.map(tile).join('') : `<div class="pempty"><p>Você ainda não possui itens desta categoria.</p><button type="button" class="mbtn ghost sm" data-pf="shop">Explorar a Loja</button></div>`;
   return `<div class="pm wide" role="dialog" aria-modal="true" aria-label="${c[0]}"><div class="pmh"><h2>${c[0]}</h2><button type="button" class="hov sq" data-pf="mclose" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button></div>
