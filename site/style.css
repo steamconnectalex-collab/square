@@ -420,3 +420,6 @@ html.pf-reduce .stk.an,html.pf-reduce .stk.hv:hover{animation:none}
 .dmr .tx,.fmain .tx{flex:1 1 auto;min-width:0;overflow:hidden}.dmr .tx b,.fmain .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .mact{display:none!important}
+
+.mbtn,.sbtn,.rb{display:inline-flex;align-items:center;justify-content:center;text-align:center;}
+.mbtn span,.sbtn span,.rb span{min-width:0;max-width:100%;overflow-wrap:anywhere}
