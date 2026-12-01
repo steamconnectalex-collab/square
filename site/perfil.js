@@ -84,9 +84,9 @@ function pickerHTML() {
 
 function cardHTML() {
   const x = P.x, m = me();
-  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${P.pv && P.ap.frame ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${P.pv && P.ap.effect && shop() ? `<span class="mpfx pvfx">${shop().art(findItem(P.ap.effect), true)}</span>` : ''}${P.pv && P.ap.frame && shop() ? `<span class="pvfr">${shop().art(findItem(P.ap.frame), true)}</span>` : ''}
+  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${activeItem('frame') ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${activeItem('effect') && shop() ? `<span class="mpfx pvfx">${shop().art(activeItem('effect'), true)}</span>` : ''}${P.pv && P.ap.frame && shop() ? `<span class="pvfr">${shop().art(findItem(P.ap.frame), true)}</span>` : ''}
   <div class="pcav">${decAv(92, 'ring')}<i class="pon" aria-hidden="true"></i><label class="pmus"><span>${ic(I.plus, 12, '#fff', 2.4)}</span><input id="pf-music" value="${esc(x.music || '')}" maxlength="40" placeholder="Última música que não sai da sua cabeça?" aria-label="Última música"></label></div>
-  <div class="pbody"><input class="pname" id="pf-name" value="${esc(P.name)}" maxlength="32" aria-label="Nome exibido" placeholder="Nome exibido">${P.pv && P.ap.plate && shop() ? `<span class="pvpl">${shop().art(findItem(P.ap.plate))}</span>` : ''}
+  <div class="pbody"><input class="pname" id="pf-name" value="${esc(P.name)}" maxlength="32" aria-label="Nome exibido" placeholder="Nome exibido">${activeItem('plate') && shop() ? `<span class="pvpl">${shop().art(activeItem('plate'))}</span>` : ''}
   <div class="pun"><span>${esc(m.user || '')}</span><i>•</i><input id="pf-pron" value="${esc(x.pron || '')}" maxlength="20" placeholder="Adicionar pronomes" aria-label="Pronomes"></div>
   <button type="button" class="pchip" data-pf="soon" data-msg="As insígnias chegam em breve">${ic(I.plus, 12, '#1D1D22', 2.4)} Insígnias</button>
   <div class="pbtns"><span class="pmsg">${ic(I.chat, 15, '#fff', 1.9)} Mensagem</span><span class="psq">${ic(I.gift, 16, '#fff', 1.8)}</span><span class="psq">${ic(I.dots, 16, '#fff', 1.8)}</span></div>
@@ -126,12 +126,44 @@ const PLUS_FX = [{ id: 'fx1', n: 'Cubo Neon', t: 'effect', a: ['#9D8CCF', '#E897
 const findItem = (id) => (!id ? null : String(id).startsWith('plus:') ? [...PLUS_EXTRA, ...PLUS_FX].find((x) => 'plus:' + x.id === id) : (shop() && shop().byId(id)));
 const hasAp = () => !!(P.pv && P.ap && Object.keys(P.ap).some((k) => P.ap[k]));
 function decAv(px, cls) {
-  const it = P.pv && P.ap.decor ? findItem(P.ap.decor) : null, S = shop();
+  const it = activeItem('decor'), S = shop();
   if (!it || !S) return avatarBox(px, cls);
   const o = Math.round(px * 1.28);
   return `<span class="mpd" style="width:${o}px;height:${o}px;--bw:${Math.max(2, Math.round(px * 0.075))}px;--sp:${Math.max(5, Math.round(px * 0.09))}px">${avatarBox(px, cls)}${S.art(it, 'ov')}</span>`;
 }
-function shopItems(kind) { const S = shop(); if (!S) return []; return S.catalog.filter((x) => x.t === kind).slice(0, kind === 'frame' ? 18 : 12); }
+const EQUIP_SLOT = { decor: 'avatar_decoration', effect: 'profile_effect', frame: 'profile_theme', plate: 'nameplate' };
+function equippedSku(kind) { return P && P.equippedBySlot ? (P.equippedBySlot[EQUIP_SLOT[kind]] || '') : ''; }
+function activeItem(kind) { return findItem(equippedSku(kind)); }
+function shopItems(kind) {
+  const S = shop(); if (!S || !P || !P.inventory) return [];
+  const owned = new Set(P.inventory);
+  return S.catalog.filter((x) => x.t === kind && owned.has(x.id)).slice(0, kind === 'frame' ? 18 : 12);
+}
+async function loadInventory() {
+  if (!api().coreFetch) return;
+  const response = await api().coreFetch('/v1/turbo/store/inventory');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'store_inventory_unavailable');
+  if (!P) return;
+  P.inventory = (data.items || []).map((row) => row.turbo_catalog_items && row.turbo_catalog_items.sku).filter(Boolean);
+  P.equippedBySlot = Object.create(null);
+  for (const row of data.equipped || []) {
+    const sku = row.turbo_catalog_items && row.turbo_catalog_items.sku;
+    if (sku) P.equippedBySlot[row.slot] = sku;
+  }
+}
+async function applyEquippedItem(kind, sku) {
+  const slot = EQUIP_SLOT[kind];
+  if (!slot || !api().coreFetch) { toast('Não foi possível acessar seu inventário.'); return; }
+  const path = sku ? '/v1/turbo/store/equip' : '/v1/turbo/store/unequip';
+  const body = sku ? { sku } : { slot };
+  const response = await api().coreFetch(path, { method: 'POST', body });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'item_equip_failed');
+  await loadInventory();
+  P.modal = null; paint();
+  toast(sku ? 'Item equipado no perfil!' : 'Item removido do perfil.');
+}
 function previewOf(kind, it) {
   const S = shop();
   if (kind === 'decor') {
@@ -143,16 +175,14 @@ function previewOf(kind, it) {
 }
 function itemsModal(kind) {
   const S = shop(), c = CAT[kind], m = P.modal, sel = m.sel ? findItem(m.sel) : null;
-  const tile = (it, plus) => `<button type="button" class="mit${m.sel === (plus ? 'plus:' : '') + it.id ? ' on' : ''}" data-pf="msel" data-id="${plus ? 'plus:' : ''}${it.id}" aria-label="${esc(it.n)}" aria-pressed="${m.sel === (plus ? 'plus:' : '') + it.id}"><span class="jart">${S ? S.art(it) : ''}</span><i class="mlk">${ic(plus ? I.coin : I.lock, 11, '#fff', 2)}</i></button>`;
-  const extra = kind === 'decor' ? PLUS_EXTRA : kind === 'effect' ? PLUS_FX : [];
-  const none = `<button type="button" class="mit pick${!m.sel ? ' on' : ''}" data-pf="msel" data-id="" aria-pressed="${!m.sel}">${ic(I.none, 24, '#1D1D22', 1.8)}<b>Nenhum</b></button><button type="button" class="mit pick" data-pf="shop">${ic(I.shop, 24, '#1D1D22', 1.8)}<b>Loja</b></button>`;
-  const locked = !!sel && !P.pv, isPlus = m.sel && m.sel.startsWith('plus:');
+  const owned = shopItems(kind);
+  const tile = (it) => `<button type="button" class="mit${m.sel === it.id ? ' on' : ''}" data-pf="msel" data-id="${it.id}" aria-label="${esc(it.n)}" aria-pressed="${m.sel === it.id}"><span class="jart">${S ? S.art(it) : ''}</span><i class="mlk">${ic(I.lock, 11, '#fff', 2)}</i></button>`;
+  const none = `<button type="button" class="mit pick${!m.sel ? ' on' : ''}" data-pf="msel" data-id="" aria-pressed="${!m.sel}">${ic(I.none, 24, '#1D1D22', 1.8)}<b>Nenhum</b></button>`;
+  const choices = owned.length ? owned.map(tile).join('') : `<div class="pempty"><p>Você ainda não possui itens desta categoria.</p><button type="button" class="mbtn ghost sm" data-pf="shop">Explorar a Loja</button></div>`;
   return `<div class="pm wide" role="dialog" aria-modal="true" aria-label="${c[0]}"><div class="pmh"><h2>${c[0]}</h2><button type="button" class="hov sq" data-pf="mclose" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button></div>
-  <div class="pmc"><div class="pml"><h3>${c[1]}</h3><div class="mgrid">${none}</div>
-  ${extra.length ? `<h3>Exclusivo do Shiqi Turbo</h3><div class="mgrid">${extra.map((x) => tile(x, true)).join('')}</div>` : ''}
-  <h3>${c[2]}</h3><div class="mgrid sc">${shopItems(kind).map((x) => tile(x)).join('')}</div></div>
-  <div class="pmr">${previewOf(kind, sel)}${sel ? `<div class="mdesc"><b>${esc(sel.n)}</b><span>${P.pv ? 'Modo prévia: só você vê, nada disso é salvo.' : isPlus ? 'Exclusivo do Shiqi Turbo. Assine para usar este item.' : 'Acesse a Loja para comprar e coletar este item.'}</span></div>` : ''}</div></div>
-  <div class="pmf"><button type="button" class="mbtn ghost" data-pf="mclose">Cancelar</button>${locked ? `<button type="button" class="mbtn" data-pf="${isPlus ? 'plus' : 'shop'}">${isPlus ? 'Obter o Shiqi Turbo' : 'Ir para a Loja'}</button>` : `<button type="button" class="mbtn" data-pf="${P.pv ? 'mapply' : 'mclose'}">Aplicar</button>`}</div></div>`;
+  <div class="pmc"><div class="pml"><h3>${c[1]}</h3><div class="mgrid">${none}${choices}</div></div>
+  <div class="pmr">${previewOf(kind, sel)}${sel ? `<div class="mdesc"><b>${esc(sel.n)}</b><span>Item comprado e permanente na sua conta. Você pode equipar e remover quando quiser.</span></div>` : ''}</div></div>
+  <div class="pmf"><button type="button" class="mbtn ghost" data-pf="mclose">Cancelar</button><button type="button" class="mbtn" data-pf="mapply">Aplicar</button></div></div>`;
 }
 function imgModal() {
   const rec = P.x.recents || [];
@@ -293,10 +323,10 @@ function onClick(e) {
     case 'color': P.accent = el.dataset.c; paint(); break;
     case 'eyedrop': if (window.EyeDropper) { new window.EyeDropper().open().then((r) => { P.accent = r.sRGBHex; paint(); }).catch(() => {}); } else toast('Seu navegador não tem conta-gotas.'); break;
     case 'img': P.modal = { k: 'img' }; P.err = ''; P.picker = false; paint(); break;
-    case 'decor': case 'effect': case 'frame': case 'plate': P.modal = { k, sel: (P.pv && P.ap[k]) || '' }; P.picker = false; paint(); break;
+    case 'decor': case 'effect': case 'frame': case 'plate': P.modal = { k, sel: equippedSku(k) }; P.picker = false; paint(); break;
     case 'pvon': P.pv = true; P.ap = {}; toast('Modo prévia: os itens da Loja estão liberados só para você ver. Nada é salvo.'); paint(); break;
     case 'pvoff': P.pv = false; P.ap = {}; P.warn = false; paint(); break;
-    case 'mapply': P.ap[P.modal.k] = P.modal.sel || null; P.modal = null; paint(); break;
+    case 'mapply': applyEquippedItem(P.modal.k, P.modal.sel || '').catch((err) => toast(err.message || 'Não foi possível aplicar o item.')); break;
     case 'warnx': P.warn = false; paint(); break;
     case 'msel': P.modal.sel = el.dataset.id; paint(); break;
     case 'mclose': P.modal = null; P.crop = null; paint(); break;
@@ -372,8 +402,9 @@ function open() {
   if (!me().id) { toast('Entre na sua conta para editar o perfil.'); return; }
   root = document.getElementById('perfroot');
   if (!root) { root = document.createElement('div'); root.id = 'perfroot'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('pointerdown', dragStart); root.addEventListener('keydown', onKey); }
-  P = { tab: 'mural', collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, pv: false, ap: {}, warn: false, x: getX() };
+  P = { tab: 'mural', collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, pv: false, ap: {}, warn: false, inventory: [], equippedBySlot: Object.create(null), x: getX() };
   fromMe(); document.body.classList.add('perfil-open'); root.hidden = false; paint();
+  loadInventory().then(() => { if (P) paint(); }).catch(() => { if (P) toast('Não foi possível carregar seus itens agora.'); });
   const c = root.querySelector('.pclose'); if (c) c.focus();
 }
 function close() {
