@@ -48,7 +48,7 @@ async function createSubscription(req: Request) {
   const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false }, global: { headers: { Authorization: auth } },
   });
-  const { data: userData, error: userError } = await userClient.auth.getUser();
+  const { data: userData, error: userError } = await userClient.auth.getUser(auth.slice(7));
   const user = userData?.user;
   if (userError || !user?.id || !user.email) return reply({ error: "unauthorized" }, 401);
   const body = await req.json().catch(() => ({}));
