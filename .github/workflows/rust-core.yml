@@ -6,6 +6,8 @@ on:
     paths:
       - "services/core/**"
       - "site/**"
+      - "tests/**"
+      - "supabase/**"
       - ".github/workflows/rust-core.yml"
   pull_request:
     paths:
@@ -50,3 +52,5 @@ jobs:
           node-version: 22
       - name: Check all frontend JavaScript files
         run: find site -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
+      - name: Run Mercado Pago contract tests
+        run: node tests/mercadopago-contract.test.js
