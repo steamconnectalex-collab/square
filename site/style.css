@@ -409,3 +409,12 @@ html.pf-reduce .stk.an,html.pf-reduce .stk.hv:hover{animation:none}
 .img-lb-tools button{min-width:36px;height:34px;padding:0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.13);color:#fff;font:inherit;font-size:20px;cursor:pointer}
 .img-lb-tools button:last-child{font-size:13px}
 @media(max-width:640px){.att img,.att canvas{max-width:100%;max-height:none}.img-lightbox{padding:56px 8px 80px}.img-lb-photo{max-width:96vw;max-height:calc(100dvh - 150px)}.img-lb-tools{gap:8px}.img-lb-tools button{min-width:40px;height:40px}}
+
+.img-lb-close{display:flex;align-items:center;justify-content:center;padding:0;line-height:1;font-family:Arial,sans-serif;font-size:28px;text-align:center}
+.img-lb-photo{background:transparent!important}
+.ctx-menu{width:224px;max-height:min(70vh,520px);overflow-y:auto;z-index:10020}
+.ctx-menu .pi{display:flex;align-items:center;gap:10px;min-height:38px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.ctx-reactions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:4px 2px 8px;border-bottom:1px solid rgba(29,29,34,.1);margin-bottom:5px}
+.ctx-reactions button{height:38px;border:0;border-radius:9px;background:rgba(29,29,34,.06);font-size:21px;cursor:pointer}
+.mout,.min{min-width:0;max-width:100%}.mout .bub,.min .bub{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.dmr .tx,.fmain .tx{flex:1 1 auto;min-width:0;overflow:hidden}.dmr .tx b,.fmain .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
