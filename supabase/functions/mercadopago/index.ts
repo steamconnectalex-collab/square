@@ -68,7 +68,8 @@ async function createSubscription(req: Request) {
       back_url: SITE_URL + "/app?billing=return",
     }),
   });
-  const checkoutUrl = result?.sandbox_init_point || result?.init_point;\n  if (!result?.id || !checkoutUrl) throw new Error("Mercado Pago não retornou o link de assinatura.");
+  const checkoutUrl = result?.sandbox_init_point || result?.init_point;
+  if (!result?.id || !checkoutUrl) throw new Error("Mercado Pago não retornou o link de assinatura.");
   const { error: dbError } = await admin.from("billing_subscriptions").insert({
     user_id: user.id, provider_preapproval_id: String(result.id), external_reference: externalReference,
     plan_code: planCode, billing_period: period, amount, currency: "BRL",
