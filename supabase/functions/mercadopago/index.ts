@@ -5,6 +5,8 @@ const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const MP_TOKEN = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN_TEST") || "";
 const MP_WEBHOOK_SECRET = Deno.env.get("MERCADOPAGO_WEBHOOK_SECRET_TEST") || "";
+// No Sandbox, o pagador também precisa ser uma conta de teste do Mercado Pago.
+const MP_TEST_PAYER_EMAIL = Deno.env.get("MERCADOPAGO_TEST_PAYER_EMAIL") || "";
 const SITE_URL = (Deno.env.get("SITE_URL") || "https://shiqi.com.br").replace(/\/+$/, "");
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
@@ -255,6 +257,9 @@ async function createSubscription(req: Request) {
     .select("id").eq("user_id", user.id).in("status", ["pending", "authorized", "paused"]).limit(1);
   if (existingError) throw existingError;
   if (existingSubscriptions?.length) return reply({ error: "subscription_exists", message: "Você já tem uma assinatura pendente ou ativa. Gerencie essa assinatura antes de iniciar outra." }, 409);
+  if (!MP_TEST_PAYER_EMAIL || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(MP_TEST_PAYER_EMAIL)) {
+    return reply({ error: "test_payer_not_configured", message: "A conta compradora de teste do Mercado Pago ainda não foi configurada." }, 503);
+  }
   const plan = plans[planCode];
   const amount = plan[period];
   const externalReference = `shiqi:${user.id}:${planCode}:${period}:${crypto.randomUUID()}`;
@@ -263,7 +268,7 @@ async function createSubscription(req: Request) {
     body: JSON.stringify({
       reason: `Assinatura Shiqi ${plan.label}`,
       external_reference: externalReference,
-      payer_email: user.email,
+      payer_email: MP_TEST_PAYER_EMAIL,
       // Checkout sem meio de pagamento pré-associado: o usuário conclui a autorização no MP.
       status: "pending",
       auto_recurring: { frequency: period === "month" ? 1 : 12, frequency_type: "months", transaction_amount: amount, currency_id: "BRL" },

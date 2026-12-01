@@ -330,7 +330,7 @@ async function startSubscription(button) {
   const planCode = planCard && !planCard.classList.contains('pop') ? 'turbo_basic' : 'turbo';
   const billingPeriod = planCode === 'turbo' ? (ST.plan === 'month' ? 'month' : 'year') : (ST.planb === 'month' ? 'month' : 'year');
   billingBusy = true;
-  if (button) { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = 'Conectando ao Mercado Pago…'; }
+  if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
   try {
     if (!api().authFetch) throw new Error('Sessão indisponível. Entre novamente na sua conta.');
     const response = await api().authFetch('/functions/v1/mercadopago', { method: 'POST', body: { plan_code: planCode, billing_period: billingPeriod } });
@@ -340,7 +340,7 @@ async function startSubscription(button) {
     window.location.assign(data.checkout_url);
   } catch (error) {
     soon(error && error.message ? error.message : 'Não foi possível iniciar a assinatura. Tente novamente.');
-    if (button) { button.disabled = false; button.textContent = button.dataset.originalText || 'Inscrever-se'; }
+    if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
     billingBusy = false;
   }
 }
