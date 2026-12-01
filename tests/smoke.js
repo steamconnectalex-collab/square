@@ -183,6 +183,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     const url = new URL(req.url());
     let body = {}; try { body = req.postData() ? JSON.parse(req.postData()) : {}; } catch (e) { body = {}; }
     const p = url.pathname.replace('/functions/v1/auth', '');
+    if (world.slow && req.method() === 'GET' && /\/rest\/v1\/(messages|profiles|servers)/.test(url.pathname)) await new Promise((r) => setTimeout(r, world.slow));
+    calls.push([req.method(), p, body]);
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const send = (status, data) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(data) });
     if (url.pathname.startsWith('/functions/v1/shiqi-store/')) {
       const storeRoute = url.pathname.split('/functions/v1/shiqi-store/')[1];
       if (storeRoute === 'catalog') return send(200, { ok: true, items: [
@@ -193,10 +197,6 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       if (storeRoute === 'equip' || storeRoute === 'unequip') return send(200, { ok: true });
       return send(404, { ok: false, error: 'not_found' });
     }
-    if (world.slow && req.method() === 'GET' && /\/rest\/v1\/(messages|profiles|servers)/.test(url.pathname)) await new Promise((r) => setTimeout(r, world.slow));
-    calls.push([req.method(), p, body]);
-    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
-    const send = (status, data) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(data) });
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     switch (p) {
       case '/qr/create': return send(200, { ok: true, id: '56c06bd4-0010-4975-9206-096939283ab0', poll_secret: 'ps', ttl: 120, url: 'https://square-chat.vercel.app/#qr?id=56c06bd4-0010-4975-9206-096939283ab0&s=abc' });
