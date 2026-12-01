@@ -294,3 +294,15 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 
 
 - **Regra da Loja (decisão atualizada do usuário):** qualquer usuário (Free, Turbo Básico ou Turbo completo) pode comprar itens avulsos; a compra aprovada concede propriedade permanente e o usuário pode equipar/usar o item no perfil sem precisar de assinatura Turbo. A propriedade só deixa de valer em caso de estorno/revogação legítima. Assinaturas Turbo não concedem itens automaticamente. Migration `0031` atualizada para permitir compra de qualquer item ativo e fazer `turbo_can_equip_item()` depender apenas da propriedade válida. Ainda faltam integração UI/API e checkout avulso.
+
+
+## Atualização — Loja com compra avulsa e inventário permanente (2026-11-30)
+
+- Decisão confirmada: usuários Free, Turbo Básico e Turbo completo podem comprar itens individualmente; assinatura não condiciona compra, posse ou uso. A propriedade é permanente após pagamento aprovado, exceto reembolso/chargeback legítimo.
+- Backend em `services/core/src/turbo.rs`: criado checkout avulso Mercado Pago por SKU (preço obtido do catálogo no banco, nunca do navegador), consulta do pagamento no provedor, validação de valor/moeda, webhook assinado, criação idempotente de registro de pagamento e posse, e revogação em reembolso/chargeback.
+- Rotas: `GET /v1/turbo/store/catalog`, `GET /v1/turbo/store/inventory`, `POST /v1/turbo/store/checkout`, `POST /v1/turbo/store/equip`, `POST /v1/turbo/store/unequip`.
+- Migração `0032_shiqi_store_purchases.sql`: preço/moeda por item, pedidos avulsos, tabela de itens equipados, RLS e grants do service role; semeia 168 SKUs do catálogo atual da Loja (recompensas exclusivas de Pontos ficam fora do checkout em dinheiro).
+- Site: Loja consulta catálogo real, mostra preço configurado, inicia checkout Mercado Pago e indica itens já possuídos; item comprado pode ser equipado pela Loja. Editor de perfil consulta inventário e grava equipamento por categoria (decoração, efeito, moldura e placa), sem exigir assinatura Turbo.
+- CI Rust: passou nos commits de implementação das rotas de inventário/equipamento. Testes de navegador ainda em execução/ajuste; não declarar validação visual completa até a conclusão.
+- **Ainda não aplicado** em Supabase (dev ou produção); catálogo e compra não estão ativos para usuários. Checkout real/webhook ainda não testados com credenciais do Mercado Pago. Nenhuma publicação Vercel/Railway ou promoção para produção realizada.
+- Próximos passos: fechar smoke tests do site, revisar a renderização pública dos itens equipados nos perfis, executar a migração primeiro em dev e testar compra aprovada/reprovada/reembolso antes de qualquer promoção.
