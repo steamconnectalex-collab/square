@@ -19,6 +19,7 @@
       SUPABASE_URL: 'https://ujdosskjycrdkcgsswfa.supabase.co',
       SUPABASE_KEY: 'sb_publishable_UQ7cDdGJCo7g1orsJbaFHg_dwW-xlOE',
       FN: 'https://ujdosskjycrdkcgsswfa.supabase.co/functions/v1/auth',
+      TURBO_STORE_API_URL: 'https://ujdosskjycrdkcgsswfa.supabase.co/functions/v1/shiqi-store',
       CORE_ATTACHMENTS_ENABLED: false
     };
     return;
@@ -29,6 +30,7 @@
       SUPABASE_URL: 'https://ujdosskjycrdkcgsswfa.supabase.co',
       SUPABASE_KEY: 'sb_publishable_UQ7cDdGJCo7g1orsJbaFHg_dwW-xlOE',
       FN: 'https://ujdosskjycrdkcgsswfa.supabase.co/functions/v1/auth',
+      TURBO_STORE_API_URL: 'https://ujdosskjycrdkcgsswfa.supabase.co/functions/v1/shiqi-store',
       CORE_API_URL: 'https://shiqi-core-development.up.railway.app',
       CORE_ATTACHMENTS_ENABLED: true
     };
