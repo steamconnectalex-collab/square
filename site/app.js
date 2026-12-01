@@ -1722,6 +1722,21 @@ const mField = (id, label, field, value, o = {}) => `<div class="mf"><label for=
   ? `<textarea id="${id}" data-mf data-app-bind="m:${field}" maxlength="${o.max || 190}" rows="3" placeholder="${esc(o.ph || '')}">${esc(value)}</textarea>`
   : `<input id="${id}" data-mf type="text" data-app-bind="m:${field}" maxlength="${o.max || 60}" value="${esc(value)}" placeholder="${esc(o.ph || '')}" autocomplete="off" spellcheck="false">`}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</div>`;
 
+async function loadProfileEquipment(userId) {
+  const a = window.SQ_API;
+  if (!a || !a.authFetch) return;
+  try {
+    const response = await a.authFetch('/rest/v1/turbo_equipped_items?select=slot,turbo_catalog_items(sku,name)&user_id=eq.' + encodeURIComponent(userId));
+    if (!response.ok) return;
+    const rows = await response.json();
+    if (A && A.modal && A.modal.type === 'profile' && A.modal.id === userId) {
+      A.modal.equipped = rows || [];
+      A.modal.equippedLoading = false;
+      render();
+    }
+  } catch (_) { /* cosméticos não bloqueiam a abertura do perfil */ }
+}
+
 function modalHTML() {
   const m = A.modal; if (!m) return '';
   if (m.type === 'qs') return qsHTML();
@@ -1764,12 +1779,16 @@ function modalHTML() {
     if (!p) body = '<p class="mnote">Não foi possível encontrar este perfil.</p>';
     else {
       const since = p.since ? new Date(p.since).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : '—';
+      const shop = window.SQ_SHOP;
+      const cosmetics = (m.equipped || []).map((row) => shop && row.turbo_catalog_items && shop.byId(row.turbo_catalog_items.sku)).filter(Boolean);
+      const cosmeticsHtml = cosmetics.length ? `<div class="pcosmetics" aria-label="Itens equipados no perfil">${cosmetics.map((it) => `<span class="pcosmetic"><span class="jart">${shop.art(it)}</span><small>${esc(it.n)}</small></span>`).join('')}</div>` : (m.equippedLoading ? '<p class="pcosmetics-loading">Carregando itens do perfil…</p>' : '');
       body = `<div class="pcard"><div class="pban" style="background:${esc(p.accent)}"></div><div class="pcb">
         <span class="pavl" style="background:${p.g}" aria-hidden="true">${esc(p.ini)}</span>
         <h3>${esc(p.name)}${p.on ? '<i class="pon" title="Online"></i>' : ''}</h3>
         <div class="pu">${p.user ? '@' + esc(p.user) : ''}</div>
         ${p.status ? `<div class="pst">${esc(p.status)}</div>` : ''}
         <p class="pbio${p.bio ? '' : ' none'}">${p.bio ? esc(p.bio) : 'Esta pessoa ainda não escreveu uma bio.'}</p>
+        ${cosmeticsHtml}
         <dl class="pmeta"><div><dt>Membro desde</dt><dd>${esc(since)}</dd></div></dl>
         ${SPV('dev_mode', false) ? `<button type="button" class="lnk" data-act="copy-id" data-id="${esc(p.id)}">Copiar ID do usuário</button>` : ''}
       </div></div>`;
@@ -1995,7 +2014,7 @@ function modalAct(act, el, ev) {
     }
     case 'm-pub': if (A.modal) { A.modal.pub = !A.modal.pub; render(); focusModal(); } return true;
     case 'explore-join': { const m = A.modal; if (!m || m.busy) return true; m.busy = true; m.err = ''; render(); const id = el.dataset.id; rpc('join_public_server', { p_server: id }).then(async () => { await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); }).catch((e) => { m.busy = false; m.err = errText(e); if (A.modal === m) render(); }); return true; }
-    case 'profile': A.modal = { type: 'profile', id: el.dataset.id }; render(); return true;
+    case 'profile': A.modal = { type: 'profile', id: el.dataset.id, equippedLoading: true }; render(); loadProfileEquipment(el.dataset.id); return true;
     case 'edit-profile': A.modal = null; render(); if (window.SQ_PERFIL) window.SQ_PERFIL.open(); return true;
     case 'fr-add': friendAct('add', '', el.dataset.user); return true;
     case 'fr-accept': friendAct('accept', el.dataset.id); return true;
