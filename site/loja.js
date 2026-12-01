@@ -291,7 +291,7 @@ async function startSubscription(button) {
     const response = await api().authFetch('/functions/v1/mercadopago', { method: 'POST', body: { plan_code: planCode, billing_period: billingPeriod } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message || data.error || 'Não foi possível iniciar a assinatura.');
-    if (!data.checkout_url || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\./i.test(data.checkout_url)) throw new Error('O Mercado Pago não retornou um endereço de checkout válido.');
+    if (!data.checkout_url || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(data.checkout_url)) throw new Error('O Mercado Pago não retornou um endereço de checkout válido.');
     window.location.assign(data.checkout_url);
   } catch (error) {
     soon(error && error.message ? error.message : 'Não foi possível iniciar a assinatura. Tente novamente.');
