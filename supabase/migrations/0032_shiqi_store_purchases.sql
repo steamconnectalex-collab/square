@@ -42,6 +42,7 @@ create index if not exists turbo_store_orders_item_status_idx
 
 alter table public.turbo_store_orders enable row level security;
 revoke all on public.turbo_store_orders from anon, authenticated;
+grant all on public.turbo_store_orders to service_role;
 
 drop policy if exists turbo_catalog_read_active on public.turbo_catalog_items;
 create policy turbo_catalog_read_active on public.turbo_catalog_items
@@ -244,3 +245,4 @@ create policy turbo_equipped_read_own on public.turbo_equipped_items
   for select to authenticated using (user_id = (select auth.uid()));
 revoke all on public.turbo_equipped_items from anon, authenticated;
 grant select on public.turbo_equipped_items to authenticated;
+grant all on public.turbo_equipped_items to service_role;
