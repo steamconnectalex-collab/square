@@ -271,3 +271,11 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Checkout e administração aceitam os quatro códigos; a interface apresenta quatro opções e comparação de níveis.
 - Migration criada no branch de integração, ainda não aplicada a nenhum projeto Supabase; nenhuma alteração de produção nem deploy efetuado.
 - Benefícios básicos exibidos como proposta inicial; a autorização efetiva por recurso/limite ainda exige integração de entitlement no backend.
+
+
+### 2026-12-01 — Separação entre assinatura Turbo e compras da Loja
+- **Regra confirmada pela pessoa:** assinar Turbo Básico ou Turbo completo não concede automaticamente nenhum item do catálogo. Cada produto da Loja exige uma compra própria e um registro próprio em `turbo_purchases`.
+- **Correção no SQL 0031 (commit `70ec729`):** criada a função `turbo_can_purchase_item(item_id)`, que verifica se o produto está ativo e se a assinatura atende ao nível mínimo exigido para comprar. `turbo_can_access_item(item_id)` agora verifica exclusivamente a existência de uma compra válida e não revogada; a posse continua mesmo se a assinatura expirar. A política de leitura de compras também não exige assinatura ativa.
+- **Importante:** isso corrige a regra de autorização no banco, mas o checkout avulso dos itens e a integração do catálogo ainda precisam ser implementados; a tela atual da Loja ainda informa que a compra está indisponível. Nenhum item é concedido automaticamente pela assinatura.
+- **CI:** o smoke anterior falhou no seletor `.att img` porque a preferência de ocultar imagens pode renderizar primeiro um botão “Mostrar imagem”. O teste foi ajustado para cobrir os dois estados (commit `39fa73e`); a nova execução `46549947120` está em andamento.
+- Nenhuma migração foi aplicada no Supabase; nenhuma publicação em produção foi feita.
