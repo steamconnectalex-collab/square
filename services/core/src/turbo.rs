@@ -704,8 +704,12 @@ async fn process_store_payment(svc: &TurboService, payment_id: &str) -> Result<(
         })).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
     } else if mapped == "refunded" || mapped == "chargeback" {
         let revoked_at = payment.get("date_last_updated").cloned().or_else(|| payment.get("date_created").cloned()).ok_or(StatusCode::BAD_GATEWAY)?;
+        // Revoke only the ownership granted by this exact payment. A later,
+        // separate purchase of the same SKU must remain valid.
+        let payment_row_id = db_payment_id.as_str().ok_or(StatusCode::BAD_GATEWAY)?;
         svc.db_patch("turbo_purchases", &format!(
-            "user_id=eq.{}&item_id=eq.{}", order["user_id"], order["item_id"]
+            "user_id=eq.{}&item_id=eq.{}&payment_id=eq.{}",
+            order["user_id"], order["item_id"], payment_row_id
         ), json!({"revoked_at":revoked_at})).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
         svc.db_patch("turbo_store_orders", &format!("id=eq.{}", order_id), json!({"status":mapped}))
             .await.map_err(|_| StatusCode::BAD_GATEWAY)?;
