@@ -268,7 +268,7 @@ async function createSubscription(req: Request) {
       back_url: SITE_URL + "/app?billing=return",
     }),
   });
-  const checkoutUrl = result?.sandbox_init_point || result?.init_point;
+  const checkoutUrl = result?.sandbox_init_point;
   if (!result?.id || typeof checkoutUrl !== "string" || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(checkoutUrl)) {
     throw new Error("Mercado Pago não retornou um link de assinatura válido.");
   }
