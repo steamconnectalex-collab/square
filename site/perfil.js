@@ -62,10 +62,10 @@ function leftHTML() {
   ${P.profMenu ? `<div class="pop pf-pm" role="menu"><button type="button" class="pi" data-pf="profmenu"><span class="tx"><b>Perfil principal</b></span></button><button type="button" class="pi" data-pf="soon" data-msg="Perfis por servidor chegam em breve, junto com o Turbo"><span class="tx"><b>Perfis por servidor</b><small>Turbo</small></span></button></div>` : ''}</div>
   <div class="pf-ls">
   <button type="button" class="pf-prev${P.pv ? ' on' : ''}" data-pf="${P.pv ? 'pvoff' : 'pvon'}">${ic(I.coin, 15, '#fff', 1.8)} ${P.pv ? 'Sair da prévia' : 'Prévia do Turbo'}</button>
-  <h4>Placa de identificação</h4>${slot('plate', `<span class="pplate"><i class="pdot"></i><i class="pbar"></i><span class="padd">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`, 'wide')}
-  <h4>Avatar e decorações</h4><div class="pf-two">${slot('img', `<span class="pcell">${decAv(64)}<span class="pslot-hint">Alterar foto</span></span>`)}${slot('decor', `<span class="pcell dash">${avatarBox(56, 'dim')}<span class="padd c">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`)}</div>
+  <h4>Placa de identificação</h4>${slot('plate', equippedSlot('plate') || `<span class="pplate"><i class="pdot"></i><i class="pbar"></i><span class="padd">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`, 'wide')}
+  <h4>Avatar e decorações</h4><div class="pf-two">${slot('img', `<span class="pcell">${decAv(64)}<span class="pslot-hint">Alterar foto</span></span>`)}${slot('decor', equippedSlot('decor') || `<span class="pcell dash">${avatarBox(56, 'dim')}<span class="padd c">${ic(I.plus, 13, '#1D1D22', 2.4)}</span></span>`)}</div>
   <h4>Cor da faixa</h4><div class="pf-colwrap"><button type="button" class="pcolor" data-pf="picker" style="background:${esc(P.accent)}" aria-label="Escolher a cor da faixa" aria-expanded="${!!P.picker}"></button>${P.picker ? pickerHTML() : ''}</div>
-  <h4>Efeitos de perfil e molduras</h4><div class="pf-two">${slot('effect', `<span class="pcell card">${ic(I.plus, 13, '#1D1D22', 2.4)}</span>`)}${slot('frame', `<span class="pcell card">${ic(I.plus, 13, '#1D1D22', 2.4)}</span>`)}</div>
+  <h4>Efeitos de perfil e molduras</h4><div class="pf-two">${slot('effect', equippedSlot('effect') || `<span class="pcell card">${ic(I.plus, 13, '#1D1D22', 2.4)}</span>`)}${slot('frame', equippedSlot('frame') || `<span class="pcell card">${ic(I.plus, 13, '#1D1D22', 2.4)}</span>`)}</div>
   <h4>Estilo do nome exibido <em class="pnew">NOVO</em></h4><small class="phint">Experimente a fonte de um jogo de aventura</small>
   ${slot('soon', `<span class="pstyle">${esc(P.name || 'nome')}</span>`, 'wide', 'Os estilos de nome chegam com o Turbo')}
   <div class="pf-lock">${ic(I.lock, 16, '#1D1D22', 2)}<h5>Eleve seu visual, somente com o Turbo</h5>
@@ -83,10 +83,10 @@ function pickerHTML() {
 }
 
 function cardHTML() {
-  const x = P.x, m = me();
-  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${P.pv && P.ap.frame ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${P.pv && P.ap.effect && shop() ? `<span class="mpfx pvfx">${shop().art(findItem(P.ap.effect), true)}</span>` : ''}${P.pv && P.ap.frame && shop() ? `<span class="pvfr">${shop().art(findItem(P.ap.frame), true)}</span>` : ''}
+  const x = P.x, m = me(), active = activeEquipment();
+  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${active.frame ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${active.effect && shop() ? `<span class="mpfx pvfx">${shop().art(findItem(active.effect), true)}</span>` : ''}${active.frame && shop() ? `<span class="pvfr">${shop().art(findItem(active.frame), true)}</span>` : ''}
   <div class="pcav"><button type="button" class="pcav-edit" data-pf="img" aria-label="Alterar foto do perfil" title="Clique para alterar a foto">${decAv(92, 'ring')}<span class="pcav-hint">Alterar foto</span></button><i class="pon" aria-hidden="true"></i><label class="pmus"><span>${ic(I.plus, 12, '#fff', 2.4)}</span><input id="pf-music" value="${esc(x.music || '')}" maxlength="40" placeholder="Última música que não sai da sua cabeça?" aria-label="Última música"></label></div>
-  <div class="pbody"><small class="pedit-help">Edite os campos abaixo. Clique no avatar para trocar sua foto.</small><input class="pname" id="pf-name" value="${esc(P.name)}" maxlength="32" aria-label="Nome exibido" placeholder="Nome exibido">${P.pv && P.ap.plate && shop() ? `<span class="pvpl">${shop().art(findItem(P.ap.plate))}</span>` : ''}
+  <div class="pbody"><small class="pedit-help">Edite os campos abaixo. Clique no avatar para trocar sua foto.</small><input class="pname" id="pf-name" value="${esc(P.name)}" maxlength="32" aria-label="Nome exibido" placeholder="Nome exibido">${active.plate && shop() ? `<span class="pvpl">${shop().art(findItem(active.plate))}</span>` : ''}
   <div class="pun"><span>${esc(m.user || '')}</span><i>•</i><input id="pf-pron" value="${esc(x.pron || '')}" maxlength="20" placeholder="Adicionar pronomes" aria-label="Pronomes"></div>
   <button type="button" class="pchip" data-pf="soon" data-msg="As insígnias chegam em breve">${ic(I.plus, 12, '#1D1D22', 2.4)} Insígnias</button>
   <div class="pbtns"><span class="pmsg">${ic(I.chat, 15, '#fff', 1.9)} Mensagem</span><span class="psq">${ic(I.gift, 16, '#fff', 1.8)}</span><span class="psq">${ic(I.dots, 16, '#fff', 1.8)}</span></div>
@@ -126,6 +126,7 @@ const PLUS_FX = [{ id: 'fx1', n: 'Cubo Neon', t: 'effect', a: ['#9D8CCF', '#E897
 const findItem = (id) => (!id ? null : String(id).startsWith('plus:') ? [...PLUS_EXTRA, ...PLUS_FX].find((x) => 'plus:' + x.id === id) : (shop() && shop().byId(id)));
 const activeEquipment = () => P.pv ? (P.ap || {}) : (P.equipped || {});
 function inventoryHas(itemId, kind) { return !!(P.inventory || []).some((x) => x.item_id === itemId && x.item_type === kind); }
+function equippedSlot(kind) { const S = shop(), id = activeEquipment()[kind], it = id && findItem(id); return it && S ? '<span class="pcell">' + S.art(it) + '<small class="pslot-hint">Equipado</small></span>' : null; }
 async function loadInventory() {
   const owner = P;
   if (!api().rpc) throw new Error('inventory_api_unavailable');
