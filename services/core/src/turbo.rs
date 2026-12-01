@@ -473,7 +473,7 @@ pub async fn store_equip(
         return error(StatusCode::BAD_REQUEST, "invalid_item");
     }
     let rows = match svc.db_get("turbo_catalog_items", &format!(
-        "select=id,sku,name,item_type,metadata&sku=eq.{}&is_active=eq.true&limit=1", input.sku
+        "select=id,sku,name,item_type,metadata&sku=eq.{}&limit=1", input.sku
     )).await {
         Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "item_lookup_failed"),
     };
