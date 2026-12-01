@@ -17,7 +17,7 @@ create index if not exists shop_user_inventory_user_type_idx
   on public.shop_user_inventory (user_id, item_type, acquired_at desc);
 
 create unique index if not exists shop_user_inventory_source_ref_unique
-  on public.shop_user_inventory (user_id, source, source_ref)
+  on public.shop_user_inventory (user_id, source, source_ref, item_id)
   where source_ref is not null;
 
 create table if not exists public.shop_profile_equipment (
