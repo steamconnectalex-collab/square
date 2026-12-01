@@ -418,3 +418,5 @@ html.pf-reduce .stk.an,html.pf-reduce .stk.hv:hover{animation:none}
 .ctx-reactions button{height:38px;border:0;border-radius:9px;background:rgba(29,29,34,.06);font-size:21px;cursor:pointer}
 .mout,.min{min-width:0;max-width:100%}.mout .bub,.min .bub{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .dmr .tx,.fmain .tx{flex:1 1 auto;min-width:0;overflow:hidden}.dmr .tx b,.fmain .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.mact{display:none!important}
