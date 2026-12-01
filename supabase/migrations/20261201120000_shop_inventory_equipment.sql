@@ -140,7 +140,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
     raise exception 'service_role_required' using errcode = '42501';
   end if;
   if p_user_id is null or p_item_id is null or length(p_item_id) not between 1 and 100 then
