@@ -289,3 +289,5 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 
 - **Correção técnica de 2026-12-01 (commit `e57225b`):** migration `0031_shiqi_turbo_basic.sql` tinha três funções com delimitadores de corpo SQL inválidos (`as $` / `$;`). Corrigidos para `as $$` / `$$;`. Ainda não aplicada em nenhum projeto Supabase; requer validação SQL em ambiente de desenvolvimento antes de qualquer promoção.
 - **Validação CI:** workflow Site smoke `46549947120` falhou no teste de anexos, esperando `[data-att-path]` em `tests/smoke.js:632`; sintaxe JS e instalação do Chromium passaram. Falha não relacionada à migration; precisa investigar a navegação/estado do chat no teste.
+
+- **Ambiente local de testes (commit `534fb20`):** localhost continua usando o Supabase de desenvolvimento, mas não chama mais o serviço Core remoto do Railway para anexos; o smoke local usa o caminho direto de Storage simulado. Previews continuam com a configuração Core existente. O workflow ainda precisa confirmar a correção em uma nova execução.
