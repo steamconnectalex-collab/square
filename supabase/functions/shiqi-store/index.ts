@@ -46,9 +46,6 @@ function json(data: unknown, status = 200, headers: Record<string, string> = {})
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
   });
 }
-function fail(status: number, code: string, message: string) {
-  return json({ ok: false, error: code, message }, status);
-}
 function requireMp() {
   if (!MP_TOKEN || !MP_WEBHOOK_SECRET) throw new HttpError(503, "payment_provider_unconfigured", "O pagamento ainda não está configurado no ambiente de testes.");
 }
@@ -343,7 +340,7 @@ Deno.serve(async (req: Request) => {
     const h = new Headers(response.headers); Object.entries(headers).forEach(([k, v]) => h.set(k, v));
     return new Response(response.body, { status: response.status, headers: h });
   } catch (e) {
-    if (e instanceof HttpError) return fail(e.status, e.code, e.message).headers.set("access-control-allow-origin", headers["access-control-allow-origin"]), json({ ok: false, error: e.code, message: e.message }, e.status, headers);
+    if (e instanceof HttpError) return json({ ok: false, error: e.code, message: e.message }, e.status, headers);
     console.error("shiqi-store error:", e instanceof Error ? e.message : String(e));
     return json({ ok: false, error: "server_error", message: "Não foi possível concluir a operação agora." }, 500, headers);
   }
