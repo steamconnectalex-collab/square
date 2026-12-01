@@ -94,6 +94,8 @@ as $
   );
 $;
 
+-- Ownership only proves that the user bought the item. Equipping it on the
+-- profile additionally requires an active FULL Turbo subscription (not Basic).
 create or replace function public.turbo_can_access_item(p_item_id uuid)
 returns boolean
 language sql
@@ -108,6 +110,17 @@ as $
       and p.user_id = (select auth.uid())
       and p.revoked_at is null
   );
+$;
+
+create or replace function public.turbo_can_equip_item(p_item_id uuid)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $
+  select public.has_active_turbo()
+     and public.turbo_can_access_item(p_item_id);
 $;
 
 drop policy if exists turbo_purchases_read_own_when_entitled on public.turbo_purchases;
@@ -126,8 +139,10 @@ revoke all on function public.has_active_turbo() from public, anon;
 revoke all on function public.has_any_turbo() from public, anon;
 revoke all on function public.turbo_can_purchase_item(uuid) from public, anon;
 revoke all on function public.turbo_can_access_item(uuid) from public, anon;
+revoke all on function public.turbo_can_equip_item(uuid) from public, anon;
 grant execute on function public.has_active_turbo_basic() to authenticated;
 grant execute on function public.has_active_turbo() to authenticated;
 grant execute on function public.has_any_turbo() to authenticated;
 grant execute on function public.turbo_can_purchase_item(uuid) to authenticated;
 grant execute on function public.turbo_can_access_item(uuid) to authenticated;
+grant execute on function public.turbo_can_equip_item(uuid) to authenticated;
