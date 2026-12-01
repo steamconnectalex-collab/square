@@ -13,6 +13,8 @@ const giftingSql = fs.readFileSync("supabase/migrations/20261201140000_shop_gift
 const refundSql = fs.readFileSync("supabase/migrations/20261201150000_shop_refunds.sql", "utf8");
 const deliverySql = fs.readFileSync("supabase/migrations/20261201160000_shop_delivery_conflicts.sql", "utf8");
 const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8");
+const refundReviewSql = fs.readFileSync("supabase/migrations/20261201170000_subscription_refund_review.sql", "utf8");
+const adminPage = fs.readFileSync("site/admin-refunds.js", "utf8");
 
 const checks = [
   ["catálogo de compra no backend reproduz IDs e preços da loja", /buildShopCatalog\(\)/.test(fn) && /amount: price/.test(fn) && /collection\.id \+ "-k" \+ i/.test(fn)],
@@ -71,7 +73,16 @@ const checks = [
   ["remover equipamento não remove propriedade do item", /unequip_shop_item/.test(profile) && /delete from public\.shop_profile_equipment/.test(inventorySql)],
   ["itens comprados não exigem assinatura para equipar", /Item adquirido\. Você pode equipá-lo permanentemente, sem assinatura\./.test(profile) && !/plan\(\).*equip_shop_item/.test(profile),
   ["concessão idempotente diferencia o mesmo pedido de posse anterior", /return v_source = 'purchase' and v_source_ref is not distinct from p_source_ref/.test(deliverySql) && /purchase_source_ref_required/.test(deliverySql)],
-  ["conflito de entrega dispara reembolso integral idempotente", /granted !== true/.test(fn) && /X-Idempotency-Key/.test(fn) && /provider_refund_id/.test(fn) && /refund\.status/.test(fn)]
+  ["conflito de entrega dispara reembolso integral idempotente", /granted !== true/.test(fn) && /X-Idempotency-Key/.test(fn) && /provider_refund_id/.test(fn) && /refund\.status/.test(fn)],
+  ["painel antifraude permite somente o UUID e e-mail do proprietário", /47245b03-dec0-4777-9051-5f691eefe55a/.test(fn) && /alexsnowthh22@gmail\\.com/.test(fn) && /Acesso administrativo exclusivo do proprietário/.test(fn)],
+  ["todas as rotas administrativas exigem a verificação exclusiva do proprietário", /adminRefundDashboard\\(req\\)[\\s\\S]*requireAdmin\\(req\\)/.test(fn) && /adminRefundDecide\\(req\\)[\\s\\S]*requireAdmin\\(req\\)/.test(fn) && /adminRefundProcess\\(req\\)[\\s\\S]*requireAdmin\\(req\\)/.test(fn)],
+  ["painel administrativo usa a Edge Function Mercado Pago e trata 401/403", /functions\\/v1\\/mercadopago/.test(adminPage) && /status===401/.test(adminPage) && /status===403/.test(adminPage)],
+  ["solicitação de reembolso é criada somente para assinatura Turbo ativa", /plan_code", "turbo"/.test(fn) && /status", "authorized"/.test(fn) && /refund_request_create/.test(fn)],
+  ["janela de 7 dias é classificada sem negar direitos legais fora dela", /7 \\* 24 \\* 60 \\* 60 \\* 1000/.test(fn) && /legal_withdrawal/.test(fn) && /commercial/.test(fn)],
+  ["solicitação e evento inicial são gravados na mesma transação", /create_subscription_refund_request/.test(refundReviewSql) && /event_type, reason, details/.test(refundReviewSql) && /'created'/.test(refundReviewSql)],
+  ["tabelas antifraude não são acessíveis por anon ou authenticated", /enable row level security/.test(refundReviewSql) && /revoke all on public\\.subscription_refund_requests from anon, authenticated/.test(refundReviewSql) && /revoke all on public\\.subscription_refund_review_events from anon, authenticated/.test(refundReviewSql)],
+  ["processamento financeiro exige aprovação, confere valor e usa idempotência", /request_not_approved/.test(fn) && /providerPayment\\.status/.test(fn) && /shiqi-subscription-refund-/.test(fn)],
+  ["usuário pode solicitar análise na área de assinaturas Turbo", /refund-request-send/.test(settings) && /refund_request_create/.test(settings) && /plan\\(\\) === 'turbo'/.test(settings)]
 ];
 
 let failed = 0;
