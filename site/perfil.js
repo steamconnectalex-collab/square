@@ -180,7 +180,7 @@ function itemsModal(kind) {
   const none = `<button type="button" class="mit pick${!m.sel ? ' on' : ''}" data-pf="msel" data-id="" aria-pressed="${!m.sel}">${ic(I.none, 24, '#1D1D22', 1.8)}<b>Nenhum</b></button>`;
   const choices = owned.length ? owned.map(tile).join('') : `<div class="pempty"><p>Você ainda não possui itens desta categoria.</p><button type="button" class="mbtn ghost sm" data-pf="shop">Explorar a Loja</button></div>`;
   return `<div class="pm wide" role="dialog" aria-modal="true" aria-label="${c[0]}"><div class="pmh"><h2>${c[0]}</h2><button type="button" class="hov sq" data-pf="mclose" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button></div>
-  <div class="pmc"><div class="pml"><h3>${c[1]}</h3><div class="mgrid">${none}${choices}</div></div>
+  <div class="pmc"><div class="pml"><h3>${c[1]}</h3><div class="mgrid sc">${none}${choices}</div></div>
   <div class="pmr">${previewOf(kind, sel)}${sel ? `<div class="mdesc"><b>${esc(sel.n)}</b><span>Item comprado e permanente na sua conta. Você pode equipar e remover quando quiser.</span></div>` : ''}</div></div>
   <div class="pmf"><button type="button" class="mbtn ghost" data-pf="mclose">Cancelar</button><button type="button" class="mbtn" data-pf="mapply">Aplicar</button></div></div>`;
 }
