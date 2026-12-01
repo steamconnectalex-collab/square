@@ -916,9 +916,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForFunction(() => /Senha incorreta/.test((document.getElementById('da-err') || {}).textContent || ''));
   ok('desativar conta com senha errada mostra erro', true);
   await page.click('#setroot [data-sa="modal-close"]');
-  await page.click('#setroot [data-sa="page"][data-id="plus"]'); await page.click('#setroot .splus-hero [data-sa="pay"]');
-  await page.waitForSelector('#toast .toast');
-  ok('Turbo: pagamento avisa que ainda não existe', /ainda não/.test(await page.textContent('#toast')));
+  await page.click('#setroot [data-sa="page"][data-id="plus"]');
+  await page.click('#setroot .splus-hero [data-sa="turbo"]');
+  await page.waitForSelector('#lj .jp-hero');
+  ok('Configurações Turbo encaminham para os planos com checkout integrado', (await page.locator('#lj .jplan').count()) === 2 && /ESCOLHA SEU PLANO/.test(await page.textContent('#lj')));
   await page.keyboard.press('Escape');
   ok('Esc fecha as Configurações', (await page.locator('#setroot .set').count()) === 0);
 
