@@ -584,8 +584,8 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('Missões lista os cartões', (await page.locator('#lj .jq').count()) >= 12);
   await page.screenshot({ path: OUT + '/4d-missoes.png' });
   await page.click('.cn:has-text("Shiqi Turbo")');
-  await page.waitForSelector('#lj .jp-hero');
-  ok('Shiqi Turbo mostra planos e comparação', /ESCOLHA SEU PLANO/.test(await page.textContent('#lj')) && (await page.locator('#lj .jtr').count()) > 10);
+  await page.waitForSelector('#lj .tb-hero');
+  ok('Shiqi Turbo mostra planos e comparação', /ESCOLHA SUA EXPERIÊNCIA/.test(await page.textContent('#lj')) && (await page.locator('#lj .tb-compare-row').count()) >= 5);
   await page.screenshot({ path: OUT + '/4e-turbo.png', fullPage: false });
   // celular: nenhuma tela pode ter rolagem horizontal
   for (const [w, h] of [[360, 740], [768, 1024]]) {
