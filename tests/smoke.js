@@ -921,6 +921,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('desativar conta com senha errada mostra erro', true);
   await page.click('#setroot [data-sa="modal-close"]');
   await page.click('#setroot [data-sa="page"][data-id="plus"]'); await page.click('#setroot .splus-hero [data-sa="open-turbo"]');
+  console.log('DEBUG TURBO CTA', JSON.stringify(await page.evaluate(() => ({ shop: !!window.SQ_SHOP, apiGo: typeof (window.SQ_API || {}).go, settingsHidden: document.getElementById('setroot')?.hidden, main: document.querySelector('.x-main')?.innerText.slice(0,220), lj: !!document.querySelector('#lj'), turbo: !!document.querySelector('#lj .tb-plan-section') }))));
   await page.waitForSelector('#lj .tb-plan-section');
   ok('Configurações direcionam para a página única Shiqi Turbo', /Turbo Mensal/.test(await page.textContent('#lj')) && /Turbo Anual/.test(await page.textContent('#lj')));
   await page.keyboard.press('Escape');
