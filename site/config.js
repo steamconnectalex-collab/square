@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const host = window.location.hostname.toLowerCase();
+  const localDevHost = host === 'localhost' || host === '127.0.0.1';
   const previewHosts = new Set([
     'square-chat-git-shiqi-integration-steamconnectalex-9536.vercel.app',
     'square-chat-qllxqk98g-steamconnectalex-9536.vercel.app',
@@ -13,7 +14,7 @@
   const shiqiPreviewHost = /^shiqi-parallel-(?:git-shiqi-integration|[a-z0-9]+)-steamconnectalex-9536\.vercel\.app$/.test(host);
   const squarePreviewHost = /^square-chat-(?:git-shiqi-integration|[a-z0-9]+)-steamconnectalex-9536\.vercel\.app$/.test(host);
 
-  if (previewHosts.has(host) || shiqiPreviewHost || squarePreviewHost) {
+  if (localDevHost || previewHosts.has(host) || shiqiPreviewHost || squarePreviewHost) {
     window.SQ_CONFIG = {
       SUPABASE_URL: 'https://ujdosskjycrdkcgsswfa.supabase.co',
       SUPABASE_KEY: 'sb_publishable_UQ7cDdGJCo7g1orsJbaFHg_dwW-xlOE',
