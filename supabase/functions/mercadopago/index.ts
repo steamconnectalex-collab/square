@@ -485,8 +485,10 @@ async function createRefundRequest(req: Request) {
   if (!payment) return reply({ error: "approved_payment_not_found", message: "Ainda não há pagamento aprovado vinculado a essa assinatura." }, 409);
 
   const referenceDate = Date.parse(payment.approved_at || payment.created_at || subscription.created_at);
-  const legalWindow = Number.isFinite(referenceDate) && Date.now() - referenceDate <= 7 * 24 * 60 * 60 * 1000;
-  const requestType = legalWindow ? "legal_withdrawal" : "commercial";
+  const elapsedSincePayment = Date.now() - referenceDate;
+  const legalWindow = Number.isFinite(referenceDate) && elapsedSincePayment >= 0 && elapsedSincePayment <= 7 * 24 * 60 * 60 * 1000;
+  // A declaração do consumidor também preserva a análise jurídica quando ele invoca outro fundamento legal.
+  const requestType = legalWindow || body?.legal_withdrawal === true ? "legal_withdrawal" : "commercial";
   const { data: created, error: createError } = await admin.rpc("create_subscription_refund_request", {
     p_user_id: user.id, p_subscription_id: subscription.id, p_payment_id: payment.id,
     p_request_type: requestType, p_reason: reason,
