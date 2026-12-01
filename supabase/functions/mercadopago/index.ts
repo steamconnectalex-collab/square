@@ -321,16 +321,16 @@ async function handleWebhook(req: Request) {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+  let shopRequest = false;
   try {
     const url = new URL(req.url);
     if (url.pathname.endsWith("/webhook")) return await handleWebhook(req);
     const body = await req.clone().json().catch(() => ({}));
-    if (body?.action === "shop_purchase") return await createShopPurchase(req);
+    shopRequest = body?.action === "shop_purchase";
+    if (shopRequest) return await createShopPurchase(req);
     return await createSubscription(req);
   } catch (error) {
     console.error("mercadopago:", error instanceof Error ? error.message : error);
-    const requestBody = await req.clone().json().catch(() => ({}));
-    const shopRequest = requestBody?.action === "shop_purchase";
     return reply({
       error: shopRequest ? "shop_purchase_unavailable" : "billing_unavailable",
       message: shopRequest ? "Não foi possível iniciar a compra do item. Tente novamente." : "Não foi possível iniciar a assinatura. Tente novamente.",
