@@ -7,6 +7,131 @@ const MP_TOKEN = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN_TEST") || "";
 const MP_WEBHOOK_SECRET = Deno.env.get("MERCADOPAGO_WEBHOOK_SECRET_TEST") || "";
 const SITE_URL = (Deno.env.get("SITE_URL") || "https://shiqi.com.br").replace(/\/+$/, "");
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+
+type ShopItem = { id: string; title: string; item_type: string; amount: number };
+const SHOP_COLLECTIONS = [
+  { id: "neo", names: ["Sakura Néon", "Pulso Elétrico", "Garota do Metrô", "Robô Gentil", "Chuva Rosa", "Ciberlua"] },
+  { id: "duelo", names: ["Máscara Escarlate", "Garra Dourada", "Capa Rubra", "Lâmina Gêmea", "Escudo Solar", "Herói Anônimo"] },
+  { id: "noite", names: ["Lua Negra", "Teias de Sangue", "Corvos da Lua", "A Entidade", "Ganchos Rubros", "Névoa de Outono"] },
+  { id: "festa", names: ["Oferenda", "Papel Picado", "Caveirinha", "Alebrije", "Pétalas Douradas", "Velas de Mel"] },
+  { id: "inverno", names: ["Rei Abóbora", "Poção da Sally", "Guardião Fantasma", "Cão de Neve", "Lanterna Azul", "Coroa de Gelo"] },
+  { id: "lofi", names: ["Vibrações de Plantas", "Chromawave", "Gato Aconchegante", "Oásis", "Chá da Tarde", "Vinil Sonolento"] },
+] as const;
+function buildShopCatalog(): Map<string, ShopItem> {
+  const catalog = new Map<string, ShopItem>();
+  SHOP_COLLECTIONS.forEach((collection, ci) => collection.names.forEach((name, i) => {
+    if (i < 4) {
+      const count = [3, 4, 3, 2][i];
+      const amount = [4999, 7290, 4999, 4099][(i + ci) % 4];
+      const id = collection.id + "-k" + i;
+      catalog.set(id, { id, title: count + "x Pacote " + name, item_type: "pack", amount });
+    }
+    for (const [suffix, itemType, price] of [["d", "decor", 2899], ["e", "effect", 2899], ["f", "frame", 2899], ["p", "plate", 1900]] as const) {
+      const id = collection.id + "-" + suffix + i;
+      catalog.set(id, { id, title: name, item_type: itemType, amount: price });
+    }
+  }));
+  return catalog;
+}
+const SHOP_CATALOG = buildShopCatalog();
+
+async function createShopPurchase(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return reply({ error: "unauthorized" }, 401);
+  const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false }, global: { headers: { Authorization: auth } },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser(auth.slice(7));
+  const user = userData?.user;
+  if (userError || !user?.id || !user.email) return reply({ error: "unauthorized" }, 401);
+  const body = await req.json().catch(() => ({}));
+  const itemId = String(body?.item_id || "");
+  const item = SHOP_CATALOG.get(itemId);
+  if (!item) return reply({ error: "invalid_shop_item" }, 400);
+
+  const { data: owned, error: ownedError } = await admin.from("shop_user_inventory")
+    .select("id").eq("user_id", user.id).eq("item_id", item.id).maybeSingle();
+  if (ownedError) throw ownedError;
+  if (owned) return reply({ error: "already_owned", message: "Você já possui este item." }, 409);
+
+  const { data: pending, error: pendingError } = await admin.from("shop_orders")
+    .select("id,checkout_url").eq("user_id", user.id).eq("item_id", item.id).eq("status", "pending").maybeSingle();
+  if (pendingError) throw pendingError;
+  if (pending?.checkout_url) return reply({ checkout_url: pending.checkout_url, order_id: pending.id, reused: true });
+
+  const { data: order, error: orderError } = await admin.from("shop_orders").insert({
+    user_id: user.id, item_id: item.id, item_type: item.item_type, item_title: item.title,
+    amount_cents: item.amount, currency: "BRL", status: "pending",
+  }).select("id").single();
+  if (orderError) throw orderError;
+
+  try {
+    const result = await mp("/checkout/preferences", {
+      method: "POST",
+      body: JSON.stringify({
+        external_reference: String(order.id),
+        metadata: { shiqi_order_id: String(order.id), shiqi_user_id: user.id, shiqi_item_id: item.id },
+        items: [{ id: item.id, title: item.title, quantity: 1, currency_id: "BRL", unit_price: item.amount / 100 }],
+        back_urls: {
+          success: SITE_URL + "/loja?purchase=success",
+          pending: SITE_URL + "/loja?purchase=pending",
+          failure: SITE_URL + "/loja?purchase=failure",
+        },
+        auto_return: "approved",
+        notification_url: SUPABASE_URL + "/functions/v1/mercadopago/webhook",
+      }),
+    });
+    const checkoutUrl = result?.sandbox_init_point || result?.init_point;
+    if (!result?.id || typeof checkoutUrl !== "string" ||
+        !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(checkoutUrl)) {
+      throw new Error("Mercado Pago não retornou um link de checkout válido.");
+    }
+    const { error: updateError } = await admin.from("shop_orders").update({
+      provider_preference_id: String(result.id), checkout_url: checkoutUrl, updated_at: new Date().toISOString(),
+    }).eq("id", order.id);
+    if (updateError) throw updateError;
+    return reply({ checkout_url: checkoutUrl, order_id: order.id });
+  } catch (error) {
+    await admin.from("shop_orders").update({ status: "failed", updated_at: new Date().toISOString() }).eq("id", order.id);
+    throw error;
+  }
+}
+
+async function processShopPayment(req: Request, resourceId: string, payload: Record<string, unknown>) {
+  const payment = await mp("/v1/payments/" + encodeURIComponent(resourceId));
+  const orderId = String(payment.external_reference || payment.metadata?.shiqi_order_id || "");
+  if (!orderId) throw new Error("Pagamento sem referência de pedido Shiqi.");
+  const { data: order, error: orderError } = await admin.from("shop_orders")
+    .select("*").eq("id", orderId).maybeSingle();
+  if (orderError || !order) throw orderError || new Error("Pedido da loja não localizado.");
+  if (String(payment.external_reference || "") !== String(order.id)) throw new Error("Referência do pedido não confere.");
+  if (String(payment.metadata?.shiqi_user_id || "") && String(payment.metadata.shiqi_user_id) !== String(order.user_id)) {
+    throw new Error("Titular do pagamento não confere.");
+  }
+  if (String(payment.metadata?.shiqi_item_id || "") && String(payment.metadata.shiqi_item_id) !== String(order.item_id)) {
+    throw new Error("Item do pagamento não confere.");
+  }
+  const amount = Math.round(Number(payment.transaction_amount || 0) * 100);
+  const currency = String(payment.currency_id || "");
+  const status = String(payment.status || "unknown");
+  if (payload?.live_mode === true || payment.live_mode === true) throw new Error("Pagamento live rejeitado pelo endpoint de testes.");
+  if (amount !== Number(order.amount_cents) || currency !== "BRL") throw new Error("Valor ou moeda do pagamento não confere.");
+  if (status === "approved") {
+    const { error: grantError } = await admin.rpc("grant_shop_item", {
+      p_user_id: order.user_id, p_item_id: order.item_id, p_item_type: order.item_type,
+      p_source: "purchase", p_source_ref: String(order.id),
+    });
+    if (grantError) throw grantError;
+  }
+  const { error: updateError } = await admin.from("shop_orders").update({
+    status, provider_payment_id: String(payment.id || resourceId),
+    approved_at: status === "approved" ? (payment.date_approved || new Date().toISOString()) : null,
+    updated_at: new Date().toISOString(),
+  }).eq("id", order.id);
+  if (updateError) throw updateError;
+  return status;
+}
+
 const plans = {
   turbo_basic: { month: 8.90, year: 89.90, label: "Turbo Basic" },
   turbo: { month: 24.99, year: 249.99, label: "Turbo" },
@@ -98,7 +223,7 @@ async function handleWebhook(req: Request) {
   // O data.id da query string é o identificador usado no manifesto HMAC oficial.
   const resourceId = String(url.searchParams.get("data.id") || "");
   if (!resourceId || !await validSignature(req, resourceId)) return reply({ error: "invalid_signature" }, 401);
-  if (!["subscription_preapproval", "subscription_authorized_payment"].includes(type)) return reply({ received: true, ignored: true });
+  if (!["subscription_preapproval", "subscription_authorized_payment", "payment"].includes(type)) return reply({ received: true, ignored: true });
   // Esta versão usa credenciais TEST; nunca aceite notificações de produção aqui.
   if (payload?.live_mode === true) return reply({ received: true, ignored: true, reason: "test_endpoint" }, 202);
   const requestId = req.headers.get("x-request-id") || crypto.randomUUID();
@@ -112,7 +237,10 @@ async function handleWebhook(req: Request) {
   if (inboxError) throw inboxError;
   let keepPending = false;
   try {
-    if (type === "subscription_preapproval") {
+    if (type === "payment") {
+      const paymentStatus = await processShopPayment(req, resourceId, payload);
+      keepPending = !["approved", "rejected", "cancelled", "refunded", "charged_back"].includes(paymentStatus);
+    } else if (type === "subscription_preapproval") {
       const sub = await mp("/preapproval/" + encodeURIComponent(resourceId));
       const normalizedStatus = ["authorized","paused","cancelled","canceled","pending","expired","rejected"].includes(String(sub.status))
         ? String(sub.status) : "pending";
@@ -181,6 +309,8 @@ Deno.serve(async (req: Request) => {
   try {
     const url = new URL(req.url);
     if (url.pathname.endsWith("/webhook")) return await handleWebhook(req);
+    const body = await req.clone().json().catch(() => ({}));
+    if (body?.action === "shop_purchase") return await createShopPurchase(req);
     return await createSubscription(req);
   } catch (error) {
     console.error("mercadopago:", error instanceof Error ? error.message : error);
