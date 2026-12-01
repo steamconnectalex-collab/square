@@ -456,6 +456,125 @@ async function adminRefundDecide(req: Request) {
   }
   return reply({ request: data?.[0] || null, message: "Decisão registrada na trilha de auditoria. O processamento financeiro permanece separado desta etapa." });
 }
+
+async function createRefundRequest(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return reply({ error: "unauthorized" }, 401);
+  const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false }, global: { headers: { Authorization: auth } },
+  });
+  const { data, error } = await client.auth.getUser(auth.slice(7));
+  const user = data?.user;
+  if (error || !user?.id) return reply({ error: "unauthorized" }, 401);
+  const body = await req.json().catch(() => ({}));
+  const reason = String(body?.reason || "").trim();
+  if (reason.length < 5 || reason.length > 2000) return reply({ error: "invalid_reason", message: "Explique o motivo em pelo menos 5 caracteres." }, 400);
+
+  const { data: subscription, error: subscriptionError } = await admin.from("billing_subscriptions")
+    .select("id,user_id,plan_code,billing_period,amount,status,created_at")
+    .eq("user_id", user.id).eq("plan_code", "turbo").eq("status", "authorized")
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (subscriptionError) throw subscriptionError;
+  if (!subscription) return reply({ error: "subscription_not_found", message: "Não encontramos uma assinatura Turbo ativa para esta conta." }, 404);
+
+  const { data: payment, error: paymentError } = await admin.from("billing_payments")
+    .select("id,amount,currency,status,approved_at,created_at,provider_invoice_id")
+    .eq("subscription_id", subscription.id).eq("user_id", user.id).eq("status", "approved")
+    .order("approved_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle();
+  if (paymentError) throw paymentError;
+  if (!payment) return reply({ error: "approved_payment_not_found", message: "Ainda não há pagamento aprovado vinculado a essa assinatura." }, 409);
+
+  const referenceDate = Date.parse(payment.approved_at || payment.created_at || subscription.created_at);
+  const legalWindow = Number.isFinite(referenceDate) && Date.now() - referenceDate <= 7 * 24 * 60 * 60 * 1000;
+  const requestType = legalWindow ? "legal_withdrawal" : "commercial";
+  const { data: created, error: createError } = await admin.rpc("create_subscription_refund_request", {
+    p_user_id: user.id, p_subscription_id: subscription.id, p_payment_id: payment.id,
+    p_request_type: requestType, p_reason: reason,
+  });
+  if (createError) {
+    if (createError.code === "23505") return reply({ error: "refund_request_exists", message: "Já existe uma solicitação em análise para esta assinatura." }, 409);
+    if (String(createError.message || "").includes("eligible_payment_not_found")) return reply({ error: "payment_not_eligible", message: "O pagamento selecionado não está elegível para análise." }, 409);
+    throw createError;
+  }
+  const request = Array.isArray(created) ? created[0] : created;
+  return reply({ ok: true, request, message: "Sua solicitação foi enviada para análise. O prazo administrativo é de até 48 horas; isso não limita direitos legais aplicáveis." });
+}
+
+async function adminRefundProcess(req: Request) {
+  const access = await requireAdmin(req);
+  if (access.error) return access.error;
+  const body = await req.json().catch(() => ({}));
+  const requestId = String(body?.request_id || "");
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) return reply({ error: "invalid_request", message: "Solicitação inválida." }, 400);
+
+  const { data: request, error: requestError } = await admin.from("subscription_refund_requests")
+    .select("*").eq("id", requestId).maybeSingle();
+  if (requestError) throw requestError;
+  if (!request) return reply({ error: "request_not_found" }, 404);
+  if (request.status === "refunded") return reply({ ok: true, already_refunded: true, refund_id: request.provider_refund_id });
+  if (!["approved", "failed"].includes(request.status)) return reply({ error: "request_not_approved", message: "A solicitação precisa estar aprovada antes do processamento financeiro." }, 409);
+
+  const { data: payment, error: paymentError } = await admin.from("billing_payments")
+    .select("id,user_id,subscription_id,provider_invoice_id,status,amount,currency")
+    .eq("id", request.payment_id).eq("user_id", request.user_id).eq("subscription_id", request.subscription_id).maybeSingle();
+  if (paymentError) throw paymentError;
+  if (!payment || payment.status !== "approved" || payment.currency !== "BRL" ||
+      Number(payment.amount) !== Number(request.amount) || !/^\d+$/.test(String(payment.provider_invoice_id || ""))) {
+    return reply({ error: "payment_validation_failed", message: "Não foi possível validar o pagamento original para reembolso." }, 409);
+  }
+
+  const paymentId = String(payment.provider_invoice_id);
+  const providerPayment = await mp("/v1/payments/" + encodeURIComponent(paymentId));
+  if (String(providerPayment.id || "") !== paymentId || String(providerPayment.status || "") !== "approved" ||
+      String(providerPayment.currency_id || "") !== "BRL" ||
+      Number(providerPayment.transaction_amount) !== Number(request.amount)) {
+    return reply({ error: "provider_payment_mismatch", message: "O Mercado Pago não confirmou o pagamento original com os mesmos dados e valor." }, 409);
+  }
+
+  const { error: markError } = await admin.from("subscription_refund_requests")
+    .update({ status: "processing", updated_at: new Date().toISOString() })
+    .eq("id", request.id).in("status", ["approved", "failed"]);
+  if (markError) throw markError;
+  await admin.from("subscription_refund_review_events").insert({
+    request_id: request.id, actor_user_id: access.user.id, event_type: "processing",
+    reason: "Processamento financeiro iniciado no Mercado Pago.",
+    details: { payment_id: paymentId },
+  });
+
+  try {
+    const refund = await mp("/v1/payments/" + encodeURIComponent(paymentId) + "/refunds", {
+      method: "POST",
+      headers: { "X-Idempotency-Key": "shiqi-subscription-refund-" + request.id },
+      body: JSON.stringify({}),
+    });
+    const refundStatus = String(refund.status || "pending");
+    const finalStatus = refundStatus === "approved" ? "refunded" : "processing";
+    const refundId = refund.id == null ? null : String(refund.id);
+    const { error: updateError } = await admin.from("subscription_refund_requests").update({
+      status: finalStatus, provider_refund_id: refundId, provider_refund_status: refundStatus,
+      updated_at: new Date().toISOString(),
+    }).eq("id", request.id);
+    if (updateError) throw updateError;
+    await admin.from("subscription_refund_review_events").insert({
+      request_id: request.id, actor_user_id: access.user.id,
+      event_type: finalStatus === "refunded" ? "refunded" : "processing",
+      reason: "Resposta do Mercado Pago: " + refundStatus,
+      details: { provider_refund_id: refundId, provider_status: refundStatus, payment_id: paymentId },
+    });
+    return reply({ ok: true, status: finalStatus, refund_id: refundId, provider_status: refundStatus });
+  } catch (error) {
+    await admin.from("subscription_refund_requests").update({
+      status: "failed", provider_refund_status: "error", updated_at: new Date().toISOString(),
+    }).eq("id", request.id);
+    await admin.from("subscription_refund_review_events").insert({
+      request_id: request.id, actor_user_id: access.user.id, event_type: "failed",
+      reason: "Falha ao processar o reembolso no Mercado Pago.",
+      details: { error: String(error).slice(0, 500), payment_id: paymentId },
+    });
+    throw error;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
@@ -466,6 +585,8 @@ Deno.serve(async (req: Request) => {
     const body = await req.clone().json().catch(() => ({}));
     if (body?.action === "admin_refund_dashboard") return await adminRefundDashboard(req);
     if (body?.action === "admin_refund_decide") return await adminRefundDecide(req);
+    if (body?.action === "admin_refund_process") return await adminRefundProcess(req);
+    if (body?.action === "refund_request_create") return await createRefundRequest(req);
     shopRequest = ["shop_purchase", "shop_gift_purchase", "shop_inventory"].includes(body?.action);
     if (body?.action === "shop_inventory") return await createShopInventory(req);
     if (body?.action === "shop_gift_purchase") return await createShopPurchase(req, true);
