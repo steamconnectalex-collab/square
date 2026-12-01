@@ -55,6 +55,10 @@ async function createSubscription(req: Request) {
   const planCode = body?.plan_code as keyof typeof plans;
   const period = body?.billing_period as "month" | "year";
   if (!planCode || !Object.prototype.hasOwnProperty.call(plans, planCode) || !["month", "year"].includes(period)) return reply({ error: "invalid_plan" }, 400);
+  const { data: existingSubscriptions, error: existingError } = await admin.from("billing_subscriptions")
+    .select("id").eq("user_id", user.id).in("status", ["pending", "authorized", "paused"]).limit(1);
+  if (existingError) throw existingError;
+  if (existingSubscriptions?.length) return reply({ error: "subscription_exists", message: "Você já tem uma assinatura pendente ou ativa. Gerencie essa assinatura antes de iniciar outra." }, 409);
   const plan = plans[planCode];
   const amount = plan[period];
   const externalReference = `shiqi:${user.id}:${planCode}:${period}:${crypto.randomUUID()}`;
@@ -100,10 +104,19 @@ async function handleWebhook(req: Request) {
     if (type === "subscription_preapproval") {
       const sub = await mp("/preapproval/" + encodeURIComponent(resourceId));
       const { error } = await admin.from("billing_subscriptions").update({
-        status: ["authorized","paused","cancelled","pending"].includes(sub.status) ? sub.status : "pending",
+        status: ["authorized","paused","cancelled","canceled","pending"].includes(sub.status) ? sub.status : "pending",
         next_payment_date: sub.next_payment_date || null, updated_at: new Date().toISOString(),
       }).eq("provider_preapproval_id", String(sub.id));
       if (error) throw error;
+      if (["cancelled", "canceled"].includes(String(sub.status))) {
+        const { data: otherActive, error: otherError } = await admin.from("billing_subscriptions")
+          .select("plan_code").eq("user_id", sub.external_reference.split(":")[1] || "").eq("status", "authorized")
+          .neq("provider_preapproval_id", String(sub.id)).limit(1);
+        if (otherError) throw otherError;
+        const nextPlan = otherActive?.[0]?.plan_code || "free";
+        const { error: profileError } = await admin.from("profiles").update({ plan: nextPlan }).eq("id", sub.external_reference.split(":")[1] || "");
+        if (profileError) throw profileError;
+      }
     } else {
       const payment = await mp("/authorized_payments/" + encodeURIComponent(resourceId));
       const preapprovalId = String(payment.preapproval_id || payment.preapproval?.id || "");
