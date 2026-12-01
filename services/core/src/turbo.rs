@@ -34,6 +34,9 @@ pub struct CheckoutRequest { plan_code: String }
 pub struct StoreCheckoutRequest { sku: String }
 
 #[derive(Deserialize)]
+pub struct StoreEquipRequest { sku: String }
+
+#[derive(Deserialize)]
 pub struct PlanUpdateRequest { price_cents: i64, currency: String, is_active: bool }
 
 #[derive(Deserialize)]
@@ -437,6 +440,67 @@ pub async fn store_catalog(State(state): State<TurboState>, headers: HeaderMap) 
     match svc.db_get("turbo_catalog_items", "select=sku,name,description,item_type,price_cents,currency,metadata&is_active=eq.true&price_cents=not.is.null&order=sku.asc").await {
         Ok(items) => (StatusCode::OK, Json(json!({"ok":true,"items":items}))).into_response(),
         Err(_) => error(StatusCode::BAD_GATEWAY, "store_catalog_unavailable"),
+    }
+}
+
+pub async fn store_inventory(State(state): State<TurboState>, headers: HeaderMap) -> Response {
+    let claims = match authenticate(&headers, &state).await {
+        Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }),
+    };
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    let purchases = match svc.db_get("turbo_purchases", &format!(
+        "select=id,item_id,purchased_at,paid_amount_cents,currency,turbo_catalog_items(sku,name,item_type,metadata)&user_id=eq.{}&revoked_at=is.null&order=purchased_at.desc", claims.sub
+    )).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "store_inventory_unavailable"),
+    };
+    let equipped = match svc.db_get("turbo_equipped_items", &format!(
+        "select=slot,item_id,equipped_at,turbo_catalog_items(sku,name)&user_id=eq.{}", claims.sub
+    )).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "store_equipped_unavailable"),
+    };
+    (StatusCode::OK, Json(json!({"ok":true,"items":purchases,"equipped":equipped}))).into_response()
+}
+
+pub async fn store_equip(
+    State(state): State<TurboState>, headers: HeaderMap, Json(input): Json<StoreEquipRequest>,
+) -> Response {
+    let claims = match authenticate(&headers, &state).await {
+        Ok(v) => v, Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }),
+    };
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    if input.sku.is_empty() || input.sku.len() > 100
+        || !input.sku.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.') {
+        return error(StatusCode::BAD_REQUEST, "invalid_item");
+    }
+    let rows = match svc.db_get("turbo_catalog_items", &format!(
+        "select=id,sku,name,item_type,metadata&sku=eq.{}&is_active=eq.true&limit=1", input.sku
+    )).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "item_lookup_failed"),
+    };
+    let Some(item) = rows.first() else { return error(StatusCode::NOT_FOUND, "item_not_available") };
+    let owned = match svc.db_get("turbo_purchases", &format!(
+        "select=id&user_id=eq.{}&item_id=eq.{}&revoked_at=is.null&limit=1", claims.sub, item["id"]
+    )).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "ownership_lookup_failed"),
+    };
+    if owned.is_empty() { return error(StatusCode::FORBIDDEN, "item_not_owned"); }
+    let store_type = item.get("metadata").and_then(|v| v.get("store_type")).and_then(Value::as_str).unwrap_or("");
+    let slot = match (item.get("item_type").and_then(Value::as_str).unwrap_or(""), store_type) {
+        ("profile_badge", _) => "profile_badge",
+        ("profile_effect", _) => "profile_effect",
+        ("theme", _) => "profile_theme",
+        ("sticker", _) => "avatar_decoration",
+        ("other", "plate") => "nameplate",
+        _ => return error(StatusCode::BAD_REQUEST, "item_not_equippable"),
+    };
+    let response = svc.http.post(format!("{}/rest/v1/turbo_equipped_items?on_conflict=user_id,slot", svc.supabase_url))
+        .header("apikey", &svc.service_key).bearer_auth(&svc.service_key)
+        .header("Prefer", "resolution=merge-duplicates,return=representation")
+        .json(&json!({"user_id":claims.sub,"item_id":item["id"],"slot":slot}))
+        .send().await;
+    match response {
+        Ok(r) if r.status().is_success() => (StatusCode::OK, Json(json!({"ok":true,"sku":input.sku,"slot":slot}))).into_response(),
+        _ => error(StatusCode::BAD_GATEWAY, "item_equip_failed"),
     }
 }
 
