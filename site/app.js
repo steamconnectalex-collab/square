@@ -3034,7 +3034,7 @@ document.addEventListener('contextmenu', (e) => {
   if (S.view !== 'app' || !A || A.world !== 'ready') return;
   const msg = e.target.closest('[data-message-id]');
   const fr = e.target.closest('.dmr[data-id], .fmain[data-id], .an[data-id]');
-  if (!msg && !fr) return;
+  if (!msg && !friendId) return;
   e.preventDefault();
   const old = document.getElementById('sq-context-menu'); if (old) old.remove();
   const box = document.createElement('div'); box.id = 'sq-context-menu'; box.className = 'pop fm ctx-menu'; box.setAttribute('role','menu');
@@ -3045,7 +3045,7 @@ document.addEventListener('contextmenu', (e) => {
     const own = item.from === myId();
     box.innerHTML = '<div class="ctx-reactions"><button data-act="rx" data-id="'+mid+'" data-e="👍">👍</button><button data-act="rx" data-id="'+mid+'" data-e="💯">💯</button><button data-act="rx" data-id="'+mid+'" data-e="❤️">❤️</button><button data-act="rx" data-id="'+mid+'" data-e="👀">👀</button></div><button class="pi" data-act="thread-open" data-id="'+mid+'">↩ Responder</button>' + (own ? '<button class="pi" data-act="msg-edit" data-id="'+mid+'">✎ Editar mensagem</button><button class="pi bad" data-act="msg-del" data-id="'+mid+'">⌫ Excluir mensagem</button>' : '') + '<button class="pi" data-act="profile" data-id="'+item.from+'">♙ Ver perfil</button>';
   } else {
-    const id = fr.dataset.id; const p = findPerson(id); if (!p) return;
+    const id = friendId; const p = findPerson(id); if (!p) return;
     box.innerHTML = '<button class="pi" data-act="profile" data-id="'+id+'">Ver perfil</button><button class="pi" data-act="dm-open" data-id="'+id+'">Enviar mensagem</button><button class="pi" data-act="fr-remove" data-id="'+id+'">Desfazer amizade</button><button class="pi bad" data-act="fr-block" data-id="'+id+'">Bloquear</button>';
   }
   $root.appendChild(box);
