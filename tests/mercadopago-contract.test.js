@@ -11,6 +11,12 @@ const profile = fs.readFileSync("site/perfil.js", "utf8");
 const inventorySql = fs.readFileSync("supabase/migrations/20261201120000_shop_inventory_equipment.sql", "utf8");
 
 const checks = [
+  ["catálogo de compra no backend reproduz IDs e preços da loja", /buildShopCatalog\(\)/.test(fn) && /amount: price/.test(fn) && /collection\.id \+ "-k" \+ i/.test(fn)],
+  ["checkout individual usa preço do servidor e preferência Checkout Pro", /body\?\.action === "shop_purchase"/.test(fn) && /api\.mercadopago\.com/.test(fn) && /amount \/ 100/.test(fn) && /checkout\/preferences/.test(fn)],
+  ["pagamento da loja só concede inventário após aprovação confirmada", /payment\.status/.test(fn) && /status === "approved"/.test(fn) && /grant_shop_item/.test(fn) && /transaction_amount/.test(fn)],
+  ["webhook de pagamentos da loja valida HMAC e consulta API de pagamentos", /"payment"/.test(fn) && /validSignature\(req, resourceId\)/.test(fn) && /\/v1\/payments\//.test(fn)],
+  ["pedidos individuais têm RLS e leitura limitada ao proprietário", /create table if not exists public\.shop_orders/.test(fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8")) && /user_id = \(select auth\.uid\(\)\)/.test(fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8"))],
+  ["loja oferece checkout para itens com preço monetário", /data-lj="buy"/.test(shop) && /action: "shop_purchase"/.test(shop)],
   ["preços oficiais Turbo Basic e Turbo", /turbo_basic:\s*\{\s*month:\s*8\.90,\s*year:\s*89\.90/.test(fn)],
   ["perfil carrega o código do plano a partir de profiles", /profile_updated_at,plan&id=in\.\(/.test(app)],
   ["plano carregado é propagado para o estado autenticado", /w\.plan = w\.me\.plan \|\| 'free'/.test(app) && /plan: \(p && p\.plan\) \|\| 'free'/.test(app)],
