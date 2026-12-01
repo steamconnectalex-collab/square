@@ -2072,9 +2072,9 @@ function serverMsgsHTML() {
     + (th.length || intro ? '' : '<div class="empty">Nenhuma mensagem ainda. Seja o primeiro a escrever.</div>')
     + th.map((m) => {
       const ed = m.edited ? ' <small class="ed">(editada)</small>' : '';
-      if (m.from === me) return `<div class="mout">${acts(m)}<div class="bub"><span class="sr">Você: </span>${msgBody(m)}${ed}${rxHTML(m)}${tcb(m)}</div></div>`;
+      if (m.from === me) return `<div class="mout" data-message-id="${m.id}">${acts(m)}<div class="bub"><span class="sr">Você: </span>${msgBody(m)}${ed}${rxHTML(m)}${tcb(m)}</div></div>`;
       const p = srv ? srv.byId[m.from] : dmPeer(key), nm = p ? p.name : 'Ex-membro';
-      return `<div class="min"><div class="col"><button type="button" class="av40" data-act="profile" data-id="${m.from}" aria-label="Ver perfil de ${esc(nm)}" style="background:${p ? p.g : G.slate}">${esc(p ? p.ini : '')}</button><small>${esc(msgTime(m.at))}</small></div>
+      return `<div class="min" data-message-id="${m.id}"><div class="col"><button type="button" class="av40" data-act="profile" data-id="${m.from}" aria-label="Ver perfil de ${esc(nm)}" style="background:${p ? p.g : G.slate}">${esc(p ? p.ini : '')}</button><small>${esc(msgTime(m.at))}</small></div>
         <div class="bub"><button type="button" class="an" data-act="profile" data-id="${m.from}">${esc(nm)}</button>${msgBody(m)}${ed}${rxHTML(m)}${tcb(m)}</div>${acts(m)}</div>`;
     }).join('');
 }
@@ -3028,8 +3028,31 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('wheel', (e) => {
   if (!IMAGE_VIEWER || !e.target.closest('.img-lb-stage')) return;
-  if (e.ctrlKey || e.metaKey) { e.preventDefault(); imageZoom(e.deltaY < 0 ? 0.15 : -0.15); }
+  e.preventDefault(); imageZoom(e.deltaY < 0 ? 0.15 : -0.15);
 }, { passive: false });
+document.addEventListener('contextmenu', (e) => {
+  if (S.view !== 'app' || !A || A.world !== 'ready') return;
+  const msg = e.target.closest('[data-message-id]');
+  const fr = e.target.closest('.dmr[data-id], .fmain[data-id], .an[data-id]');
+  const head = e.target.closest('.x-ph .pt');
+  const friendId = fr ? fr.dataset.id : (head && A.view === 'dm' ? ((dmPeer(A.channel) || {}).id || '') : '');
+  if (!msg && !friendId) return;
+  e.preventDefault();
+  const old = document.getElementById('sq-context-menu'); if (old) old.remove();
+  const box = document.createElement('div'); box.id = 'sq-context-menu'; box.className = 'pop fm ctx-menu'; box.setAttribute('role','menu');
+  box.style.left = Math.max(8, Math.min(e.clientX, innerWidth - 232)) + 'px';
+  box.style.top = Math.max(8, Math.min(e.clientY, innerHeight - 340)) + 'px';
+  if (msg && !friendId) {
+    const mid = msg.dataset.messageId; const item = (A.threads[curKey()] || []).find((m) => String(m.id) === String(mid)); if (!item) return;
+    const own = item.from === myId();
+    box.innerHTML = '<div class="ctx-reactions"><button data-act="rx" data-id="'+mid+'" data-e="👍">👍</button><button data-act="rx" data-id="'+mid+'" data-e="💯">💯</button><button data-act="rx" data-id="'+mid+'" data-e="❤️">❤️</button><button data-act="rx" data-id="'+mid+'" data-e="👀">👀</button></div><button class="pi" data-act="thread-open" data-id="'+mid+'">↩ Responder</button>' + (own ? '<button class="pi" data-act="msg-edit" data-id="'+mid+'">✎ Editar mensagem</button><button class="pi bad" data-act="msg-del" data-id="'+mid+'">⌫ Excluir mensagem</button>' : '') + '<button class="pi" data-act="profile" data-id="'+item.from+'">♙ Ver perfil</button>';
+  } else {
+    const id = friendId; const p = findPerson(id); if (!p) return;
+    box.innerHTML = '<button class="pi" data-act="profile" data-id="'+id+'">Ver perfil</button><button class="pi" data-act="dm-open" data-id="'+id+'">Enviar mensagem</button><button class="pi" data-act="fr-remove" data-id="'+id+'">Desfazer amizade</button><button class="pi bad" data-act="fr-block" data-id="'+id+'">Bloquear</button>';
+  }
+  $root.appendChild(box);
+});
+document.addEventListener('click', (e) => { const m = document.getElementById('sq-context-menu'); if (m && !m.contains(e.target)) m.remove(); });
 addEventListener('hashchange', route);
 addEventListener('popstate', () => { if (pathRoute()) route(); else if (!location.hash) route(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'login' && S.qr && S.qr.state === 'ready') qrTick(); });
