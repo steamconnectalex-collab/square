@@ -153,9 +153,10 @@ async function validSignature(req: Request, dataId: string) {
   const requestId = req.headers.get("x-request-id") || "";
   const parts = Object.fromEntries(signature.split(",").map(p => p.trim().split("=", 2) as [string,string]));
   if (!parts.ts || !parts.v1 || !requestId || !dataId || !MP_WEBHOOK_SECRET) return false;
-  // Mercado Pago assina timestamps em segundos; rejeita assinaturas antigas/repetidas.
+  // O ts do x-signature do Mercado Pago é expresso em milissegundos.
+  // Mantemos uma janela de cinco minutos para tolerar pequenos atrasos/retries.
   const timestamp = Number(parts.ts);
-  if (!Number.isSafeInteger(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) return false;
+  if (!Number.isSafeInteger(timestamp) || Math.abs(Date.now() - timestamp) > 300_000) return false;
   const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${parts.ts};`;
   const key = await crypto.subtle.importKey("raw", enc.encode(MP_WEBHOOK_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const digest = hex(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(manifest))));
