@@ -32,6 +32,8 @@ function detail(x){
   (legal?'<div class="notice">Este pedido foi classificado na janela de arrependimento legal e não pode ser negado por esta rotina administrativa.</div>':'')+
   '<h3>Justificativa do usuário</h3><p>'+esc(x.reason)+'</p><h3>Histórico</h3>'+
   (x.history||[]).map(h=>'<div class="history"><b>'+esc(statusLabel(h.status))+'</b><p>'+date(h.requested_at)+' · '+money(h.amount)+'</p><p>'+esc(h.decision_reason||h.reason||'')+'</p></div>').join('')+
+  '<h3>Eventos de auditoria</h3>'+
+  ((x.audit_events||[]).map(h=>'<div class="history"><b>'+esc(h.event_type)+'</b><p>'+date(h.created_at)+' · '+esc(h.actor_user_id||'Sistema')+'</p><p>'+esc(h.reason||'')+'</p></div>').join('')||'<p class="muted">Nenhum evento registrado.</p>')+
   '<h3>Motivo da decisão administrativa</h3><textarea id="decision-reason" placeholder="Obrigatório para negar; registre a análise e os fatos considerados."></textarea>'+
   '<div class="actions">'+actions+'</div>'+
   '<p class="muted">Decisão e processamento financeiro são etapas separadas. O reembolso somente será solicitado ao Mercado Pago após aprovação.</p>';
