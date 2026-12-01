@@ -281,7 +281,8 @@ function plusHTML() {
 let billingBusy = false;
 async function startSubscription(button) {
   if (billingBusy) return;
-  const planCode = document.querySelector('input[data-lj-plan="p:month"]:checked, input[data-lj-plan="p:year"]:checked') ? 'turbo' : 'turbo_basic';
+  const planCard = button && button.closest('.jplan');
+  const planCode = planCard && !planCard.classList.contains('pop') ? 'turbo_basic' : 'turbo';
   const billingPeriod = planCode === 'turbo' ? (ST.plan === 'month' ? 'month' : 'year') : (ST.planb === 'month' ? 'month' : 'year');
   billingBusy = true;
   if (button) { button.disabled = true; button.dataset.originalText = button.textContent; button.textContent = 'Conectando ao Mercado Pago…'; }
