@@ -2,7 +2,7 @@
 'use strict';
 
 /* =====================================================================
-   Shiqi. — Loja (Destaques, Navegar, Loja de Pontos), Missões e Shiqi Turbo.
+   Shiqi. — Loja, Missões e assinatura única Shiqi Turbo (rota interna `plus` mantida por compatibilidade).
    As páginas são desenhadas aqui e encaixadas no menu principal pelo app.js
    (window.SQ_SHOP.shopHTML / questsHTML / plusHTML). O Shiqi Turbo possui
    checkout recorrente integrado ao Mercado Pago em ambiente de teste.
