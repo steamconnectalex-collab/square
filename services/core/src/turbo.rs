@@ -589,12 +589,9 @@ pub async fn store_checkout(
             }
             return error(StatusCode::BAD_GATEWAY, "existing_checkout_url_missing");
         }
-        // An order without a provider preference never exposed a payable link.
-        if let Some(id) = pending.get("id").and_then(Value::as_str) {
-            if svc.db_patch("turbo_store_orders", &format!("id=eq.{}", id), json!({"status":"canceled"})).await.is_err() {
-                return error(StatusCode::BAD_GATEWAY, "stale_order_cleanup_failed");
-            }
-        }
+        // Another request may still be creating the preference. Do not cancel
+        // its order or create a second charge while that request is in flight.
+        return error(StatusCode::CONFLICT, "store_checkout_initializing");
     }
 
     let token = headers.get("authorization").and_then(|v| v.to_str().ok())
