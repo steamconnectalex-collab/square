@@ -7,8 +7,8 @@ create index if not exists shop_orders_recipient_created_idx
   on public.shop_orders (recipient_user_id, created_at desc)
   where recipient_user_id is not null;
 
--- Um pedido pendente por item e destinatário. Compras próprias usam destinatário NULL.
+-- Um pedido pendente por item para a conta que receberá o item (comprador ou presenteado).
 drop index if exists public.shop_orders_one_pending_per_item_idx;
 create unique index if not exists shop_orders_one_pending_per_item_recipient_idx
-  on public.shop_orders (user_id, item_id, coalesce(recipient_user_id, '00000000-0000-0000-0000-000000000000'::uuid))
+  on public.shop_orders (coalesce(recipient_user_id, user_id), item_id)
   where status = 'pending';
