@@ -6,9 +6,12 @@ const sql = fs.readFileSync("supabase/migrations/20261201090000_mercadopago_bill
 const settings = fs.readFileSync("site/settings-pages.js", "utf8");
 const shop = fs.readFileSync("site/loja.js", "utf8");
 const smoke = fs.readFileSync("tests/smoke.js", "utf8");
+const app = fs.readFileSync("site/app.js", "utf8");
 
 const checks = [
   ["preços oficiais Turbo Basic e Turbo", /turbo_basic:\s*\{\s*month:\s*8\.90,\s*year:\s*89\.90/.test(fn)],
+  ["perfil carrega o código do plano a partir de profiles", /profile_updated_at,plan&id=in\.\(/.test(app)],
+  ["plano carregado é propagado para o estado autenticado", /w\.plan = w\.me\.plan \|\| 'free'/.test(app) && /plan: \(p && p\.plan\) \|\| 'free'/.test(app)],
   ["preços oficiais Turbo", /turbo:\s*\{\s*month:\s*24\.99,\s*year:\s*249\.99/.test(fn)],
   ["configurações direcionam para a página de planos Turbo", /SET\.acts\.turbo = \(\) => \{ SET\.close\(\); const go = api\(\)\.go; if \(go\) go\('plus'\)/.test(settings)],
   ["página de configurações usa os preços anuais aprovados", /R\$ 89,90\/ano/.test(settings) && /R\$ 249,99\/ano/.test(settings)],
