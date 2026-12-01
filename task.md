@@ -321,3 +321,14 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Advisors depois da correção: desapareceram os avisos de tabela de pedidos sem política e de FKs sem índice. Permanecem avisos anteriores do projeto (39 funções SECURITY DEFINER, proteção de senha vazada desativada e políticas de voz SFU com initplan), sem relação nova com a Loja.
 - CI: Rust core passou; browser smoke passou no commit `4aab92e4719e0009530760e56865b215788055f9`, incluindo fluxo de conta Free equipando e removendo itens comprados.
 - **Somente desenvolvimento foi alterado.** Produção Supabase não recebeu migrações; backend não foi implantado e checkout/webhook real do Mercado Pago ainda aguarda sandbox/configuração e teste integrado.
+
+
+## Continuação — robustez da Loja (2026-12-01)
+
+- Backend Rust: reembolso/chargeback agora revoga somente a posse vinculada ao `payment_id` exato, evitando que o estorno de uma compra antiga remova uma nova compra válida do mesmo SKU (commit `ab9e7a3`).
+- Checkout avulso: o backend reutiliza a preferência Mercado Pago de um pedido pendente para evitar criar uma segunda cobrança. Enquanto a preferência ainda está sendo criada, responde com estado transitório em vez de cancelar o pedido concorrente (commits `c4acf63`, `a191357`).
+- Banco de desenvolvimento: migration `0035_shiqi_store_idempotency.sql` aplicada; índices garantem um pagamento único por identificador do provedor, no máximo um pedido pendente por usuário/item e preferência única por pedido. A migration `0036_shiqi_store_duplicate_index_cleanup.sql` removeu um índice redundante que já existia na fundação Turbo.
+- Advisors após limpeza: nenhum aviso de índice duplicado; permanecem apenas avisos anteriores de políticas de voz SFU com initplan, 39 funções SECURITY DEFINER existentes e proteção de senha vazada desativada. Nenhum desses avisos foi introduzido pelo fluxo da Loja.
+- Frontend: cache do inventário agora é separado por usuário autenticado para evitar exibir posse de uma conta após alternar para outra; mensagens de erro de checkout foram traduzidas para estados compreensíveis.
+- CI: Rust core CI aprovado no commit `a19135798be751c00e1bef6313e98407d49d2b5d`; site smoke do ajuste de cache ainda em execução no run `46558111720`.
+- Ainda pendente: deploy do backend atualizado em ambiente de teste, credenciais de vendedor Mercado Pago de teste + URL pública de webhook, e execução de pagamento aprovado/rejeitado/reembolso. Não implantar produção nem migrar schema de produção sem autorização específica.
