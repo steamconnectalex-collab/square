@@ -369,7 +369,96 @@ async function handleWebhook(req: Request) {
     throw error;
   }
 }
-Deno.serve(async (req: Request) => {
+
+async function requireAdmin(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return { error: reply({ error: "unauthorized" }, 401) };
+  const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false }, global: { headers: { Authorization: auth } },
+  });
+  const { data, error } = await client.auth.getUser(auth.slice(7));
+  const user = data?.user;
+  if (error || !user?.id) return { error: reply({ error: "unauthorized" }, 401) };
+  // A autorização vem de app_metadata, nunca de user_metadata editável pelo próprio usuário.
+  const meta = user.app_metadata || {};
+  if (meta.is_admin !== true && meta.role !== "admin") return { error: reply({ error: "forbidden", message: "Acesso restrito à administração." }, 403) };
+  return { user };
+}
+async function adminRefundDashboard(req: Request) {
+  const access = await requireAdmin(req);
+  if (access.error) return access.error;
+  const { data: all, error } = await admin.from("subscription_refund_requests").select("*")
+    .order("requested_at", { ascending: false }).limit(250);
+  if (error) throw error;
+  const requests = all || [];
+  const userIds = [...new Set(requests.map((r: any) => r.user_id))];
+  const subIds = [...new Set(requests.map((r: any) => r.subscription_id))];
+  const [profilesResult, subscriptionsResult, paymentsResult, eventsResult] = await Promise.all([
+    userIds.length ? admin.from("profiles").select("id,username,display_name,created_at").in("id", userIds) : Promise.resolve({ data: [], error: null }),
+    subIds.length ? admin.from("billing_subscriptions").select("id,created_at,status,next_payment_date,plan_code,billing_period,amount").in("id", subIds) : Promise.resolve({ data: [], error: null }),
+    userIds.length ? admin.from("billing_payments").select("id,user_id,subscription_id,status,amount,approved_at,created_at").in("user_id", userIds) : Promise.resolve({ data: [], error: null }),
+    admin.from("subscription_refund_review_events").select("request_id,event_type,reason,created_at,actor_user_id").order("created_at", { ascending: true }).limit(1000),
+  ]);
+  for (const result of [profilesResult, subscriptionsResult, paymentsResult, eventsResult]) if (result.error) throw result.error;
+  const profiles = new Map((profilesResult.data || []).map((x: any) => [x.id, x]));
+  const subscriptions = new Map((subscriptionsResult.data || []).map((x: any) => [x.id, x]));
+  const payments = paymentsResult.data || [];
+  const historyByUser = new Map<string, any[]>();
+  for (const row of requests) {
+    const list = historyByUser.get(row.user_id) || [];
+    list.push(row); historyByUser.set(row.user_id, list);
+  }
+  const result = requests.map((row: any) => {
+    const history = historyByUser.get(row.user_id) || [];
+    const userPayments = payments.filter((p: any) => p.user_id === row.user_id);
+    const approvedPayments = userPayments.filter((p: any) => p.status === "approved");
+    const sub = subscriptions.get(row.subscription_id) || {};
+    const profile: any = profiles.get(row.user_id) || {};
+    return {
+      ...row, username: profile.username || null, display_name: profile.display_name || null,
+      account_created_at: profile.created_at || null, subscription_created_at: sub.created_at || null,
+      user_request_count: history.length, prior_request_count: history.filter((h: any) => h.id !== row.id).length,
+      prior_approved_count: history.filter((h: any) => h.id !== row.id && ["approved","processing","refunded"].includes(h.status)).length,
+      prior_denied_count: history.filter((h: any) => h.id !== row.id && h.status === "denied").length,
+      approved_payment_count: approvedPayments.length,
+      approved_payment_total: approvedPayments.reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0),
+      history: history.filter((h: any) => h.id !== row.id).map((h: any) => ({
+        id: h.id, status: h.status, amount: h.amount, requested_at: h.requested_at,
+        reason: h.reason, decision_reason: h.decision_reason,
+      })),
+    };
+  });
+  return reply({ requests: result, generated_at: new Date().toISOString() });
+}
+async function adminRefundDecide(req: Request) {
+  const access = await requireAdmin(req);
+  if (access.error) return access.error;
+  const body = await req.json().catch(() => ({}));
+  const requestId = String(body?.request_id || "");
+  const decision = String(body?.decision || "");
+  const reason = String(body?.decision_reason || "").trim();
+  if (!requestId || !["approved","denied"].includes(decision) || (decision === "denied" && reason.length < 5)) {
+    return reply({ error: "invalid_decision", message: "Decisão inválida ou motivo da negativa ausente." }, 400);
+  }
+  const { data: current, error: lookupError } = await admin.from("subscription_refund_requests")
+    .select("id,status,user_id").eq("id", requestId).maybeSingle();
+  if (lookupError) throw lookupError;
+  if (!current || current.status !== "pending_review") return reply({ error: "request_not_pending", message: "A solicitação já foi analisada ou não existe." }, 409);
+  const now = new Date().toISOString();
+  const { data: updated, error: updateError } = await admin.from("subscription_refund_requests").update({
+    status: decision, decided_by: access.user.id, decided_at: now,
+    decision_reason: reason || null, updated_at: now,
+  }).eq("id", requestId).eq("status", "pending_review").select("id,status").maybeSingle();
+  if (updateError) throw updateError;
+  if (!updated) return reply({ error: "request_not_pending", message: "A solicitação foi alterada por outro administrador." }, 409);
+  const { error: eventError } = await admin.from("subscription_refund_review_events").insert({
+    request_id: requestId, actor_user_id: access.user.id, event_type: decision, reason: reason || null,
+    details: { decision_source: "admin_panel" },
+  });
+  if (eventError) throw eventError;
+  return reply({ request: updated, message: "Decisão registrada. O processamento financeiro permanece separado desta etapa." });
+}
+\nDeno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
   let shopRequest = false;
@@ -377,6 +466,8 @@ Deno.serve(async (req: Request) => {
     const url = new URL(req.url);
     if (url.pathname.endsWith("/webhook")) return await handleWebhook(req);
     const body = await req.clone().json().catch(() => ({}));
+    if (body?.action === "admin_refund_dashboard") return await adminRefundDashboard(req);
+    if (body?.action === "admin_refund_decide") return await adminRefundDecide(req);
     shopRequest = ["shop_purchase", "shop_gift_purchase", "shop_inventory"].includes(body?.action);
     if (body?.action === "shop_inventory") return await createShopInventory(req);
     if (body?.action === "shop_gift_purchase") return await createShopPurchase(req, true);
