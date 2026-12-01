@@ -2,7 +2,7 @@
 'use strict';
 
 /* =====================================================================
-   Shiqi. — Loja (Destaques, Navegar, Loja de Pontos), Missões e Shiqi Plus.
+   Shiqi. — Loja (Destaques, Navegar, Loja de Pontos), Missões e Shiqi Turbo.
    As páginas são desenhadas aqui e encaixadas no menu principal pelo app.js
    (window.SQ_SHOP.shopHTML / questsHTML / plusHTML). O Shiqi Turbo possui
    checkout recorrente integrado ao Mercado Pago em ambiente de teste.
@@ -55,7 +55,7 @@ COLS.forEach((c, ci) => {
   });
 });
 const PONTOS = [
-  ['credit', 'Crédito Shiqi Plus de 3 dias', 1400, ['#9D8CCF', '#E897AB', '#7DB8CF'], 1], ['badge', 'Insígnia de Aprendiz dos Pontos', 120, ['#7DB8CF', '#9D8CCF', '#fff'], 1],
+  ['credit', 'Crédito Shiqi Turbo de 3 dias', 1400, ['#9D8CCF', '#E897AB', '#7DB8CF'], 1], ['badge', 'Insígnia de Aprendiz dos Pontos', 120, ['#7DB8CF', '#9D8CCF', '#fff'], 1],
   ['pack', '3x Pacote Turbilhão Infinito', 8900, ['#9D8CCF', '#7DB8CF', '#E897AB'], 1, 15], ['plate', 'Névoas Mágicas', 3500, ['#7DB8CF', '#9D8CCF', '#E897AB'], 1],
   ['decor', 'Névoas Mágicas', 3500, ['#9D8CCF', '#7DB8CF', '#E897AB'], 1], ['plate', 'Turbilhão Infinito', 3500, ['#9D8CCF', '#E897AB', '#7DB8CF'], 1],
   ['decor', 'Turbilhão Infinito', 3500, ['#7DB8CF', '#9D8CCF', '#E897AB'], 1], ['effect', 'Névoas Mágicas', 3500, ['#9D8CCF', '#E897AB', '#7DB8CF'], 1],
@@ -239,18 +239,18 @@ function questsHTML() {
   if (ST.qtab === 'done') return `${head2}<div class="x-pb"><div class="lj" id="lj"><div class="jempty">Você ainda não resgatou nenhuma missão. Aceite uma missão para começar a juntar Pontos.</div></div></div>`;
   return `${head2}<div class="x-pb"><div class="lj" id="lj">
   <section class="jqh" style="--a:#8F7BD8;--b:#E897AB;--c:#7DB8CF"><span class="jtag">Patrocinado</span><div class="jqht"><span class="jlogo">COSTA<br>NEON</span><h1>COSTA NEON II</h1><p>A cidade nunca dorme. Jade e Rafa sempre souberam que as cartas estavam contra eles. Mas quando um golpe fácil dá errado, os dois se veem no lado mais sombrio da metrópole, obrigados a confiar um no outro mais do que nunca quiseram.</p><button type="button" class="jcta wh" data-lj="soon" data-msg="Isto é um exemplo: não há compra aqui">Comprar agora</button></div></section>
-  <div class="jqrow"><section class="jpromo"><div class="jpa"><span class="jpad"></span></div><div class="jpb"><h2>Dê à Shiqi um novo visual no estilo Costa Neon</h2><p>Deixe a Shiqi com a cara de Costa Neon por tempo limitado, durante o evento de lançamento. Fica disponível para todos até 13/12/2026 e, para quem tem Shiqi Plus, até 20/02/2027.</p><ul><li>${ic(I.pal, 14, '#33333A', 1.8)} Tema colorido</li><li><b>Aa</b> Estilo do nome exibido</li><li>${ic(I.user, 14, '#33333A', 1.8)} Ícone do aplicativo</li></ul><button type="button" class="mbtn" data-lj="soon" data-msg="Pré-visualização de temas chega em breve">Pré-visualizar tema</button></div></section>
+  <div class="jqrow"><section class="jpromo"><div class="jpa"><span class="jpad"></span></div><div class="jpb"><h2>Dê à Shiqi um novo visual no estilo Costa Neon</h2><p>Deixe a Shiqi com a cara de Costa Neon por tempo limitado, durante o evento de lançamento. Fica disponível para todos até 13/12/2026 e, para quem tem Shiqi Turbo, até 20/02/2027.</p><ul><li>${ic(I.pal, 14, '#33333A', 1.8)} Tema colorido</li><li><b>Aa</b> Estilo do nome exibido</li><li>${ic(I.user, 14, '#33333A', 1.8)} Ícone do aplicativo</li></ul><button type="button" class="mbtn" data-lj="soon" data-msg="Pré-visualização de temas chega em breve">Pré-visualizar tema</button></div></section>
   <section class="jdeco"><small class="jdt"><b>DECORAÇÃO DE AVATAR</b><em>${ic(I.quest, 11, '#33333A', 2)} 16D 13H</em></small><div class="jdc">${art({ t: 'decor', a: ['#E897AB', '#9D8CCF', '#7DB8CF'] }, true)}</div><b>Avatar Costa Neon</b><small>${ic(I.check, 11, '#1B6B47', 2.6)} Estúdio Maré · 0%</small></section></div>
   <div class="jsec"><h2>Missões disponíveis</h2><span class="jctl"><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Ordenação de missões chega em breve">Sugestões ${ic(I.d, 13, '#1D1D22', 2.2)}</button><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Filtros de missões chegam em breve">Filtros ${ic(I.sliders, 14, '#1D1D22', 1.8)}</button></span></div>
   <div class="jqg">${QG.map(questCard).join('')}</div>
   <section class="jqf"><span class="jlogo big">COSTA<br>NEON</span></section></div></div>`;
 }
 
-/* ------------------------------------------------------------ Shiqi Plus */
+/* ------------------------------------------------------------ Shiqi Turbo */
 const PLUS_ROWS = [
-  ['Exiba o seu estilo', [['Insígnia de perfil Plus', 1, 1], ['Perfis personalizados por servidores', 0, 1], ['Sons de entrada personalizados', 0, 1], ['Estilos de nome exibido', 0, 1]]],
+  ['Exiba o seu estilo', [['Insígnia de perfil Turbo', 1, 1], ['Perfis personalizados por servidores', 0, 1], ['Sons de entrada personalizados', 0, 1], ['Estilos de nome exibido', 0, 1]]],
   ['Torne este lugar o seu espaço', [['Emojis animados e personalizados em qualquer lugar', 1, 1], ['Figurinhas personalizadas em qualquer lugar', 1, 1], ['Ícones personalizados do aplicativo', 1, 1], ['Sons de efeitos sonoros personalizados em qualquer lugar', 0, 1], ['+ de 20 temas coloridos do aplicativo', 0, 1]]],
-  ['Sem limites, pura diversão', [['Envio de arquivos maiores', '50 MB', '1 GB'], ['Vídeos de fundo personalizados', 1, 1], ['Super-reações', 1, 1], ['Mantenha as recompensas de decoração de avatar de missão por mais tempo', 0, 1], ['Transmissões em HD', 0, 1], ['2 impulsos + 30% de desconto em impulsos adicionais', 0, 1], ['3 Passes de amigo Plus', 0, 1], ['Preços para membros da loja e itens exclusivos', 0, 1], ['Acesso antecipado', 0, 1], ['Mensagens mais longas, de até 4000 caracteres', 0, 1], ['Entre em até 200 servidores', 0, 1]]]
+  ['Sem limites, pura diversão', [['Envio de arquivos maiores', '50 MB', '1 GB'], ['Vídeos de fundo personalizados', 1, 1], ['Super-reações', 1, 1], ['Mantenha as recompensas de decoração de avatar de missão por mais tempo', 0, 1], ['Transmissões em HD', 0, 1], ['2 impulsos + 30% de desconto em impulsos adicionais', 0, 1], ['3 Passes de amigo Turbo', 0, 1], ['Preços para membros da loja e itens exclusivos', 0, 1], ['Acesso antecipado', 0, 1], ['Mensagens mais longas, de até 4000 caracteres', 0, 1], ['Entre em até 200 servidores', 0, 1]]]
 ];
 const cell = (v) => (typeof v === 'string' ? v : v ? ic(I.check, 14, '#1B6B47', 2.6) : ic(I.x, 13, '#9A9AA7', 2.2));
 function plusHTML() {
