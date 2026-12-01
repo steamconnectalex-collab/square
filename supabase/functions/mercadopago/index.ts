@@ -127,14 +127,15 @@ async function handleWebhook(req: Request) {
       const amount = Number(payment.transaction_amount ?? payment.amount ?? 0);
       const currency = String(payment.currency_id || "BRL");
       const finalPaymentStatus = String(payment.payment?.status || payment.status || "unknown");
-      const finalPaymentId = String(payment.payment?.id || payment.id || resourceId);
+      const invoiceId = String(payment.id || resourceId);
+      const transactionId = payment.payment?.id ? String(payment.payment.id) : null;
       const approved = finalPaymentStatus === "approved" && amount === Number(sub.amount) && currency === "BRL";
       keepPending = !["approved", "rejected", "cancelled", "refunded", "charged_back"].includes(finalPaymentStatus);
       const { error: payError } = await admin.from("billing_payments").upsert({
-        subscription_id: sub.id, user_id: sub.user_id, provider_payment_id: finalPaymentId,
+        subscription_id: sub.id, user_id: sub.user_id, provider_invoice_id: invoiceId, provider_transaction_id: transactionId,
         status: finalPaymentStatus, amount, currency,
         approved_at: approved ? (payment.payment?.date_approved || payment.date_approved || new Date().toISOString()) : null,
-      }, { onConflict: "provider_payment_id" });
+      }, { onConflict: "provider_invoice_id" });
       if (payError) throw payError;
       if (approved) {
         const planValue = sub.plan_code === "turbo" ? "turbo" : "turbo_basic";
