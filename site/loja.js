@@ -88,13 +88,16 @@ function art(it, big) {
 const money = (c) => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
 const priceHTML = (it) => (it.pts
   ? `<span class="jpr">${ic(I.coin, 13, '#55555F', 1.8)}${it.pts}${it.off ? ` <em>(-${it.off}%)</em>` : ''}</span>`
-  : `<span class="jpr">${money(it.p)}${it.off ? ` <em>(-${it.off}%)</em>` : ''}</span>`);
+  : `<span class="jpr">${money(storeCatalogBySku[it.id]?.price_cents ?? it.p)}${it.off ? ` <em>(-${it.off}%)</em>` : ''}</span>`);
 
 /* ------------------------------------------------------------ estado */
 const ST = { tab: 'feat', sort: 'foryou', seed: 1, types: [], theme: '', color: '', pts: false, hide: false, page: 1, q: '', dd: null, item: null, col: '', plan: 'year', qtab: 'all', qdone: {}, wishOpen: false };
 const uid = () => (api().me && api().me() && api().me().id) || 'anon';
 const wishKey = () => 'sq.wish.' + uid();
 let wish = null;
+let storeCatalogLoaded = false;
+let storeCatalogBySku = Object.create(null);
+let storeCheckoutBusy = false;
 const getWish = () => { if (!wish) { try { wish = JSON.parse(localStorage.getItem(wishKey()) || '[]') || []; } catch (e) { wish = []; } } return wish; };
 const toggleWish = (id) => { const w = getWish(), i = w.indexOf(id); if (i >= 0) w.splice(i, 1); else w.push(id); try { localStorage.setItem(wishKey(), JSON.stringify(w)); } catch (e) { /* sem armazenamento */ } };
 const soon = (msg) => { const t = api().toast; if (t) t(msg || 'Isso chega em breve'); };
@@ -200,9 +203,18 @@ function bodyHTML() {
 function itemModal() {
   const it = byId(ST.item); if (!it) return '';
   const on = getWish().includes(it.id);
+  const purchasable = !it.pts && !!storeCatalogBySku[it.id];
+  const action = it.pts
+    ? `<button type="button" class="mbtn" data-lj="soon" data-msg="O resgate com Pontos será conectado na próxima etapa.">Resgatar com Pontos</button>`
+    : purchasable
+      ? `<button type="button" class="mbtn" data-lj="store-buy" data-sku="${esc(it.id)}" ${storeCheckoutBusy ? 'disabled' : ''}>${storeCheckoutBusy ? 'Preparando pagamento…' : 'Comprar · item permanente'}</button>`
+      : `<button type="button" class="mbtn" disabled>${storeCatalogLoaded ? 'Indisponível no momento' : 'Verificando disponibilidade…'}</button>`;
+  const description = it.pts
+    ? 'Este item faz parte das recompensas de Pontos.'
+    : 'Após a confirmação do pagamento, o item ficará permanentemente no seu inventário e poderá ser equipado mesmo sem assinatura Turbo.';
   return `<div class="jmod" data-lj="closeitem"><div class="jmb" role="dialog" aria-modal="true" aria-label="${esc(it.n)}"><button type="button" class="hov sq jx2" data-lj="closeitem" aria-label="Fechar">${ic(I.x, 16, '#55555F', 1.8)}</button>
-  <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Visual de exemplo da coleção ${esc((COLS.find((c) => c.id === it.col) || { n: 'Pontos' }).n)}. A compra de itens ainda não está disponível.</p>
-  <div class="jact"><button type="button" class="mbtn" data-lj="soon" data-msg="A compra de itens chega em breve">${it.pts ? 'Resgatar com Pontos' : 'Comprar'}</button><button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div></div></div></div>`;
+  <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>${description}</p>
+  <div class="jact">${action}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div></div></div></div>`;
 }
 function shopHTML() {
   return `${shopHead()}<div class="x-pb"><div class="lj" id="lj"><div id="lj-body">${bodyHTML()}</div></div></div>${itemModal()}`;
@@ -604,6 +616,35 @@ async function mountTurboThreeScene() {
     };
   } catch (err) { console.warn('Shiqi Turbo 3D indisponível; mantendo ilustração CSS.', err); }
 }
+async function loadStoreCatalog() {
+  if (storeCatalogLoaded) return;
+  storeCatalogLoaded = true;
+  try {
+    const result = await coreJson('/v1/turbo/store/catalog');
+    storeCatalogBySku = Object.create(null);
+    for (const item of result.items || []) storeCatalogBySku[item.sku] = item;
+    full();
+  } catch (err) {
+    storeCatalogLoaded = false;
+    console.warn('Catálogo da Loja indisponível:', err);
+  }
+}
+async function startStoreCheckout(sku) {
+  if (storeCheckoutBusy) return;
+  storeCheckoutBusy = true;
+  full();
+  try {
+    const result = await coreJson('/v1/turbo/store/checkout', { method: 'POST', body: { sku } });
+    if (!result.checkout_url || !/^https:\/\/(?:www\.)?mercadopago\.com(?:\.br)?\//i.test(result.checkout_url)) {
+      throw new Error('Não foi possível validar o endereço seguro do pagamento.');
+    }
+    window.location.assign(result.checkout_url);
+  } catch (err) {
+    storeCheckoutBusy = false;
+    full();
+    throw err;
+  }
+}
 async function loadTurboUI() {
   mountTurboThreeScene();
   if (turboLoaded) return;
@@ -680,6 +721,7 @@ document.addEventListener('click', (e) => {
   if (k === 'soon') { e.preventDefault(); soon(el.dataset.msg); return; }
   if (k === 'wish') { e.stopPropagation(); toggleWish(el.dataset.id); if (ST.item) full(); else paint(); return; }
   if (k === 'item') { ST.item = el.dataset.id; full(); return; }
+  if (k === 'store-buy') { startStoreCheckout(el.dataset.sku).catch((err) => soon(err.message || 'Não foi possível iniciar a compra.')); return; }
   if (k === 'closeitem') { if (e.target === el || el.classList.contains('jx2') || e.target.closest('.jx2')) { ST.item = null; full(); } return; }
   if (k === 'tab') { ST.tab = el.dataset.k; ST.q = ''; ST.dd = null; ST.item = null; if (ST.tab === 'browse') resetFilters(); full(); return; }
   if (k === 'dd') { ST.dd = ST.dd === el.dataset.k ? null : el.dataset.k; full(); return; }
@@ -725,5 +767,5 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'lj-q') { ST.q = e.target.value; paint(); }
 });
 
-window.SQ_SHOP = { shopHTML, questsHTML, plusHTML, loadTurboUI, catalog: ALL, art, byId, TLABEL, money, priceHTML };
+window.SQ_SHOP = { shopHTML, questsHTML, plusHTML, loadTurboUI, loadStoreCatalog, catalog: ALL, art, byId, TLABEL, money, priceHTML };
 })();
