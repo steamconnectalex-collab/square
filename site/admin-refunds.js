@@ -11,8 +11,37 @@ function statusLabel(s){return ({pending_review:'Aguardando análise',approved:'
 function renderStats(){const pending=rows.filter(x=>x.status==='pending_review').length, approved=rows.filter(x=>['approved','processing','refunded'].includes(x.status)).length, denied=rows.filter(x=>x.status==='denied').length, repeat=rows.filter(x=>x.user_request_count>1).length;$('stats').innerHTML=[['Na fila',pending],['Aprovados',approved],['Negados',denied],['Com solicitações repetidas',repeat]].map(x=>'<div class="stat"><span>'+x[0]+'</span><strong>'+x[1]+'</strong></div>').join('')}
 function filtered(){const q=$('search').value.trim().toLowerCase(),s=$('status').value;return rows.filter(x=>(s==='all'||x.status===s)&&(!q||[x.username,x.display_name,x.id,x.reason].join(' ').toLowerCase().includes(q)))}
 function render(){renderStats();const data=filtered();$('queue').innerHTML=data.length?data.map(x=>'<article class="request"><div><h3>'+esc(x.display_name||x.username||'Conta Shiqi')+' <span class="chip">'+esc(x.username||'sem usuário')+'</span></h3><p>'+esc(x.reason)+'</p><div class="meta"><span class="chip">'+esc(statusLabel(x.status))+'</span><span class="chip">'+esc(x.plan_code==='turbo'?'Turbo':'Plano não identificado')+' · '+money(x.amount)+'</span><span class="chip">'+x.user_request_count+' solicitações no histórico</span><span class="chip '+(x.user_request_count>1?'warn':'')+'">'+x.prior_approved_count+' aprovadas / '+x.prior_denied_count+' negadas</span></div><p>Solicitado: '+date(x.requested_at)+' · Prazo de análise: '+date(x.review_deadline_at)+'</p></div><div class="actions"><button class="button secondary" data-open="'+x.id+'">Analisar</button></div></article>').join(''):'<div class="empty">Nenhuma solicitação encontrada.</div>'}
-function detail(x){selected=x;$('detail').hidden=false;$('detail').innerHTML='<div class="detail-head"><div><h2>Análise da solicitação</h2><p class="muted">'+esc(x.id)+'</p></div><button class="close" id="close">×</button></div><dl><div><dt>Usuário</dt><dd>'+esc(x.display_name||'—')+' (@'+esc(x.username||'—')+')</dd></div><div><dt>Conta criada</dt><dd>'+date(x.account_created_at)+'</dd></div><div><dt>Plano / valor</dt><dd>Turbo · '+money(x.amount)+'</dd></div><div><dt>Assinatura</dt><dd>'+date(x.subscription_created_at)+'</dd></div><div><dt>Solicitações anteriores</dt><dd>'+x.prior_request_count+'</dd></div><div><dt>Decisões anteriores</dt><dd>'+x.prior_approved_count+' aprovadas · '+x.prior_denied_count+' negadas</dd></div><div><dt>Pagamentos aprovados</dt><dd>'+x.approved_payment_count+'</dd></div><div><dt>Valor aprovado histórico</dt><dd>'+money(x.approved_payment_total)+'</dd></div></dl><h3>Justificativa do usuário</h3><p>'+esc(x.reason)+'</p><h3>Histórico</h3>'+(x.history||[]).map(h=>'<div class="history"><b>'+esc(statusLabel(h.status))+'</b><p>'+date(h.requested_at)+' · '+money(h.amount)+'</p><p>'+esc(h.decision_reason||h.reason||'')+'</p></div>').join('')+'<h3>Motivo da decisão administrativa</h3><textarea id="decision-reason" placeholder="Obrigatório para negar; registre a análise e os fatos considerados."></textarea><div class="actions"><button class="button primary" id="approve">Aprovar</button><button class="button secondary" id="deny">Negar</button></div><p class="muted">A decisão ficará registrada com o administrador e horário. A aprovação nesta etapa registra a decisão; o processamento financeiro deve ser confirmado separadamente.</p>';$('close').onclick=()=>$('detail').hidden=true;$('approve').onclick=()=>decide('approved');$('deny').onclick=()=>decide('denied')}
+function detail(x){
+  selected=x;
+  const legal=x.request_type==='legal_withdrawal';
+  const actions=x.status==='pending_review'
+    ? '<button class="button primary" id="approve">Aprovar</button>'+(legal?'':'<button class="button secondary" id="deny">Negar</button>')
+    : (['approved','failed'].includes(x.status)?'<button class="button primary" id="process-refund">Processar reembolso</button>':'');
+  $('detail').hidden=false;
+  $('detail').innerHTML='<div class="detail-head"><div><h2>Análise da solicitação</h2><p class="muted">'+esc(x.id)+'</p></div><button class="close" id="close">×</button></div>'+
+  '<dl><div><dt>Usuário</dt><dd>'+esc(x.display_name||'—')+' (@'+esc(x.username||'—')+')</dd></div>'+
+  '<div><dt>Conta criada</dt><dd>'+date(x.account_created_at)+'</dd></div>'+
+  '<div><dt>Plano / valor</dt><dd>Turbo · '+money(x.amount)+'</dd></div>'+
+  '<div><dt>Assinatura</dt><dd>'+date(x.subscription_created_at)+'</dd></div>'+
+  '<div><dt>Pagamento original</dt><dd>'+esc(x.payment_id||'—')+'</dd></div>'+
+  '<div><dt>Tipo de solicitação</dt><dd>'+(legal?'Arrependimento legal (janela de 7 dias)':'Comercial')+'</dd></div>'+
+  '<div><dt>Solicitações anteriores</dt><dd>'+x.prior_request_count+'</dd></div>'+
+  '<div><dt>Decisões anteriores</dt><dd>'+x.prior_approved_count+' aprovadas · '+x.prior_denied_count+' negadas</dd></div>'+
+  '<div><dt>Pagamentos aprovados</dt><dd>'+x.approved_payment_count+'</dd></div>'+
+  '<div><dt>Valor aprovado histórico</dt><dd>'+money(x.approved_payment_total)+'</dd></div></dl>'+
+  (legal?'<div class="notice">Este pedido foi classificado na janela de arrependimento legal e não pode ser negado por esta rotina administrativa.</div>':'')+
+  '<h3>Justificativa do usuário</h3><p>'+esc(x.reason)+'</p><h3>Histórico</h3>'+
+  (x.history||[]).map(h=>'<div class="history"><b>'+esc(statusLabel(h.status))+'</b><p>'+date(h.requested_at)+' · '+money(h.amount)+'</p><p>'+esc(h.decision_reason||h.reason||'')+'</p></div>').join('')+
+  '<h3>Motivo da decisão administrativa</h3><textarea id="decision-reason" placeholder="Obrigatório para negar; registre a análise e os fatos considerados."></textarea>'+
+  '<div class="actions">'+actions+'</div>'+
+  '<p class="muted">Decisão e processamento financeiro são etapas separadas. O reembolso somente será solicitado ao Mercado Pago após aprovação.</p>';
+  $('close').onclick=()=>$('detail').hidden=true;
+  if($('approve'))$('approve').onclick=()=>decide('approved');
+  if($('deny'))$('deny').onclick=()=>decide('denied');
+  if($('process-refund'))$('process-refund').onclick=processRefund;
+}
 async function decide(decision){const reason=$('decision-reason').value.trim();if(decision==='denied'&&reason.length<5){alert('Informe o motivo da negativa.');return}if(!confirm(decision==='approved'?'Registrar aprovação desta solicitação?':'Registrar negativa desta solicitação?'))return;try{await call('admin_refund_decide',{request_id:selected.id,decision,decision_reason:reason});$('detail').hidden=true;await load()}catch(e){showError(e.message)}}
+async function processRefund(){if(!confirm('Enviar a solicitação de reembolso aprovada ao Mercado Pago?'))return;try{const result=await call('admin_refund_process',{request_id:selected.id});$('detail').hidden=true;await load();showError(result.status==='refunded'?'Reembolso confirmado pelo Mercado Pago.':'Reembolso enviado; aguardando confirmação do Mercado Pago.')}catch(e){showError(e.message)}}
 async function load(){showError('');$('queue').innerHTML='<div class="empty">Carregando…</div>';try{const d=await call('admin_refund_dashboard');rows=d.requests||[];render()}catch(e){if(/admin|forbidden|unauthorized/i.test(e.message))$('access').hidden=false;showError(e.message);$('queue').innerHTML='<div class="empty">Não foi possível carregar a fila.</div>'}}
 $('refresh').onclick=load;$('search').oninput=render;$('status').onchange=render;$('queue').onclick=e=>{const b=e.target.closest('[data-open]');if(b){const x=rows.find(r=>r.id===b.dataset.open);if(x)detail(x)}};load();
 })();
