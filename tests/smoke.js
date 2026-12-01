@@ -531,10 +531,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ]) {
     await page.click(`#perfroot [data-pf="${k}"]`);
     await page.waitForSelector('#perfroot .pm.wide');
-    console.log('DEBUG PROFILE INVENTORY', JSON.stringify(await page.evaluate(() => ({ calls: window.__storeTest.calls, catalog: window.SQ_SHOP && window.SQ_SHOP.catalog.filter(x => ['neo-d0','neo-e0','neo-f0','neo-p0'].includes(x.id)).map(x => x.id), modal: document.querySelector('#perfroot .pm')?.innerText }))));
     ok('janela "' + titulo + '"', (await page.textContent('#perfroot .pm.wide')).includes(titulo));
-    await page.waitForSelector('#perfroot .mgrid.sc .mit');
-    await page.click('#perfroot .mgrid.sc .mit >> nth=0');
+    await page.waitForSelector('#perfroot .mgrid .mit:not(.pick)');
+    await page.click('#perfroot .mgrid .mit:not(.pick) >> nth=0');
     ok('item comprado aparece como permanente e pode ser aplicado (' + k + ')',
       /Item comprado e permanente/.test(await page.textContent('#perfroot .pm')) &&
       (await page.locator('#perfroot .pmf [data-pf="mapply"]').count()) === 1);
