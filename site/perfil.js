@@ -5,7 +5,7 @@
    Shiqi. — Perfil do usuário (editor). Abre por "Editar perfil" (window.SQ_PERFIL.open()).
    Grava no banco: nome exibido, status, bio, cor da faixa e foto.
    Guardado só neste navegador (por conta): pronomes, "última música", nota, widgets e fotos recentes.
-   Decorações, efeitos, molduras e placas são itens da Loja; como ainda não há compra, ficam bloqueados.
+   Decorações, efeitos, molduras e placas são itens da Loja; o editor carrega a propriedade do inventário e permite equipar itens adquiridos.
    ===================================================================== */
 
 const api = () => window.SQ_API || {};
