@@ -92,10 +92,6 @@ begin
   if not found or current_request.status <> 'pending_review' then
     raise exception 'request_not_pending' using errcode = 'P0002';
   end if;
-  if current_request.request_type = 'legal_withdrawal' and p_decision = 'denied' then
-    raise exception 'legal_withdrawal_requires_separate_legal_review' using errcode = '42501';
-  end if;
-
   update public.subscription_refund_requests
      set status = p_decision, decided_by = p_admin_user_id, decided_at = now(),
          decision_reason = nullif(trim(coalesce(p_reason,'')), ''),
