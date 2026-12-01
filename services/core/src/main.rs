@@ -371,6 +371,7 @@ async fn main() {
         .route("/v1/turbo/store/inventory", get(turbo::store_inventory))
         .route("/v1/turbo/store/checkout", post(turbo::store_checkout))
         .route("/v1/turbo/store/equip", post(turbo::store_equip))
+        .route("/v1/turbo/store/unequip", post(turbo::store_unequip))
         .route("/v1/turbo/cancel", post(turbo::cancel_subscription))
         .route("/v1/turbo/admin/plans", get(turbo::admin_plans))
         .route("/v1/turbo/admin/plans/{code}", axum::routing::patch(turbo::update_plan))
