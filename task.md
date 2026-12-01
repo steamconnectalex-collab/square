@@ -291,3 +291,6 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - **Validação CI:** workflow Site smoke `46549947120` falhou no teste de anexos, esperando `[data-att-path]` em `tests/smoke.js:632`; sintaxe JS e instalação do Chromium passaram. Falha não relacionada à migration; precisa investigar a navegação/estado do chat no teste.
 
 - **Ambiente local de testes (commit `534fb20`):** localhost continua usando o Supabase de desenvolvimento, mas não chama mais o serviço Core remoto do Railway para anexos; o smoke local usa o caminho direto de Storage simulado. Previews continuam com a configuração Core existente. O workflow ainda precisa confirmar a correção em uma nova execução.
+
+
+- **Regra da Loja (decisão atualizada do usuário):** qualquer usuário (Free, Turbo Básico ou Turbo completo) pode comprar itens avulsos; a compra aprovada concede propriedade permanente e o usuário pode equipar/usar o item no perfil sem precisar de assinatura Turbo. A propriedade só deixa de valer em caso de estorno/revogação legítima. Assinaturas Turbo não concedem itens automaticamente. Migration `0031` atualizada para permitir compra de qualquer item ativo e fazer `turbo_can_equip_item()` depender apenas da propriedade válida. Ainda faltam integração UI/API e checkout avulso.
