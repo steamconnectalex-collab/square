@@ -32,7 +32,7 @@ const checks = [
   ["endpoint de teste rejeita evento live", /payload\?\.live_mode === true/.test(fn)],
   ["webhook recebe notificações no endpoint dedicado", /url\.pathname\.endsWith\("\/webhook"\)/.test(fn)],
   ["checkout pendente é solicitado explicitamente", /status:\s*"pending"/.test(fn)],
-  ["webhook rejeita assinatura fora da janela de cinco minutos", /Math\.abs\(Date\.now\(\) \/ 1000 - timestamp\) > 300/.test(fn)],
+  ["webhook rejeita assinatura fora da janela de cinco minutos", /Math\.abs\(Date\.now\(\) - timestamp\) > 300_000/.test(fn)],
   ["HMAC usa o data.id da query string oficial", /url\.searchParams\.get\("data\.id"\)/.test(fn)],
   ["webhook permite retry se a assinatura ainda não foi gravada", /if \(!localSub\?\.user_id\) throw new Error/.test(fn)],
   ["pausar assinatura não revoga imediatamente o plano", /\["cancelled", "canceled", "expired", "rejected"\]\.includes\(normalizedStatus\)/.test(fn)],
