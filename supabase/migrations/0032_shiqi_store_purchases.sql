@@ -228,3 +228,19 @@ values
 ('lofi-f5','Vinil Sonolento','Item permanente da coleção Vibes LoFi','theme',false,true,2899,'BRL','{"store_type":"frame","collection_id":"lofi","collection_name":"Vibes LoFi","theme":"Fofo e Aconchegante","color":"Amarelo","accents":["#7DB8CF","#78BE9D","#EBBA6C"]}'::jsonb),
 ('lofi-p5','Vinil Sonolento','Item permanente da coleção Vibes LoFi','other',false,true,1900,'BRL','{"store_type":"plate","collection_id":"lofi","collection_name":"Vibes LoFi","theme":"Fofo e Aconchegante","color":"Amarelo","accents":["#7DB8CF","#78BE9D","#EBBA6C"]}'::jsonb)
 on conflict (sku) do nothing;
+
+-- Equipped cosmetics are account-bound and can only reference owned, non-revoked items.
+create table if not exists public.turbo_equipped_items (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  slot text not null check (slot in ('profile_badge','profile_effect','profile_theme','avatar_decoration','nameplate')),
+  item_id uuid not null references public.turbo_catalog_items(id) on delete restrict,
+  equipped_at timestamptz not null default now(),
+  primary key (user_id,slot)
+);
+
+alter table public.turbo_equipped_items enable row level security;
+drop policy if exists turbo_equipped_read_own on public.turbo_equipped_items;
+create policy turbo_equipped_read_own on public.turbo_equipped_items
+  for select to authenticated using (user_id = (select auth.uid()));
+revoke all on public.turbo_equipped_items from anon, authenticated;
+grant select on public.turbo_equipped_items to authenticated;
