@@ -95,6 +95,7 @@ const ST = { tab: 'feat', sort: 'foryou', seed: 1, types: [], theme: '', color: 
 const uid = () => (api().me && api().me() && api().me().id) || 'anon';
 const wishKey = () => 'sq.wish.' + uid();
 let wish = null;
+let shopBuyBusy = "";
 const getWish = () => { if (!wish) { try { wish = JSON.parse(localStorage.getItem(wishKey()) || '[]') || []; } catch (e) { wish = []; } } return wish; };
 const toggleWish = (id) => { const w = getWish(), i = w.indexOf(id); if (i >= 0) w.splice(i, 1); else w.push(id); try { localStorage.setItem(wishKey(), JSON.stringify(w)); } catch (e) { /* sem armazenamento */ } };
 const soon = (msg) => { const t = api().toast; if (t) t(msg || 'Isso chega em breve'); };
@@ -200,9 +201,10 @@ function bodyHTML() {
 function itemModal() {
   const it = byId(ST.item); if (!it) return '';
   const on = getWish().includes(it.id);
+  const cashItem = Number.isInteger(it.p) && !it.excl;
   return `<div class="jmod" data-lj="closeitem"><div class="jmb" role="dialog" aria-modal="true" aria-label="${esc(it.n)}"><button type="button" class="hov sq jx2" data-lj="closeitem" aria-label="Fechar">${ic(I.x, 16, '#55555F', 1.8)}</button>
-  <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Visual de exemplo da coleção ${esc((COLS.find((c) => c.id === it.col) || { n: 'Pontos' }).n)}. A compra de itens ainda não está disponível.</p>
-  <div class="jact"><button type="button" class="mbtn" data-lj="soon" data-msg="A compra de itens chega em breve">${it.pts ? 'Resgatar com Pontos' : 'Comprar'}</button><button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div></div></div></div>`;
+  <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Item digital permanente. Após a confirmação do pagamento, ele será adicionado ao seu inventário e poderá ser equipado sem assinatura Turbo.</p>
+  <div class="jact">${cashItem ? `<button type="button" class="mbtn" data-lj="buy" data-id="${esc(it.id)}">${shopBuyBusy === it.id ? 'Conectando…' : 'Comprar por ' + money(it.p)}</button>` : `<button type="button" class="mbtn" data-lj="soon" data-msg="Este item é resgatado com Pontos. O resgate será conectado à carteira de Pontos.">Resgatar com Pontos</button>`}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div></div></div></div>`;
 }
 function shopHTML() {
   return `${shopHead()}<div class="x-pb"><div class="lj" id="lj"><div id="lj-body">${bodyHTML()}</div></div></div>${itemModal()}`;
@@ -299,6 +301,32 @@ async function startSubscription(button) {
     billingBusy = false;
   }
 }
+
+async function startShopPurchase(button) {
+  if (shopBuyBusy) return;
+  const itemId = button?.dataset?.id || "";
+  const item = byId(itemId);
+  if (!item || !Number.isInteger(item.p) || item.excl) return;
+  shopBuyBusy = itemId;
+  full();
+  try {
+    if (!api().authFetch) throw new Error("Entre na sua conta para comprar itens.");
+    const response = await api().authFetch("/functions/v1/mercadopago", {
+      method: "POST", body: { action: "shop_purchase", item_id: itemId },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || (data.error === "already_owned" ? "Você já possui este item." : "Não foi possível iniciar a compra."));
+    if (!data.checkout_url || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(data.checkout_url)) {
+      throw new Error("O Mercado Pago não retornou um endereço de checkout válido.");
+    }
+    window.location.assign(data.checkout_url);
+  } catch (error) {
+    soon(error?.message || "Não foi possível iniciar a compra. Tente novamente.");
+    shopBuyBusy = "";
+    full();
+  }
+}
+
 /* ------------------------------------------------------------ eventos */
 const paint = () => { const b = document.getElementById('lj-body'); if (b) b.innerHTML = bodyHTML(); };
 const full = () => { if (api().render) api().render(); };
@@ -329,6 +357,7 @@ document.addEventListener('click', (e) => {
   if (k === 'qtab') { ST.qtab = el.dataset.k; full(); return; }
   if (k === 'quest') { const i = el.dataset.i; ST.qdone[i] = !ST.qdone[i]; full(); soon(ST.qdone[i] ? 'Missão aceita. As recompensas chegam junto com os Pontos.' : 'Missão cancelada'); return; }
   if (k === 'goto') { const t = document.getElementById(el.dataset.t), l = document.getElementById('lj'); if (t && l) l.scrollTo({ top: t.offsetTop - 8, behavior: 'smooth' }); return; }
+  if (k === 'buy') { e.preventDefault(); startShopPurchase(el); return; }
   if (k === 'subscribe') { e.preventDefault(); startSubscription(el); return; }
 });
 document.addEventListener('keydown', (e) => {
