@@ -412,6 +412,11 @@ async function adminRefundDashboard(req: Request) {
     const list = historyByUser.get(row.user_id) || [];
     list.push(row); historyByUser.set(row.user_id, list);
   }
+  const eventsByRequest = new Map<string, any[]>();
+  for (const event of (eventsResult.data || [])) {
+    const list = eventsByRequest.get(event.request_id) || [];
+    list.push(event); eventsByRequest.set(event.request_id, list);
+  }
   const result = requests.map((row: any) => {
     const history = historyByUser.get(row.user_id) || [];
     const userPayments = payments.filter((p: any) => p.user_id === row.user_id);
@@ -429,6 +434,10 @@ async function adminRefundDashboard(req: Request) {
       history: history.filter((h: any) => h.id !== row.id).map((h: any) => ({
         id: h.id, status: h.status, amount: h.amount, requested_at: h.requested_at,
         reason: h.reason, decision_reason: h.decision_reason,
+      })),
+      audit_events: (eventsByRequest.get(row.id) || []).map((event: any) => ({
+        event_type: event.event_type, reason: event.reason, created_at: event.created_at,
+        actor_user_id: event.actor_user_id,
       })),
     };
   });
