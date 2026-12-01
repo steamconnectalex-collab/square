@@ -1727,14 +1727,19 @@ async function loadProfileEquipment(userId) {
   if (!a || !a.authFetch) return;
   try {
     const response = await a.authFetch('/rest/v1/turbo_equipped_items?select=slot,turbo_catalog_items(sku,name)&user_id=eq.' + encodeURIComponent(userId));
-    if (!response.ok) return;
+    if (!response.ok) {
+      if (A && A.modal && A.modal.type === 'profile' && A.modal.id === userId) { A.modal.equippedLoading = false; render(); }
+      return;
+    }
     const rows = await response.json();
     if (A && A.modal && A.modal.type === 'profile' && A.modal.id === userId) {
       A.modal.equipped = rows || [];
       A.modal.equippedLoading = false;
       render();
     }
-  } catch (_) { /* cosméticos não bloqueiam a abertura do perfil */ }
+  } catch (_) {
+    if (A && A.modal && A.modal.type === 'profile' && A.modal.id === userId) { A.modal.equippedLoading = false; render(); }
+  }
 }
 
 function modalHTML() {
