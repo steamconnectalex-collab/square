@@ -272,3 +272,7 @@
   .jstrip{margin:20px -14px -40px}
 }
 @media (prefers-reduced-motion:reduce){.jt,.lj{transition:none;scroll-behavior:auto}}
+
+
+/* Retorno do checkout: mensagem de estado sem presumir pagamento aprovado. */
+.lj-purchase-note{margin:12px 18px 0;padding:12px 16px;border:1px solid rgba(125,184,207,.35);border-radius:12px;background:rgba(125,184,207,.10);color:var(--text,#33333A);font-size:13px;line-height:1.5}
