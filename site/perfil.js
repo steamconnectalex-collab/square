@@ -124,14 +124,44 @@ const PLUS_EXTRA = [{ id: 'px1', n: 'Fones Neon', t: 'decor', a: ['#7DB8CF', '#9
 const PLUS_FX = [{ id: 'fx1', n: 'Cubo Neon', t: 'effect', a: ['#9D8CCF', '#E897AB', '#7DB8CF'] }, { id: 'fx2', n: 'Planeta Verde', t: 'effect', a: ['#78BE9D', '#EBBA6C', '#7DB8CF'] }];
 
 const findItem = (id) => (!id ? null : String(id).startsWith('plus:') ? [...PLUS_EXTRA, ...PLUS_FX].find((x) => 'plus:' + x.id === id) : (shop() && shop().byId(id)));
+const activeEquipment = () => P.pv ? (P.ap || {}) : (P.equipped || {});
+function inventoryHas(itemId, kind) { return !!(P.inventory || []).some((x) => x.item_id === itemId && x.item_type === kind); }
+async function loadInventory() {
+  const owner = P;
+  if (!api().rpc) throw new Error('inventory_api_unavailable');
+  const rows = await api().rpc('get_my_shop_inventory', {});
+  if (P !== owner) return;
+  P.inventory = Array.isArray(rows) ? rows : [];
+  P.equipped = {};
+  P.inventory.forEach((x) => { if (x.equipped) P.equipped[x.item_type] = x.item_id; });
+  P.invLoaded = true;
+}
+async function applyEquipment() {
+  if (!P || !P.modal || P.busy) return;
+  const owner = P, kind = P.modal.k, itemId = P.modal.sel || '';
+  if (P.pv) { P.ap[kind] = itemId || null; P.modal = null; paint(); return; }
+  if (itemId && !inventoryHas(itemId, kind)) { toast('Esse item não pertence ao seu inventário.'); return; }
+  P.busy = true; paint();
+  try {
+    if (itemId) await api().rpc('equip_shop_item', { p_item_id: itemId, p_item_type: kind });
+    else await api().rpc('unequip_shop_item', { p_item_type: kind });
+    await loadInventory();
+    if (P !== owner) return;
+    P.modal = null; P.busy = false; paint(); toast(itemId ? 'Item equipado permanentemente no seu perfil.' : 'Item removido do perfil.');
+  } catch (error) {
+    if (P !== owner) return;
+    P.busy = false; paint();
+    toast(error && error.message === 'shop_item_not_owned' ? 'Você ainda não possui esse item.' : 'Não foi possível atualizar o equipamento. Tente novamente.');
+  }
+}
 const hasAp = () => !!(P.pv && P.ap && Object.keys(P.ap).some((k) => P.ap[k]));
 function decAv(px, cls) {
-  const it = P.pv && P.ap.decor ? findItem(P.ap.decor) : null, S = shop();
+  const it = activeEquipment().decor ? findItem(activeEquipment().decor) : null, S = shop();
   if (!it || !S) return avatarBox(px, cls);
   const o = Math.round(px * 1.28);
   return `<span class="mpd" style="width:${o}px;height:${o}px;--bw:${Math.max(2, Math.round(px * 0.075))}px;--sp:${Math.max(5, Math.round(px * 0.09))}px">${avatarBox(px, cls)}${S.art(it, 'ov')}</span>`;
 }
-function shopItems(kind) { const S = shop(); if (!S) return []; return S.catalog.filter((x) => x.t === kind).slice(0, kind === 'frame' ? 18 : 12); }
+function shopItems(kind) { const S = shop(); if (!S) return []; if (P.pv) return S.catalog.filter((x) => x.t === kind).slice(0, kind === 'frame' ? 18 : 12); return (P.inventory || []).filter((x) => x.item_type === kind).map((x) => S.byId(x.item_id)).filter(Boolean); }
 function previewOf(kind, it) {
   const S = shop();
   if (kind === 'decor') {
@@ -146,12 +176,12 @@ function itemsModal(kind) {
   const tile = (it, plus) => `<button type="button" class="mit${m.sel === (plus ? 'plus:' : '') + it.id ? ' on' : ''}" data-pf="msel" data-id="${plus ? 'plus:' : ''}${it.id}" aria-label="${esc(it.n)}" aria-pressed="${m.sel === (plus ? 'plus:' : '') + it.id}"><span class="jart">${S ? S.art(it) : ''}</span><i class="mlk">${ic(plus ? I.coin : I.lock, 11, '#fff', 2)}</i></button>`;
   const extra = kind === 'decor' ? PLUS_EXTRA : kind === 'effect' ? PLUS_FX : [];
   const none = `<button type="button" class="mit pick${!m.sel ? ' on' : ''}" data-pf="msel" data-id="" aria-pressed="${!m.sel}">${ic(I.none, 24, '#1D1D22', 1.8)}<b>Nenhum</b></button><button type="button" class="mit pick" data-pf="shop">${ic(I.shop, 24, '#1D1D22', 1.8)}<b>Loja</b></button>`;
-  const locked = !!sel && !P.pv, isPlus = m.sel && m.sel.startsWith('plus:');
+  const locked = !!sel && !P.pv && !inventoryHas(m.sel, kind), isPlus = m.sel && m.sel.startsWith('plus:');
   return `<div class="pm wide" role="dialog" aria-modal="true" aria-label="${c[0]}"><div class="pmh"><h2>${c[0]}</h2><button type="button" class="hov sq" data-pf="mclose" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button></div>
   <div class="pmc"><div class="pml"><h3>${c[1]}</h3><div class="mgrid">${none}</div>
   ${extra.length ? `<h3>Exclusivo do Turbo</h3><div class="mgrid">${extra.map((x) => tile(x, true)).join('')}</div>` : ''}
   <h3>${c[2]}</h3><div class="mgrid sc">${shopItems(kind).map((x) => tile(x)).join('')}</div></div>
-  <div class="pmr">${previewOf(kind, sel)}${sel ? `<div class="mdesc"><b>${esc(sel.n)}</b><span>${P.pv ? 'Modo prévia: só você vê, nada disso é salvo.' : isPlus ? 'Exclusivo do Turbo. Assine para usar este item.' : 'Acesse a Loja para comprar e coletar este item.'}</span></div>` : ''}</div></div>
+  <div class="pmr">${previewOf(kind, sel)}${sel ? `<div class="mdesc"><b>${esc(sel.n)}</b><span>${P.pv ? 'Modo prévia: só você vê, nada disso é salvo.' : inventoryHas(m.sel, kind) ? 'Item adquirido. Você pode equipá-lo permanentemente, sem assinatura.' : isPlus ? 'Exclusivo do Turbo.' : 'Este item ainda não pertence ao seu inventário.'}</span></div>` : ''}</div></div>
   <div class="pmf"><button type="button" class="mbtn ghost" data-pf="mclose">Cancelar</button>${locked ? `<button type="button" class="mbtn" data-pf="${isPlus ? 'plus' : 'shop'}">${isPlus ? 'Obter o Turbo' : 'Ir para a Loja'}</button>` : `<button type="button" class="mbtn" data-pf="${P.pv ? 'mapply' : 'mclose'}">Aplicar</button>`}</div></div>`;
 }
 function imgModal() {
@@ -339,10 +369,10 @@ function onClick(e) {
     case 'color': P.accent = el.dataset.c; paint(); break;
     case 'eyedrop': if (window.EyeDropper) { new window.EyeDropper().open().then((r) => { P.accent = r.sRGBHex; paint(); }).catch(() => {}); } else toast('Seu navegador não tem conta-gotas.'); break;
     case 'img': P.modal = { k: 'img' }; P.err = ''; P.picker = false; paint(); break;
-    case 'decor': case 'effect': case 'frame': case 'plate': P.modal = { k, sel: (P.pv && P.ap[k]) || '' }; P.picker = false; paint(); break;
+    case 'decor': case 'effect': case 'frame': case 'plate': P.modal = { k, sel: (P.pv ? P.ap[k] : P.equipped[k]) || '' }; P.picker = false; paint(); break;
     case 'pvon': P.pv = true; P.ap = {}; toast('Modo prévia: os itens da Loja estão liberados só para você ver. Nada é salvo.'); paint(); break;
     case 'pvoff': P.pv = false; P.ap = {}; P.warn = false; paint(); break;
-    case 'mapply': P.ap[P.modal.k] = P.modal.sel || null; P.modal = null; paint(); break;
+    case 'mapply': applyEquipment(); break;
     case 'warnx': P.warn = false; paint(); break;
     case 'msel': P.modal.sel = el.dataset.id; paint(); break;
     case 'mclose': P.modal = null; P.crop = null; paint(); break;
@@ -418,8 +448,9 @@ function open() {
   if (!me().id) { toast('Entre na sua conta para editar o perfil.'); return; }
   root = document.getElementById('perfroot');
   if (!root) { root = document.createElement('div'); root.id = 'perfroot'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('pointerdown', dragStart); root.addEventListener('keydown', onKey); }
-  P = { tab: 'mural', collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, pv: false, ap: {}, warn: false, x: getX() };
+  P = { tab: 'mural', collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, pv: false, ap: {}, inventory: [], equipped: {}, invLoaded: false, warn: false, x: getX() };
   fromMe(); document.body.classList.add('perfil-open'); root.hidden = false; paint();
+  loadInventory().then(() => { if (P) paint(); }).catch(() => { if (P) { P.invLoaded = true; paint(); } });
   const c = root.querySelector('.pclose'); if (c) c.focus();
 }
 function close() {
