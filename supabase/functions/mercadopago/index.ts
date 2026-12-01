@@ -81,7 +81,7 @@ async function createShopPurchase(req: Request, giftMode = false) {
   }
 
   const { data: pending, error: pendingError } = await admin.from("shop_orders")
-    .select("id,checkout_url").eq("user_id", user.id).eq("item_id", item.id).eq("status", "pending").maybeSingle();
+    .select("id,checkout_url").eq("user_id", user.id).eq("item_id", item.id).eq("status", "pending").is("recipient_user_id", recipientUserId).maybeSingle();
   if (pendingError) throw pendingError;
   if (pending?.checkout_url) return reply({ checkout_url: pending.checkout_url, order_id: pending.id, reused: true });
 
@@ -91,7 +91,7 @@ async function createShopPurchase(req: Request, giftMode = false) {
   }).select("id").single();
   if (orderError?.code === "23505") {
     const { data: racedOrder, error: racedError } = await admin.from("shop_orders")
-      .select("id,checkout_url").eq("user_id", user.id).eq("item_id", item.id).eq("status", "pending").maybeSingle();
+      .select("id,checkout_url").eq("user_id", user.id).eq("item_id", item.id).eq("status", "pending").is("recipient_user_id", recipientUserId).maybeSingle();
     if (racedError) throw racedError;
     if (racedOrder?.checkout_url) return reply({ checkout_url: racedOrder.checkout_url, order_id: racedOrder.id, reused: true });
     throw new Error("Já existe uma compra deste item em processamento. Aguarde alguns instantes.");
