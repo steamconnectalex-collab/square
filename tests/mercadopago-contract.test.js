@@ -71,7 +71,7 @@ const checks = [
   ["editor carrega inventário persistente via RPC", /get_my_shop_inventory/.test(profile) && /loadInventory\(\)\.then/.test(profile)],
   ["equipar item chama RPC de propriedade validada", /equip_shop_item/.test(profile) && /inventoryHas\(itemId, kind\)/.test(profile)],
   ["remover equipamento não remove propriedade do item", /unequip_shop_item/.test(profile) && /delete from public\.shop_profile_equipment/.test(inventorySql)],
-  ["itens comprados não exigem assinatura para equipar", /Item adquirido\. Você pode equipá-lo permanentemente, sem assinatura\./.test(profile) && !/plan\(\).*equip_shop_item/.test(profile),
+  ["itens comprados não exigem assinatura para equipar", /Item adquirido\. Você pode equipá-lo permanentemente, sem assinatura\./.test(profile) && !/plan\(\).*equip_shop_item/.test(profile)],
   ["concessão idempotente diferencia o mesmo pedido de posse anterior", /return v_source = 'purchase' and v_source_ref is not distinct from p_source_ref/.test(deliverySql) && /purchase_source_ref_required/.test(deliverySql)],
   ["conflito de entrega dispara reembolso integral idempotente", /granted !== true/.test(fn) && /X-Idempotency-Key/.test(fn) && /provider_refund_id/.test(fn) && /refund\.status/.test(fn)],
   ["painel antifraude permite somente o UUID e e-mail do proprietário", fn.includes("47245b03-dec0-4777-9051-5f691eefe55a") && fn.includes("alexsnowthh22@gmail.com") && fn.includes("Acesso administrativo exclusivo do proprietário")],
