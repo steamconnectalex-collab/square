@@ -342,6 +342,6 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Edge Function implantada no Supabase de desenvolvimento `ujdosskjycrdkcgsswfa`, versão 3, ativa, `verify_jwt=false` com autenticação JWT manual nas rotas de usuário e HMAC obrigatório no webhook.
 - Frontend: `storeFetch` usa a Edge Function diretamente em localhost e previews; assinatura Turbo continua no Core existente. O fluxo da Loja não precisa de novo deploy Railway.
 - CI Deno `deno check` aprovado no commit `a4c08fb45b697f4b9d95bdcc24c2b30fd35a963d`.
-- Smoke Playwright foi ampliado para simular o catálogo e confirmar que conta Free vê a ação de compra avulsa; execução `46558815123` ainda pendente no momento deste registro.
+- Smoke Playwright foi ampliado para simular o catálogo e confirmar que conta Free vê a ação de compra avulsa; execução `46558815123` concluída com sucesso.
 - **Ação de configuração necessária antes de pagamento real de teste:** no Supabase de desenvolvimento, em Edge Functions → Secrets, cadastrar `MERCADO_PAGO_ACCESS_TOKEN` (token da conta vendedora de teste) e `MERCADO_PAGO_WEBHOOK_SECRET` (segredo de assinatura do webhook). Não enviar esses valores pelo chat. `SHIQI_TURBO_RETURN_URL` é opcional; por padrão o retorno é a página segura da própria Edge Function.
 - O preview Vercel ainda apontava para o commit `3be19a6` na última consulta; portanto não representa as últimas alterações de frontend. Não houve deploy manual, publicação de produção ou uso de Railway nesta etapa.
