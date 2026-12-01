@@ -1,0 +1,28 @@
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+
+const fn = fs.readFileSync("supabase/functions/mercadopago/index.ts", "utf8");
+const sql = fs.readFileSync("supabase/migrations/20261201090000_mercadopago_billing.sql", "utf8");
+
+const checks = [
+  ["preços oficiais Turbo Basic e Turbo", /turbo_basic:\s*\{\s*month:\s*8\.90,\s*year:\s*89\.90/.test(fn)],
+  ["preços oficiais Turbo", /turbo:\s*\{\s*month:\s*24\.99,\s*year:\s*249\.99/.test(fn)],
+  ["checkout exige token de usuário validado", /auth\.getUser\(auth\.slice\(7\)\)/.test(fn)],
+  ["planos são validados no backend", /hasOwnProperty\.call\(plans, planCode\)/.test(fn)],
+  ["webhook valida assinatura HMAC", /crypto\.subtle\.sign\("HMAC"/.test(fn) && /validSignature\(req, resourceId\)/.test(fn)],
+  ["endpoint de teste rejeita evento live", /payload\?\.live_mode === true/.test(fn)],
+  ["webhook associado à criação da assinatura", /notification_url:\s*SUPABASE_URL/.test(fn)],
+  ["plano só é concedido após pagamento aprovado e valor/moeda conferidos", /finalPaymentStatus === "approved" && amount === Number\(sub\.amount\) && currency === "BRL"/.test(fn)],
+  ["tabelas de cobrança têm RLS habilitado", (sql.match(/enable row level security/gi) || []).length === 3],
+  ["anon e authenticated não recebem acesso às tabelas de cobrança", (sql.match(/revoke all on public\.billing_/g) || []).length === 3],
+  ["migração restringe os códigos de plano", /plan_code in \('turbo_basic','turbo'\)/.test(sql)],
+  ["integração não usa credenciais de produção", !/MERCADOPAGO_ACCESS_TOKEN(?!_TEST)|MERCADOPAGO_WEBHOOK_SECRET(?!_TEST)/.test(fn)]
+];
+
+let failed = 0;
+for (const [name, passed] of checks) {
+  console.log((passed ? "PASS" : "FAIL") + " " + name);
+  if (!passed) failed++;
+}
+console.log("\n" + (checks.length - failed) + "/" + checks.length + " verificações passaram.");
+if (failed) process.exit(1);
