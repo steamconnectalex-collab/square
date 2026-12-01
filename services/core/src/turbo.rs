@@ -31,6 +31,9 @@ pub struct TurboState(pub Option<Arc<TurboService>>, pub Option<Arc<crate::auth:
 pub struct CheckoutRequest { plan_code: String }
 
 #[derive(Deserialize)]
+pub struct StoreCheckoutRequest { sku: String }
+
+#[derive(Deserialize)]
 pub struct PlanUpdateRequest { price_cents: i64, currency: String, is_active: bool }
 
 #[derive(Deserialize)]
@@ -116,6 +119,11 @@ impl TurboService {
             .header("Prefer", "return=minimal")
             .json(&body).send().await?.error_for_status()?;
         Ok(())
+    }
+
+    async fn mp_get_payment(&self, id: &str) -> Result<Value, reqwest::Error> {
+        self.http.get(format!("https://api.mercadopago.com/v1/payments/{}", id))
+            .bearer_auth(&self.mp_token).send().await?.error_for_status()?.json().await
     }
 
     async fn mp_get_subscription(&self, id: &str) -> Result<MpSubscription, reqwest::Error> {
@@ -421,6 +429,175 @@ async fn process_authorized_payment(svc: &TurboService, invoice_id: &str) -> Res
     Ok(())
 }
 
+// Compra avulsa: preço e disponibilidade são lidos exclusivamente do catálogo no banco.
+pub async fn store_checkout(
+    State(state): State<TurboState>,
+    headers: HeaderMap,
+    Json(input): Json<StoreCheckoutRequest>,
+) -> Response {
+    let claims = match authenticate(&headers, &state).await {
+        Ok(v) => v,
+        Err(status) => return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" }),
+    };
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    if input.sku.is_empty() || input.sku.len() > 100
+        || !input.sku.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.') {
+        return error(StatusCode::BAD_REQUEST, "invalid_item");
+    }
+    let item_rows = match svc.db_get("turbo_catalog_items", &format!(
+        "select=id,sku,name,description,price_cents,currency,is_active&sku=eq.{}&is_active=eq.true&limit=1", input.sku
+    )).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "item_lookup_failed"),
+    };
+    let Some(item) = item_rows.first() else { return error(StatusCode::NOT_FOUND, "item_not_available") };
+    let price = match item.get("price_cents").and_then(Value::as_i64).filter(|v| *v > 0) {
+        Some(v) => v, None => return error(StatusCode::CONFLICT, "item_price_not_configured"),
+    };
+    let currency = item.get("currency").and_then(Value::as_str).unwrap_or("BRL");
+    if currency != "BRL" { return error(StatusCode::CONFLICT, "unsupported_item_currency"); }
+    let owned = match svc.db_get("turbo_purchases", &format!(
+        "select=id&user_id=eq.{}&item_id=eq.{}&revoked_at=is.null&limit=1", claims.sub, item["id"]
+    )).await {
+        Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "ownership_lookup_failed"),
+    };
+    if !owned.is_empty() { return error(StatusCode::CONFLICT, "item_already_owned"); }
+
+    let token = headers.get("authorization").and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer ")).unwrap_or("");
+    let user: Value = match svc.http.get(format!("{}/auth/v1/user", svc.supabase_url))
+        .header("apikey", &svc.service_key).bearer_auth(token).send().await {
+        Ok(r) if r.status().is_success() => match r.json().await {
+            Ok(v) => v, Err(_) => return error(StatusCode::BAD_GATEWAY, "user_lookup_failed"),
+        },
+        _ => return error(StatusCode::UNAUTHORIZED, "user_lookup_failed"),
+    };
+    let email = match user.get("email").and_then(Value::as_str) {
+        Some(v) if v.contains('@') => v, _ => return error(StatusCode::BAD_REQUEST, "email_required"),
+    };
+
+    let order_id = Uuid::new_v4();
+    if svc.db_post("turbo_store_orders", json!({
+        "id":order_id,"user_id":claims.sub,"item_id":item["id"],"sku":input.sku,
+        "status":"pending","provider":"mercadopago","amount_cents":price,"currency":currency
+    })).await.is_err() {
+        return error(StatusCode::BAD_GATEWAY, "store_order_create_failed");
+    }
+    let return_url = env::var("SHIQI_TURBO_RETURN_URL").unwrap_or_else(|_| "https://shiqi.com.br/loja".into());
+    let mut preference = json!({
+        "items":[{
+            "id":item["sku"],"title":item["name"],
+            "description":item.get("description").and_then(Value::as_str).unwrap_or("Item digital Shiqi"),
+            "quantity":1,"unit_price":(price as f64)/100.0,"currency_id":currency
+        }],
+        "external_reference":order_id.to_string(),
+        "payer":{"email":email},
+        "back_urls":{"success":return_url,"pending":return_url,"failure":return_url},
+        "auto_return":"approved",
+        "metadata":{"kind":"shiqi_store_item","order_id":order_id.to_string(),"user_id":claims.sub.to_string()}
+    });
+    if !svc.webhook_url.is_empty() { preference["notification_url"] = json!(svc.webhook_url); }
+    let response = svc.http.post("https://api.mercadopago.com/checkout/preferences")
+        .bearer_auth(&svc.mp_token).json(&preference).send().await;
+    let mp: Value = match response {
+        Ok(r) if r.status().is_success() => match r.json().await {
+            Ok(v) => v,
+            Err(_) => {
+                let _ = svc.db_patch("turbo_store_orders", &format!("id=eq.{}", order_id), json!({"status":"canceled"})).await;
+                return error(StatusCode::BAD_GATEWAY, "provider_invalid_response");
+            }
+        },
+        _ => {
+            let _ = svc.db_patch("turbo_store_orders", &format!("id=eq.{}", order_id), json!({"status":"canceled"})).await;
+            return error(StatusCode::BAD_GATEWAY, "provider_checkout_failed");
+        }
+    };
+    let preference_id = match mp.get("id").and_then(Value::as_str) {
+        Some(v) => v, None => return error(StatusCode::BAD_GATEWAY, "provider_missing_id"),
+    };
+    if svc.db_patch("turbo_store_orders", &format!("id=eq.{}", order_id), json!({
+        "provider_preference_id":preference_id
+    })).await.is_err() {
+        return error(StatusCode::BAD_GATEWAY, "store_order_link_failed");
+    }
+    let checkout_url = mp.get("init_point").and_then(Value::as_str).unwrap_or("");
+    if checkout_url.is_empty() { return error(StatusCode::BAD_GATEWAY, "provider_missing_checkout_url"); }
+    (StatusCode::CREATED, Json(json!({
+        "ok":true,"checkout_url":checkout_url,"order_id":order_id,"item_name":item["name"],
+        "amount_cents":price,"currency":currency
+    }))).into_response()
+}
+
+async fn process_store_payment(svc: &TurboService, payment_id: &str) -> Result<(), StatusCode> {
+    if !payment_id.bytes().all(|b| b.is_ascii_digit()) { return Err(StatusCode::BAD_REQUEST); }
+    let payment = svc.mp_get_payment(payment_id).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let external = payment.get("external_reference").and_then(Value::as_str).ok_or(StatusCode::BAD_REQUEST)?;
+    let order_id = Uuid::parse_str(external).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let orders = svc.db_get("turbo_store_orders", &format!(
+        "select=id,user_id,item_id,status,amount_cents,currency&provider=eq.mercadopago&id=eq.{}&limit=1", order_id
+    )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let order = orders.first().ok_or(StatusCode::NOT_FOUND)?;
+    let provider_status = payment.get("status").and_then(Value::as_str).unwrap_or("pending");
+    let mapped = match provider_status {
+        "approved" => "approved",
+        "rejected" | "cancelled" => "failed",
+        "refunded" => "refunded",
+        "charged_back" => "chargeback",
+        _ => "pending",
+    };
+    let amount = payment.get("transaction_amount").and_then(|v| {
+        v.as_str().and_then(|s| s.parse::<f64>().ok()).or_else(|| v.as_f64())
+    }).unwrap_or(0.0);
+    let amount_cents = (amount * 100.0).round() as i64;
+    let currency = payment.get("currency_id").and_then(Value::as_str).unwrap_or("BRL");
+    let expected_amount = order.get("amount_cents").and_then(Value::as_i64).unwrap_or(-1);
+    let expected_currency = order.get("currency").and_then(Value::as_str).unwrap_or("BRL");
+    if mapped == "approved" && (amount_cents != expected_amount || currency != expected_currency) {
+        return Err(StatusCode::CONFLICT);
+    }
+
+    let existing_payment = svc.db_get("turbo_payments", &format!(
+        "select=id&provider=eq.mercadopago&provider_payment_id=eq.{}&limit=1", payment_id
+    )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    let db_payment_id = if let Some(row) = existing_payment.first() {
+        row.get("id").cloned().ok_or(StatusCode::BAD_GATEWAY)?
+    } else {
+        let record = json!({
+            "user_id":order["user_id"],"subscription_id":Value::Null,"provider":"mercadopago",
+            "provider_event_id":format!("store-{}", payment_id),"provider_payment_id":payment_id,
+            "amount_cents":amount_cents,"currency":currency,"status":mapped,"raw_event":payment
+        });
+        let inserted = svc.db_post("turbo_payments", record).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+        inserted.as_array().and_then(|a| a.first()).and_then(|v| v.get("id")).cloned()
+            .ok_or(StatusCode::BAD_GATEWAY)?
+    };
+
+    if mapped == "approved" {
+        let owned = svc.db_get("turbo_purchases", &format!(
+            "select=id&user_id=eq.{}&item_id=eq.{}&limit=1", order["user_id"], order["item_id"]
+        )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+        if owned.is_empty() {
+            svc.db_post("turbo_purchases", json!({
+                "user_id":order["user_id"],"item_id":order["item_id"],"payment_id":db_payment_id,
+                "paid_amount_cents":amount_cents,"currency":currency
+            })).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+        }
+        svc.db_patch("turbo_store_orders", &format!("id=eq.{}", order_id), json!({
+            "status":"paid","provider_payment_id":payment_id,"payment_id":db_payment_id
+        })).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    } else if mapped == "refunded" || mapped == "chargeback" {
+        let revoked_at = payment.get("date_last_updated").cloned().unwrap_or(Value::Null);
+        svc.db_patch("turbo_purchases", &format!(
+            "user_id=eq.{}&item_id=eq.{}", order["user_id"], order["item_id"]
+        ), json!({"revoked_at":revoked_at})).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+        svc.db_patch("turbo_store_orders", &format!("id=eq.{}", order_id), json!({"status":mapped}))
+            .await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    } else if mapped == "failed" {
+        svc.db_patch("turbo_store_orders", &format!("id=eq.{}", order_id), json!({"status":"failed"}))
+            .await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+    }
+    Ok(())
+}
+
 pub async fn webhook(
     State(state): State<TurboState>,
     headers: HeaderMap,
@@ -430,13 +607,19 @@ pub async fn webhook(
     let Some(secret) = svc.webhook_secret.as_deref() else { return error(StatusCode::SERVICE_UNAVAILABLE, "webhook_secret_missing") };
     let data_id = match query.data_id.as_deref().filter(|v| !v.is_empty()) { Some(v) => v, None => return error(StatusCode::BAD_REQUEST, "missing_data_id") };
     let topic = query.topic.as_deref().unwrap_or("");
-    if !matches!(topic, "subscription_preapproval" | "subscription_authorized_payment") {
+    if !matches!(topic, "subscription_preapproval" | "subscription_authorized_payment" | "payment") {
         return StatusCode::OK.into_response();
     }
     let signature = headers.get("x-signature").and_then(|v| v.to_str().ok()).unwrap_or("");
     let request_id = headers.get("x-request-id").and_then(|v| v.to_str().ok()).unwrap_or("");
     if !verify_signature(signature, request_id, data_id, secret) {
         return error(StatusCode::UNAUTHORIZED, "invalid_webhook_signature");
+    }
+    if topic == "payment" {
+        return match process_store_payment(svc, data_id).await {
+            Ok(()) => StatusCode::OK.into_response(),
+            Err(status) => error(status, "store_payment_processing_failed"),
+        };
     }
     if topic == "subscription_authorized_payment" {
         return match process_authorized_payment(svc, data_id).await {
