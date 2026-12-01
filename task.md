@@ -306,3 +306,7 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - CI Rust: passou nos commits de implementação das rotas de inventário/equipamento. Testes de navegador ainda em execução/ajuste; não declarar validação visual completa até a conclusão.
 - **Ainda não aplicado** em Supabase (dev ou produção); catálogo e compra não estão ativos para usuários. Checkout real/webhook ainda não testados com credenciais do Mercado Pago. Nenhuma publicação Vercel/Railway ou promoção para produção realizada.
 - Próximos passos: fechar smoke tests do site, revisar a renderização pública dos itens equipados nos perfis, executar a migração primeiro em dev e testar compra aprovada/reprovada/reembolso antes de qualquer promoção.
+
+
+- Complemento da integração de perfil: equipamentos salvos agora são consultados no cartão público do perfil; a política permite leitura autenticada apenas dos dados cosméticos equipados. Itens arquivados continuam equipáveis e exibíveis se já pertencem ao usuário.
+- O smoke test foi atualizado para simular inventário comprado em uma conta Free, testar equipar/remover os quatro tipos e refletir a nova grade de itens possuídos. Resultado dessa rodada ainda pendente.
