@@ -559,13 +559,37 @@ async function adminRefundProcess(req: Request) {
       const { data: subscription, error: subscriptionError } = await admin.from("billing_subscriptions")
         .select("id,provider_preapproval_id").eq("id", request.subscription_id).maybeSingle();
       if (subscriptionError) throw subscriptionError;
+      let providerSubscriptionCancelled = false;
       if (subscription?.provider_preapproval_id) {
         try {
-          await mp("/preapproval/" + encodeURIComponent(subscription.provider_preapproval_id), {
+          const cancelled = await mp("/preapproval/" + encodeURIComponent(subscription.provider_preapproval_id), {
             method: "PUT", body: JSON.stringify({ status: "cancelled" }),
           });
+          providerSubscriptionCancelled = ["cancelled", "canceled"].includes(String(cancelled.status || "").toLowerCase());
+          if (!providerSubscriptionCancelled) throw new Error("Mercado Pago não confirmou o cancelamento da assinatura.");
         } catch (cancelError) {
           await admin.from("subscription_refund_review_events").insert({
+            request_id: request.id, actor_user_id: access.user.id, event_type: "note",
+            reason: "Reembolso confirmado; cancelamento da renovação requer conferência.",
+            details: { subscription_cancel_error: String(cancelError).slice(0, 500) },
+          });
+        }
+      }
+      await admin.from("billing_payments").update({ status: "refunded" }).eq("id", request.payment_id);
+      if (providerSubscriptionCancelled) {
+        await admin.from("billing_subscriptions").update({
+          status: "cancelled", updated_at: new Date().toISOString(),
+        }).eq("id", request.subscription_id);
+        await admin.from("profiles").update({ plan: "free" }).eq("id", request.user_id);
+      } else if (!subscription?.provider_preapproval_id) {
+        await admin.from("subscription_refund_review_events").insert({
+          request_id: request.id, actor_user_id: access.user.id, event_type: "note",
+          reason: "Reembolso confirmado; assinatura sem identificador de cancelamento do provedor.",
+          details: {},
+        });
+      }
+    }
+    await admin.from("subscription_refund_review_events").insert({
             request_id: request.id, actor_user_id: access.user.id, event_type: "note",
             reason: "O reembolso foi confirmado, mas o cancelamento da renovação precisa de conferência.",
             details: { subscription_cancel_error: String(cancelError).slice(0, 500) },
