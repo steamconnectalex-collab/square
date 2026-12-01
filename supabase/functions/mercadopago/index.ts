@@ -415,7 +415,7 @@ async function adminRefundDashboard(req: Request) {
   const result = requests.map((row: any) => {
     const history = historyByUser.get(row.user_id) || [];
     const userPayments = payments.filter((p: any) => p.user_id === row.user_id);
-    const approvedPayments = userPayments.filter((p: any) => p.status === "approved");
+    const approvedPayments = userPayments.filter((p: any) => ["approved", "refunded"].includes(p.status));
     const sub = subscriptions.get(row.subscription_id) || {};
     const profile: any = profiles.get(row.user_id) || {};
     return {
