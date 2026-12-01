@@ -3034,13 +3034,15 @@ document.addEventListener('contextmenu', (e) => {
   if (S.view !== 'app' || !A || A.world !== 'ready') return;
   const msg = e.target.closest('[data-message-id]');
   const fr = e.target.closest('.dmr[data-id], .fmain[data-id], .an[data-id]');
+  const head = e.target.closest('.x-ph .pt');
+  const friendId = fr ? fr.dataset.id : (head && A.view === 'dm' ? ((dmPeer(A.channel) || {}).id || '') : '');
   if (!msg && !friendId) return;
   e.preventDefault();
   const old = document.getElementById('sq-context-menu'); if (old) old.remove();
   const box = document.createElement('div'); box.id = 'sq-context-menu'; box.className = 'pop fm ctx-menu'; box.setAttribute('role','menu');
   box.style.left = Math.max(8, Math.min(e.clientX, innerWidth - 232)) + 'px';
   box.style.top = Math.max(8, Math.min(e.clientY, innerHeight - 340)) + 'px';
-  if (msg && !fr) {
+  if (msg && !friendId) {
     const mid = msg.dataset.messageId; const item = (A.threads[curKey()] || []).find((m) => String(m.id) === String(mid)); if (!item) return;
     const own = item.from === myId();
     box.innerHTML = '<div class="ctx-reactions"><button data-act="rx" data-id="'+mid+'" data-e="👍">👍</button><button data-act="rx" data-id="'+mid+'" data-e="💯">💯</button><button data-act="rx" data-id="'+mid+'" data-e="❤️">❤️</button><button data-act="rx" data-id="'+mid+'" data-e="👀">👀</button></div><button class="pi" data-act="thread-open" data-id="'+mid+'">↩ Responder</button>' + (own ? '<button class="pi" data-act="msg-edit" data-id="'+mid+'">✎ Editar mensagem</button><button class="pi bad" data-act="msg-del" data-id="'+mid+'">⌫ Excluir mensagem</button>' : '') + '<button class="pi" data-act="profile" data-id="'+item.from+'">♙ Ver perfil</button>';
