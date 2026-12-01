@@ -278,7 +278,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.fill('#login-id', 'mfa@exemplo.com');
   await page.fill('#login-pw', 'Senha1234!');
   await page.click('button.btn[type=submit]');
-  await page.waitForSelector('#login-code', { timeout: 5000 });
+  await page.waitForSelector('#login-code', { timeout: 5000 }).catch(async (e) => { console.error('DEBUG MFA LOGIN', await page.locator('body').innerText(), calls.slice(-8)); throw e; });
   ok('conta com 2 etapas pede o código depois da senha', true);
   await page.fill('#login-code', '000000');
   await page.click('button.btn[type=submit]');
