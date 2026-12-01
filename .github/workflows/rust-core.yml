@@ -13,6 +13,8 @@ on:
     paths:
       - "services/core/**"
       - "site/**"
+      - "tests/**"
+      - "supabase/**"
       - ".github/workflows/rust-core.yml"
 
 permissions:
