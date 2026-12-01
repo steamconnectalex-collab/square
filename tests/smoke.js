@@ -879,7 +879,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForSelector('#setroot .set');
   ok('Configurações abrem pela engrenagem da barra do usuário', (await page.locator('#setroot .snavb').count()) >= 16 && /Informações da conta/.test(await page.textContent('#setroot .scontent')));
   const navText = await page.textContent('#setroot .snavl');
-  ok('menu lateral tem Conta, Dados, Mensagens, Notificações, Plus, Voz, Aparência, Apps, Desenvolvedor e Sair', ['Conta', 'Privacidade e segurança', 'Permissões de mensagens', 'Notificações', 'Shiqi Turbo', 'Impulso de servidor', 'Voz e vídeo', 'Aparência', 'Acessibilidade', 'Sistema', 'Idioma e Horário', 'Apps conectados', 'Desenvolvedor', 'Sair'].every((t) => new RegExp(t).test(navText)));
+  ok('menu lateral tem Conta, Dados, Mensagens, Notificações, Turbo, Voz, Aparência, Apps, Desenvolvedor e Sair', ['Conta', 'Privacidade e segurança', 'Permissões de mensagens', 'Notificações', 'Shiqi Turbo', 'Impulso de servidor', 'Voz e vídeo', 'Aparência', 'Acessibilidade', 'Sistema', 'Idioma e Horário', 'Apps conectados', 'Desenvolvedor', 'Sair'].every((t) => new RegExp(t).test(navText)));
   ok('e-mail aparece escondido até clicar em Mostrar', /\*+@/.test(await page.textContent('#setroot .semail')));
   await page.click('#setroot [data-sa="show-email"]');
   ok('Mostrar revela o e-mail', !/\*{3}/.test(await page.textContent('#setroot .semail')));
