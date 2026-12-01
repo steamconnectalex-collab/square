@@ -257,8 +257,36 @@ async function createSubscription(req: Request) {
     .select("id").eq("user_id", user.id).in("status", ["pending", "authorized", "paused"]).limit(1);
   if (existingError) throw existingError;
   if (existingSubscriptions?.length) return reply({ error: "subscription_exists", message: "Você já tem uma assinatura pendente ou ativa. Gerencie essa assinatura antes de iniciar outra." }, 409);
-  if (!MP_TEST_PAYER_EMAIL || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(MP_TEST_PAYER_EMAIL)) {
-    return reply({ error: "test_payer_not_configured", message: "A conta compradora de teste do Mercado Pago ainda não foi configurada." }, 503);
+  let testPayerEmail = MP_TEST_PAYER_EMAIL;
+  if (!testPayerEmail) {
+    const { data: savedBuyer, error: savedBuyerError } = await admin.from("billing_test_accounts")
+      .select("email").eq("provider", "mercadopago").maybeSingle();
+    if (savedBuyerError) throw savedBuyerError;
+    testPayerEmail = String(savedBuyer?.email || "");
+    if (!testPayerEmail) {
+      // Cria automaticamente um comprador Sandbox brasileiro. A senha retornada pelo MP nunca é persistida.
+      const createdBuyer = await mp("/users/test_user", {
+        method: "POST",
+        body: JSON.stringify({ site_id: "MLB" }),
+      });
+      const generatedEmail = String(createdBuyer?.email || "");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(generatedEmail)) {
+        throw new Error("Mercado Pago não retornou um e-mail válido para o comprador Sandbox.");
+      }
+      const { data: storedBuyer, error: storeBuyerError } = await admin.from("billing_test_accounts")
+        .insert({ provider: "mercadopago", provider_user_id: String(createdBuyer.id || ""), email: generatedEmail })
+        .select("email").single();
+      if (storeBuyerError?.code === "23505") {
+        const { data: racedBuyer, error: racedBuyerError } = await admin.from("billing_test_accounts")
+          .select("email").eq("provider", "mercadopago").single();
+        if (racedBuyerError) throw racedBuyerError;
+        testPayerEmail = String(racedBuyer.email);
+      } else if (storeBuyerError) throw storeBuyerError;
+      else testPayerEmail = String(storedBuyer.email);
+    }
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testPayerEmail)) {
+    throw new Error("E-mail do comprador Sandbox inválido.");
   }
   const plan = plans[planCode];
   const amount = plan[period];
@@ -268,7 +296,7 @@ async function createSubscription(req: Request) {
     body: JSON.stringify({
       reason: `Assinatura Shiqi ${plan.label}`,
       external_reference: externalReference,
-      payer_email: MP_TEST_PAYER_EMAIL,
+      payer_email: testPayerEmail,
       // Checkout sem meio de pagamento pré-associado: o usuário conclui a autorização no MP.
       status: "pending",
       auto_recurring: { frequency: period === "month" ? 1 : 12, frequency_type: "months", transaction_amount: amount, currency_id: "BRL" },
