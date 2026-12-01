@@ -113,7 +113,13 @@ async function processShopPayment(req: Request, resourceId: string, payload: Rec
   }
   const amount = Math.round(Number(payment.transaction_amount || 0) * 100);
   const currency = String(payment.currency_id || "");
-  const status = String(payment.status || "unknown");
+  const providerStatus = String(payment.status || "unknown");
+  const status = providerStatus === "approved" ? "approved"
+    : providerStatus === "rejected" ? "rejected"
+    : providerStatus === "cancelled" ? "cancelled"
+    : providerStatus === "refunded" ? "refunded"
+    : providerStatus === "charged_back" ? "charged_back"
+    : "pending";
   if (payload?.live_mode === true || payment.live_mode === true) throw new Error("Pagamento live rejeitado pelo endpoint de testes.");
   if (amount !== Number(order.amount_cents) || currency !== "BRL") throw new Error("Valor ou moeda do pagamento não confere.");
   if (status === "approved") {
@@ -124,7 +130,7 @@ async function processShopPayment(req: Request, resourceId: string, payload: Rec
     if (grantError) throw grantError;
   }
   const { error: updateError } = await admin.from("shop_orders").update({
-    status, provider_payment_id: String(payment.id || resourceId),
+    status, provider_status: providerStatus, provider_payment_id: String(payment.id || resourceId),
     approved_at: status === "approved" ? (payment.date_approved || new Date().toISOString()) : null,
     updated_at: new Date().toISOString(),
   }).eq("id", order.id);
