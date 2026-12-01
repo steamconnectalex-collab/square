@@ -279,3 +279,10 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - **Importante:** isso corrige a regra de autorização no banco, mas o checkout avulso dos itens e a integração do catálogo ainda precisam ser implementados; a tela atual da Loja ainda informa que a compra está indisponível. Nenhum item é concedido automaticamente pela assinatura.
 - **CI:** o smoke anterior falhou no seletor `.att img` porque a preferência de ocultar imagens pode renderizar primeiro um botão “Mostrar imagem”. O teste foi ajustado para cobrir os dois estados (commit `39fa73e`); a nova execução `46549947120` está em andamento.
 - Nenhuma migração foi aplicada no Supabase; nenhuma publicação em produção foi feita.
+
+
+### Regra adicional confirmada — equipar itens no perfil exige Turbo completo
+- Itens da Loja são comprados separadamente e permanecem na conta como propriedade do usuário após a compra.
+- **Equipar/usar um item comprado no perfil exige assinatura Turbo completa ativa.** Turbo Básico não libera equipar, mesmo que o item já tenha sido comprado. Sem assinatura Turbo completa, o item continua na coleção, mas fica bloqueado para equipar.
+- Migration `0031_shiqi_turbo_basic.sql` atualizada no commit `7ce24ea`: `turbo_can_access_item(item_id)` verifica apenas posse; nova `turbo_can_equip_item(item_id)` exige simultaneamente posse válida e `has_active_turbo()` (Turbo completo). Turbo Básico não satisfaz essa função.
+- Ainda é necessário ligar essa verificação a todos os pontos da interface/API que equipam itens, além de implementar checkout avulso. A migration permanece apenas no branch e não foi aplicada em Supabase.
