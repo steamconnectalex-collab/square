@@ -19,3 +19,106 @@ set name = excluded.name,
     currency = excluded.currency,
     is_active = excluded.is_active,
     updated_at = now();
+
+-- Keep the premium entitlement separate from Basic. Catalog items can explicitly
+-- declare whether Basic or full Turbo is the minimum subscription tier.
+alter table public.turbo_catalog_items
+  add column if not exists minimum_plan text not null default 'turbo'
+  check (minimum_plan in ('basic','turbo'));
+
+create or replace function public.has_active_turbo_basic()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.turbo_subscriptions s
+    join public.turbo_plans p on p.id = s.plan_id
+    where s.user_id = (select auth.uid())
+      and p.code in ('basic_monthly','basic_annual')
+      and s.status in ('active','cancel_at_period_end')
+      and s.current_period_end > now()
+  );
+$$;
+
+create or replace function public.has_active_turbo()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.turbo_subscriptions s
+    join public.turbo_plans p on p.id = s.plan_id
+    where s.user_id = (select auth.uid())
+      and p.code in ('monthly','annual')
+      and s.status in ('active','cancel_at_period_end')
+      and s.current_period_end > now()
+  );
+$$;
+
+create or replace function public.has_any_turbo()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select public.has_active_turbo_basic() or public.has_active_turbo();
+$$;
+
+create or replace function public.turbo_can_access_item(p_item_id uuid)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.turbo_catalog_items i
+    join public.turbo_purchases p on p.item_id = i.id
+    where i.id = p_item_id
+      and p.user_id = (select auth.uid())
+      and p.revoked_at is null
+      and (
+        not i.requires_turbo
+        or (i.minimum_plan = 'basic' and public.has_any_turbo())
+        or (i.minimum_plan = 'turbo' and public.has_active_turbo())
+      )
+  );
+$$;
+
+drop policy if exists turbo_purchases_read_own_when_entitled on public.turbo_purchases;
+create policy turbo_purchases_read_own_when_entitled on public.turbo_purchases
+  for select to authenticated
+  using (
+    public.is_turbo_admin()
+    or (
+      user_id = (select auth.uid())
+      and revoked_at is null
+      and exists (
+        select 1 from public.turbo_catalog_items i
+        where i.id = item_id
+          and (
+            not i.requires_turbo
+            or (i.minimum_plan = 'basic' and public.has_any_turbo())
+            or (i.minimum_plan = 'turbo' and public.has_active_turbo())
+          )
+      )
+    )
+  );
+
+revoke all on function public.has_active_turbo_basic() from public, anon;
+revoke all on function public.has_active_turbo() from public, anon;
+revoke all on function public.has_any_turbo() from public, anon;
+revoke all on function public.turbo_can_access_item(uuid) from public, anon;
+grant execute on function public.has_active_turbo_basic() to authenticated;
+grant execute on function public.has_active_turbo() to authenticated;
+grant execute on function public.has_any_turbo() to authenticated;
+grant execute on function public.turbo_can_access_item(uuid) to authenticated;
