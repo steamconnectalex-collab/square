@@ -94,7 +94,7 @@ async function createShopPurchase(req: Request, giftMode = false) {
       .select("id,checkout_url").eq("user_id", user.id).eq("item_id", item.id).eq("status", "pending").is("recipient_user_id", recipientUserId).maybeSingle();
     if (racedError) throw racedError;
     if (racedOrder?.checkout_url) return reply({ checkout_url: racedOrder.checkout_url, order_id: racedOrder.id, reused: true });
-    throw new Error("Já existe uma compra deste item em processamento. Aguarde alguns instantes.");
+    return reply({ error: "item_order_pending", message: "Já existe um pedido pendente deste item para essa conta. Aguarde a conclusão antes de tentar novamente." }, 409);
   }
   if (orderError) throw orderError;
 
