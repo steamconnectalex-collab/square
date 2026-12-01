@@ -211,7 +211,7 @@ body.perfil-open{overflow:hidden}
   .pimg{height:150px}
 }
 
-/* modo prévia do Shiqi Plus */
+/* modo prévia do Shiqi Turbo */
 .pf-prev.on{background:#C77DBA}
 .pf-pvbar{display:flex;align-items:center;gap:12px;justify-content:center;padding:8px 14px;background:#EFE6FA;color:#3B3B96;font-size:13px;font-weight:600;flex-wrap:wrap}
 .pcard>.pvfx{border-radius:18px;overflow:hidden;z-index:0}
