@@ -4,9 +4,8 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MP_TOKEN = Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN") ?? "";
 const MP_WEBHOOK_SECRET = Deno.env.get("MERCADO_PAGO_WEBHOOK_SECRET") ?? "";
-const DEV_SITE_URL = "https://square-chat-git-shiqi-integration-steamconnectalex-9536.vercel.app";
-const SITE_URL = (Deno.env.get("SITE_URL") ?? DEV_SITE_URL).replace(/\/+$/, "");
-const RETURN_URL = (Deno.env.get("SHIQI_TURBO_RETURN_URL") ?? DEV_SITE_URL + "/loja").replace(/\/+$/, "");
+const SITE_URL = (Deno.env.get("SITE_URL") ?? "https://shiqi.com.br").replace(/\/+$/, "");
+const RETURN_URL = (Deno.env.get("SHIQI_TURBO_RETURN_URL") ?? SUPABASE_URL.replace(/\/+$/, "") + "/functions/v1/shiqi-store/return").replace(/\/+$/, "");
 const WEBHOOK_URL = SUPABASE_URL.replace(/\/+$/, "") + "/functions/v1/shiqi-store";
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -314,6 +313,11 @@ Deno.serve(async (req: Request) => {
     if (req.method === "GET" && route === "health") {
       return json({ ok: true, payment_provider_configured: !!MP_TOKEN, webhook_configured: !!MP_WEBHOOK_SECRET }, 200, headers);
     }
+    if (req.method === "GET" && route === "return") {
+      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pagamento · Shiqi</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111116;color:#f4f2fa;font:16px system-ui,sans-serif}.card{max-width:520px;margin:24px;padding:32px;border:1px solid #383541;border-radius:20px;background:#1b1921}h1{font-size:25px;margin:0 0 12px}p{line-height:1.6;color:#c7c2d1}</style><main class="card"><h1>Retorno do pagamento recebido</h1><p>O Mercado Pago está enviando a confirmação segura para a Shiqi. O item só entra no seu inventário depois que essa confirmação for validada.</p><p>Volte para a aba da Shiqi onde iniciou a compra e atualize a Loja para conferir seu inventário.</p></main></html>`;
+      return new Response(html, { status: 200, headers: { ...headers, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+
     if (req.method === "POST" && route === "webhook") {
       return await webhook(req, url).then((r) => {
         const h = new Headers(r.headers); Object.entries(headers).forEach(([k, v]) => h.set(k, v));
