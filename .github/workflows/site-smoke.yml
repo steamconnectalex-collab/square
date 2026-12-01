@@ -1,0 +1,37 @@
+name: Site smoke
+
+on:
+  push:
+    branches: [shiqi-integration]
+    paths:
+      - 'site/**'
+      - 'tests/smoke.js'
+      - '.github/workflows/site-smoke.yml'
+  pull_request:
+    branches: [shiqi-integration]
+    paths:
+      - 'site/**'
+      - 'tests/smoke.js'
+      - '.github/workflows/site-smoke.yml'
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Check JavaScript syntax
+        run: |
+          for file in site/*.js; do
+            node --check "$file"
+          done
+          node --check tests/smoke.js
+      - name: Run browser smoke tests
+        run: node tests/smoke.js
