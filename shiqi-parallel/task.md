@@ -51,6 +51,8 @@
 - O smoke test existente na raiz aponta para o site original e não valida a cópia paralela; não foi executado para evitar testar/altear o alvo errado.
 
 ## Concluído
+
+- [x] 2026-12-01 — Codex: piloto visual na branch `design/shiqi-visual-pilot`. Adicionado `apps/web/shiqi-theme.css` para reaproveitar as ilustrações, o HTML gerado da home e os componentes do chat. A home usa índigo e roxo, e o chat usa superfícies lavanda compatíveis com a preferência de tema existente. Após revisar home e chat no preview, aplicar a base visual a acesso, perfil, configurações, loja e Turbo.
 - [x] 2026-11-27 — Restauradas as policies `voice_topic_select` e `voice_topic_insert` em `realtime.messages`, conforme migration original `0008_voz.sql`; ambas usam `private.can_voice_topic(realtime.topic())`. Incluídas no SQL canônico e no draft, com guardas de colisão no preflight e remoção explícita no rollback.
 - [x] 2026-11-27 — Corrigida leitura de DMs após bloqueio: `private.is_channel_member`, `private.is_dm_member` e `private.can_read_attachment` agora consultam `private.dm_allowed`, respeitando bloqueios e mantendo a prévia de solicitação pendente sem bloqueio. Atualizados SQL canônico, draft, teste e relatório de segurança.
 - [x] 2026-11-27 — Endurecida concorrência dos limites sujeitos a contagem: locks transacionais por autor/chave/servidor/usuário/mensagem em rate limit de mensagens e Auth, criação de servidores/canais/eventos, entradas em servidores, bloqueios, pedidos de amizade, pins, reações e alternância de interesse em eventos. Atualizados SQLs canônicos, `CUTOVER_DRAFT.sql` e teste estático. Teste passou em harness em memória; runtime PostgreSQL concorrente pendente.

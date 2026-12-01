@@ -1,0 +1,153 @@
+/* Base visual do piloto. Os componentes continuam usando o CSS do aplicativo. */
+:root {
+  --shiqi-display: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+  --shiqi-space-3: 12px;
+  --shiqi-space-4: 16px;
+  --shiqi-radius-control: 12px;
+  --shiqi-radius-panel: 24px;
+  --shiqi-focus: #6553d1;
+  --shiqi-night: #14162e;
+  --shiqi-night-text: #faf9ff;
+  --shiqi-night-muted: #c8cae0;
+  --shiqi-primary: #5845bb;
+  --shiqi-primary-hover: #49369f;
+  --shiqi-workspace: #eceaf6;
+  --shiqi-sidebar: #f5f3fb;
+  --shiqi-chat: #fcfbff;
+  --shiqi-control: #ece9f7;
+  --shiqi-divider: #dfdaee;
+  --shiqi-selected: #e7dffd;
+}
+
+/* A home é gerada com estilos inline. O tema altera as superfícies externas
+   e mantém as paletas internas das ilustrações do próprio Shiqi. */
+div.home {
+  background: radial-gradient(ellipse at 78% 10%, #302950 0%, transparent 42%), var(--shiqi-night) !important;
+  color: var(--shiqi-night-text) !important;
+}
+
+div.home > div[aria-hidden="true"] {
+  opacity: .18;
+}
+
+div.home header > nav a,
+div.home header + section > div:first-child > p,
+div.home > div > main > section > div:not([aria-hidden]) > p {
+  color: var(--shiqi-night-muted) !important;
+}
+
+div.home header > nav a:hover,
+div.home footer a:not([aria-label]):hover {
+  color: var(--shiqi-night-text) !important;
+  text-decoration: underline !important;
+}
+
+div.home h1,
+div.home h2 {
+  font-family: var(--shiqi-display) !important;
+}
+
+div.home h1 {
+  font-size: clamp(2.25rem, 5vw, 3.8125rem) !important;
+  letter-spacing: -.045em !important;
+  line-height: 1.04 !important;
+}
+
+div.home > div > main {
+  gap: clamp(2rem, 6vw, 5rem) !important;
+}
+
+div.home > div > main > section {
+  padding: clamp(1rem, 4vw, 2.75rem) !important;
+  border: 1px solid #ffffff24 !important;
+  border-radius: var(--shiqi-radius-panel) !important;
+  background: #242441 !important;
+  box-shadow: none !important;
+}
+
+div.home > div > main > section:nth-child(3n + 2) { background: #202e42 !important; }
+div.home > div > main > section:nth-child(3n) { background: #31263f !important; }
+
+div.home :is(header > a[href="#login"], section a[data-act="get-app"], header + section a[href="#login"]) {
+  border-radius: var(--shiqi-radius-control) !important;
+  box-shadow: none !important;
+}
+
+div.home section a[data-act="get-app"] {
+  background: var(--shiqi-primary) !important;
+  color: #fff !important;
+}
+
+div.home section a[data-act="get-app"]:hover {
+  background: var(--shiqi-primary-hover) !important;
+}
+
+div.home footer {
+  background: #101122 !important;
+  border-color: #ffffff24 !important;
+}
+
+div.home footer :is(h3, h4, p, label, a:not([aria-label]), div[style*="color: #55555F"]) {
+  color: var(--shiqi-night-muted) !important;
+}
+
+div.home footer > div > div[aria-hidden="true"] > div {
+  color: #ffffff16 !important;
+}
+
+/* A preferência global de tema continua ativa. Nesta tela promocional,
+   já escura, neutralizamos apenas a inversão aplicada pelo aplicativo. */
+html[data-theme="dark"] div.home,
+html[data-theme="dark"] div.home :is(img, video, canvas, iframe, [style*="background"]) {
+  filter: none;
+}
+
+html[data-theme="dark"] div.home {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.x {
+  background: var(--shiqi-workspace);
+}
+
+.x :is(.x-col, .x-ubw) {
+  background: var(--shiqi-sidebar);
+  border-color: var(--shiqi-divider);
+}
+
+.x .x-main:has(.x-chat) {
+  background: var(--shiqi-chat);
+  border-color: var(--shiqi-divider);
+}
+
+.x .x-ph:has(+ .x-pb .x-chat) {
+  border-color: var(--shiqi-divider);
+}
+
+.x .x-chat .comp,
+.x .qfind {
+  background: var(--shiqi-control);
+  border-radius: var(--shiqi-radius-control);
+}
+
+.x :is(.cn, .dmr, .chan).on,
+.x :is(.cn, .dmr, .chan).sel {
+  background: var(--shiqi-selected);
+}
+
+.x .x-chat .msgs {
+  padding-inline: clamp(var(--shiqi-space-3), 2vw, 1.5rem);
+}
+
+.x .x-chat .comp {
+  margin-inline: clamp(var(--shiqi-space-3), 2vw, var(--shiqi-space-4));
+}
+
+:is(div.home, .x) :is(a, button, textarea, input):focus-visible {
+  outline: 2px solid var(--shiqi-focus);
+  outline-offset: 2px;
+}
+
+div.home :is(a, button):focus-visible {
+  outline-color: #c7b6ff;
+}
