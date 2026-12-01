@@ -44,6 +44,17 @@ jobs:
       - name: Release build
         run: cargo build --release
 
+  deno-edge:
+    name: Mercado Pago Edge Function type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Mercado Pago Edge Function
+        run: deno check --no-lock supabase/functions/mercadopago/index.ts
+
   frontend:
     name: Frontend JavaScript syntax
     runs-on: ubuntu-latest
