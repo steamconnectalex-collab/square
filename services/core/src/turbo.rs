@@ -633,11 +633,11 @@ async fn process_store_payment(svc: &TurboService, payment_id: &str) -> Result<(
     if !payment_id.bytes().all(|b| b.is_ascii_digit()) { return Err(StatusCode::BAD_REQUEST); }
     let payment = svc.mp_get_payment(payment_id).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
     let external = payment.get("external_reference").and_then(Value::as_str).ok_or(StatusCode::BAD_REQUEST)?;
-    let order_id = Uuid::parse_str(external).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let Ok(order_id) = Uuid::parse_str(external) else { return Ok(()) };
     let orders = svc.db_get("turbo_store_orders", &format!(
         "select=id,user_id,item_id,status,amount_cents,currency&provider=eq.mercadopago&id=eq.{}&limit=1", order_id
     )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
-    let order = orders.first().ok_or(StatusCode::NOT_FOUND)?;
+    let Some(order) = orders.first() else { return Ok(()) };
     let provider_status = payment.get("status").and_then(Value::as_str).unwrap_or("pending");
     let mapped = match provider_status {
         "approved" => "approved",
