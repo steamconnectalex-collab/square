@@ -97,7 +97,10 @@ const wishKey = () => 'sq.wish.' + uid();
 let wish = null;
 let storeCatalogLoaded = false;
 let storeCatalogBySku = Object.create(null);
+let storeOwnedBySku = Object.create(null);
+let storeEquippedBySku = Object.create(null);
 let storeCheckoutBusy = false;
+let storeEquipBusy = false;
 const getWish = () => { if (!wish) { try { wish = JSON.parse(localStorage.getItem(wishKey()) || '[]') || []; } catch (e) { wish = []; } } return wish; };
 const toggleWish = (id) => { const w = getWish(), i = w.indexOf(id); if (i >= 0) w.splice(i, 1); else w.push(id); try { localStorage.setItem(wishKey(), JSON.stringify(w)); } catch (e) { /* sem armazenamento */ } };
 const soon = (msg) => { const t = api().toast; if (t) t(msg || 'Isso chega em breve'); };
@@ -204,14 +207,25 @@ function itemModal() {
   const it = byId(ST.item); if (!it) return '';
   const on = getWish().includes(it.id);
   const purchasable = !it.pts && !!storeCatalogBySku[it.id];
+  const owned = !!storeOwnedBySku[it.id];
+  const equipped = !!storeEquippedBySku[it.id];
+  const equipable = ['decor','effect','frame','plate'].includes(it.t);
   const action = it.pts
     ? `<button type="button" class="mbtn" data-lj="soon" data-msg="O resgate com Pontos será conectado na próxima etapa.">Resgatar com Pontos</button>`
-    : purchasable
-      ? `<button type="button" class="mbtn" data-lj="store-buy" data-sku="${esc(it.id)}" ${storeCheckoutBusy ? 'disabled' : ''}>${storeCheckoutBusy ? 'Preparando pagamento…' : 'Comprar · item permanente'}</button>`
-      : `<button type="button" class="mbtn" disabled>${storeCatalogLoaded ? 'Indisponível no momento' : 'Verificando disponibilidade…'}</button>`;
+    : owned && equipped
+      ? `<button type="button" class="mbtn" disabled>Já equipado no perfil</button>`
+      : owned && equipable
+        ? `<button type="button" class="mbtn" data-lj="store-equip" data-sku="${esc(it.id)}" ${storeEquipBusy ? 'disabled' : ''}>${storeEquipBusy ? 'Equipando…' : 'Equipar no perfil'}</button>`
+        : owned
+          ? `<button type="button" class="mbtn" disabled>Item permanente no inventário</button>`
+          : purchasable
+            ? `<button type="button" class="mbtn" data-lj="store-buy" data-sku="${esc(it.id)}" ${storeCheckoutBusy ? 'disabled' : ''}>${storeCheckoutBusy ? 'Preparando pagamento…' : 'Comprar · item permanente'}</button>`
+            : `<button type="button" class="mbtn" disabled>${storeCatalogLoaded ? 'Indisponível no momento' : 'Verificando disponibilidade…'}</button>`;
   const description = it.pts
     ? 'Este item faz parte das recompensas de Pontos.'
-    : 'Após a confirmação do pagamento, o item ficará permanentemente no seu inventário e poderá ser equipado mesmo sem assinatura Turbo.';
+    : owned
+      ? 'Este item já faz parte do seu inventário e continua disponível mesmo sem assinatura Turbo.'
+      : 'Após a confirmação do pagamento, o item ficará permanentemente no seu inventário e poderá ser equipado mesmo sem assinatura Turbo.';
   return `<div class="jmod" data-lj="closeitem"><div class="jmb" role="dialog" aria-modal="true" aria-label="${esc(it.n)}"><button type="button" class="hov sq jx2" data-lj="closeitem" aria-label="Fechar">${ic(I.x, 16, '#55555F', 1.8)}</button>
   <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>${description}</p>
   <div class="jact">${action}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div></div></div></div>`;
@@ -620,13 +634,52 @@ async function loadStoreCatalog() {
   if (storeCatalogLoaded) return;
   storeCatalogLoaded = true;
   try {
-    const result = await coreJson('/v1/turbo/store/catalog');
+    const [result, inventory] = await Promise.all([
+      coreJson('/v1/turbo/store/catalog'),
+      coreJson('/v1/turbo/store/inventory')
+    ]);
     storeCatalogBySku = Object.create(null);
+    storeOwnedBySku = Object.create(null);
+    storeEquippedBySku = Object.create(null);
     for (const item of result.items || []) storeCatalogBySku[item.sku] = item;
+    for (const purchase of inventory.items || []) {
+      const sku = purchase.turbo_catalog_items && purchase.turbo_catalog_items.sku;
+      if (sku) storeOwnedBySku[sku] = purchase;
+    }
+    for (const entry of inventory.equipped || []) {
+      const sku = entry.turbo_catalog_items && entry.turbo_catalog_items.sku;
+      if (sku) storeEquippedBySku[sku] = entry.slot;
+    }
     full();
   } catch (err) {
     storeCatalogLoaded = false;
     console.warn('Catálogo da Loja indisponível:', err);
+  }
+}
+async function startStoreEquip(sku) {
+  if (storeEquipBusy) return;
+  storeEquipBusy = true;
+  full();
+  try {
+    await coreJson('/v1/turbo/store/equip', { method: 'POST', body: { sku } });
+    const inventory = await coreJson('/v1/turbo/store/inventory');
+    storeOwnedBySku = Object.create(null);
+    storeEquippedBySku = Object.create(null);
+    for (const purchase of inventory.items || []) {
+      const itemSku = purchase.turbo_catalog_items && purchase.turbo_catalog_items.sku;
+      if (itemSku) storeOwnedBySku[itemSku] = purchase;
+    }
+    for (const entry of inventory.equipped || []) {
+      const itemSku = entry.turbo_catalog_items && entry.turbo_catalog_items.sku;
+      if (itemSku) storeEquippedBySku[itemSku] = entry.slot;
+    }
+    storeEquipBusy = false;
+    full();
+    soon('Item equipado no seu perfil!');
+  } catch (err) {
+    storeEquipBusy = false;
+    full();
+    throw err;
   }
 }
 async function startStoreCheckout(sku) {
@@ -722,6 +775,7 @@ document.addEventListener('click', (e) => {
   if (k === 'wish') { e.stopPropagation(); toggleWish(el.dataset.id); if (ST.item) full(); else paint(); return; }
   if (k === 'item') { ST.item = el.dataset.id; full(); return; }
   if (k === 'store-buy') { startStoreCheckout(el.dataset.sku).catch((err) => soon(err.message || 'Não foi possível iniciar a compra.')); return; }
+  if (k === 'store-equip') { startStoreEquip(el.dataset.sku).catch((err) => soon(err.message || 'Não foi possível equipar este item.')); return; }
   if (k === 'closeitem') { if (e.target === el || el.classList.contains('jx2') || e.target.closest('.jx2')) { ST.item = null; full(); } return; }
   if (k === 'tab') { ST.tab = el.dataset.k; ST.q = ''; ST.dd = null; ST.item = null; if (ST.tab === 'browse') resetFilters(); full(); return; }
   if (k === 'dd') { ST.dd = ST.dd === el.dataset.k ? null : el.dataset.k; full(); return; }
