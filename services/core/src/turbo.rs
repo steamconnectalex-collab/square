@@ -429,6 +429,17 @@ async fn process_authorized_payment(svc: &TurboService, invoice_id: &str) -> Res
     Ok(())
 }
 
+pub async fn store_catalog(State(state): State<TurboState>, headers: HeaderMap) -> Response {
+    if let Err(status) = authenticate(&headers, &state).await {
+        return error(status, if status == StatusCode::UNAUTHORIZED { "unauthorized" } else { "auth_unavailable" });
+    }
+    let Some(svc) = &state.0 else { return error(StatusCode::SERVICE_UNAVAILABLE, "turbo_unavailable") };
+    match svc.db_get("turbo_catalog_items", "select=sku,name,description,item_type,price_cents,currency,metadata&is_active=eq.true&price_cents=not.is.null&order=sku.asc").await {
+        Ok(items) => (StatusCode::OK, Json(json!({"ok":true,"items":items}))).into_response(),
+        Err(_) => error(StatusCode::BAD_GATEWAY, "store_catalog_unavailable"),
+    }
+}
+
 // Compra avulsa: preço e disponibilidade são lidos exclusivamente do catálogo no banco.
 pub async fn store_checkout(
     State(state): State<TurboState>,
@@ -571,11 +582,23 @@ async fn process_store_payment(svc: &TurboService, payment_id: &str) -> Result<(
             .ok_or(StatusCode::BAD_GATEWAY)?
     };
 
+    svc.db_patch("turbo_payments", &format!("id=eq.{}", db_payment_id.as_str().unwrap_or("")), json!({
+        "status":mapped,"raw_event":payment
+    })).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+
     if mapped == "approved" {
         let owned = svc.db_get("turbo_purchases", &format!(
-            "select=id&user_id=eq.{}&item_id=eq.{}&limit=1", order["user_id"], order["item_id"]
+            "select=id,revoked_at&user_id=eq.{}&item_id=eq.{}&limit=1", order["user_id"], order["item_id"]
         )).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
-        if owned.is_empty() {
+        if let Some(existing) = owned.first() {
+            if !existing.get("revoked_at").unwrap_or(&Value::Null).is_null() {
+                svc.db_patch("turbo_purchases", &format!("id=eq.{}", existing["id"]), json!({
+                    "payment_id":db_payment_id,"paid_amount_cents":amount_cents,"currency":currency,
+                    "purchased_at":payment.get("date_approved").cloned().unwrap_or(Value::Null),
+                    "revoked_at":Value::Null
+                })).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
+            }
+        } else {
             svc.db_post("turbo_purchases", json!({
                 "user_id":order["user_id"],"item_id":order["item_id"],"payment_id":db_payment_id,
                 "paid_amount_cents":amount_cents,"currency":currency
@@ -585,7 +608,7 @@ async fn process_store_payment(svc: &TurboService, payment_id: &str) -> Result<(
             "status":"paid","provider_payment_id":payment_id,"payment_id":db_payment_id
         })).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
     } else if mapped == "refunded" || mapped == "chargeback" {
-        let revoked_at = payment.get("date_last_updated").cloned().unwrap_or(Value::Null);
+        let revoked_at = payment.get("date_last_updated").cloned().or_else(|| payment.get("date_created").cloned()).ok_or(StatusCode::BAD_GATEWAY)?;
         svc.db_patch("turbo_purchases", &format!(
             "user_id=eq.{}&item_id=eq.{}", order["user_id"], order["item_id"]
         ), json!({"revoked_at":revoked_at})).await.map_err(|_| StatusCode::BAD_GATEWAY)?;
