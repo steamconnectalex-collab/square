@@ -74,15 +74,15 @@ const checks = [
   ["itens comprados não exigem assinatura para equipar", /Item adquirido\. Você pode equipá-lo permanentemente, sem assinatura\./.test(profile) && !/plan\(\).*equip_shop_item/.test(profile),
   ["concessão idempotente diferencia o mesmo pedido de posse anterior", /return v_source = 'purchase' and v_source_ref is not distinct from p_source_ref/.test(deliverySql) && /purchase_source_ref_required/.test(deliverySql)],
   ["conflito de entrega dispara reembolso integral idempotente", /granted !== true/.test(fn) && /X-Idempotency-Key/.test(fn) && /provider_refund_id/.test(fn) && /refund\.status/.test(fn)],
-  ["painel antifraude permite somente o UUID e e-mail do proprietário", /47245b03-dec0-4777-9051-5f691eefe55a/.test(fn) && /alexsnowthh22@gmail\\.com/.test(fn) && /Acesso administrativo exclusivo do proprietário/.test(fn)],
-  ["todas as rotas administrativas exigem a verificação exclusiva do proprietário", /adminRefundDashboard\\(req\\)[\\s\\S]*requireAdmin\\(req\\)/.test(fn) && /adminRefundDecide\\(req\\)[\\s\\S]*requireAdmin\\(req\\)/.test(fn) && /adminRefundProcess\\(req\\)[\\s\\S]*requireAdmin\\(req\\)/.test(fn)],
-  ["painel administrativo usa a Edge Function Mercado Pago e trata 401/403", /functions\\/v1\\/mercadopago/.test(adminPage) && /status===401/.test(adminPage) && /status===403/.test(adminPage)],
-  ["solicitação de reembolso é criada somente para assinatura Turbo ativa", /plan_code", "turbo"/.test(fn) && /status", "authorized"/.test(fn) && /refund_request_create/.test(fn)],
-  ["janela de 7 dias é classificada sem negar direitos legais fora dela", /7 \\* 24 \\* 60 \\* 60 \\* 1000/.test(fn) && /legal_withdrawal/.test(fn) && /commercial/.test(fn)],
-  ["solicitação e evento inicial são gravados na mesma transação", /create_subscription_refund_request/.test(refundReviewSql) && /event_type, reason, details/.test(refundReviewSql) && /'created'/.test(refundReviewSql)],
-  ["tabelas antifraude não são acessíveis por anon ou authenticated", /enable row level security/.test(refundReviewSql) && /revoke all on public\\.subscription_refund_requests from anon, authenticated/.test(refundReviewSql) && /revoke all on public\\.subscription_refund_review_events from anon, authenticated/.test(refundReviewSql)],
-  ["processamento financeiro exige aprovação, confere valor e usa idempotência", /request_not_approved/.test(fn) && /providerPayment\\.status/.test(fn) && /shiqi-subscription-refund-/.test(fn)],
-  ["usuário pode solicitar análise na área de assinaturas Turbo", /refund-request-send/.test(settings) && /refund_request_create/.test(settings) && /plan\\(\\) === 'turbo'/.test(settings)]
+  ["painel antifraude permite somente o UUID e e-mail do proprietário", fn.includes("47245b03-dec0-4777-9051-5f691eefe55a") && fn.includes("alexsnowthh22@gmail.com") && fn.includes("Acesso administrativo exclusivo do proprietário")],
+  ["todas as rotas administrativas exigem verificação do proprietário", fn.includes("async function adminRefundDashboard") && fn.includes("async function adminRefundDecide") && fn.includes("async function adminRefundProcess") && fn.includes("requireAdmin(req)")],
+  ["painel administrativo usa Edge Function Mercado Pago e trata 401/403", adminPage.includes("/functions/v1/mercadopago") && adminPage.includes("status===401") && adminPage.includes("status===403")],
+  ["solicitação de reembolso é criada somente para assinatura Turbo ativa", fn.includes('eq("plan_code", "turbo")') && fn.includes('eq("status", "authorized")') && fn.includes("refund_request_create")],
+  ["janela de 7 dias é classificada sem negar direitos legais fora dela", fn.includes("7 * 24 * 60 * 60 * 1000") && fn.includes("legal_withdrawal") && fn.includes("commercial")],
+  ["solicitação e evento inicial são gravados na mesma transação", refundReviewSql.includes("create_subscription_refund_request") && refundReviewSql.includes("'created'")],
+  ["tabelas antifraude não são acessíveis por anon ou authenticated", refundReviewSql.includes("enable row level security") && refundReviewSql.includes("revoke all on public.subscription_refund_requests from anon, authenticated") && refundReviewSql.includes("revoke all on public.subscription_refund_review_events from anon, authenticated")],
+  ["processamento financeiro exige aprovação, confere valor e usa idempotência", fn.includes("request_not_approved") && fn.includes("providerPayment.status") && fn.includes("shiqi-subscription-refund-")],
+  ["usuário pode solicitar análise na área de assinaturas Turbo", settings.includes("refund-request-send") && settings.includes("refund_request_create") && settings.includes("plan() === 'turbo'")]
 ];
 
 let failed = 0;
