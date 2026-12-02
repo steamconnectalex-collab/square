@@ -666,17 +666,18 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('[data-act="close-panel"]');
   // reações
   await page.waitForSelector('#msgs .bub', { timeout: 5000 });
-  const mid = await page.locator('#msgs [data-act="rx-pick"]').first().getAttribute('data-id');
-  await page.locator('#msgs [data-act="rx-pick"]').first().click({ force: true });
-  await page.waitForSelector('#msgs .rxp');
-  await page.click('#msgs .rxp [data-act="rx"][data-e="🔥"]');
+  const message = page.locator('#msgs [data-message-id]').first();
+  const mid = await message.getAttribute('data-message-id');
+  await message.locator('.bub').click({ button: 'right' });
+  await page.click('#sq-context-menu [data-act="rx"][data-e="👍"]');
   await page.waitForSelector('#msgs .rxc.on', { timeout: 5000 });
-  ok('reagir a uma mensagem mostra o contador e chama o banco', /🔥\s*1/.test(await page.textContent('#msgs .rxc.on')) && world.rxCalls.some((c) => String(c[0]) === mid && c[1] === '🔥'));
+  ok('reagir a uma mensagem mostra o contador e chama o banco', /👍\s*1/.test(await page.textContent('#msgs .rxc.on')) && world.rxCalls.some((c) => String(c[0]) === mid && c[1] === '👍'));
   await page.click('#msgs .rxc.on');
   await page.waitForFunction(() => !document.querySelector('#msgs .rxc'), null, { timeout: 5000 });
   ok('clicar de novo na reação a remove', true);
   // tópicos
-  await page.locator('#msgs [data-act="thread-open"]').first().click({ force: true });
+  await message.locator('.bub').click({ button: 'right' });
+  await page.click('#sq-context-menu [data-act="thread-open"]');
   await page.waitForSelector('.modal #th-r');
   await page.fill('#th-r', 'Resposta no tópico');
   await page.press('#th-r', 'Enter');
