@@ -48,6 +48,8 @@ Fluxo de acesso: Home → "Entrar" → login (com painel de QR Code) → "Regist
 
 ## Concluído
 
+- [x] 2026-12-02 — **Correção de transparência e privacidade em Atividades:** removidos controles que pareciam habilitar compartilhamento sem existir um fluxo real de publicação. A tela agora informa que a integração ainda não está ativa e que nenhuma atividade é transmitida; o perfil também deixou de sugerir conexões/jogos já disponíveis. Não foi criada tabela órfã nem permissões de leitura sem origem de dados.
+
 - [x] 2026-12-02 — **Backend de privacidade das DMs pendentes:** migração `20261202164653_enforce_dm_recipient_privacy.sql` aplicada no Supabase de produção. A política de envio agora revalida a preferência atual `dm_allow` e a exceção por servidor `dm_over[server].allow` enquanto a conversa ainda está como solicitação (`state='request'`); pedidos antigos não permitem continuar enviando se a pessoa destinatária desativou DMs. Conversas aceitas continuam preservadas. Funções privadas mantêm `search_path` vazio; `anon` não pode executar `private.can_post`. Verificado por leitura das definições no banco e privilégios. Advisors não mostraram alerta novo específico desta migração; os avisos gerais de SECURITY DEFINER e tabelas internas sem políticas já existiam e precisam de auditoria separada. **Falta teste funcional com duas contas reais** (solicitação pendente, alternar permissão global/por servidor, aceitar e responder).
 
 - [x] 2026-12-02 — Mídia do chat com cantos suaves e sombra leve, texto sem bolha, artes originais por categoria na loja e encaixes corrigidos para decoração de avatar e moldura do perfil. O aviso de captura de tela da imagem é do navegador.
