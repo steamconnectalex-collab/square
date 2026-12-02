@@ -339,23 +339,23 @@ SET.onToggle = (k, v) => {
   if (k === 'lang') return;
 };
 
-/* ============================================================= PLUS (Shiqi Plus) */
+/* ============================================================= PLUS (Turbo) */
 const tickI = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1D1D22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', crossI = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A8A96" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const PERKS = [['Mais poder emoji', 'Empolgue, zoe e mande memes com emojis personalizados em qualquer lugar.', 'face'], ['Vídeo HD', 'Melhor resolução de vídeo para todas as suas transmissões. Transmita aplicativos e jogos em resolução HD impecável.', 'video'], ['1GB Envios', 'Envie o que quiser com um limite de upload expandido de 1GB.', 'upload'], ['Ícones Personalizados do Aplicativo', 'Escolha um ícone para celular e no app do desktop que combine com a sua vibe.', 'icon'], ['Usar sons personalizados', 'Reaja com sons personalizados do painel de efeitos sonoros em todos os canais de voz.', 'sound'], ['Planos de Fundos de Vídeo', 'Faça videochamadas com seus próprios fundos de vídeo.', 'bg'], ['Super-reações ilimitadas', 'Tornamos as super-reações ilimitadas para que você possa desencadear o caos em suas conversas.', 'star'], ['Acesso a figurinhas especiais', 'Use figurinha personalizada em qualquer lugar.', 'sticker'], ['Insígnia de assinante', 'Pegue essa insígnia maneira por ser um assinante.', 'badge']];
 const CMP = [['Emojis personalizados em qualquer lugar, inclusive animados', 1, 1], ['Figurinhas personalizadas em qualquer lugar', 1, 1], ['Ícones Personalizados do Aplicativo', 1, 1], ['Super-reações', 1, 1], ['Envio de arquivo maiores', '50 MB', '1 GB'], ['Transmissões em HD', 0, 'Até 4K e 60 fps'], ['2 impulsos + 30% de desconto em impulsos adicionais', 0, 1], ['Avatar animado, faixa e tema de perfil', 0, 1], ['Estilos de nome exibido', 0, 1], ['Perfis personalizados por servidores', 0, 1], ['Preços para membros da loja e itens exclusivos', 0, 1], ['Cores para o seu tema da Shiqi', 0, 1], ['Insígnia Plus no seu perfil', 1, 1], ['Vídeos de fundo personalizados', 1, 1], ['Sons personalizados em qualquer lugar', 0, 1], ['Sons de entrada personalizados', 0, 1], ['Entre em até 200 servidores', 0, 1], ['Mensagens mais longas, de até 4000 caracteres', 0, 1], ['3 Passes de amigo Plus', 0, 1], ['Mantenha as recompensas de decoração de avatar de missão por mais tempo', 0, 1]];
 const perkArt = (k) => `<span class="sperk-art a-${k}" aria-hidden="true"></span>`;
 const cell = (v) => (v === 1 ? tickI : v === 0 ? crossI : `<b>${esc(v)}</b>`);
 const wm = (n, s) => `<span class="swm">${esc(n)}${s ? `<small>${esc(s)}</small>` : ''}</span>`;
-page({ id: 'plus', label: 'Shiqi Plus', title: 'Shiqi Plus', icon: 'plus', kw: 'plano assinatura plus',
+page({ id: 'plus', label: 'Turbo', title: 'Turbo', icon: 'plus', kw: 'plano assinatura turbo plus',
   render() {
     const ins = (cls) => `<button type="button" class="splus-btn ${cls || ''}" data-sa="pay">Inscrever-se</button>`;
-    return `<div class="splus-hero"><span class="spk k1"></span><span class="spk k2"></span><span class="spk k3"></span><h2>DESBLOQUEIE UM MUNDO DE VANTAGENS COM SHIQI PLUS</h2><p>Planos a partir de R$ 8,90/mês. Cancele a qualquer momento</p><div class="splus-actions"><button type="button" class="splus-btn" data-sa="pay">${wm('Inscrever-se')}</button><button type="button" class="splus-btn ghost" data-sa="pay">Presentear Plus</button></div></div>
-<div class="splus-plans"><div class="splan b1"><div class="swmw">${wm('SHIQI', 'BASIC')}<p>R$ 8,90 / mês</p></div><ul><li>${tickI}50MB uploads</li><li>${tickI}Emoji personalizado em qualquer lugar</li><li>${tickI}Super-reações ilimitadas</li><li>${tickI}Insígnia Plus especial no seu perfil</li></ul>${ins('out')}</div>
-<div class="splan b2"><div class="swmw">${wm('SHIQI', 'PLUS')}<p>R$ 24,99 / mês</p></div><ul><li>${tickI}1GB uploads</li><li>${tickI}Emoji personalizado em qualquer lugar</li><li>${tickI}Super-reações ilimitadas</li><li>${tickI}Transmissão de vídeo em HD</li><li>${tickI}2 impulsos de servidor</li><li>${tickI}Perfis personalizados e muito mais!</li></ul>${ins('solid')}</div></div>
+    return `<div class="splus-hero"><span class="spk k1"></span><span class="spk k2"></span><span class="spk k3"></span><h2>DESBLOQUEIE UM MUNDO DE VANTAGENS COM TURBO</h2><p>Planos a partir de R$ 8,90/mês. Cancele a qualquer momento</p><div class="splus-actions"><button type="button" class="splus-btn" data-sa="pay">${wm('Inscrever-se')}</button><button type="button" class="splus-btn ghost" data-sa="pay">Presentear Plus</button></div></div>
+<div class="splus-plans"><div class="splan b1"><div class="swmw">${wm('TURBO', 'BASIC')}<p>R$ 8,90 / mês</p></div><ul><li>${tickI}50MB uploads</li><li>${tickI}Emoji personalizado em qualquer lugar</li><li>${tickI}Super-reações ilimitadas</li><li>${tickI}Insígnia Plus especial no seu perfil</li></ul>${ins('out')}</div>
+<div class="splan b2"><div class="swmw">${wm('TURBO')}<p>R$ 24,99 / mês</p></div><ul><li>${tickI}1GB uploads</li><li>${tickI}Emoji personalizado em qualquer lugar</li><li>${tickI}Super-reações ilimitadas</li><li>${tickI}Transmissão de vídeo em HD</li><li>${tickI}2 impulsos de servidor</li><li>${tickI}Perfis personalizados e muito mais!</li></ul>${ins('solid')}</div></div>
 <h3 class="splus-h3">Vantagens Plus favoritas</h3>
 <div class="sperks">${PERKS.map((p) => `<div class="sperk">${perkArt(p[2])}<b>${esc(p[0])}</b><small>${esc(p[1])}</small></div>`).join('')}</div>
 <h3 class="splus-h3 left">Escolha o plano mais adequado para você.</h3>
-<div class="scmp"><div class="scmp-h"><b>Preços e funcionalidades</b>${wm('SHIQI', 'BASIC')}<div class="pop"><em>MAIS POPULAR</em>${wm('SHIQI', 'PLUS')}</div></div>
+<div class="scmp"><div class="scmp-h"><b>Preços e funcionalidades</b>${wm('TURBO', 'BASIC')}<div class="pop"><em>MAIS POPULAR</em>${wm('TURBO')}</div></div>
 <div class="scmp-r"><span>Preço</span><b>R$ 8,90/mês</b><b>R$ 24,99/mês</b></div>${CMP.map((r) => `<div class="scmp-r"><span>${esc(r[0])}</span><i>${cell(r[1])}</i><i>${cell(r[2])}</i></div>`).join('')}</div>
 <div class="splus-foot"><button type="button" class="splus-btn" data-sa="pay">Inscrever-se</button><button type="button" class="splus-btn ghost" data-sa="pay">Presentear Plus</button></div>`;
   }
@@ -384,7 +384,7 @@ ${sv.length ? `<b class="sgl big">Estes servidores precisam de um impulso</b><di
 page({ id: 'subs', label: 'Assinaturas', title: 'Assinaturas', icon: 'subs', kw: 'plano crédito',
   render() {
     return `${h2('sb-a', 'Suas assinaturas', 'Estas são suas assinaturas atuais. Elas são cobradas no mesmo ciclo de cobrança. Você pode alterar qualquer uma delas a qualquer momento.')}
-${box(`<span class="sdice">${dice}</span><b>${paid() ? 'Shiqi Plus (concedido pela equipe)' : 'Você não tem assinaturas ativas'}</b>`, 'row')}
+${box(`<span class="sdice">${dice}</span><b>${paid() ? 'Turbo (concedido pela equipe)' : 'Você não tem assinaturas ativas'}</b>`, 'row')}
 ${h2('sb-b', 'Crédito de assinatura', 'Quando você aceita um presente enquanto tem uma assinatura ativa, resgata uma promoção ou se aceita um presente diferente da sua assinatura atual, ele aparece aqui como crédito.')}
 ${box(`<span class="sdice">${dice}</span><b>Você não tem créditos para usar</b>`, 'row')}
 <hr class="shr">`;

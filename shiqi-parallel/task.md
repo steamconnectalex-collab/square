@@ -52,6 +52,8 @@
 
 ## Concluído
 
+- [x] 2026-12-02 — Codex: estendida a base visual do piloto para login, cadastro, recuperação, perfil, configurações, loja e Turbo. O preview reaproveita os componentes existentes e a apresentação do Turbo/Turbo Basic da main. O checkout continua indisponível no preview.
+
 - [x] 2026-12-01 — Corrigido o transporte de autenticação dos previews Vercel: chamadas usam a rota de mesma origem `/api/shiqi-auth`, encaminhada à função Auth do Supabase paralelo. O endereço direto continua disponível no desenvolvimento local.
 
 - [x] 2026-12-01 — Codex: piloto visual na branch `design/shiqi-visual-pilot`. Adicionado `apps/web/shiqi-theme.css` para reaproveitar as ilustrações, o HTML gerado da home e os componentes do chat. A home usa índigo e roxo, e o chat usa superfícies lavanda compatíveis com a preferência de tema existente. Após revisar home e chat no preview, aplicar a base visual a acesso, perfil, configurações, loja e Turbo.

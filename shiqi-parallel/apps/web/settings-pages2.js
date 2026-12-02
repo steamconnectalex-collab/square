@@ -8,7 +8,7 @@ const toast = (t) => SET.toast(t);
 const page = (o) => SET.pages.push(o);
 const paid = () => { const a = api(); return !!(a.plan && a.plan() && a.plan() !== 'free'); };
 const servers = () => { const a = api(); return (a.servers && a.servers()) || []; };
-const lock = '<svg class="slock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3B3B96" stroke-width="2" stroke-linecap="round" aria-label="Shiqi Plus"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>';
+const lock = '<svg class="slock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3B3B96" stroke-width="2" stroke-linecap="round" aria-label="Turbo"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>';
 const srvOpts = () => [['all', 'Todos os servidores']].concat(servers().map((s) => [s.id, s.name]));
 const fxRow = (k, label) => `<div class="srow fx"><div class="stx"><b>${esc(label)}</b><button type="button" class="sinl" data-sa="fx-prev" data-id="${k.replace('fx_', '')}">Prévia do som</button></div><button type="button" class="stg" role="switch" data-k="${k}" aria-checked="false" aria-label="${esc(label)}"><i></i></button></div>`;
 
@@ -76,7 +76,7 @@ ${tg('theme_others', 'Aplicar tema aos perfis de outros usuários', '')}
 ${link('Acessibilidade', 'Altere a saturação de cores, habilite modos de alto contraste e muito mais', 'access', 'access')}
 ${hr()}
 ${h2('lk-icon', 'Ícone do aplicativo')}
-<div class="sicohead"><p class="sdesc">Altere o ícone da Shiqi (aba do navegador), somente com Shiqi Plus.</p><div class="sicoact"><button type="button" class="sbtn" data-sa="icon-prev">Ícone de prévia</button><button type="button" class="sbtn white" data-sa="pay">${lock} ${unlocked ? 'Shiqi Plus ativo' : 'Desbloquear com Shiqi Plus'}</button></div></div>
+<div class="sicohead"><p class="sdesc">Altere o ícone da Shiqi (aba do navegador), somente com Turbo.</p><div class="sicoact"><button type="button" class="sbtn" data-sa="icon-prev">Ícone de prévia</button><button type="button" class="sbtn white" data-sa="pay">${lock} ${unlocked ? 'Turbo ativo' : 'Desbloquear com Turbo'}</button></div></div>
 <div class="sicons">${ICONS.map((c, i) => `<button type="button" class="sicon" data-k="app_icon" data-v="${i}" ${i && !unlocked ? 'data-lock="1" ' : ''}aria-label="Ícone ${i + 1}" aria-pressed="false">${SET.iconSvg(i)}<span class="chk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button>`).join('')}</div>
 ${hr()}
 ${h2('lk-msgs', 'Mensagens')}
