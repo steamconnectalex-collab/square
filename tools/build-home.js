@@ -82,11 +82,14 @@ out = out.replace(/\s*\n\s*/g, ' ').trim();                                   //
 out = out.replace(/Shiqi\.\./g, 'Shiqi.');                                // "Shiqi.." (marca já termina em ponto)
 out = out.replace(/^<div style="position: relative;/, '<div class="home" style="position: relative;');
 out = out.replace(/<a href="Auth\.dc\.html"/g, '<a href="#login"');           // Entrar / Abrir no navegador
-let first = true;
-out = out.replace(/<a href="#"([^>]*)>([\s\S]*?)<\/a>/g, (all, attrs, inner) => {
-  if (first) { first = false; return `<a href="#home"${attrs}>${inner}</a>`; }  // logo = voltar ao topo
-  const msg = /Baixar para Windows/.test(inner) ? ' data-msg="O app para Windows chega em breve."' : '';
-  return `<a href="#home" data-act="soon"${msg}${attrs}>${inner}</a>`;          // links ainda sem destino
+const publicLinks = new Map([
+  ['Baixar', '/download'], ['Baixar para Windows', '/download'],
+  ['Central de ajuda', '/ajuda'], ['Termos', '/termos'], ['Privacidade', '/privacidade'],
+]);
+out = out.replace(/<a href="#"([^>]*)>([\s\S]*?)<\/a>/g, (_, attrs, inner) => {
+  const label = inner.replace(/<[^>]+>/g, '').trim();
+  const url = publicLinks.get(label) || '#home';
+  return `<a href="${url}"${attrs}>${inner}</a>`;
 });
 if (/href="#"/.test(out) || /\.dc\.html/.test(out) || /\{\{|sc-for|sc-if/.test(out)) throw new Error('sobrou template ou link por converter');
 

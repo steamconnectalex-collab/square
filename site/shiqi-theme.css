@@ -68,17 +68,17 @@ div.home > div > main > section {
 div.home > div > main > section:nth-child(3n + 2) { background: #202e42 !important; }
 div.home > div > main > section:nth-child(3n) { background: #31263f !important; }
 
-div.home :is(header > a[href="#login"], section a[data-act="get-app"], header + section a[href="#login"]) {
+div.home :is(header > a[href="#login"], section a[href="/download"], header + section a[href="#login"]) {
   border-radius: var(--shiqi-radius-control) !important;
   box-shadow: none !important;
 }
 
-div.home section a[data-act="get-app"] {
+div.home section a[href="/download"] {
   background: var(--shiqi-primary) !important;
   color: #fff !important;
 }
 
-div.home section a[data-act="get-app"]:hover {
+div.home section a[href="/download"]:hover {
   background: var(--shiqi-primary-hover) !important;
 }
 

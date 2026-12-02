@@ -189,11 +189,11 @@ async function onSignedIn(d) {
 
 /* ---------------------------------------------------------- navegação */
 const AUTH_ONLY = ['login', 'register', 'verify', 'forgot', 'forgotSent'];
-const APP_PATHS = { friends: '/app', shop: '/loja', quests: '/missões', settings: '/configurações', explore: '/explorar' };
+const APP_PATHS = { friends: '/app', shop: '/loja', quests: '/missoes', settings: '/configuracoes', explore: '/explorar' };
 function pathRoute() {
   let p = location.pathname || '/';
   try { p = decodeURIComponent(p); } catch (e) {}
-  const map = { '/app': 'friends', '/configurações': 'settings', '/missões': 'quests', '/loja': 'shop', '/explorar': 'explore' };
+  const map = { '/app': 'friends', '/configurações': 'settings', '/missões': 'quests', '/missoes': 'quests', '/configuracoes': 'settings', '/loja': 'shop', '/explorar': 'explore' };
   return map[p] || null;
 }
 function setAppPath(route, replace = false) {
@@ -357,6 +357,7 @@ function loginView() {
   ${alertBox(S.lErr)}
   ${submitBtn(S.lBusy, 'Entrar', 'Entrando…')}
   <div class="small">Precisando de uma conta? <button type="button" class="lnk" data-act="to-register">Registre-se</button></div>
+  <a class="lnk small" href="/ajuda" target="_blank" rel="noopener">Central de ajuda</a>
   <button type="button" class="altlogin" data-act="to-totp">${ic(D.shield || '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path d="m9 12 2 2 4-4"/>', 16, 'currentColor', 1.8)}<span>Entrar com o código do autenticador</span></button>
 </form>
 </section>`);
@@ -2649,7 +2650,7 @@ function titlebarHTML() {
   const v = A.view, srv = v === 'server' ? curServer() : null, peer = v === 'dm' ? dmPeer(A.channel) : null;
   const t = srv ? [D.hash, srv.name] : peer ? [D.at, peer.name] : v === 'official' ? [D.bubble, 'Shiqi'] : v === 'shop' ? [D.grid, 'Loja'] : v === 'quests' ? [D.quest, 'Missões'] : v === 'plus' ? [D.spark, 'Turbo'] : [D.users, 'Amigos'];
   const n = A.incoming.length;
-  return `<header class="x-tb"><button type="button" class="hov x-burger" data-act="drawer" aria-label="Abrir menu">${ic(D.menu, 20, '#33333A', 1.8)}</button><span class="x-tt">${ic(t[0], 15, '#33333A', 1.9)}<span>${esc(t[1])}</span></span><span class="x-ti"><button type="button" class="hov" data-act="nav" data-k="notif" aria-label="Caixa de entrada" title="Caixa de entrada">${ic(D.inbox, 18, '#33333A', 1.8)}${n ? '<i class="udot"></i>' : ''}</button><button type="button" class="hov" data-act="nav" data-k="help" aria-label="Central de ajuda" title="Central de ajuda">${ic(D.help, 18, '#33333A', 1.8)}</button></span></header>`;
+  return `<header class="x-tb"><button type="button" class="hov x-burger" data-act="drawer" aria-label="Abrir menu">${ic(D.menu, 20, '#33333A', 1.8)}</button><span class="x-tt">${ic(t[0], 15, '#33333A', 1.9)}<span>${esc(t[1])}</span></span><span class="x-ti"><button type="button" class="hov" data-act="nav" data-k="notif" aria-label="Caixa de entrada" title="Caixa de entrada">${ic(D.inbox, 18, '#33333A', 1.8)}${n ? '<i class="udot"></i>' : ''}</button><a class="hov" href="/ajuda" target="_blank" rel="noopener" aria-label="Central de ajuda" title="Central de ajuda">${ic(D.help, 18, '#33333A', 1.8)}</a></span></header>`;
 }
 
 /* ---- página Amigos ---- */

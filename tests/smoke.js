@@ -11,7 +11,8 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const rewrites = new Map(require('../site/vercel.json').rewrites.map(({ source, destination }) => [source, destination]));
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(req.url.split('?')[0]);
-  const p = pathname === '/' ? '/index.html' : rewrites.get(pathname) || pathname;
+  const destination = rewrites.get(pathname) || pathname;
+  const p = destination === '/' ? '/index.html' : path.extname(destination) ? destination : destination + '.html';
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('nf'); }
   res.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' });
@@ -267,9 +268,13 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('home abre na raiz', /Converse, jogue/.test(await page.textContent('.home h1')));
   ok('home: marca Shiqi', (await page.textContent('.home header a')).includes('Shiqi'));
   await page.screenshot({ path: OUT + '/0-home.png', fullPage: true });
-  await page.click('.home nav a[data-act="soon"]');
-  await page.waitForSelector('#toast .toast');
-  ok('home: link sem destino mostra aviso', /Em breve/.test(await page.textContent('#toast')));
+  const download = await page.request.get(base + 'download');
+  ok('rota de download serve a página de instaladores', download.ok() && /Baixar o Shiqi/.test(await download.text()));
+  await page.click('.home nav a[href="/ajuda"]');
+  await page.waitForSelector('h1:has-text("Central de ajuda")');
+  ok('home abre a Central de ajuda', await page.locator('a[href="/#forgot"]').count() === 1);
+  await page.goBack();
+  await page.waitForSelector('.home h1');
   await page.click('.home header a[href="#login"]');
   await page.waitForSelector('[data-form="login"]');
   ok('home: Entrar leva ao login', true);

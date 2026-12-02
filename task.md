@@ -39,6 +39,13 @@ Fluxo de acesso: Home → "Entrar" → login (com painel de QR Code) → "Regist
 
 ---
 
+## Liberação para clientes (02/12/2026)
+
+- A auditoria pelo ECC encontrou 404 em `/app` e `/download`, navegação pública com ações sem destino e download automático. O pacote da main corrige as rotas, publica a Central de ajuda e oferece download explícito para Windows e Linux.
+- A função de autenticação respondeu com e-mail configurado e o serviço principal respondeu pronto. Esses sinais não verificam entrega de e-mail, recuperação com conta real ou comunicação entre duas contas.
+- Antes de abrir a clientes, validar cadastro, recuperação, MFA e teste de chat, anexos e voz com duas contas autorizadas. Definir atendimento privado e contato do controlador, revisar Termos e Política de Privacidade.
+- A cobrança usa credenciais de sandbox. Validar compra, ativação, cancelamento e reembolso antes de migrar credenciais ou aceitar pagamentos reais.
+
 ## Concluído
 
 - [x] 2026-12-02 — Mídia do chat com cantos suaves e sombra leve, texto sem bolha, artes originais por categoria na loja e encaixes corrigidos para decoração de avatar e moldura do perfil. O aviso de captura de tela da imagem é do navegador.

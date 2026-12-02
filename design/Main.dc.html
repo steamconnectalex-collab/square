@@ -507,22 +507,7 @@ a{color:#1D1D22}a:hover{color:#000}
         <a href="#" aria-label="{{brand}}" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: {{accent}}">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path></svg>
         </a>
-        <div style="display: flex; flex-direction: column; gap: 10px">
-          <label for="lang" style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #55555F">Idioma</label>
-          <select id="lang" style="width: 100%; max-width: 240px; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(29,29,34,.12); background: rgba(255,255,255,.75); font-family: inherit; font-size: 14px; color: #1D1D22">
-            <option>Português (Brasil)</option>
-            <option>English</option>
-            <option>Español</option>
-          </select>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 10px">
-          <div style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #55555F">Redes sociais</div>
-          <div style="display: flex; flex-wrap: wrap; gap: 10px">
-            <sc-for list="{{socials}}" as="s" hint-placeholder-count="5">
-              <a href="#" aria-label="{{s.label}}" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.75); border: 1px solid rgba(29,29,34,.08); text-decoration: none; font-size: 12px; font-weight: 700; color: #33333A">{{s.mark}}</a>
-            </sc-for>
-          </div>
-        </div>
+
       </div>
       <div style="flex: 3 1 560px; min-width: 0; display: flex; flex-wrap: wrap; gap: 36px 28px">
         <sc-for list="{{footCols}}" as="col" hint-placeholder-count="4">
@@ -565,7 +550,7 @@ class Component extends DCLogic {
       slate: 'linear-gradient(135deg,#DCDCE4,#9A9AA7)'
     };
 
-    const navLinks = ['Baixar', 'Premium', 'Descobrir', 'Segurança', 'Suporte', 'Blog', 'Desenvolvedores', 'Carreiras'].map((label) => ({ label }));
+    const navLinks = ['Baixar', 'Central de ajuda', 'Privacidade'].map((label) => ({ label }));
 
     const heroTiles = [
       { name: 'Arena Estelar', n: '119 mil', ini: 'A', bg: 'linear-gradient(160deg,#F4C7D3,#B79BDB)' },
@@ -632,19 +617,10 @@ class Component extends DCLogic {
 
     const L = (arr) => arr.map((l) => ({ l }));
     const footCols = [
-      { title: 'Produto', links: L(['Baixar', 'Premium', 'Status', 'Diretório de aplicativos', 'Cartões-presente']) },
-      { title: 'Empresa', links: L(['Sobre', 'Empregos', 'Marca', 'Notícias']) },
-      { title: 'Recursos', links: L(['Suporte', 'Segurança', 'Blog', 'Criadores', 'Comunidade', 'Desenvolvedores', 'Produtos oficiais', 'Comentários']) },
-      { title: 'Políticas', links: L(['Termos', 'Privacidade', 'Configurações de cookies', 'Diretrizes', 'Reconhecimentos', 'Licenças', 'Informações da empresa']) }
+      { title: 'Shiqi', links: L(['Baixar', 'Central de ajuda']) },
+      { title: 'Documentos', links: L(['Termos', 'Privacidade']) }
     ];
 
-    const socials = [
-      { label: 'X', mark: 'X' },
-      { label: 'Instagram', mark: 'IG' },
-      { label: 'Facebook', mark: 'FB' },
-      { label: 'YouTube', mark: 'YT' },
-      { label: 'TikTok', mark: 'TT' }
-    ];
 
     const fig = (w, h, hd, c, hc, talk) => ({ w, h, hd, c, hc, talk, r: Math.round(w / 2), eg: Math.round(hd * 0.22) });
     const figures = [
@@ -657,7 +633,7 @@ class Component extends DCLogic {
       fig(110, 120, 62, G.sand, '#FCF1DC', false)
     ];
 
-    return { brand, accent, navLinks, heroTiles, voiceRows, messages, faces, streamTiles, roomMembers, voiceTiles, onlineMembers, offlineMembers, footCols, socials, figures };
+    return { brand, accent, navLinks, heroTiles, voiceRows, messages, faces, streamTiles, roomMembers, voiceTiles, onlineMembers, offlineMembers, footCols, figures };
   }
 }
 </script>

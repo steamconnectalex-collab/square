@@ -11,7 +11,7 @@
 .x-tt{display:inline-flex;align-items:center;gap:8px;max-width:50%;font-size:13px;font-weight:700;color:var(--ink2)}
 .x-tt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .x-ti{position:absolute;right:10px;top:5px;display:flex;gap:2px}
-.x-ti button{position:relative;width:30px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.x-ti :is(button,a){position:relative;width:30px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center}
 .x-ti .udot{position:absolute;right:3px;top:2px;box-shadow:0 0 0 2px #F4F4F8}
 .x-burger{display:none;position:absolute;left:8px;top:4px;width:32px;height:30px;border-radius:8px;align-items:center;justify-content:center}
 
