@@ -279,3 +279,23 @@
 
 /* Estado de propriedade e fluxo de presentes da loja. */
 .jowned-tag{display:inline-flex;align-self:flex-start;margin-top:5px;padding:3px 8px;border-radius:999px;background:rgba(39,132,90,.12);color:#23764f;font-size:11px;font-weight:700}.jowned-status{display:inline-flex;align-items:center;gap:6px;color:#23764f;font-size:13px;font-weight:700}.jgift-form{display:grid;gap:9px;margin-top:14px;padding:13px;border:1px solid var(--line,rgba(0,0,0,.12));border-radius:12px}.jgift-form label{font-size:12px;font-weight:700}.jgift-form input{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line,rgba(0,0,0,.16));border-radius:9px;background:var(--surface,#fff);color:var(--text,#333)}.jgift-form small{font-size:11px;line-height:1.4;opacity:.75}
+
+/* Ilustrações do catálogo. As prévias de equipamento continuam com suas camadas. */
+.shop-art { display: block; width: 100%; height: 100%; object-fit: cover; }
+.jart .shop-art { object-fit: contain; background: #171630; }
+.jpv .shop-art { object-fit: contain; min-height: 220px; }
+.jstrip .shop-art { flex: none; width: 96px; height: 96px; border-radius: 12px; }
+.jhero.jhero-illustrated,.jb.jb-illustrated {
+  background: linear-gradient(90deg,#15162ee8,#15162e38),url('/assets/shop/banner.webp') center 56% / cover;
+  color: #fff;
+}
+.jb-illustrated[data-collection="duelo"] {
+  background-image: linear-gradient(90deg,#211923ed,#19152e36),url('/assets/shop/pack.webp');
+  background-position: center 41%;
+}
+.jb-illustrated[data-collection="noite"] {
+  background-image: linear-gradient(90deg,#15152ded,#15162e38),url('/assets/shop/effect.webp');
+  background-position: center 44%;
+}
+.jhero-illustrated::after,.jb-illustrated::after { content: none; }
+.jhero-illustrated .jht small,.jb-illustrated .jbt small { color: #f4f0ff; }

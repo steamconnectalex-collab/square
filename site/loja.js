@@ -71,7 +71,7 @@ const PONTOS = [
 const ALL = CATALOG.concat(PONTOS);
 const byId = (id) => ALL.find((x) => x.id === id);
 
-/* ------------------------------------------------------------ arte (só CSS) */
+/* ------------------------------------------------------------ arte dos itens */
 function art(it, big) {
   const st = `--a:${it.a[0]};--b:${it.a[1]};--c:${it.a[2] || it.a[0]}`;
   const k = big === 'ov' ? ' ov' : big ? ' big' : '';
@@ -84,6 +84,12 @@ function art(it, big) {
     case 'badge': return `<span class="ja b${k}" style="${st}"><i class="gm"></i></span>`;
     default: return `<span class="ja k${k}" style="${st}"><i class="cd"></i><i class="br"></i><i class="av"></i><i class="rg"></i><i class="ln"></i></span>`;
   }
+}
+const SHOP_ART = { decor: 'decor', plate: 'plate', effect: 'effect', frame: 'frame', pack: 'pack' };
+function catalogArt(item, large = false) {
+  const asset = SHOP_ART[item.t];
+  if (!asset) return art(item, large);
+  return `<img class="shop-art" src="/assets/shop/${asset}.webp" alt="" loading="lazy" decoding="async">`;
 }
 const money = (c) => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
 const priceHTML = (it) => (it.pts
@@ -108,7 +114,7 @@ const soon = (msg) => { const t = api().toast; if (t) t(msg || 'Isso chega em br
 /* ------------------------------------------------------------ peças */
 function tile(it) {
   const on = getWish().includes(it.id);
-  return `<div class="jt" role="button" tabindex="0" data-lj="item" data-id="${it.id}" aria-label="${esc(it.n)}">${it.excl ? `<span class="jx">${ic(I.coin, 11, '#1D1D22', 2)}EXCLUSIVO PARA PONTOS</span>` : ''}<button type="button" class="jh${on ? ' on' : ''}" data-lj="wish" data-id="${it.id}" aria-pressed="${on}" aria-label="Lista de desejos">${ic(I.heart, 15, on ? '#fff' : '#33333A', 2)}</button><span class="jart">${art(it)}</span><span class="jn">${esc(it.n)}</span>${shopInventory.has(it.id) ? '<span class="jowned-tag">Adquirido</span>' : ''}${priceHTML(it)}</div>`;
+  return `<div class="jt" role="button" tabindex="0" data-lj="item" data-id="${it.id}" aria-label="${esc(it.n)}">${it.excl ? `<span class="jx">${ic(I.coin, 11, '#1D1D22', 2)}EXCLUSIVO PARA PONTOS</span>` : ''}<button type="button" class="jh${on ? ' on' : ''}" data-lj="wish" data-id="${it.id}" aria-pressed="${on}" aria-label="Lista de desejos">${ic(I.heart, 15, on ? '#fff' : '#33333A', 2)}</button><span class="jart">${catalogArt(it)}</span><span class="jn">${esc(it.n)}</span>${shopInventory.has(it.id) ? '<span class="jowned-tag">Adquirido</span>' : ''}${priceHTML(it)}</div>`;
 }
 const grid = (list, cls) => `<div class="jg${cls ? ' ' + cls : ''}">${list.map(tile).join('')}</div>`;
 function sortList(list) {
@@ -123,7 +129,7 @@ function sortList(list) {
 }
 const SORTS = [['foryou', 'Para você'], ['new', 'Adicionados recentemente'], ['low', 'Menor preço'], ['high', 'Maior preço'], ['name', 'Nome (A–Z)']];
 const sel = (key, val, opts) => `<select class="jsel" data-lj-sel="${key}" aria-label="Ordenar por">${opts.map((o) => `<option value="${o[0]}"${o[0] === val ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
-const banner = (c, label, cta, act, extra) => `<div class="jb" style="--a:${c.a[0]};--b:${c.a[1]};--c:${c.a[2]}"><div class="jbt"><b>${esc(c.n)}</b><small>${esc(label || '')}</small></div>${cta ? `<button type="button" class="jcta" data-lj="${act || 'soon'}" ${extra || ''}>${esc(cta)}</button>` : ''}<i class="jbs s1"></i><i class="jbs s2"></i><i class="jbs s3"></i></div>`;
+const banner = (c, label, cta, act, extra) => `<div class="jb jb-illustrated" data-collection="${esc(c.id)}" style="--a:${c.a[0]};--b:${c.a[1]};--c:${c.a[2]}"><div class="jbt"><b>${esc(c.n)}</b><small>${esc(label || '')}</small></div>${cta ? `<button type="button" class="jcta" data-lj="${act || 'soon'}" ${extra || ''}>${esc(cta)}</button>` : ''}<i class="jbs s1"></i><i class="jbs s2"></i><i class="jbs s3"></i></div>`;
 const carousel = (id, list) => `<div class="jc"><div class="jtrack" id="${id}">${list.map(tile).join('')}</div><button type="button" class="jarr" data-lj="scroll" data-t="${id}" aria-label="Ver mais">${ic(I.r, 16, '#1D1D22', 2.2)}</button></div>`;
 
 /* ------------------------------------------------------------ cabeçalho */
@@ -148,7 +154,7 @@ function featBody() {
   const hero = COLS[0], fl = sortList(CATALOG.filter((x) => x.t === 'pack' && x.col === 'neo')).slice(0, 4);
   const mid = CATALOG.filter((x) => x.col === 'lofi' && x.t !== 'plate').slice(0, 8);
   const style = sortList(CATALOG).slice(0, 40);
-  return `<section class="jhero" style="--a:${hero.a[0]};--b:${hero.a[1]};--c:${hero.a[2]}"><div class="jht"><b>${esc(hero.n)}</b><small>Luzes, chuva e muito brilho</small></div><button type="button" class="jcta" data-lj="soon" data-msg="A compra de coleções chega em breve">Compre a Coleção</button><i class="jbs s1"></i><i class="jbs s2"></i><i class="jbs s3"></i></section>
+  return `<section class="jhero jhero-illustrated" style="--a:${hero.a[0]};--b:${hero.a[1]};--c:${hero.a[2]}"><div class="jht"><b>${esc(hero.n)}</b><small>Luzes, chuva e muito brilho</small></div><button type="button" class="jcta" data-lj="soon" data-msg="A compra de coleções chega em breve">Compre a Coleção</button><i class="jbs s1"></i><i class="jbs s2"></i><i class="jbs s3"></i></section>
   ${carousel('jc1', fl.concat(CATALOG.filter((x) => x.col === 'neo' && x.t === 'decor').slice(0, 3)))}
   <div class="jpair">${banner(COLS[1], 'Chegou a coleção', 'Bora lá!', 'soon', 'data-msg="A compra de coleções chega em breve"')}${banner(COLS[2], 'Para as noites longas', 'Bora lá!', 'soon', 'data-msg="A compra de coleções chega em breve"')}</div>
   <div class="jsec"><h2>Vibes LoFi</h2><button type="button" class="mbtn ghost sm" data-lj="col" data-c="lofi">Página da loja - Vibes LoFi</button></div>
@@ -156,7 +162,7 @@ function featBody() {
   <div class="jsec"><h2>Encontre seu estilo ${ic(I.info, 15, '#62626D', 1.8)}</h2><span class="jctl"><label>Ordenar por</label>${sel('sort', ST.sort, SORTS)}<button type="button" class="mbtn ghost sm" data-lj="shuffle">Embaralhar!</button></span></div>
   ${grid(style)}
   <div class="jmore"><b>Tem muito mais</b><button type="button" class="mbtn" data-lj="browse" data-type="">Página da loja</button></div>
-  <div class="jstrip" aria-hidden="true">${CATALOG.filter((x) => x.t === 'decor').slice(0, 12).map((x) => art(x, true)).join('')}</div>`;
+  <div class="jstrip" aria-hidden="true">${CATALOG.filter((x) => x.t === 'decor').slice(0, 12).map((x) => catalogArt(x, true)).join('')}</div>`;
 }
 function matches(it) {
   if (ST.types.length && !ST.types.includes(it.t)) return false;
@@ -209,7 +215,7 @@ function itemModal() {
   const cashItem = Number.isInteger(it.p) && !it.excl;
   const owned = shopInventory.has(it.id);
   return `<div class="jmod" data-lj="closeitem"><div class="jmb" role="dialog" aria-modal="true" aria-label="${esc(it.n)}"><button type="button" class="hov sq jx2" data-lj="closeitem" aria-label="Fechar">${ic(I.x, 16, '#55555F', 1.8)}</button>
-  <div class="jpv">${art(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Item digital permanente. Após a confirmação do pagamento, ele será adicionado ao seu inventário e poderá ser equipado sem assinatura Turbo.</p>
+  <div class="jpv">${catalogArt(it, true)}</div><div class="jinf"><small>${TLABEL[it.t]}${it.excl ? ' · exclusivo para Pontos' : ''}</small><h2>${esc(it.n)}</h2><div class="jpp">${priceHTML(it)}</div><p>Item digital permanente. Após a confirmação do pagamento, ele será adicionado ao seu inventário e poderá ser equipado sem assinatura Turbo.</p>
   <div class="jact">${owned ? `<span class="jowned-status" role="status">${ic(I.check, 14, '#27845A', 2)} Você já adquiriu este item</span>${cashItem ? `<button type="button" class="mbtn" data-lj="giftform" data-id="${esc(it.id)}">Presentear outro usuário</button>` : '<small>O envio como presente ainda não está disponível para este tipo de item.</small>'}` : cashItem ? `<button type="button" class="mbtn" data-lj="buy" data-id="${esc(it.id)}">${shopBuyBusy === it.id ? 'Conectando…' : 'Comprar por ' + money(it.p)}</button>` : `<button type="button" class="mbtn" data-lj="soon" data-msg="Este item é resgatado com Pontos. O resgate será conectado à carteira de Pontos.">Resgatar com Pontos</button>`}<button type="button" class="mbtn ghost" data-lj="wish" data-id="${it.id}">${ic(I.heart, 15, '#1D1D22', 1.9)} ${on ? 'Na lista de desejos' : 'Lista de desejos'}</button></div>${owned && shopGiftOpen ? `<div class="jgift-form"><label for="lj-gift-username">Nome de usuário de quem receberá</label><input id="lj-gift-username" type="text" maxlength="20" autocomplete="off" placeholder="Digite o @usuário exato"><button type="button" class="mbtn" data-lj="sendgift" data-id="${esc(it.id)}">Continuar para presentear</button><small>O item será enviado à conta informada somente após a confirmação do pagamento.</small></div>` : ''}</div></div></div>`;
 }
 function shopPurchaseNotice() {

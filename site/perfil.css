@@ -154,6 +154,7 @@ body.perfil-open{overflow:hidden}
 .mpd{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center}
 .mpd .ja{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .mpd .pav{position:relative}
+.mpd .pav.ring{box-shadow:none}
 .mpsm{display:flex;gap:10px;align-items:center;justify-content:center}
 .mpsm>span{position:relative;display:inline-flex}
 .mpsm .pon{position:absolute;left:68%;top:68%;width:11px;height:11px;box-shadow:0 0 0 2px #fff}
@@ -169,8 +170,9 @@ body.perfil-open{overflow:hidden}
 .mpcard .pav{margin-top:-30px}
 .mpcard b{margin-top:6px;font-size:15px}.mpcard small{color:var(--muted)}
 .mpb{align-self:stretch;margin-top:8px;height:32px;border-radius:9px;background:#5B5BD6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
-.mpfx{position:absolute;inset:0;opacity:.45;pointer-events:none}
-.mpfx .ja{position:absolute;inset:0}
+.mpfx{position:absolute;inset:0;border-radius:inherit;overflow:hidden;opacity:.45;pointer-events:none}
+.mpfx .ja{position:absolute;inset:0;min-height:0}
+.mpfx .ja.e .cd{display:none}
 .mdesc{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;border:1.5px solid #C9A6E6;background:#fff;font-size:13px}
 .mdesc span{color:var(--ink2)}
 .pmf{flex:none;display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:12px 22px 18px}
@@ -226,6 +228,16 @@ body.perfil-open{overflow:hidden}
 .pf-prev.on{background:#C77DBA}
 .pf-pvbar{display:flex;align-items:center;gap:12px;justify-content:center;padding:8px 14px;background:#EFE6FA;color:#3B3B96;font-size:13px;font-weight:600;flex-wrap:wrap}
 .pcard>.pvfx{border-radius:18px;overflow:hidden;z-index:0}
-.pcard>.pvfr{position:absolute;inset:-3px;border-radius:21px;pointer-events:none;opacity:.8;overflow:hidden;-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);padding:4px}
+.pcard > .pvfr,.mpcard > .pvfr {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: inherit;
+  padding: 4px;
+  pointer-events: none;
+  background: linear-gradient(135deg,var(--frame-a),var(--frame-b),var(--frame-c));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+}
 .pvpl{display:inline-block;position:relative;width:60px;height:22px;margin:0 0 4px 8px;vertical-align:middle;border-radius:6px;overflow:hidden}
 .pvpl .ja{position:absolute;inset:0}

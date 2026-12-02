@@ -7,7 +7,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', 'site');
 const OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const rewrites = new Map(require('../site/vercel.json').rewrites.map(({ source, destination }) => [source, destination]));
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(req.url.split('?')[0]);
@@ -561,8 +561,22 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   }
   // modo prévia do Turbo
   await page.click('#perfroot [data-pf="pvon"]');
+  await page.click('#perfroot [data-pf="frame"]');
+  await page.click('#perfroot .mgrid.sc .mit >> nth=1');
+  ok('moldura cobre o perímetro inteiro da prévia',
+    await page.locator('#perfroot .mpcard .pvfr').evaluate((frame) => {
+      const a = frame.getBoundingClientRect(), b = frame.parentElement.getBoundingClientRect();
+      return Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1;
+    }));
+  await page.click('#perfroot .pmf [data-pf="mclose"] >> nth=0');
   await page.click('#perfroot [data-pf="decor"]');
   await page.click('#perfroot .mgrid.sc .mit >> nth=1');
+  ok('aro da decoração encosta na foto', await page.locator('#perfroot .mpv .mpd').evaluate((decoration) => {
+    const avatar = decoration.querySelector('.pav');
+    const ring = decoration.querySelector('.rg');
+    const diameter = (ring.offsetWidth - 2 * parseFloat(getComputedStyle(ring).borderLeftWidth));
+    return Math.abs(diameter - avatar.offsetWidth) < 1;
+  }));
   ok('prévia: item liberado com "Aplicar"', /Modo prévia/.test(await page.textContent('#perfroot .pm')) && (await page.locator('#perfroot .pmf [data-pf="mapply"]').count()) === 1);
   await page.click('#perfroot .pmf [data-pf="mapply"]');
   ok('prévia: decoração aparece no cartão', (await page.locator('#perfroot .pcard .mpd .ja').count()) > 0);
@@ -611,6 +625,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.x-rail .rt.home');
   await page.click('.cn:has-text("Loja")');
   await page.waitForSelector('#lj .jhero');
+  const art = page.locator('#lj .jtrack .shop-art').first();
+  await art.evaluate((img) => img.decode());
+  ok('catálogo carrega arte original do produto', await art.evaluate((img) => img.naturalWidth > 0));
   ok('Loja abre em Destaques com faixa e carrossel', (await page.locator('#lj .jtrack .jt').count()) >= 4 && /Encontre seu estilo/.test(await page.textContent('#lj')));
   await page.screenshot({ path: OUT + '/4a-loja.png' });
   await page.click('.lj-h [data-lj="dd"][data-k="browse"]');
@@ -688,6 +705,14 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('anexo sem legenda fica sem moldura e sem fundo', await attachment.evaluate((node) => {
     const bubble = getComputedStyle(node.closest('.bub'));
     return bubble.backgroundColor === 'rgba(0, 0, 0, 0)' && bubble.padding === '0px';
+  }));
+  ok('mídia no chat tem cantos suaves e sombra', await attachment.locator('img').evaluate((image) => {
+    const style = getComputedStyle(image);
+    return parseFloat(style.borderRadius) > 0 && style.boxShadow !== 'none';
+  }));
+  ok('mensagem de texto não tem contorno nem bolha', await page.locator('#msgs .msg-content .bub:not(.image-only)').first().evaluate((bubble) => {
+    const style = getComputedStyle(bubble);
+    return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.borderTopWidth === '0px';
   }));
   await attachment.click({ button: 'right' });
   ok('clique direito no anexo oferece reações e ações da mensagem',

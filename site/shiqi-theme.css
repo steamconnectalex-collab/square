@@ -420,10 +420,17 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
   background: #fff;
   border-color: var(--shiqi-divider);
 }
-html:not([data-theme="dark"]) .x-chat .msg-content .bub:not(.image-only) {
-  background: #eaeef3;
+.x-chat .msg-content .bub {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   color: var(--ink);
+  padding: 2px 0;
+  box-shadow: none;
 }
-html:not([data-theme="dark"]) .x-chat .mout .msg-content .bub:not(.image-only) {
-  background: #e2e8f4;
+.x-chat .att :is(img, canvas, video) {
+  border-radius: 7px;
+  box-shadow: 0 3px 10px rgba(20,22,46,.13);
 }
+
+.x-chat .msg-content .bub.image-only { padding: 0; }

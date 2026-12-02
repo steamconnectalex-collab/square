@@ -84,7 +84,7 @@ function pickerHTML() {
 
 function cardHTML() {
   const x = P.x, m = me(), active = activeEquipment();
-  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${active.frame ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${active.effect && shop() ? `<span class="mpfx pvfx">${shop().art(findItem(active.effect), true)}</span>` : ''}${active.frame && shop() ? `<span class="pvfr">${shop().art(findItem(active.frame), true)}</span>` : ''}
+  return `<section class="pf-mid" aria-label="Prévia do perfil"><div class="pcard${active.frame ? ' pvframe' : ''}"><div class="pbn" style="background:${esc(P.accent)}"></div>${active.effect && shop() ? `<span class="mpfx pvfx">${shop().art(findItem(active.effect), true)}</span>` : ''}${profileFrame(findItem(active.frame))}
   <div class="pcav"><button type="button" class="pcav-edit" data-pf="img" aria-label="Alterar foto do perfil" title="Clique para alterar a foto">${decAv(92, 'ring')}<span class="pcav-hint">Alterar foto</span></button><i class="pon" aria-hidden="true"></i><label class="pmus"><span>${ic(I.plus, 12, '#fff', 2.4)}</span><input id="pf-music" value="${esc(x.music || '')}" maxlength="40" placeholder="Última música que não sai da sua cabeça?" aria-label="Última música"></label></div>
   <div class="pbody"><small class="pedit-help">Edite os campos abaixo. Clique no avatar para trocar sua foto.</small><input class="pname" id="pf-name" value="${esc(P.name)}" maxlength="32" aria-label="Nome exibido" placeholder="Nome exibido">${active.plate && shop() ? `<span class="pvpl">${shop().art(findItem(active.plate))}</span>` : ''}
   <div class="pun"><span>${esc(m.user || '')}</span><i>•</i><input id="pf-pron" value="${esc(x.pron || '')}" maxlength="20" placeholder="Adicionar pronomes" aria-label="Pronomes"></div>
@@ -156,21 +156,28 @@ async function applyEquipment() {
   }
 }
 const hasAp = () => !!(P.pv && P.ap && Object.keys(P.ap).some((k) => P.ap[k]));
+function decoratedAvatar(px, item, cls) {
+  if (!item || !shop()) return avatarBox(px, cls);
+  const ring = Math.max(2, Math.round(px * 0.075));
+  return `<span class="mpd" style="width:${px + 2 * ring}px;height:${px + 2 * ring}px;--bw:${ring}px;--sp:${Math.max(5, Math.round(px * 0.09))}px">${avatarBox(px, cls)}${shop().art(item, 'ov')}</span>`;
+}
 function decAv(px, cls) {
-  const it = activeEquipment().decor ? findItem(activeEquipment().decor) : null, S = shop();
-  if (!it || !S) return avatarBox(px, cls);
-  const o = Math.round(px * 1.28);
-  return `<span class="mpd" style="width:${o}px;height:${o}px;--bw:${Math.max(2, Math.round(px * 0.075))}px;--sp:${Math.max(5, Math.round(px * 0.09))}px">${avatarBox(px, cls)}${S.art(it, 'ov')}</span>`;
+  return decoratedAvatar(px, findItem(activeEquipment().decor), cls);
+}
+function profileFrame(item) {
+  if (!item) return '';
+  const [first, second, third = first] = item.a;
+  return `<span class="pvfr" aria-hidden="true" style="--frame-a:${esc(first)};--frame-b:${esc(second)};--frame-c:${esc(third)}"></span>`;
 }
 function shopItems(kind) { const S = shop(); if (!S) return []; if (P.pv) return S.catalog.filter((x) => x.t === kind).slice(0, kind === 'frame' ? 18 : 12); return (P.inventory || []).filter((x) => x.item_type === kind).map((x) => S.byId(x.item_id)).filter(Boolean); }
 function previewOf(kind, it) {
   const S = shop();
   if (kind === 'decor') {
-    const dec = (px) => { const o = Math.round(px * 1.28); return `<span class="mpd" style="width:${o}px;height:${o}px;--bw:${Math.max(2, Math.round(px * 0.075))}px;--sp:${Math.max(5, Math.round(px * 0.09))}px">${avatarBox(px)}${it ? S.art(it, 'ov') : ''}</span>`; };
+    const dec = (px) => decoratedAvatar(px, it);
     return `<div class="mpv big">${dec(112)}</div><div class="mpsm">${[44, 36, 44, 36].map((s, i) => `<span class="mps">${dec(s)}${i > 1 ? '<i class="pon"></i>' : ''}</span>`).join('')}</div>`;
   }
   if (kind === 'plate') return `<div class="mplist">${['', '', 'me', '', ''].map((v) => (v ? `<div class="mprow me">${avatarBox(26)}<b>${esc(P.name || 'você')}</b>${it ? `<span class="mpl">${S.art(it)}</span>` : ''}</div>` : '<div class="mprow"><i></i><i class="b"></i></div>')).join('')}</div>`;
-  return `<div class="mpcard"><div class="mpbn" style="background:${esc(P.accent)}"></div>${avatarBox(64, 'ring')}<b>${esc(P.name || 'você')}</b><small>${esc(me().user || '')}</small><span class="mpb">Botão exemplo</span>${it ? `<span class="mpfx">${S.art(it, true)}</span>` : ''}</div>`;
+  return `<div class="mpcard"><div class="mpbn" style="background:${esc(P.accent)}"></div>${avatarBox(64, 'ring')}<b>${esc(P.name || 'você')}</b><small>${esc(me().user || '')}</small><span class="mpb">Botão exemplo</span>${kind === 'frame' ? profileFrame(it) : it ? `<span class="mpfx">${S.art(it, true)}</span>` : ''}</div>`;
 }
 function itemsModal(kind) {
   const S = shop(), c = CAT[kind], m = P.modal, sel = m.sel ? findItem(m.sel) : null;
