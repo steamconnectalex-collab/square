@@ -13,17 +13,7 @@
     },
     {
       "source": "/(.*)",
-      "rewrites": [
-    {
-      "source": "/api/shiqi-auth/:path*",
-      "destination": "https://ujdosskjycrdkcgsswfa.supabase.co/functions/v1/auth/:path*"
-    }
-  ],
-  "headers": [
-    {
-      "source": "/config.js",
-      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
-    },
+      "headers": [
         { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://ujdosskjycrdkcgsswfa.supabase.co; connect-src 'self' https://ujdosskjycrdkcgsswfa.supabase.co wss://ujdosskjycrdkcgsswfa.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'" },
         { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
