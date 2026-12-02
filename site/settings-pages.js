@@ -28,7 +28,7 @@ Object.assign(SET.def, {
   // idioma e horário
   lang: 'pt-BR', time_fmt: 'auto',
   // atividades / dev
-  act_share: true, dev_mode: false
+  act_share: false, dev_mode: false
 });
 
 /* --------------------------------------------------------------- grupos */
@@ -203,7 +203,7 @@ page({ id: 'privacy', label: 'Privacidade e segurança', title: 'Privacidade e s
   subs: [{ id: 'dp-sec', label: 'Segurança da conta' }, { id: 'dp-data', label: 'Como a Shiqi usa meus dados' }, { id: 'dp-profile', label: 'Privacidade do perfil' }],
   render() {
     const n = servers().length, first = servers()[0];
-    const share = P('act_share') ? (n ? `Você está compartilhando atividade com <b>${esc(first.name)}</b>${n > 1 ? ' e ' + (n - 1) + (n - 1 === 1 ? ' outro servidor' : ' outros servidores') : ''}.` : 'Você ainda não está em nenhum servidor.') : 'Você não está compartilhando atividade.';
+    const share = 'O compartilhamento de atividade ainda não está disponível na Shiqi.';
     return `${h2('dp-sec', 'Segurança da conta')}
 <div class="sgrp"><b class="sgl">Verificação em duas etapas (aplicativo de autenticação)</b><small class="sgd">Proteja sua conta com o Google Authenticator (ou Authy, 1Password etc.). Você escaneia um QR Code <b>uma única vez</b>. Depois disso, em qualquer outro computador, tablet ou celular, dá para entrar na sua conta só com o código de 6 números do aplicativo, pela opção "Entrar com o código do autenticador" na tela de login.</small><button type="button" class="sbtn primary" data-sa="ed-mfa">Ativar ou gerenciar</button></div>
 ${h2('dp-data', 'Como a Shiqi usa meus dados')}
