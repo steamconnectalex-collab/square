@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '..', 'site');
 const OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-const rewrites = new Map(require('../site/vercel.json').rewrites.map(({ source, destination }) => [source, destination]));
+const rewrites = new Map(require('../site/vercel.json').rewrites.map(({ source, destination }) => [decodeURIComponent(source), destination]));
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(req.url.split('?')[0]);
   const destination = rewrites.get(pathname) || pathname;
@@ -623,6 +623,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('#perfroot [data-pf="save"]');
   await page.waitForFunction(() => { const e = document.querySelector('.ub-me .xav'); return !!e && /avatars/.test(e.getAttribute('style') || ''); }, null, { timeout: 6000 });
   ok('foto enviada ao Storage na pasta da pessoa e salva no perfil', storageCalls.some((c) => c[0] === 'POST' && /\/avatars\/u1\/\d+\.jpg$/.test(c[1])) && /^u1\/\d+\.jpg$/.test(world.profiles[0].avatar_path || ''));
+  await page.locator('#perfroot .pf-save').waitFor({ state: 'hidden', timeout: 6000 });
   ok('salvar grava bio, status e cor no banco', world.profiles[0].bio === 'Minha bio de teste' && world.profiles[0].status_text === 'Programando' && world.profiles[0].accent.toLowerCase() === '#78be9d');
   await page.click('#perfroot [data-pf="close"]');
   ok('fechar o editor', (await page.locator('#perfroot .pwin').count()) === 0);
