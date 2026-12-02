@@ -41,6 +41,8 @@ Fluxo de acesso: Home → "Entrar" → login (com painel de QR Code) → "Regist
 
 ## Concluído
 
+- [x] 2026-12-02 — Chat agrupa mensagens por autor e intervalo de cinco minutos. Divisórias marcam mudança de dia e pausas de dez minutos. Horário e atalhos aparecem ao passar o mouse, anexos têm menos espaçamento, e o tema claro usa superfícies neutras do Shiqi.
+
 - [x] 2026-12-02 — Ajustada a densidade do aplicativo para 80% por padrão, com texto de chat menor, limite para anexos, mensagens à direita, reações sobrepostas e preservação da rolagem ao enviar. Ocultado o acesso à lista de banidos no painel e reservado o contorno de foco para teclado.
 
 - [x] 2026-12-02 — Refinamento do chat na main: anexos sem legenda sem moldura, zoom por roda diretamente sobre a imagem, ícone de fechar centralizado, menu contextual para mensagens e amigos e ajustes de quebra e alinhamento em botões e grades.

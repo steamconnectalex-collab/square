@@ -2069,20 +2069,52 @@ function serverMsgsHTML() {
   if (!A.loaded[key]) return A.terr[key] ? '<div class="fill"></div><div class="empty">Não foi possível carregar as mensagens. <button type="button" class="lnk" data-act="retry-thread">Tentar de novo</button></div>' : `<div class="skbox skfill" role="status" aria-busy="true" aria-label="Carregando mensagens">${skMsgs(6)}</div>`;
   const th = (A.threads[key] || []).filter((m) => !A.blocked.has(m.from));
   const intro = A.more[key] ? '' : (srv ? welcomeHTML(srv, srv.text.find((c) => c.id === key)) : dmIntroHTML(dmPeer(key)));
-  const menuButton = '<button type="button" class="msg-menu-trigger" data-act="message-menu" aria-label="Ações da mensagem" aria-haspopup="true">…</button>';
+  const dateLabel = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' });
+  const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const quickActions = (message, own) => {
+    const id = esc(String(message.id));
+    const button = (act, label, icon) => `<button type="button" data-act="${act}" data-id="${id}" aria-label="${label}" title="${label}">${icon}</button>`;
+    const reactions = SPV('msg_react', true) ? ['❤️', '👍', '💯'].map((emoji) =>
+      `<button type="button" data-act="rx" data-id="${id}" data-e="${emoji}" aria-label="Reagir com ${emoji}">${emoji}</button>`).join('') +
+      button('rx-pick', 'Adicionar reação', ic(D.smile, 16, 'currentColor')) : '';
+    return `<div class="msg-quick" role="group" aria-label="Atalhos da mensagem">${reactions}${button('thread-open', 'Responder em tópico', ic(D.dm, 15, 'currentColor'))}${own ? button('msg-edit', 'Editar mensagem', ic(D.edit, 15, 'currentColor')) : ''}<button type="button" class="msg-menu-trigger" data-act="message-menu" aria-label="Ações da mensagem" aria-haspopup="true">…</button></div>`;
+  };
   const tcb = (m) => { const n = A.tc[m.id]; return n ? `<button type="button" class="tcb" data-act="thread-open" data-id="${m.id}">${n} ${n === 1 ? 'resposta' : 'respostas'} em tópico</button>` : ''; };
+  let previous = null, groupStart = null;
   return '<div class="fill"></div>'
     + (A.more[key] ? '<button type="button" class="lnk older" data-act="older">Ver mensagens mais antigas</button>' : '')
     + intro
     + (th.length || intro ? '' : '<div class="empty">Nenhuma mensagem ainda. Seja o primeiro a escrever.</div>')
     + th.map((m) => {
-      const ed = m.edited ? ' <small class="ed">(editada)</small>' : '';
+      const date = new Date(m.at);
+      const previousDate = previous && new Date(previous.at);
+      const valid = Number.isFinite(+date);
+      const newDay = valid && (!previousDate || date.toDateString() !== previousDate.toDateString());
+      const longPause = valid && previousDate && date - previousDate >= 10 * 60_000;
+      const startsGroup = newDay || longPause || !previous || m.from !== previous.from ||
+        (valid && Number.isFinite(groupStart) && +date - groupStart >= 5 * 60_000);
+      if (startsGroup) groupStart = +date;
+      previous = m;
+
+      const own = m.from === me;
+      const person = own ? A.me : srv ? srv.byId[m.from] : dmPeer(key);
+      const name = own ? (person?.name || 'Você') : (person?.name || 'Ex-membro');
+      const time = !valid ? '' : window.SQ_SET ? window.SQ_SET.hm(date) : clock.format(date);
+      const divider = newDay || longPause
+        ? `<div class="msg-divider" role="separator" aria-label="${newDay ? 'Data' : 'Retomada da conversa'}"><time datetime="${esc(m.at)}">${esc(newDay ? dateLabel.format(date) : time)}</time></div>`
+        : '';
+      const stamp = time ? `<time class="msg-clock" datetime="${esc(m.at)}" aria-label="Enviada às ${esc(time)}">${esc(time)}</time>` : '';
+      const profile = `<button type="button" class="an" data-act="profile" data-id="${esc(m.from)}">${esc(name)}</button>`;
+      const avatar = startsGroup && !own ? `<div class="col"><button type="button" class="av40" data-act="profile" data-id="${esc(m.from)}" aria-label="Ver perfil de ${esc(name)}" style="background:${person?.g || G.slate}">${esc(person?.ini || '')}</button></div>` : '';
+      const edited = m.edited ? ' <small class="ed">(editada)</small>' : '';
       const imageOnly = m.img && (!m.text?.trim() || m.text === '📷 Imagem') && !isSpam(m);
       const bubble = imageOnly ? 'bub image-only' : 'bub';
-      if (m.from === me) return `<div class="mout" data-message-id="${m.id}">${menuButton}<div class="${bubble}"><span class="sr">Você: </span>${msgBody(m)}${ed}${rxHTML(m)}${tcb(m)}</div></div>`;
-      const p = srv ? srv.byId[m.from] : dmPeer(key), nm = p ? p.name : 'Ex-membro';
-      return `<div class="min" data-message-id="${m.id}"><div class="col"><button type="button" class="av40" data-act="profile" data-id="${m.from}" aria-label="Ver perfil de ${esc(nm)}" style="background:${p ? p.g : G.slate}">${esc(p ? p.ini : '')}</button><small>${esc(msgTime(m.at))}</small></div>
-        <div class="${bubble}"><button type="button" class="an" data-act="profile" data-id="${m.from}">${esc(nm)}</button>${msgBody(m)}${ed}${rxHTML(m)}${tcb(m)}</div>${menuButton}</div>`;
+      const reactions = rxHTML(m);
+      return `${divider}<div class="${own ? 'mout' : 'min'} msg-row ${startsGroup ? 'msg-start' : 'msg-follow'}" data-message-id="${esc(String(m.id))}">${avatar}
+        <div class="msg-content">
+          ${startsGroup ? `<div class="msg-meta">${profile}${stamp}</div>` : stamp}
+          <div class="${bubble}">${own ? '<span class="sr">Você: </span>' : ''}${msgBody(m)}${edited}${reactions}${tcb(m)}</div>
+        </div>${quickActions(m, own)}</div>`;
     }).join('');
 }
 

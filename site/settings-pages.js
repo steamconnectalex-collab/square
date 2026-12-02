@@ -24,7 +24,7 @@ Object.assign(SET.def, {
   theme: 'light', sync_theme: true, theme_others: false, app_icon: 0, msg_links: true, msg_upload: true, msg_attach: true, msg_react: true, spoilers: 'click', threads_split: true, show_avatars: true, fav_servers: false,
   send_btn: false, search_scope: 'selected', streamer: false, s_hide_personal: true, s_hide_invite: true, s_mute_sfx: true, s_mute_notif: true,
   // acessibilidade
-  chat_fs: 14, zoom: 80, side_density: 'default', chat_display: 'default', group_gap: 16, saturation: 100, reduce_motion: false, sync_motion: true, notif_ms: 3, play_gifs: true, play_emoji: true, stickers: 'always', tts_rate: 1, img_desc: false, plain_input: false,
+  chat_fs: 14, zoom: 80, side_density: 'default', chat_display: 'default', group_gap: 8, saturation: 100, reduce_motion: false, sync_motion: true, notif_ms: 3, play_gifs: true, play_emoji: true, stickers: 'always', tts_rate: 1, img_desc: false, plain_input: false,
   // idioma e horário
   lang: 'pt-BR', time_fmt: 'auto',
   // atividades / dev

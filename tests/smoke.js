@@ -416,11 +416,26 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.x-rail .rt[data-act="srv-open"] >> nth=0');
   await page.waitForSelector('.wlc');
   // 55 mensagens antigas no canal Geral (para testar o histórico) e recarrega
-  for (let i = 0; i < 55; i++) world.messages.push({ id: i - 54, channel_id: 'srv1c1', author_id: 'u2', content: 'antiga ' + i, created_at: '2026-11-17T10:00:00Z', edited_at: null });
+  for (let i = 0; i < 55; i++) {
+    const minute = i === 52 ? '05' : i === 53 ? '06' : i === 54 ? '16' : '00';
+    world.messages.push({ id: i - 54, channel_id: 'srv1c1', author_id: 'u2', content: 'antiga ' + i, created_at: `2026-11-17T10:${minute}:00Z`, edited_at: null });
+  }
   await page.reload(); await page.waitForSelector('.x .x-ph');
   await page.click('.x-rail .rt[data-act="srv-open"] >> nth=0');
   await page.waitForSelector('#msgs .bub', { timeout: 6000 });
   // mandar mensagem de verdade
+  const follow = page.locator('#msgs [data-message-id="-1"]');
+  ok('grupo reinicia após cinco minutos e pausa de dez minutos ganha divisória',
+    await page.locator('#msgs [data-message-id="-2"].msg-start').count() === 1 &&
+    await follow.locator('.msg-meta').count() === 0 &&
+    await page.locator('#msgs .msg-divider[aria-label="Retomada da conversa"] + [data-message-id="0"]').count() === 1);
+  await page.mouse.move(5, 5);
+  ok('horário da continuação começa oculto',
+    await follow.locator('.msg-clock').evaluate(el => getComputedStyle(el).opacity === '0'));
+  await follow.hover();
+  ok('hover revela horário e atalhos sem mudar as dimensões da linha',
+    await follow.locator('.msg-clock').evaluate(el => getComputedStyle(el).opacity === '1') &&
+    await follow.locator('.msg-quick').evaluate(el => getComputedStyle(el).opacity === '1'));
   ok('aplicativo usa escala padrão de 80%', await page.locator('#root').evaluate((root) => Number(getComputedStyle(root).zoom) === .8));
   ok('mensagens recebidas ficam alinhadas à direita', await page.locator('#msgs .min[data-message-id]').first().evaluate((row) => {
     const bubble = row.querySelector('.bub').getBoundingClientRect();
@@ -432,6 +447,8 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.press('#msg', 'Enter');
   await page.waitForFunction(() => /Olá, mundo real/.test(document.getElementById('msgs').textContent), null, { timeout: 5000 }).catch(async () => { console.log('DEBUG msgs:', await page.textContent('#msgs'), '| erros:', errors.join(' | ')); });
   ok('mensagem enviada aparece no chat e foi gravada', world.messages.some((m) => m.content === 'Olá, mundo real'));
+  ok('primeiro envio de outro dia tem separador',
+    await page.locator('#msgs .msg-divider[aria-label="Data"] + .mout').filter({ hasText: 'Olá, mundo real' }).count() === 1);
   ok('chat mostra o botão de mensagens mais antigas', (await page.locator('#msgs .older').count()) === 1 && !/antiga 0\b/.test(await page.textContent('#msgs')));
   await page.click('#msgs .older');
   await page.waitForFunction(() => /antiga 0(?!\d)/.test(document.getElementById('msgs').textContent), null, { timeout: 4000 });
