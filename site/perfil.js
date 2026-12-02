@@ -106,9 +106,7 @@ function rightHTML() {
     <div class="pwg">${WIDGETS.map((k) => `<button type="button" class="pw${w[k[0]] ? ' has' : ''}" data-pf="widget" data-k="${k[0]}"><span class="pwa">${w[k[0]] ? '' : ic(I.plus, 14, '#1D1D22', 2.4)}</span><b>${esc(w[k[0]] || k[1])}</b>${w[k[0]] ? `<small>${esc(k[1])}</small>` : ''}</button>`).join('')}</div>
     <button type="button" class="mbtn ghost sm" data-pf="soon" data-msg="A biblioteca completa de widgets chega em breve">Ver todos os widgets</button>`;
   } else if (t === 'act') {
-    body = `<h3>Você não tem nenhuma atividade aqui</h3><p>Conecte suas contas para compartilhar seu status e atividade no jogo. Você está no controle do que compartilhar.</p>
-    <div class="pplat" aria-hidden="true">${['#9D8CCF', '#7DB8CF', '#78BE9D', '#EBBA6C', '#E897AB', '#E8A06B', '#9A9AA7', '#D9697A'].map((c) => `<i style="background:${c}"></i>`).join('')}</div>
-    <div class="pbt2"><button type="button" class="mbtn ghost sm" data-pf="soon" data-msg="As conexões com outros apps chegam em breve">Conectar contas</button><button type="button" class="mbtn ghost sm" data-pf="soon" data-msg="Adicionar jogos chega em breve">Adicionar jogo</button></div>`;
+    body = `<h3>Atividade ainda não disponível</h3><p>A Shiqi ainda não conecta contas externas nem publica automaticamente jogos ou músicas no perfil. Assim que essa integração estiver pronta, você poderá escolher o que compartilhar.</p>`;
   } else {
     const S = shop(), ids = (() => { try { return JSON.parse(localStorage.getItem('sq.wish.' + uid()) || '[]') || []; } catch (e) { return []; } })();
     const items = S ? ids.map(S.byId).filter(Boolean) : [];
