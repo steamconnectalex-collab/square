@@ -1016,6 +1016,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForFunction(() => true); await page.waitForTimeout(1200);
   ok('preferências são salvas na conta', world.saved.length >= 1 && world.settings.chat_display === 'compact' && world.settings.reduce_motion === true);
   ok('preferências ficam no navegador', await page.evaluate(() => /compact/.test(Object.keys(localStorage).filter((k) => k.indexOf('sq.prefs.') === 0).map((k) => localStorage.getItem(k)).join(''))));
+  await page.click('#setroot [data-sa="page"][data-id="activity"]');
+  const activitySettingsText = await page.textContent('#setroot .scontent');
+  ok('Privacidade de atividade informa que o compartilhamento ainda não existe', /Compartilhamento de atividade indisponível/.test(activitySettingsText) && /Nenhuma atividade está sendo transmitida/.test(activitySettingsText));
+  ok('compartilhamento de atividade não apresenta um controle enganoso', (await page.locator('#setroot [data-k="act_share"]').count()) === 0 && await page.evaluate(() => window.SQ_SET.def.act_share === false));
   await page.click('#setroot [data-sa="page"][data-id="voice"]');
   await page.click('#setroot [data-k="input_profile"][data-v="studio"]');
   ok('perfil Estúdio desliga eco, ruído e ganho no microfone', await page.evaluate(() => { const c = window.SQ_SET.audioConstraints(); return c.echoCancellation === false && c.noiseSuppression === false && c.autoGainControl === false; }));
