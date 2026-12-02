@@ -1,28 +1,9 @@
-// Seleção explícita por hostname: preview isolado e produção original.
+// A configuração de produção é liberada apenas nos domínios oficiais.
 // Apenas publishable keys podem aparecer neste arquivo.
 (() => {
   'use strict';
   const host = window.location.hostname.toLowerCase();
-  const previewHosts = new Set([
-    'square-chat-git-shiqi-integration-steamconnectalex-9536.vercel.app',
-    'square-chat-qllxqk98g-steamconnectalex-9536.vercel.app',
-    'shiqi-parallel-git-shiqi-integration-steamconnectalex-9536.vercel.app'
-  ]);
-  // Vercel cria um hostname imutável por deployment; aceitar somente URLs
-  // geradas para o projeto shiqi-parallel, sempre apontando ao ambiente de teste.
-  const isProjectPreview = /^(?:shiqi-parallel|square-chat)-[a-z0-9]+-steamconnectalex-9536\.vercel\.app$/.test(host);
   const productionHosts = new Set(['shiqi.com.br', 'www.shiqi.com.br']);
-
-  if (previewHosts.has(host) || isProjectPreview) {
-    window.SQ_CONFIG = {
-      SUPABASE_URL: 'https://ujdosskjycrdkcgsswfa.supabase.co',
-      SUPABASE_KEY: 'sb_publishable_UQ7cDdGJCo7g1orsJbaFHg_dwW-xlOE',
-      FN: 'https://ujdosskjycrdkcgsswfa.supabase.co/functions/v1/auth',
-      CORE_API_URL: 'https://shiqi-core-development.up.railway.app',
-      CORE_ATTACHMENTS_ENABLED: true
-    };
-    return;
-  }
 
   if (productionHosts.has(host)) {
     window.SQ_CONFIG = {

@@ -6,7 +6,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://vjkqyqdabypdylhoupha.supabase.co https://ujdosskjycrdkcgsswfa.supabase.co; connect-src 'self' https://vjkqyqdabypdylhoupha.supabase.co wss://vjkqyqdabypdylhoupha.supabase.co https://ujdosskjycrdkcgsswfa.supabase.co wss://ujdosskjycrdkcgsswfa.supabase.co https://shiqi-core-development.up.railway.app https://shiqi-core-production.up.railway.app; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://vjkqyqdabypdylhoupha.supabase.co; connect-src 'self' https://vjkqyqdabypdylhoupha.supabase.co wss://vjkqyqdabypdylhoupha.supabase.co https://shiqi-core-production.up.railway.app; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
         },
         {
           "key": "Strict-Transport-Security",

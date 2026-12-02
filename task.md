@@ -6,6 +6,13 @@
 
 ---
 
+## Consolidação da produção (02/12/2026)
+
+- A `main` passa a ser a linha permanente, com `square-chat` na Vercel e o Supabase `square` em produção.
+- O tema aprovado do paralelo foi aplicado sobre os componentes da `main`; as quatro referências estão em [design/reference](design/reference). A configuração web aponta para os serviços de produção nos domínios oficiais.
+- Valide localmente com os testes simulados. Preserve os testes, as migrações e os fluxos atuais de Auth, SFU e cobrança. O histórico abaixo registra as decisões anteriores à consolidação.
+- O desligamento de recursos de teste ocorre após conferir a publicação e confirmar os recursos a excluir, incluindo dependências e dados existentes.
+
 ## O que estamos construindo
 
 **Square.** — uma plataforma de chat e comunidade em português (estilo Discord), com design próprio: interface clara e translúcida, com servidores, canais de texto e de voz, lista de membros e chat.

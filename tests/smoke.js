@@ -8,11 +8,19 @@ const ROOT = path.join(__dirname, '..', 'site');
 const OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+const rewrites = new Map(require('../site/vercel.json').rewrites.map(({ source, destination }) => [source, destination]));
 const server = http.createServer((req, res) => {
-  const p = req.url.split('?')[0] === '/' ? '/index.html' : req.url.split('?')[0];
+  const pathname = decodeURIComponent(req.url.split('?')[0]);
+  const p = pathname === '/' ? '/index.html' : rewrites.get(pathname) || pathname;
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('nf'); }
   res.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' });
+  if (p === '/config.js') {
+    // Exercita a configuração de produção com os serviços interceptados pelo teste.
+    const config = fs.readFileSync(f, 'utf8');
+    res.end(config.replace('window.location.hostname.toLowerCase()', JSON.stringify('shiqi.com.br')));
+    return;
+  }
   res.end(fs.readFileSync(f));
 });
 
@@ -177,6 +185,17 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await ctx.route('https://is1-ssl.mzstatic.com/**', (r) => r.fulfill({ status: 200, headers: itCors, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64') }));
   await ctx.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   await ctx.route('https://fonts.gstatic.com/**', (r) => r.abort());
+  await ctx.route('https://shiqi-core-production.up.railway.app/v1/attachments/upload', (route) => {
+    const request = route.request();
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'authorization, content-type, x-attachment-path',
+      'access-control-allow-methods': 'POST, OPTIONS'
+    };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    storageCalls.push([request.method(), '/attachments/' + request.headers()['x-attachment-path']]);
+    return route.fulfill({ status: 200, headers, json: { ok: true } });
+  });
   await ctx.route('https://vjkqyqdabypdylhoupha.supabase.co/**', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -184,7 +203,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     const p = url.pathname.replace('/functions/v1/auth', '');
     if (world.slow && req.method() === 'GET' && /\/rest\/v1\/(messages|profiles|servers)/.test(url.pathname)) await new Promise((r) => setTimeout(r, world.slow));
     calls.push([req.method(), p, body]);
-    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, prefer, range, x-upsert', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, HEAD, OPTIONS' };
     const send = (status, data) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(data) });
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     switch (p) {
