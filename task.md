@@ -13,6 +13,10 @@
 - Valide localmente com os testes simulados. Preserve os testes, as migrações e os fluxos atuais de Auth, SFU e cobrança. O histórico abaixo registra as decisões anteriores à consolidação.
 - O desligamento de recursos de teste ocorre após conferir a publicação e confirmar os recursos a excluir, incluindo dependências e dados existentes.
 
+## Em andamento agora (02/12/2026)
+
+- [ ] **Isolamento das configurações entre contas** — PR #23: `fix/settings-account-save-isolation`. A gravação remota usa snapshot associado ao UID; troca de conta e logout cancelam gravações pendentes; respostas atrasadas de leitura não podem sobrescrever a conta atual. Adicionado teste de fumaça para logout antes do prazo de salvamento. **Ainda não validado:** GitHub Actions não retornou execução para o commit da PR; não mesclar nem publicar até obter validação real.
+
 ## O que estamos construindo
 
 **Square.** — uma plataforma de chat e comunidade em português (estilo Discord), com design próprio: interface clara e translúcida, com servidores, canais de texto e de voz, lista de membros e chat.
