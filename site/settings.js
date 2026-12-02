@@ -45,10 +45,13 @@ SET.boot = async (userId) => {
     clearTimeout(saveT); saveT = null;
     uid = userId; prefs = lsGet(); applyAll();
   }
+  const owner = uid;
   const a = api();
   if (!a.rpc) return;
   try {
     const remote = await a.rpc('get_my_settings');
+    // Uma resposta antiga não pode substituir as preferências da conta que entrou depois.
+    if (uid !== owner) return;
     if (remote && typeof remote === 'object' && (remote._t || 0) > (prefs._t || 0)) { prefs = remote; lsSet(prefs); applyAll(); syncControls(); }
   } catch (e) { /* sem conexão: usa as do navegador */ }
 };
