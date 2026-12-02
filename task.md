@@ -212,7 +212,7 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - [ ] **Servidor TURN para voz:** serviço externo (ex.: Twilio/Cloudflare TURN) se alguém não conseguir ouvir.
 - [ ] **E-mail com domínio próprio (Resend):** verificar domínio para enviar a qualquer pessoa.
 - [ ] **Proteção contra senhas vazadas (Supabase, plano Pro).**
-- [ ] **Outros idiomas:** precisa de traduções revisadas (pode ser feito por mim, mas a revisão é humana).
+- [ ] **Auditoria de funções SECURITY DEFINER:** o advisor lista 42 RPCs autenticadas; inspeção confirmou `search_path` vazio e ausência de execução por `anon`. Não revogar em lote: são operações usadas pelo app e precisam de revisão individual do corpo/autorizações antes de qualquer alteração.\n- [ ] **Proteção contra senhas vazadas:** advisor confirma desativada. A documentação atual do Supabase informa que a verificação nativa via Pwned Passwords está disponível apenas no plano Pro ou superior; não fazer upgrade nem alterar plano sem autorização.\n- [ ] **Outros idiomas:** precisa de traduções revisadas (pode ser feito por mim, mas a revisão é humana).
 - [ ] **Revisão jurídica dos Termos/Privacidade e e-mail de contato.**
 
 ---
@@ -251,3 +251,8 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 
 ### 2026-11-23
 - **Feito:** decoração de avatar corrigida; skeleton UI; permissões de amizade (migração 0018), filtro de spam e Apertar para Falar. Testes 164 OK. **Próximo passo:** a pessoa conferir no ar; decidir sobre tema escuro, trocar e-mail, 2 etapas e excluir conta (precisam de backend novo).
+
+### 2026-12-02 (continuação)
+- **Feito na `main`:** correção da tela Privacidade nas atividades e da aba Atividade do perfil. Os controles falsos foram substituídos por informação clara de que a integração de publicação ainda não existe; preferência padrão de compartilhamento ajustada para desligada e resumo de privacidade corrigido. Commits: `4a8f98f`, `58880dd`, `edee312`; registro: `fdef687`.
+- **Auditoria Supabase:** todas as tabelas públicas observadas estão com RLS habilitado. 13 tabelas internas sem políticas seguem inacessíveis diretamente (não adicionar políticas permissivas). As 42 funções SECURITY DEFINER observadas usam `search_path` vazio e não são executáveis por `anon`; os RPCs autenticados não foram revogados em lote porque isso quebraria funcionalidades. A proteção nativa contra senhas vazadas está desativada e requer Supabase Pro segundo a documentação atual; manter como pendência sem upgrade.
+- **Ainda falta:** executar `node tests/smoke.js` no ambiente de desenvolvimento e fazer teste real com duas contas; publicar somente quando o limite diário gratuito da Vercel permitir.
