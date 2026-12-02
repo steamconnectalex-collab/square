@@ -72,13 +72,14 @@ function applyAll() {
   root.classList.toggle('pf-streamer', !!P('streamer'));
   root.classList.toggle('pf-hide-inv', !!P('streamer') && !!P('s_hide_invite'));
   root.classList.toggle('pf-hide-personal', !!P('streamer') && !!P('s_hide_personal'));
-  root.style.setProperty('--chatfs', (Number(P('chat_fs')) || 14.5) + 'px');
+  root.style.setProperty('--chatfs', (Number(P('chat_fs')) || 14) + 'px');
   root.style.setProperty('--msgap', (Number(P('group_gap')) || 0) + 'px');
   const sat = Number(P('saturation')); const dark = themeIsDark(); root.dataset.theme = dark ? 'dark' : 'light';
   try { localStorage.setItem('sq.theme.last', dark ? 'dark' : 'light'); } catch (e) { /* sem armazenamento */ }
   const tm = document.querySelector('meta[name="theme-color"]'); if (tm) tm.content = dark ? '#0B0B0F' : '#F4F4F8';
   root.style.filter = [dark ? 'invert(1) hue-rotate(180deg)' : '', sat && sat < 100 ? 'saturate(' + sat / 100 + ')' : ''].filter(Boolean).join(' ');
-  const z = Number(P('zoom')); const r = document.getElementById('root'); if (r) r.style.zoom = z && z !== 100 ? String(z / 100) : '';
+  const scale = Math.min(150, Math.max(75, Number(P('zoom')) || 80)) / 100;
+  root.style.setProperty('--app-scale', String(scale));
   root.dataset.side = P('side_density');
   const fav = document.querySelector('link[rel="icon"]');
   if (fav) { const n = Number(P('app_icon')) || 0; fav.type = n ? 'image/svg+xml' : 'image/svg+xml'; fav.href = n ? 'data:image/svg+xml,' + encodeURIComponent(iconSvg(n)) : '/favicon.svg'; }

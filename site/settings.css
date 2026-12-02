@@ -260,7 +260,7 @@ button.sback:hover,.sclose:hover{background:rgba(29,29,34,.08)}
 .smfoot{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap}
 
 /* ---- efeitos das preferências ---- */
-html{--chatfs:15px;--msgap:0px}
+html{--chatfs:14px;--msgap:0px}
 .msgs .bub{font-size:var(--chatfs)}
 html.pf-reduce *,html.pf-reduce *::before,html.pf-reduce *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 html.pf-compact .msgs{gap:calc(var(--msgap) / 2 + 2px)}

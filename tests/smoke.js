@@ -421,6 +421,13 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.x-rail .rt[data-act="srv-open"] >> nth=0');
   await page.waitForSelector('#msgs .bub', { timeout: 6000 });
   // mandar mensagem de verdade
+  ok('aplicativo usa escala padrão de 80%', await page.locator('#root').evaluate((root) => Number(getComputedStyle(root).zoom) === .8));
+  ok('mensagens recebidas ficam alinhadas à direita', await page.locator('#msgs .min[data-message-id]').first().evaluate((row) => {
+    const bubble = row.querySelector('.bub').getBoundingClientRect();
+    return bubble.right > row.getBoundingClientRect().left + row.getBoundingClientRect().width / 2;
+  }));
+  await page.click('#msg');
+  ok('clique no campo de mensagem fica sem contorno', await page.locator('#msg').evaluate((input) => getComputedStyle(input).outlineStyle === 'none'));
   await page.fill('#msg', 'Olá, mundo real');
   await page.press('#msg', 'Enter');
   await page.waitForFunction(() => /Olá, mundo real/.test(document.getElementById('msgs').textContent), null, { timeout: 5000 }).catch(async () => { console.log('DEBUG msgs:', await page.textContent('#msgs'), '| erros:', errors.join(' | ')); });
@@ -704,9 +711,13 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForSelector('#msgs .bub', { timeout: 5000 });
   const message = page.locator('#msgs [data-message-id]').first();
   const mid = await message.getAttribute('data-message-id');
+  const bubbleHeight = await message.locator('.bub').evaluate((bubble) => bubble.offsetHeight);
   await message.locator('.bub').click({ button: 'right' });
   await page.click('#sq-context-menu [data-act="rx"][data-e="👍"]');
   await page.waitForSelector('#msgs .rxc.on', { timeout: 5000 });
+  ok('reação sobreposta mantém a altura da mensagem',
+    await message.locator('.bub').evaluate((bubble, height) => bubble.offsetHeight === height &&
+      getComputedStyle(bubble.querySelector('.rxs')).position === 'absolute', bubbleHeight));
   ok('reagir a uma mensagem mostra o contador e chama o banco', /👍\s*1/.test(await page.textContent('#msgs .rxc.on')) && world.rxCalls.some((c) => String(c[0]) === mid && c[1] === '👍'));
   await page.click('#msgs .rxc.on');
   await page.waitForFunction(() => !document.querySelector('#msgs .rxc'), null, { timeout: 5000 });
@@ -802,9 +813,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.vp.call [data-act="vhang"]');
   await page.waitForFunction(() => !document.querySelector('.vbar') && !document.querySelector('.vp'), null, { timeout: 4000 });
   ok('sair da voz: avisa os outros ("bye") e limpa a sala', wsIn.some((j) => j.event === 'broadcast' && j.payload && j.payload.event === 'bye') && world.voice.length === 0);
-  // etapa 8: banir e desbanir (só o dono do servidor)
-  if (!(await page.locator('.banlnk').count())) await page.click('.x-ph [data-act="nav"][data-k="members"]');
-  await page.waitForSelector('.banlnk');
+  // etapa 8: banir pelo cartão do membro (só o dono do servidor)
+  if (!(await page.locator('.mlist').count())) await page.click('.x-ph [data-act="nav"][data-k="members"]');
+  await page.waitForSelector('.mlist');
+  ok('painel de membros não mostra Ver banidos', await page.locator('.banlnk').count() === 0);
   if (!(await page.locator('.mlist .pf[data-id="u2"]').count())) { for (const b of await page.locator('.mlist .mg[aria-expanded="false"]').all()) await b.click(); }
   await page.click('.mlist .pf[data-id="u2"]');
   await page.waitForSelector('.pcard');
@@ -814,13 +826,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('[data-act="modal-submit"]');
   await page.waitForFunction(() => !document.querySelector('.modal'), null, { timeout: 5000 });
   ok('banir tira a pessoa do servidor e guarda o banimento', !world.members.some((x) => x.server_id === srvId && x.user_id === 'u2') && world.bans.length === 1);
-  await page.click('.banlnk');
-  await page.waitForSelector('.banrow', { timeout: 5000 });
-  ok('lista de banidos mostra a pessoa', /Marina/.test(await page.textContent('.modal')));
-  await page.click('[data-act="unban"]');
-  await page.waitForFunction(() => !document.querySelector('.banrow'), null, { timeout: 5000 });
-  ok('desbanir remove da lista', world.bans.length === 0);
-  await page.click('.modal [data-act="modal-close"]');
+  world.bans = []; // restaura a conta simulada para as etapas seguintes
   world.members.push({ server_id: srvId, user_id: 'u2', role: 'member' });
 
   // amigos e conversas privadas (menu novo)

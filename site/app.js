@@ -286,6 +286,8 @@ function route() {
 /* ------------------------------------------------------------- render */
 function render(o = {}) {
   const ae = document.activeElement;
+  const msgs = document.getElementById('msgs');
+  const pinned = msgs && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 24;
   const snap = {
     id: ae && ae.id && $root.contains(ae) ? ae.id : null,
     s: ae && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null,
@@ -296,10 +298,11 @@ function render(o = {}) {
   $root.innerHTML = (views[S.view] || loginView)();
   if (o.top) window.scrollTo(0, 0);
   Object.keys(snap.scroll).forEach((id) => { const el = document.getElementById(id); if (el) el.scrollTop = snap.scroll[id]; });
-  if (o.scroll) { ['msgs'].forEach((id) => { const el = document.getElementById(id); if (el) el.scrollTop = el.scrollHeight; }); }
+  const nextMsgs = document.getElementById('msgs');
+  if (nextMsgs && (o.scroll || pinned)) nextMsgs.scrollTop = nextMsgs.scrollHeight;
   if (snap.id && !o.top) {
     const el = document.getElementById(snap.id);
-    if (el) { el.focus(); if (snap.s && el.setSelectionRange) { try { el.setSelectionRange(snap.s[0], snap.s[1]); } catch (e) { /* tipo sem seleção */ } } }
+    if (el) { el.focus({ preventScroll: true }); if (snap.s && el.setSelectionRange) { try { el.setSelectionRange(snap.s[0], snap.s[1]); } catch (e) { /* tipo sem seleção */ } } }
   }
   if (S.view === 'app' && A && A.world === 'ready') { saveNav(); ensureThread(curKey()); }
   if (S.view === 'app' && A) updateTyping();
@@ -904,6 +907,7 @@ const ONLINE_MS = 150000;
 const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,thread_of';
 const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', thread: r.thread_of || null });
 const ATT_URL_CACHE = new Map();
+const ATT_IMAGE_SIZE = new Map();
 let IMAGE_VIEWER = null;
 function imageViewerHTML() {
   if (!IMAGE_VIEWER) return '';
@@ -993,9 +997,14 @@ function msgBody(m) {
   if (m.img) {
     const alt = SPV2('img_desc') && m.alt ? m.alt : 'Imagem enviada';
     const gif = /\.gif(\?|$)/i.test(m.img), still = gif && SPV2('play_gifs') === false;
+    const cached = ATT_URL_CACHE.get(m.img);
+    const src = cached && cached.expiresAt > Date.now() ? ` src="${esc(cached.url)}"` : '';
+    const size = ATT_IMAGE_SIZE.get(m.img);
+    const dimensions = size ? ` width="${size.width}" height="${size.height}"` : '';
+
     img = SPV2('msg_upload') === false
       ? `<button type="button" class="lnk attshow" data-act="att-show" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}">Mostrar imagem</button>`
-      : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
+      : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${src}${dimensions}${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
     if (SPV2('img_desc') && m.alt) img += `<small class="altd">${esc(m.alt)}</small>`;
   }
   return t + img;
@@ -1248,7 +1257,7 @@ function rxHTML(m) {
   const r = A.rx[m.id] || {}, me = myId();
   const chips = Object.keys(r).map((e) => { const on = r[e].includes(me); return `<button type="button" class="rxc${on ? ' on' : ''}" data-act="rx" data-id="${m.id}" data-e="${esc(e)}" aria-pressed="${on}" aria-label="${esc(e)} ${r[e].length} ${r[e].length === 1 ? 'reação' : 'reações'}">${esc(e)} <b>${r[e].length}</b></button>`; }).join('');
   const pick = A.rxPick === m.id ? `<span class="rxp" role="group" aria-label="Escolher reação">${EMOJIS.map((e) => `<button type="button" class="hov" data-act="rx" data-id="${m.id}" data-e="${e[0]}" aria-label="Reagir com ${e[1]}">${e[0]}</button>`).join('')}</span>` : '';
-  return chips || pick ? `<div class="rxs">${chips}${pick}</div>` : '';
+  return (chips ? `<div class="rxs">${chips}</div>` : '') + pick;
 }
 async function toggleRx(id, emoji) {
   const key = curKey(), w = A;
@@ -1302,11 +1311,12 @@ function openThread(id) {
 }
 function paintMsgs(stick) {
   const el = document.getElementById('msgs'); if (!el) return;
-  const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  const top = el.scrollTop;
+  const near = el.scrollHeight - top - el.clientHeight < 24;
   el.innerHTML = serverMsgsHTML();
   freezeGifs(el);
   hydrateAttachmentImages(el);
-  if (stick === true || (stick !== 'keep' && near)) el.scrollTop = el.scrollHeight;
+  el.scrollTop = stick === true || (stick !== 'keep' && near) ? el.scrollHeight : top;
 }
 async function pollTick(force) {
   if (S.view !== 'app' || !A || document.hidden || A.world !== 'ready' || A.polling) return;
@@ -2006,7 +2016,7 @@ async function doSend() {
   if (!text || !key || A.sending) return;
   A.sending = true;
   A.draft = ''; A.emojiOpen = false;
-  const input = document.getElementById('msg'); if (input) { input.value = ''; input.focus(); }
+  const input = document.getElementById('msg'); if (input) { input.value = ''; input.focus({ preventScroll: true }); }
   syncSend();
   try { await sendTo(key, text); }
   catch (e) {
@@ -2014,7 +2024,7 @@ async function doSend() {
     toast(errText(e));
   }
   A.sending = false;
-  if (curKey() === key) paintMsgs(true);
+  if (curKey() === key) paintMsgs(false);
 }
 
 function refilter() {
@@ -2697,7 +2707,7 @@ function serverPageHTML() {
   const ib = (act, icon, label, on, extra = '') => `<button type="button" class="hov sq${on ? ' sel' : ''}" data-act="${act}" ${extra} aria-label="${label}" title="${label}">${ic(icon, 20, '#33333A', 1.7)}</button>`;
   return `<header class="x-ph"><div class="pt">${ic(D.hash, 22, '#33333A', 1.7)}<h1>${esc(chObj ? chObj.name : 'Sem canal')}</h1></div><span class="tsp"></span>${ib('toast-soon', D.threads, 'Tópicos', false, 'data-msg="Os tópicos chegam em breve"')}${ib('toast-soon', D.bell, 'Configurações de notificação', false, 'data-msg="As notificações por canal chegam em breve"')}${ib('nav', D.pin, 'Mensagens fixadas', A.panel === 'pins', 'data-k="pins"')}${ib('nav', D.users, 'Lista de membros', A.showMembers, 'data-k="members"')}<button type="button" class="xsearch" data-act="nav" data-k="search" aria-label="Buscar mensagens"><span>Buscar ${esc(srv.name)}</span>${ic(D.search, 16, '#55555F', 1.8)}</button></header>
   <div class="x-pb"><div class="x-chat"><div class="msgs" id="msgs" role="log" aria-label="Mensagens" aria-live="polite">${serverMsgsHTML()}</div>${composerHTML(!!chObj, chObj ? 'Conversar em #' + chObj.name : 'Crie um canal de texto para conversar')}</div>
-  ${A.showMembers ? `<aside class="x-mem" aria-label="Lista de membros">${srv.mine ? '<button type="button" class="lnk banlnk" data-act="bans">Ver banidos</button>' : ''}<div class="mlist" id="mlist">${membersListHTML()}</div></aside>` : ''}</div>`;
+  ${A.showMembers ? `<aside class="x-mem" aria-label="Lista de membros"><div class="mlist" id="mlist">${membersListHTML()}</div></aside>` : ''}</div>`;
 }
 function welcomeHTML(srv, chObj) {
   if (!srv.mine) return `<div class="wlc"><h2>Bem-vindo(a) a ${esc(srv.name)}</h2><p>Este é o começo do canal #${esc(chObj ? chObj.name : '')}.</p></div>`;
@@ -3028,6 +3038,22 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '-' || e.key === '_') imageZoom(-0.25);
   else if (e.key === '0') imageZoom(1 - IMAGE_VIEWER.zoom);
 });
+$root.addEventListener('load', (e) => {
+  const image = e.target;
+  const attachment = image.closest?.('.att[data-att-path]');
+  if (attachment && image.naturalWidth && image.naturalHeight) {
+    const path = attachment.dataset.attPath;
+    if (ATT_IMAGE_SIZE.size >= 256 && !ATT_IMAGE_SIZE.has(path)) ATT_IMAGE_SIZE.delete(ATT_IMAGE_SIZE.keys().next().value);
+    ATT_IMAGE_SIZE.set(path, { width: image.naturalWidth, height: image.naturalHeight });
+  }
+}, true);
+document.addEventListener('pointerdown', () => { document.documentElement.dataset.focusInput = 'pointer'; }, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab' || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+    document.documentElement.dataset.focusInput = 'keyboard';
+  }
+}, true);
+
 document.addEventListener('wheel', (e) => {
   if (!IMAGE_VIEWER || !e.deltaY || !e.target.closest('.img-lb-photo')) return;
   e.preventDefault();
@@ -3077,8 +3103,9 @@ function openChatMenu(target, x, y) {
   menu.innerHTML = content;
   $root.appendChild(menu);
   const bounds = menu.getBoundingClientRect();
-  menu.style.left = Math.max(8, Math.min(x, innerWidth - bounds.width - 8)) + 'px';
-  menu.style.top = Math.max(8, Math.min(y, innerHeight - bounds.height - 8)) + 'px';
+  const scale = menu.currentCSSZoom || 1;
+  menu.style.left = Math.max(8, Math.min(x, innerWidth - bounds.width - 8)) / scale + 'px';
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - bounds.height - 8)) / scale + 'px';
   menu.querySelector('button')?.focus({ preventScroll: true });
   return true;
 }

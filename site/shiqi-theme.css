@@ -318,3 +318,38 @@ html[data-theme="dark"] .lj .jp-hero .jgem { filter: none; }
 .dm-header .pt:focus-visible{outline:2px solid var(--shiqi-focus);outline-offset:2px}
 .dmr .tx,.fmain .tx{min-width:0}
 .dmr .tx b,.fmain .tx b{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+
+/* Densidade do aplicativo e mídia do chat. */
+#root:has(.x) { zoom: var(--app-scale, .8); }
+.x { height: calc(100dvh / var(--app-scale, .8)); }
+.x .x-chat .msgs { padding-bottom: 16px; }
+.x-chat .msgs :is(.min, .mout) { flex: 0 0 auto; margin-bottom: 10px; }
+.x-chat .msgs .min { flex-direction: row-reverse; justify-content: flex-start; }
+.x-chat .msgs .bub { position: relative; max-width: min(560px, 85%); }
+.x-chat .att { max-width: min(100%, 420px); }
+.x-chat .att :is(img, canvas) { max-width: 100%; max-height: 300px; }
+.x-chat .rxs {
+  position: absolute;
+  z-index: 1;
+  right: 8px;
+  bottom: -9px;
+  display: flex;
+  flex-wrap: nowrap;
+  width: max-content;
+  max-width: min(180px, 55vw);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0;
+}
+.x-chat .rxc { flex: none; height: 23px; background: var(--shiqi-chat); color: var(--ink); }
+.x-chat .rxc.on { background: var(--shiqi-selected); }
+.x-chat .rxp { position: absolute; z-index: 2; right: 0; bottom: calc(100% + 4px); width: min(240px, 65vw); }
+
+/* O mouse mantém o foco funcional, com contorno reservado para o teclado. */
+html[data-focus-input="pointer"] :focus { outline: none !important; }
+html[data-focus-input="pointer"] :is(.ssearch, .jsearch):focus-within,
+html[data-focus-input="pointer"] .jrad:has(input:focus-visible) { outline: none; }
+html[data-focus-input="pointer"] .jck input:focus-visible + span { outline: none; }
+html[data-focus-input="pointer"] .pin:focus { border-color: rgba(29,29,34,.12); }
+html[data-focus-input="pointer"] .afbox:focus-within { border-color: var(--line); }
+html[data-focus-input="pointer"] .jsearch:focus-within { border-color: transparent; }

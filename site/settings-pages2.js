@@ -108,7 +108,7 @@ page({ id: 'access', label: 'Acessibilidade', title: 'Acessibilidade', kw: 'zoom
     const pct = (a, b, v) => ((v - a) / (b - a)) * 100;
     return `${h2('ac-text', 'Legibilidade do texto')}
 ${range('chat_fs', 'Tamanho do texto no chat', 'Ajuste o tamanho das letras nas mensagens.', { min: 12, max: 24, step: 2, fmt: 'px', ticks: ['12px', '14px', '16px', '18px', '20px', '22px', '24px'] })}
-${range('zoom', 'Zoom do aplicativo', 'Aumenta ou diminui tudo na tela.', { min: 75, max: 150, step: 25, fmt: 'pct', ticks: ['75%', '100%', '125%', '150%'] })}
+${range('zoom', 'Zoom do aplicativo', 'Aumenta ou diminui tudo na tela.', { min: 75, max: 150, step: 5, fmt: 'pct', ticks: ['75%', '100%', '125%', '150%'] })}
 ${hr()}
 ${h2('ac-dens', 'Densidade visual')}
 ${rd('side_density', 'Espaçamento das listas', '', [['compact', 'Compacto'], ['default', 'Padrão'], ['roomy', 'Espaçoso']])}
