@@ -15,6 +15,8 @@
 
 ## Em andamento agora (02/12/2026)
 
+- [ ] **Auditoria global de erros** — revisão estática iniciada em `main` e nos fluxos de CI. PR #23 corrige isolamento de preferências entre contas; `.github/workflows/site-smoke.yml` foi ajustado para também executar em PRs que alterem `task.md`. Os workflows anteriores passaram no commit `dd24a527`, mas a execução ainda não foi observada para o último commit da PR; manter sem merge/publicação até validar o estado final. Revisar os demais módulos e fluxos reais antes de encerrar a auditoria.
+
 - [ ] **Isolamento das configurações entre contas** — PR #23: `fix/settings-account-save-isolation`. A gravação remota usa snapshot associado ao UID; troca de conta e logout cancelam gravações pendentes; respostas atrasadas de leitura não podem sobrescrever a conta atual. Adicionado teste de fumaça para logout antes do prazo de salvamento. **Ainda não validado:** GitHub Actions não retornou execução para o commit da PR; não mesclar nem publicar até obter validação real.
 
 ## O que estamos construindo
