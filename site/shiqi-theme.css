@@ -307,3 +307,14 @@ html[data-theme="dark"] .lj .jp-hero .jgem { filter: none; }
 :is(.lj .jp-hero, .lj .jp-end, .set .splus-hero) :is(a, button):focus-visible {
   outline-color: #c7b6ff;
 }
+
+/* Controles compartilhados e nomes longos no chat. */
+.mbtn,.sbtn,.rb,.jcta,.ftab,.img-lb-tools button{display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.mbtn,.sbtn,.jcta{height:auto;min-height:38px;max-width:100%;padding-block:6px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.mbtn svg,.sbtn svg,.jcta svg,.ftab svg,.dm-header .pt svg{flex:none}
+.mbtn span,.sbtn span,.rb span,.jcta span{min-width:0;overflow-wrap:anywhere}
+.dm-header .pt{flex:0 1 auto}
+.dm-header .pt h1{min-width:0}
+.dm-header .pt:focus-visible{outline:2px solid var(--shiqi-focus);outline-offset:2px}
+.dmr .tx,.fmain .tx{min-width:0}
+.dmr .tx b,.fmain .tx b{white-space:normal;overflow-wrap:anywhere;line-height:1.25}

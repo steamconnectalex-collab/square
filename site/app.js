@@ -909,7 +909,7 @@ function imageViewerHTML() {
   if (!IMAGE_VIEWER) return '';
   const z = IMAGE_VIEWER.zoom || 1;
   return `<div class="img-lightbox" data-act="image-close" role="dialog" aria-modal="true" aria-label="Visualizador de imagem">
-    <button type="button" class="img-lb-close" data-act="image-close" aria-label="Fechar imagem">×</button>
+    <button type="button" class="img-lb-close" data-act="image-close" aria-label="Fechar imagem">${ic(D.close, 22, "currentColor", 2)}</button>
     <div class="img-lb-stage" data-image-stage>
       <img class="img-lb-photo" src="${esc(IMAGE_VIEWER.src)}" alt="${esc(IMAGE_VIEWER.alt || 'Imagem ampliada')}" draggable="false" style="transform:scale(${z})">
     </div>
@@ -2059,13 +2059,7 @@ function serverMsgsHTML() {
   if (!A.loaded[key]) return A.terr[key] ? '<div class="fill"></div><div class="empty">Não foi possível carregar as mensagens. <button type="button" class="lnk" data-act="retry-thread">Tentar de novo</button></div>' : `<div class="skbox skfill" role="status" aria-busy="true" aria-label="Carregando mensagens">${skMsgs(6)}</div>`;
   const th = (A.threads[key] || []).filter((m) => !A.blocked.has(m.from));
   const intro = A.more[key] ? '' : (srv ? welcomeHTML(srv, srv.text.find((c) => c.id === key)) : dmIntroHTML(dmPeer(key)));
-  const acts = (m) => {
-    const mine = m.from === me;
-    const rbtn = SPV('msg_react', true) ? `<button type="button" class="hov" data-act="rx-pick" data-id="${m.id}" aria-label="Adicionar reação">${ic(D.smile || D.plus, 14, '#55555F', 1.8)}</button>` : '';
-    const tbtn = `<button type="button" class="hov" data-act="thread-open" data-id="${m.id}" aria-label="Responder em tópico">${ic(D.dm, 14, '#55555F', 1.8)}</button>`;
-    if (!mine && !(srv && srv.owner === me)) return `<span class="mact">${rbtn}${tbtn}</span>`;
-    return `<span class="mact">${rbtn}${tbtn}${mine ? `<button type="button" class="hov" data-act="msg-edit" data-id="${m.id}" aria-label="Editar mensagem">${ic(D.edit, 14, '#55555F', 1.8)}</button>` : ''}<button type="button" class="hov" data-act="msg-del" data-id="${m.id}" aria-label="Apagar mensagem">${ic(D.close, 14, '#55555F', 1.8)}</button></span>`;
-  };
+  const menuButton = '<button type="button" class="msg-menu-trigger" data-act="message-menu" aria-label="Ações da mensagem" aria-haspopup="true">…</button>';
   const tcb = (m) => { const n = A.tc[m.id]; return n ? `<button type="button" class="tcb" data-act="thread-open" data-id="${m.id}">${n} ${n === 1 ? 'resposta' : 'respostas'} em tópico</button>` : ''; };
   return '<div class="fill"></div>'
     + (A.more[key] ? '<button type="button" class="lnk older" data-act="older">Ver mensagens mais antigas</button>' : '')
@@ -2073,10 +2067,12 @@ function serverMsgsHTML() {
     + (th.length || intro ? '' : '<div class="empty">Nenhuma mensagem ainda. Seja o primeiro a escrever.</div>')
     + th.map((m) => {
       const ed = m.edited ? ' <small class="ed">(editada)</small>' : '';
-      if (m.from === me) return `<div class="mout" data-message-id="${m.id}">${acts(m)}<div class="bub"><span class="sr">Você: </span>${msgBody(m)}${ed}${rxHTML(m)}${tcb(m)}</div></div>`;
+      const imageOnly = m.img && (!m.text?.trim() || m.text === '📷 Imagem') && !isSpam(m);
+      const bubble = imageOnly ? 'bub image-only' : 'bub';
+      if (m.from === me) return `<div class="mout" data-message-id="${m.id}">${menuButton}<div class="${bubble}"><span class="sr">Você: </span>${msgBody(m)}${ed}${rxHTML(m)}${tcb(m)}</div></div>`;
       const p = srv ? srv.byId[m.from] : dmPeer(key), nm = p ? p.name : 'Ex-membro';
       return `<div class="min" data-message-id="${m.id}"><div class="col"><button type="button" class="av40" data-act="profile" data-id="${m.from}" aria-label="Ver perfil de ${esc(nm)}" style="background:${p ? p.g : G.slate}">${esc(p ? p.ini : '')}</button><small>${esc(msgTime(m.at))}</small></div>
-        <div class="bub"><button type="button" class="an" data-act="profile" data-id="${m.from}">${esc(nm)}</button>${msgBody(m)}${ed}${rxHTML(m)}${tcb(m)}</div>${acts(m)}</div>`;
+        <div class="${bubble}"><button type="button" class="an" data-act="profile" data-id="${m.from}">${esc(nm)}</button>${msgBody(m)}${ed}${rxHTML(m)}${tcb(m)}</div>${menuButton}</div>`;
     }).join('');
 }
 
@@ -2646,7 +2642,7 @@ function officialPageHTML() {
 }
 function dmPageHTML() {
   const peer = dmPeer(A.channel) || { name: 'Conversa', ini: '?', g: G.lilac, id: '' };
-  return `<header class="x-ph"><div class="pt">${ic(D.at, 22, '#33333A', 1.6)}<h1>${esc(peer.name)}</h1><i class="sd ${sdCls(peer)} inl"></i></div><span class="tsp"></span><button type="button" class="hov sq${A.panel === 'search' ? ' sel' : ''}" data-act="nav" data-k="search" aria-label="Buscar mensagens" title="Buscar mensagens">${ic(D.search, 20, '#33333A', 1.7)}</button><button type="button" class="hov sq" data-act="profile" data-id="${peer.id}" aria-label="Ver perfil" title="Ver perfil">${ic(D.user, 20, '#33333A', 1.7)}</button></header>
+  return `<header class="x-ph dm-header"><div class="pt" data-dm-peer="${esc(peer.id)}" tabindex="0" aria-haspopup="true">${ic(D.at, 22, '#33333A', 1.6)}<h1>${esc(peer.name)}</h1><i class="sd ${sdCls(peer)} inl"></i></div><span class="tsp"></span><button type="button" class="hov sq${A.panel === 'search' ? ' sel' : ''}" data-act="nav" data-k="search" aria-label="Buscar mensagens" title="Buscar mensagens">${ic(D.search, 20, '#33333A', 1.7)}</button><button type="button" class="hov sq" data-act="profile" data-id="${peer.id}" aria-label="Ver perfil" title="Ver perfil">${ic(D.user, 20, '#33333A', 1.7)}</button></header>
   <div class="x-pb"><div class="x-chat"><div class="msgs" id="msgs" role="log" aria-label="Mensagens" aria-live="polite">${serverMsgsHTML()}</div>${composerHTML(true, 'Conversar com @' + peer.name)}</div></div>`;
 }
 function voicePageHTML(srv, g) {
@@ -2848,6 +2844,11 @@ function appAction(act, el, ev) {
   if (modalAct(act, el, ev)) return;
   // ações que só mexem no que já está na tela (assim as animações rodam sem recarregar tudo)
   switch (act) {
+    case 'message-menu': {
+      const bounds = el.getBoundingClientRect();
+      openChatMenu(el, bounds.right, bounds.bottom);
+      return;
+    }
     case 'older': loadOlder(); return;
     case 'spam-show': { A.spamOk = A.spamOk || {}; A.spamOk[el.dataset.id] = 1; paintMsgs(true); return; }
     case 'fav-srv': { const l = favList(), i = l.indexOf(el.dataset.id); if (i >= 0) l.splice(i, 1); else l.push(el.dataset.id); try { localStorage.setItem('sq.favsrv.' + myId(), JSON.stringify(l)); } catch (e) { /* ok */ } toast(i >= 0 ? 'Removido dos favoritos.' : 'Servidor favoritado: fica no topo da lista.'); A.pop = null; render(); return; }
@@ -3028,32 +3029,77 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '0') imageZoom(1 - IMAGE_VIEWER.zoom);
 });
 document.addEventListener('wheel', (e) => {
-  if (!IMAGE_VIEWER || !e.target.closest('.img-lb-stage')) return;
-  e.preventDefault(); imageZoom(e.deltaY < 0 ? 0.15 : -0.15);
-}, { passive: false });
-document.addEventListener('contextmenu', (e) => {
-  if (S.view !== 'app' || !A || A.world !== 'ready') return;
-  const msg = e.target.closest('[data-message-id]');
-  const fr = e.target.closest('.dmr[data-id], .fmain[data-id], .an[data-id]');
-  const head = e.target.closest('.x-ph .pt');
-  const friendId = fr ? fr.dataset.id : (head && A.view === 'dm' ? ((dmPeer(A.channel) || {}).id || '') : '');
-  if (!msg && !friendId) return;
+  if (!IMAGE_VIEWER || !e.deltaY || !e.target.closest('.img-lb-photo')) return;
   e.preventDefault();
-  const old = document.getElementById('sq-context-menu'); if (old) old.remove();
-  const box = document.createElement('div'); box.id = 'sq-context-menu'; box.className = 'pop fm ctx-menu'; box.setAttribute('role','menu');
-  box.style.left = Math.max(8, Math.min(e.clientX, innerWidth - 232)) + 'px';
-  box.style.top = Math.max(8, Math.min(e.clientY, innerHeight - 340)) + 'px';
-  if (msg && !friendId) {
-    const mid = msg.dataset.messageId; const item = (A.threads[curKey()] || []).find((m) => String(m.id) === String(mid)); if (!item) return;
-    const own = item.from === myId();
-    box.innerHTML = '<div class="ctx-reactions"><button data-act="rx" data-id="'+mid+'" data-e="👍">👍</button><button data-act="rx" data-id="'+mid+'" data-e="💯">💯</button><button data-act="rx" data-id="'+mid+'" data-e="❤️">❤️</button><button data-act="rx" data-id="'+mid+'" data-e="👀">👀</button></div><button class="pi" data-act="thread-open" data-id="'+mid+'">↩ Responder</button>' + (own ? '<button class="pi" data-act="msg-edit" data-id="'+mid+'">✎ Editar mensagem</button><button class="pi bad" data-act="msg-del" data-id="'+mid+'">⌫ Excluir mensagem</button>' : '') + '<button class="pi" data-act="profile" data-id="'+item.from+'">♙ Ver perfil</button>';
+  imageZoom(e.deltaY < 0 ? 0.15 : -0.15);
+}, { passive: false });
+
+function openChatMenu(target, x, y) {
+  if (S.view !== 'app' || !A || A.world !== 'ready' || IMAGE_VIEWER) return false;
+  const personTarget = target.closest('.dmr[data-id], .fmain[data-id], .an[data-id], [data-dm-peer]');
+  const friendId = personTarget?.dataset.id || personTarget?.dataset.dmPeer;
+  const messageId = target.closest('[data-message-id]')?.dataset.messageId;
+  const action = (act, id, label, danger = false) =>
+    `<button type="button" class="pi${danger ? ' bad' : ''}" data-act="${act}" data-id="${esc(id)}">${label}</button>`;
+
+  let content;
+  if (friendId) {
+    const person = findPerson(friendId);
+    if (!person) return false;
+    content = action('profile', friendId, 'Ver perfil');
+    if (friendId !== myId()) {
+      content += action('dm-open', friendId, 'Enviar mensagem');
+      if (A.friends.some((friend) => friend.id === friendId)) content += action('fr-remove', friendId, 'Desfazer amizade');
+      const blocked = A.blocked.has(friendId);
+      content += action(blocked ? 'fr-unblock' : 'fr-block', friendId, blocked ? 'Desbloquear' : 'Bloquear', !blocked);
+    }
   } else {
-    const id = friendId; const p = findPerson(id); if (!p) return;
-    box.innerHTML = '<button class="pi" data-act="profile" data-id="'+id+'">Ver perfil</button><button class="pi" data-act="dm-open" data-id="'+id+'">Enviar mensagem</button><button class="pi" data-act="fr-remove" data-id="'+id+'">Desfazer amizade</button><button class="pi bad" data-act="fr-block" data-id="'+id+'">Bloquear</button>';
+    const item = (A.threads[curKey()] || []).find((message) => String(message.id) === messageId);
+    if (!item) return false;
+    const own = item.from === myId();
+    content = SPV('msg_react', true)
+      ? '<div class="ctx-reactions" aria-label="Reações rápidas">' + ['👍', '💯', '❤️', '👀'].map((emoji) =>
+        `<button type="button" data-act="rx" data-id="${esc(messageId)}" data-e="${emoji}" aria-label="Reagir com ${emoji}">${emoji}</button>`).join('') + '</div>' +
+        action('rx-pick', messageId, 'Adicionar reação')
+      : '';
+    content += action('thread-open', messageId, 'Responder em tópico');
+    if (own) content += action('msg-edit', messageId, 'Editar mensagem');
+    if (own || (A.view === 'server' && curServer()?.owner === myId())) content += action('msg-del', messageId, 'Excluir mensagem', true);
+    content += action('profile', item.from, 'Ver perfil');
   }
-  $root.appendChild(box);
+
+  document.getElementById('sq-context-menu')?.remove();
+  const menu = document.createElement('div');
+  menu.id = 'sq-context-menu';
+  menu.className = 'pop fm ctx-menu';
+  menu.setAttribute('role', 'group');
+  menu.setAttribute('aria-label', friendId ? 'Ações da pessoa' : 'Ações da mensagem');
+  menu.innerHTML = content;
+  $root.appendChild(menu);
+  const bounds = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(x, innerWidth - bounds.width - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - bounds.height - 8)) + 'px';
+  menu.querySelector('button')?.focus({ preventScroll: true });
+  return true;
+}
+
+document.addEventListener('contextmenu', (e) => {
+  const bounds = e.target.getBoundingClientRect();
+  const keyboard = !e.clientX && !e.clientY;
+  if (openChatMenu(e.target, keyboard ? bounds.left : e.clientX, keyboard ? bounds.bottom : e.clientY)) e.preventDefault();
 });
-document.addEventListener('click', (e) => { const m = document.getElementById('sq-context-menu'); if (m && !m.contains(e.target)) m.remove(); });
+document.addEventListener('keydown', (e) => {
+  const menu = document.getElementById('sq-context-menu');
+  if (menu && e.key === 'Escape') { e.preventDefault(); menu.remove(); return; }
+  if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+  const bounds = e.target.getBoundingClientRect();
+  if (openChatMenu(e.target, bounds.left, bounds.bottom)) e.preventDefault();
+});
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('sq-context-menu');
+  if (!menu || e.target.closest('[data-act="message-menu"]')) return;
+  if (!menu.contains(e.target) || e.target.closest('button')) menu.remove();
+});
 addEventListener('hashchange', route);
 addEventListener('popstate', () => { if (pathRoute()) route(); else if (!location.hash) route(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'login' && S.qr && S.qr.state === 'ready') qrTick(); });

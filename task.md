@@ -41,6 +41,8 @@ Fluxo de acesso: Home → "Entrar" → login (com painel de QR Code) → "Regist
 
 ## Concluído
 
+- [x] 2026-12-02 — Refinamento do chat na main: anexos sem legenda sem moldura, zoom por roda diretamente sobre a imagem, ícone de fechar centralizado, menu contextual para mensagens e amigos e ajustes de quebra e alinhamento em botões e grades.
+
 - [x] 2026-11-15 — Design da home, da tela principal e do fluxo de acesso (canvas em `design/`).
 - [x] 2026-11-15 — Projeto Supabase criado em São Paulo; banco com perfis, códigos de e-mail, sessões de QR e limite de tentativas (RLS ligado em tudo).
 - [x] 2026-11-16 — Backend `auth`: cadastro com código, login (e-mail ou usuário), recuperação de senha, login por QR Code. Códigos com validade de 15 min, 5 tentativas, reenvio a cada 30 s.

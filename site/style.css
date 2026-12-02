@@ -233,10 +233,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .an{display:block;margin-bottom:2px;font-size:12px;font-weight:700;opacity:.75}
 .an:hover{text-decoration:underline}
 .ed{margin-left:6px;font-size:11px;opacity:.6}
-.mact{display:flex;align-items:center;gap:2px;align-self:center;opacity:0;transition:opacity .15s}
-.min:hover .mact,.mout:hover .mact,.mact:focus-within{opacity:1}
-.mact .hov{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center}
-@media (hover:none){.mact{opacity:1}}
 .mout{align-items:center;gap:6px}
 .older{align-self:center}
 
@@ -399,7 +395,7 @@ html.pf-reduce .stk.an,html.pf-reduce .stk.hv:hover{animation:none}
 
 /* Visualizador de anexos: imagem sem moldura e lightbox responsivo */
 .att{display:inline-flex;max-width:100%;width:fit-content;margin-top:6px;padding:0;border:0;background:transparent;line-height:0;cursor:zoom-in;text-align:left;vertical-align:top}
-.att img,.att canvas{display:block;width:auto;height:auto;max-width:min( min( min( 100%, 720px), 72vw), 100%);max-height: min(72vh,560px);object-fit:contain;border:0;border-radius:0;background:transparent;box-shadow:none}
+.att img,.att canvas{display:block;width:auto;height:auto;max-width:min(100%,720px,72vw);max-height:min(72vh,560px);object-fit:contain;border:0;border-radius:0;background:transparent;box-shadow:none}
 .att.gifstill{display:inline-flex}
 .img-lightbox{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:rgba(12,12,18,.76);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:64px 18px 84px;touch-action:pan-y}
 .img-lb-stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y pinch-zoom}
@@ -410,16 +406,22 @@ html.pf-reduce .stk.an,html.pf-reduce .stk.hv:hover{animation:none}
 .img-lb-tools button:last-child{font-size:13px}
 @media(max-width:640px){.att img,.att canvas{max-width:100%;max-height:none}.img-lightbox{padding:56px 8px 80px}.img-lb-photo{max-width:96vw;max-height:calc(100dvh - 150px)}.img-lb-tools{gap:8px}.img-lb-tools button{min-width:40px;height:40px}}
 
-.img-lb-close{display:flex;align-items:center;justify-content:center;padding:0;line-height:1;font-family:Arial,sans-serif;font-size:28px;text-align:center}
+.img-lb-close{display:grid;place-items:center;padding:0;z-index:1}
+.img-lb-close svg{display:block}
 .img-lb-photo{background:transparent!important}
-.ctx-menu{width:224px;max-height:min(70vh,520px);overflow-y:auto;z-index:10020}
+.pop.fm.ctx-menu{width:min(244px,calc(100vw - 16px));max-height:min(520px,calc(100dvh - 16px));overflow:auto;overscroll-behavior:contain;z-index:10020}
 .ctx-menu .pi{display:flex;align-items:center;gap:10px;min-height:38px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 .ctx-reactions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:4px 2px 8px;border-bottom:1px solid rgba(29,29,34,.1);margin-bottom:5px}
-.ctx-reactions button{height:38px;border:0;border-radius:9px;background:rgba(29,29,34,.06);font-size:21px;cursor:pointer}
+.ctx-reactions button{display:grid;place-items:center;min-width:0;height:38px;border:0;border-radius:9px;background:rgba(29,29,34,.06);font-size:21px;cursor:pointer}
 .mout,.min{min-width:0;max-width:100%}.mout .bub,.min .bub{min-width:0;max-width:100%;overflow-wrap:anywhere}
-.dmr .tx,.fmain .tx{flex:1 1 auto;min-width:0;overflow:hidden}.dmr .tx b,.fmain .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-.mact{display:none!important}
-
-.mbtn,.sbtn,.rb{display:inline-flex;align-items:center;justify-content:center;text-align:center;}
-.mbtn span,.sbtn span,.rb span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.mout .bub.image-only,.min .bub.image-only{padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);box-shadow:none}
+.image-only .att{margin-top:0}
+.image-only .an{display:block;margin-bottom:4px}
+.msg-menu-trigger{display:grid;place-items:center;flex:none;width:28px;height:28px;align-self:center;border-radius:8px;color:var(--muted)}
+.msg-menu-trigger:hover,.msg-menu-trigger:focus-visible{background:var(--shiqi-control)}
+@media (hover:hover) and (pointer:fine){
+  .msg-menu-trigger{position:absolute;opacity:0;pointer-events:none}
+  .msg-menu-trigger:focus-visible{position:static;opacity:1;pointer-events:auto}
+}
+.mout,.min{position:relative}

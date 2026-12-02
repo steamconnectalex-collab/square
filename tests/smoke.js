@@ -239,6 +239,13 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       case '/qr/info': return send(200, { ok: true, device: 'Chrome no Windows' });
       case '/qr/approve': return send(200, { ok: true, status: 'approved' });
       default:
+        if (url.pathname.startsWith('/storage/v1/object/sign/attachments/')) {
+          if (req.method() === 'POST') return send(200, { signedURL: url.pathname.replace('/storage/v1', '') + '?token=mock' });
+          return route.fulfill({
+            status: 200, headers: cors, contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#5845bb"/></svg>'
+          });
+        }
         if (/^\/storage\/v1\/object\/(avatars|attachments)\//.test(url.pathname)) { storageCalls.push([req.method(), url.pathname]); return send(200, { Key: 'ok' }); }
         if (url.pathname.startsWith('/rest/v1/')) return rest(req, url, body, send);
         if (url.pathname.startsWith('/auth/v1/logout')) return send(204, {});
@@ -652,6 +659,35 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act="attach"]')]);
   await fc.setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: png });
   await page.waitForSelector('.att img', { timeout: 6000 });
+  const attachment = page.locator('#msgs .att[data-att-ready="1"]').last();
+  await attachment.waitFor();
+  ok('anexo sem legenda fica sem moldura e sem fundo', await attachment.evaluate((node) => {
+    const bubble = getComputedStyle(node.closest('.bub'));
+    return bubble.backgroundColor === 'rgba(0, 0, 0, 0)' && bubble.padding === '0px';
+  }));
+  await attachment.click({ button: 'right' });
+  ok('clique direito no anexo oferece reações e ações da mensagem',
+    await page.locator('#sq-context-menu [data-act="rx-pick"]').isVisible() &&
+    await page.locator('#sq-context-menu [data-act="thread-open"]').isVisible() &&
+    await page.locator('#msgs .mact').count() === 0);
+  await page.keyboard.press('Escape');
+  await attachment.click();
+  await page.waitForSelector('.img-lb-photo');
+  const close = page.locator('.img-lb-close');
+  ok('ícone de fechar está centrado no círculo', await close.evaluate((button) => {
+    const outer = button.getBoundingClientRect(), inner = button.querySelector('svg').getBoundingClientRect();
+    return Math.abs(outer.left + outer.width / 2 - inner.left - inner.width / 2) < 1 &&
+      Math.abs(outer.top + outer.height / 2 - inner.top - inner.height / 2) < 1;
+  }));
+  await page.locator('.img-lb-photo').hover();
+  await page.mouse.wheel(0, -100);
+  await page.waitForFunction(() => document.querySelector('.img-lb-tools span').textContent === '115%');
+  await page.mouse.wheel(0, 100);
+  await page.waitForFunction(() => document.querySelector('.img-lb-tools span').textContent === '100%');
+  ok('roda do mouse aproxima e afasta a imagem', true);
+  await close.click();
+  await page.locator('.img-lightbox').waitFor({ state: 'detached' });
+
   ok('imagem enviada ao Storage e aparece na mensagem', storageCalls.some((c) => c[0] === 'POST' && /\/attachments\/u1\/[0-9a-f-]+\.jpg$/.test(c[1])) && world.messages.some((x) => /^u1\//.test(x.attachment_path || '')));
   await page.click('.xsearch');
   await page.fill('#sq', 'tudo bem');
@@ -840,6 +876,14 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForFunction(() => /Oi Marina, tudo bem/.test(document.getElementById('msgs').textContent));
   ok('conversa privada: mensagem enviada ao canal da conversa', world.messages.some((m) => /^dm/.test(m.channel_id) && m.content === 'Oi Marina, tudo bem?'));
   ok('a conversa aparece em Mensagens diretas', (await page.locator('.x-col .dmr[data-act="dm-open"]').count()) === 1);
+  for (const target of ['.dm-header h1', '.x-col .dmr[data-act="dm-open"]']) {
+    await page.locator(target).click({ button: 'right' });
+    const menu = page.locator('#sq-context-menu');
+    ok('menu da amiga em ' + target, await menu.locator('[data-act="profile"]').isVisible() &&
+      await menu.locator('[data-act="fr-remove"]').isVisible() && await menu.locator('[data-act="fr-block"]').isVisible());
+    await page.keyboard.press('Escape');
+  }
+
   await page.screenshot({ path: OUT + '/2g-dm.png' });
   const dmId = world.dms[0].id;
   const rowdm = { id: world.nextMsg++, channel_id: dmId, author_id: 'u2', content: 'Tudo ótimo!', created_at: new Date().toISOString(), edited_at: null };
