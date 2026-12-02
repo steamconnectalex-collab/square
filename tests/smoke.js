@@ -156,7 +156,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     if (path === 'dm_members') return send(200, world.dms.flatMap((d) => [{ channel_id: d.id, user_id: 'u1', state: d.req ? 'request' : 'active' }, { channel_id: d.id, user_id: d.user, state: 'active' }]));
     if (path === 'server_members') return send(200, world.members);
     if (path === 'profiles') {
-      if (m === 'PATCH') { Object.assign(world.profiles[0], body); return send(204, null); }
+      if (m === 'PATCH') {
+        Object.assign(world.profiles[0], body);
+        return req.headers().prefer === 'return=representation' ? send(200, [world.profiles[0]]) : send(204, null);
+      }
       return send(200, world.profiles);
     }
     if (path === 'messages') {
