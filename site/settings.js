@@ -44,7 +44,7 @@ SET.boot = async (userId) => {
     if (remote && typeof remote === 'object' && (remote._t || 0) > (prefs._t || 0)) { prefs = remote; lsSet(prefs); applyAll(); syncControls(); }
   } catch (e) { /* sem conexão: usa as do navegador */ }
 };
-SET.forget = () => { uid = ''; prefs = {}; applyAll(); };
+SET.forget = () => { notificationEpoch++; uid = ''; prefs = {}; applyAll(); };
 
 /* ---------------------------------------------------------- efeitos reais */
 const root = document.documentElement;
@@ -117,14 +117,36 @@ SET.fx = (name, force) => {
 };
 SET.entrySound = (sid) => { if (P('join_server') && P('join_server') !== 'all' && sid && P('join_server') !== sid) return; const s = TONES[P('join_sound')]; if (s) tone(s, (Number(P('fx_vol')) || 100) / 100); };
 SET.tones = TONES;
+let notificationEpoch = 0;
 SET.notify = (kind, title, body) => {
-  if (P('n_mute_all') === false || true) { /* sons ficam em SET.fx */ }
-  if (kind === 'message' && !P('n_mute_all') && !(P('streamer') && P('s_mute_sfx'))) tone(FX.message, (Number(P('fx_vol')) || 100) / 100);
-  if (P('n_desktop') && document.hidden && !(P('streamer') && P('s_mute_notif')) && 'Notification' in window && Notification.permission === 'granted') {
-    const show = () => { if (!document.hidden) return; try { new Notification(title, { body: P('n_preview') ? body : 'Nova mensagem', icon: '/favicon.svg', silent: true }); } catch (e) { /* ok */ } };
-    const dl = Number(P('n_delay')) || 0;
-    if (dl) setTimeout(show, dl * 60000); else show();
+  const type = String(kind || 'message');
+  const prefsForKind = { event: 'n_event' };
+  const preference = prefsForKind[type];
+  if (preference && !P(preference)) return;
+  if (type === 'message' && !P('n_mute_all') && !(P('streamer') && P('s_mute_sfx'))) {
+    tone(FX.message, (Number(P('fx_vol')) || 100) / 100);
   }
+  if (!P('n_desktop') || !document.hidden || (P('streamer') && P('s_mute_notif')) ||
+      !('Notification' in window) || Notification.permission !== 'granted') return;
+
+  const epoch = notificationEpoch;
+  const delay = P('n_delay') === 'never' ? 0 : Math.max(0, Number(P('n_delay')) || 0);
+  const show = () => {
+    if (epoch !== notificationEpoch || !document.hidden || !P('n_desktop') ||
+        (P('streamer') && P('s_mute_notif')) || Notification.permission !== 'granted') return;
+    const safeTitle = String(title || 'Shiqi').slice(0, 120);
+    const safeBody = P('n_preview') ? String(body || '').slice(0, 240) : 'Você tem uma nova notificação';
+    try {
+      new Notification(safeTitle, {
+        body: safeBody,
+        icon: '/favicon.svg',
+        silent: true,
+        tag: 'shiqi-' + type + '-' + safeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48),
+        renotify: false
+      });
+    } catch (e) { /* navegador bloqueou a notificação */ }
+  };
+  if (delay) setTimeout(show, delay * 60000); else show();
 };
 SET.audioConstraints = () => {
   const pr = P('input_profile');
