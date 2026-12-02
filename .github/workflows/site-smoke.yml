@@ -11,6 +11,7 @@ on:
       - '.github/workflows/site-smoke.yml'
   pull_request:
     paths:
+      - 'task.md'
       - 'site/**'
       - 'tests/**'
       - '.github/workflows/site-smoke.yml'
