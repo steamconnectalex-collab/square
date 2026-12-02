@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'vercel.json'
+      - 'task.md'
       - 'tests/**'
       - '.github/workflows/site-smoke.yml'
   pull_request:
