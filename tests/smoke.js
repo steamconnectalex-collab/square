@@ -67,6 +67,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         return send(204, null);
       }
       if (fn === 'set_my_presence') { world.presence = body.p_status; return send(204, null); }
+      if (fn === 'get_my_shop_inventory') return send(200, []);
       if (fn === 'my_plan') return send(200, world.plan);
       if (fn === 'get_my_settings') return send(200, world.settings);
       if (fn === 'save_my_settings') { world.settings = body.p; world.saved.push(body.p); return send(204, null); }
@@ -519,8 +520,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     await page.waitForSelector('#perfroot .pm.wide');
     ok('janela "' + titulo + '"', (await page.textContent('#perfroot .pm.wide')).includes(titulo));
     if (process.env.DBG) await page.screenshot({ path: OUT + '/dbg-' + k + '.png' });
-    await page.click('#perfroot .mgrid.sc .mit >> nth=1');
-    ok('item da Loja aparece bloqueado com "Ir para a Loja" (' + k + ')', /Acesse a Loja para comprar/.test(await page.textContent('#perfroot .pm')) && /Ir para a Loja/.test(await page.textContent('#perfroot .pm')));
+    ok('inventário vazio informa como obter itens (' + k + ')', /Você ainda não possui itens desta categoria/.test(await page.textContent('#perfroot .pm')));
     if (k === 'decor') await page.screenshot({ path: OUT + '/3b-decoracao.png' });
     if (k === 'frame') await page.screenshot({ path: OUT + '/3c-moldura.png' });
     await page.click('#perfroot .pmf [data-pf="mclose"] >> nth=0');
