@@ -124,16 +124,18 @@ html[data-theme="dark"] div.home {
   border-color: var(--shiqi-divider);
 }
 
-.x .x-chat .comp,
+.x .x-chat .cbar,
 .x .qfind {
   background: var(--shiqi-control);
   border-radius: var(--shiqi-radius-control);
 }
 
-.x :is(.cn, .dmr, .chan).on,
+.x :is(.cn, .dmr, .chan, .chr).on,
 .x :is(.cn, .dmr, .chan).sel {
   background: var(--shiqi-selected);
 }
+
+.x .x-chat .cbar { border-color: var(--shiqi-divider); }
 
 .x .x-chat .msgs {
   padding-inline: clamp(var(--shiqi-space-3), 2vw, 1.5rem);
@@ -240,6 +242,11 @@ div.home :is(a, button):focus-visible {
 
 .set .ssub.on,
 .lj .jrad.on { border-color: var(--shiqi-focus); }
+
+.lj .jrad:has(input:focus-visible) {
+  outline: 2px solid var(--shiqi-focus);
+  outline-offset: 2px;
+}
 
 .set :is(.sbtn, .ssearch, .snavb),
 .pwin :is(.pf-prev, .pf-plus, .pplate),

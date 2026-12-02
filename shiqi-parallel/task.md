@@ -14,7 +14,7 @@
 - Próximas verificações: teste estático/automático do contrato de upload; CI; deploy automático no Railway a partir da branch; depois teste de `/v1/me` e upload no preview com a conta de teste do usuário.
 
 ## Requisito central
-**Migrar tecnologia sem mudar design, layout, identidade visual, navegação ou qualquer funcionalidade do aplicativo original que permaneça no escopo.** O diretório `site/` da raiz é a fonte de verdade. Música foi explicitamente retirada do produto pelo usuário e poderá ser removida somente da cópia paralela. Nenhuma outra simplificação/remoção de função sem autorização expressa.
+**Preservar os fluxos e evoluir o visual conforme o sistema Shiqi aprovado em 02/12/2026.** O diretório `site/` da raiz é a fonte de verdade. Música foi explicitamente retirada do produto pelo usuário e poderá ser removida somente da cópia paralela. Nenhuma outra simplificação/remoção de função sem autorização expressa.
 
 ## Em andamento agora
 
@@ -51,6 +51,8 @@
 - O smoke test existente na raiz aponta para o site original e não valida a cópia paralela; não foi executado para evitar testar/altear o alvo errado.
 
 ## Concluído
+
+- [x] 2026-12-02 — Codex: formalizado o padrão visual nos guias, revisadas produção e desenvolvimento com ECC e OpenDesign e ajustados foco do seletor de planos, estado do canal e superfície do compositor no preview. Ver [Auditoria de lançamento](docs/launch-audit.md).
 
 - [x] 2026-12-02 — Codex: estendida a base visual do piloto para login, cadastro, recuperação, perfil, configurações, loja e Turbo. O preview reaproveita os componentes existentes e a apresentação do Turbo/Turbo Basic da main. O checkout continua indisponível no preview.
 

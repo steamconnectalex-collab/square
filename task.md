@@ -2,9 +2,15 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-11-26 (domínio shiqi.com.br)
+> Última atualização: 2026-12-02 (padrão visual e auditoria de lançamento)
 
 ---
+
+## Padrão visual e preparação para clientes (02/12/2026)
+
+O padrão visual aprovado para novas telas e melhorias está na seção “Sistema visual Shiqi” de [agents.md](agents.md). Os quatro arquivos de referência ficam em [shiqi-parallel/docs/design-reference](shiqi-parallel/docs/design-reference). O preview paralelo é o local de validação antes de uma integração seletiva.
+
+O diagnóstico atual, os bloqueios para receber clientes e a ordem de integração estão em [Auditoria de lançamento](shiqi-parallel/docs/launch-audit.md).
 
 ## O que estamos construindo
 

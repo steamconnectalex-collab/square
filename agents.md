@@ -32,20 +32,27 @@ A pessoa que está construindo este projeto é **iniciante**. Escreva e explique
 
 ## Trabalho em dupla (Claude + ChatGPT)
 
-> **Regra máxima (decisão da pessoa, 2026-11-26): o design, o layout e a identidade visual da plataforma são INTOCÁVEIS.** Nenhuma IA muda cores, espaçamentos, telas, textos, ícones, animações, navegação ou fluxos. O trabalho paralelo existe para **somar**: levar o **Rust** para a plataforma (mais fluida, leve e rápida) e trazer melhorias, **sem a pessoa perceber diferença no visual**. Se uma melhoria exigir mexer em algo visível, ela só vale com ordem expressa da pessoa.
+> **Padrão visual aprovado em 02/12/2026.** As novas interfaces e os ajustes de design seguem a seção “Sistema visual Shiqi”. Valide as mudanças no ambiente paralelo. A integração na produção continua sujeita à autorização da pessoa.
 >
 > **Quem manda nestes dois arquivos:** o `agents.md` e o `task.md` da raiz (`main`) são a autoridade do projeto e são mantidos pelo Claude. O ChatGPT segue as regras daqui e registra o trabalho dele no `shiqi-parallel/task.md`; se os dois arquivos divergirem, vale o da raiz.
 
 Desde 2026-11-26 o projeto é feito por **duas IAs lado a lado**. Valem para as duas:
 
-1. **Cada uma na sua pista.** `main` = produto no ar (site da Vercel `square-chat`, Supabase `vjkqyqdabypdylhoupha`, domínio shiqi.com.br): quem mexe é o Claude. `shiqi-parallel-dev` = trabalho paralelo do ChatGPT, só dentro de `shiqi-parallel/` (Vercel `shiqi-parallel` e Supabase `ujdosskjycrdkcgsswfa` próprios). Uma IA **nunca** altera a pista da outra sem a pessoa pedir.
+1. **Cada uma na sua pista.** `main` = produto no ar (site da Vercel `square-chat`, Supabase `vjkqyqdabypdylhoupha`, domínio shiqi.com.br): quem mexe é o Claude, salvo autorização da pessoa. `shiqi-parallel-dev` = trabalho paralelo do ChatGPT, só dentro de `shiqi-parallel/` (Vercel `shiqi-parallel` e Supabase `ujdosskjycrdkcgsswfa` próprios). Uma IA **nunca** altera a pista da outra sem a pessoa pedir.
 2. **Nada entra na `main` sem a pessoa autorizar.** Antes de juntar trabalho da outra IA: ler o que muda (`git diff --stat main...<branch>`), rodar `node tests/smoke.js`, conferir que nenhum arquivo ficou cortado (tamanho e `git diff --stat` sem apagar linhas à toa) e só então fazer o merge, com a pessoa de acordo.
-3. **Design congelado:** o `site/` e o `design/` são a referência visual. O que vier da branch paralela precisa ficar **idêntico** na tela (conferido lado a lado com o original antes de qualquer merge). Só se remove ou simplifica algo com ordem expressa da pessoa.
+3. **Integração seletiva:** preserve a estrutura, os dados e os fluxos que já funcionam. Compare as telas no desktop e no celular e revise o diff da integração sobre a `main` atual antes de publicar.
 4. **Tudo vai para o `task.md`.** Quem mexeu registra o quê, onde e o próximo passo (e qual IA fez). Antes de começar, leia o `task.md` **e** o `shiqi-parallel/task.md`.
 5. **Nada de segredos** nos arquivos, nem de acesso cruzado: cada IA usa só as chaves e o banco do seu lado.
 6. **Se algo da outra IA parecer errado, avise a pessoa** em português simples, em vez de consertar por cima em silêncio.
 
 ---
+
+## Sistema visual Shiqi
+
+- A referência obrigatória para novas telas e ajustes é o conjunto [DESIGN.md](shiqi-parallel/docs/design-reference/DESIGN.md), [tokens.json](shiqi-parallel/docs/design-reference/tokens.json), [theme.css](shiqi-parallel/docs/design-reference/theme.css) e [variables.css](shiqi-parallel/docs/design-reference/variables.css). O guia define composição e papéis visuais, o JSON registra medidas extraídas, e os CSS documentam a escala em Tailwind v4 e CSS nativo.
+- Aplique os papéis, a hierarquia, o ritmo e os estados desse conjunto à identidade do Shiqi. Reaproveite componentes e artes do projeto. Use índigo e títulos de destaque nas páginas promocionais, lavanda nas superfícies operacionais e roxo nas ações principais. Mantenha contraste, foco visível, preferências de tema e movimento reduzido.
+- O contrato de implementação do preview é [shiqi-theme.css](shiqi-parallel/apps/web/shiqi-theme.css). Reuse as variáveis de função e adicione ali os valores compartilhados. A referência tem Fuchsia inválida (`#eb459`), intervalos descritivos e divergências de escala tipográfica. Use os valores validados do Shiqi para esses casos. Use Plus Jakarta Sans e Inter, que já estão integradas. O site usa CSS nativo.
+- Ao revisar um componente, confira variantes clara e escura, teclado, telas pequenas e estados de espera, erro e vazio quando aplicáveis. Registre a revisão no acompanhamento do projeto.
 
 ## Regras do projeto
 
