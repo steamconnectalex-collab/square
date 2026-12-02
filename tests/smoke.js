@@ -400,6 +400,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('Explorar lista servidores públicos', /Servidor Aberto/.test(await page.textContent('.exrow')));
   await page.click('[data-act="explore-join"]');
   await page.waitForFunction(() => document.querySelectorAll('.x-rail .rt[data-act="srv-open"]').length === 2, null, { timeout: 5000 });
+  await page.locator('.mback').waitFor({ state: 'hidden', timeout: 8000 });
   ok('entrar por Explorar põe o servidor no trilho e abre ele', /Servidor Aberto/.test(await page.textContent('.x-tt')));
   await page.click('.x-rail .rt[data-act="srv-open"] >> nth=0');
   await page.waitForSelector('.wlc');

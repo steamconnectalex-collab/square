@@ -2029,6 +2029,7 @@ function loadExplore() {
     .catch((e) => { if (A.modal === m) { m.list = []; m.err = errText(e); render(); } });
 }
 function afterJoin(id, msg) {
+  if (location.pathname === '/explorar') setAppPath('friends', true);
   A.modal = null; selectServer(id);
   render({ scroll: true }); toast(msg);
 }
