@@ -408,13 +408,10 @@ ${hr()}${h2('bl-hist', 'Histórico de transações')}<p class="sdesc">Você aind
 /* ===================================================== ATIVIDADES / APPS / DEV */
 page({ id: 'activity', label: 'Privacidade nas atividades', title: 'Privacidade nas atividades', icon: 'activity', kw: 'atividade jogo compartilhar',
   render() {
-    const off = SET.getState('actOff') || {};
-    return `${h2('ac', 'Privacidade nas atividades', 'Controle como sua atividade de jogo e app é compartilhada — o que é visível e quem a vê.')}
-${tg('act_share', 'Compartilhar minha atividade', 'Permite que amigos e servidores vejam o que você está fazendo na Shiqi, como a música que está ouvindo.')}
-${servers().length ? `<b class="sgl">Compartilhar atividade com estes servidores</b>${servers().map((s) => `<div class="srow sub"><div class="stx"><b>${esc(s.name)}</b></div><button type="button" class="stg${off[s.id] ? '' : ' on'}" role="switch" aria-checked="${!off[s.id]}" data-sa="act-srv" data-id="${esc(s.id)}" aria-label="${esc(s.name)}"><i></i></button></div>`).join('')}` : ''}`;
+    return `${h2('ac', 'Privacidade nas atividades', 'Controle como a Shiqi poderá compartilhar sua atividade quando esse recurso estiver disponível.')}
+<div class="sbox center"><b>Compartilhamento de atividade indisponível</b><p class="sdesc">A Shiqi ainda não possui uma integração ativa que publique jogos, músicas ou atividades de aplicativos para amigos e servidores. Nenhuma atividade está sendo transmitida por esta configuração.</p><p class="sdesc">As conexões com serviços externos também ainda não estão ativas. Quando o recurso for implementado, esta tela terá controles reais de compartilhamento e permissões por servidor.</p></div>`;
   }
 });
-SET.acts['act-srv'] = (t) => { const off = Object.assign({}, SET.getState('actOff') || {}); const id = t.dataset.id; if (off[id]) delete off[id]; else off[id] = 1; SET.setState('actOff', off); SET.setP('act_off', off); SET.redraw(); };
 
 const APPS = [['Riot Games', '#D32F2F'], ['Battle.net', '#1D6FD8'], ['Bluesky', '#2E8BF0'], ['Letterboxd', '#3D8F4F'], ['PayPal', '#1A3D8F'], ['Reddit', '#E8480C'], ['Steam', '#1B2838'], ['X', '#111'], ['eBay', '#C23A2A'], ['Crunchyroll', '#E8700C'], ['PlayStation', '#1F3FA8'], ['Spotify', '#1DB954'], ['Xbox', '#107C10'], ['Amazon Music', '#25C2D8'], ['Bungie', '#3A4650'], ['Site', '#4A4A5A'], ['Epic Games', '#2A2A32'], ['Facebook', '#1877F2'], ['GitHub', '#24292F'], ['Roblox', '#2A2A32'], ['Twitch', '#7B3FE4'], ['YouTube', '#E02020']];
 page({ id: 'apps', label: 'Apps conectados', title: 'Apps conectados', icon: 'apps', kw: 'conexões contas steam spotify',
