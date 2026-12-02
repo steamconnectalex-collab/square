@@ -256,3 +256,8 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - **Feito na `main`:** correção da tela Privacidade nas atividades e da aba Atividade do perfil. Os controles falsos foram substituídos por informação clara de que a integração de publicação ainda não existe; preferência padrão de compartilhamento ajustada para desligada e resumo de privacidade corrigido. Commits: `4a8f98f`, `58880dd`, `edee312`; registro: `fdef687`.
 - **Auditoria Supabase:** todas as tabelas públicas observadas estão com RLS habilitado. 13 tabelas internas sem políticas seguem inacessíveis diretamente (não adicionar políticas permissivas). As 42 funções SECURITY DEFINER observadas usam `search_path` vazio e não são executáveis por `anon`; os RPCs autenticados não foram revogados em lote porque isso quebraria funcionalidades. A proteção nativa contra senhas vazadas está desativada e requer Supabase Pro segundo a documentação atual; manter como pendência sem upgrade.
 - **Ainda falta:** executar `node tests/smoke.js` no ambiente de desenvolvimento e fazer teste real com duas contas; publicar somente quando o limite diário gratuito da Vercel permitir.
+
+### 2026-12-02 — Continuidade: testes automatizados
+- [x] Adicionados dois checks ao smoke browser para confirmar que a tela de privacidade não apresenta controles de compartilhamento de atividade inexistentes e informa que nenhuma atividade é transmitida.
+- [x] Criado workflow GitHub Actions `.github/workflows/site-smoke.yml`: executa Playwright/Chromium e o contrato do Mercado Pago em push/PR na `main`, sem depender da Vercel nem de Railway.
+- [ ] Aguardar a execução do workflow após os commits e corrigir qualquer falha antes de considerar a rodada validada.
