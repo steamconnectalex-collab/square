@@ -1063,9 +1063,14 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   // 5. logout
   await page.click('.x-ub [data-act="settings"]');
   await page.waitForSelector('#setroot .set');
+  const savesBeforeLogout = world.saved.length;
+  await page.evaluate(() => window.SQ_SET.setP('chat_fs', 17));
   await page.click('#setroot [data-sa="logout"]');
   await page.waitForSelector('[data-form="login"]');
+  // Aguarda além do debounce de 900 ms para detectar qualquer RPC tardio.
+  await page.waitForTimeout(1300);
   ok('logout volta ao login', !(await page.evaluate(() => localStorage.getItem('sq.session'))));
+  ok('logout cancela salvamento de preferências que ainda estava aguardando', world.saved.length === savesBeforeLogout);
 
   // 6. cadastro com erro de servidor + sucesso + verificação
   await page.click('[data-act="to-register"]');
