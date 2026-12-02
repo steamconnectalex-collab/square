@@ -48,6 +48,8 @@ Fluxo de acesso: Home → "Entrar" → login (com painel de QR Code) → "Regist
 
 ## Concluído
 
+- [x] 2026-12-02 — **Backend de privacidade das DMs pendentes:** migração `20261202164653_enforce_dm_recipient_privacy.sql` aplicada no Supabase de produção. A política de envio agora revalida a preferência atual `dm_allow` e a exceção por servidor `dm_over[server].allow` enquanto a conversa ainda está como solicitação (`state='request'`); pedidos antigos não permitem continuar enviando se a pessoa destinatária desativou DMs. Conversas aceitas continuam preservadas. Funções privadas mantêm `search_path` vazio; `anon` não pode executar `private.can_post`. Verificado por leitura das definições no banco e privilégios. Advisors não mostraram alerta novo específico desta migração; os avisos gerais de SECURITY DEFINER e tabelas internas sem políticas já existiam e precisam de auditoria separada. **Falta teste funcional com duas contas reais** (solicitação pendente, alternar permissão global/por servidor, aceitar e responder).
+
 - [x] 2026-12-02 — Mídia do chat com cantos suaves e sombra leve, texto sem bolha, artes originais por categoria na loja e encaixes corrigidos para decoração de avatar e moldura do perfil. O aviso de captura de tela da imagem é do navegador.
 
 - [x] 2026-12-02 — Chat agrupa mensagens por autor e intervalo de cinco minutos. Divisórias marcam mudança de dia e pausas de dez minutos. Horário e atalhos aparecem ao passar o mouse, anexos têm menos espaçamento, e o tema claro usa superfícies neutras do Shiqi.
