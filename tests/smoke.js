@@ -1067,7 +1067,8 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.evaluate(() => window.SQ_SET.setP('chat_fs', 17));
   await page.click('#setroot [data-sa="logout"]');
   await page.waitForSelector('[data-form="login"]');
-  await page.waitForTimeout(1100);
+  // Aguarda além do debounce de 900 ms para detectar qualquer RPC tardio.
+  await page.waitForTimeout(1300);
   ok('logout volta ao login', !(await page.evaluate(() => localStorage.getItem('sq.session'))));
   ok('logout cancela salvamento de preferências que ainda estava aguardando', world.saved.length === savesBeforeLogout);
 
