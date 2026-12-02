@@ -25,9 +25,14 @@ function persist() {
   prefs._t = Date.now();
   lsSet(prefs);
   clearTimeout(saveT);
+  const owner = uid;
+  const snapshot = JSON.parse(JSON.stringify(prefs));
   saveT = setTimeout(() => {
+    saveT = null;
+    // Nunca enviar preferências de uma conta depois da troca de sessão.
+    if (!owner || uid !== owner) return;
     const a = api();
-    if (a.rpc && uid) a.rpc('save_my_settings', { p: prefs }).catch(() => { /* fica só no navegador */ });
+    if (a.rpc) a.rpc('save_my_settings', { p: snapshot }).catch(() => { /* fica só no navegador */ });
   }, 900);
 }
 const setP = SET.setP = (k, v) => { if (k === 'theme' && !P('sync_theme')) { try { localStorage.setItem('sq.theme.local', v); } catch (e) { /* ok */ } } prefs[k] = v; persist(); applyAll(); syncControls(); };
@@ -36,7 +41,10 @@ SET.resetKeys = (keys) => { keys.forEach((k) => { delete prefs[k]; }); persist()
 /* boot: chamado pelo app depois do login */
 SET.boot = async (userId) => {
   if (!userId) return;
-  if (uid !== userId) { uid = userId; prefs = lsGet(); applyAll(); }
+  if (uid !== userId) {
+    clearTimeout(saveT); saveT = null;
+    uid = userId; prefs = lsGet(); applyAll();
+  }
   const a = api();
   if (!a.rpc) return;
   try {
@@ -44,7 +52,7 @@ SET.boot = async (userId) => {
     if (remote && typeof remote === 'object' && (remote._t || 0) > (prefs._t || 0)) { prefs = remote; lsSet(prefs); applyAll(); syncControls(); }
   } catch (e) { /* sem conexão: usa as do navegador */ }
 };
-SET.forget = () => { notificationEpoch++; uid = ''; prefs = {}; applyAll(); };
+SET.forget = () => { clearTimeout(saveT); saveT = null; notificationEpoch++; uid = ''; prefs = {}; applyAll(); };
 
 /* ---------------------------------------------------------- efeitos reais */
 const root = document.documentElement;
