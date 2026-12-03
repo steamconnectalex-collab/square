@@ -725,7 +725,8 @@ async function doVerify() {
   if (v.code.length < 6) { v.err = 'Digite os 6 caracteres do código.'; paintOtp(); return; }
   v.busy = true; v.err = ''; v.notice = ''; render();
   try {
-    const d = await api('/verify', { email: S.pendingEmail, code: v.code });
+    const localeCountry = String(navigator.language || '').match(/[-_]([A-Za-z]{2})$/);
+    const d = await api('/verify', { email: S.pendingEmail, code: v.code, origin_country: localeCountry ? localeCountry[1].toUpperCase() : null });
     await onSignedIn(d);
   } catch (e) {
     v.busy = false; v.err = e.message || 'Não foi possível verificar o código.';
