@@ -295,7 +295,7 @@ function gamesBody() {
       <span class="mrv-flex"></span>
       <button type="button" class="mrv-back" data-lj="gameback">${ic(I.l,14,'currentColor',2)} Lojas do jogo</button>
     </div>
-    <div class="mrv-hero" role="img" aria-label="Luxury Battlepass — R$ 58,13" style="--mrv-atlas:url('${marvelAtlasData}')"></div>
+    <div class="mrv-hero" role="img" aria-label="Luxury Battlepass — R$ 58,13"></div>
     <div class="mrv-catalog-head"><h2>Itens no jogo</h2><span>${items.length} itens</span></div>
     <div class="mrv-grid">${items.map(gameTile).join('')}</div>
   </main>`;
