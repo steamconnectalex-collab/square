@@ -232,6 +232,10 @@ async function signup(body: Record<string, unknown>, ip: string) {
   if (body.accept_terms !== true) throw new HttpError(400, "terms_required", "Aceite os Termos de Uso e a Política de Privacidade para continuar.");
   const display = String(body.display_name ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) || username;
   const optIn = body.marketing_opt_in === true;
+  const signupCountryRaw = String(body.signup_country ?? "").trim().toUpperCase();
+  const signupCountry = signupCountryRaw === "OTHER" ? null : signupCountryRaw;
+  if (signupCountry && !/^[A-Z]{2}$/.test(signupCountry)) throw new HttpError(400, "invalid_signup_country", "Selecione um país válido.");
+  const signupRegion = String(body.signup_region ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80) || null;
   await limit(`signup:ip:${ip}`, 10, 3600, "Muitos cadastros deste endereço. Tente de novo mais tarde.");
 
   const existing = await findUser(email);
@@ -248,7 +252,7 @@ async function signup(body: Record<string, unknown>, ip: string) {
     await admin.auth.admin.deleteUser(owner.id);
   }
 
-  const fields = { username, display_name: display, birth_date: birth, marketing_opt_in: optIn, terms_accepted_at: new Date().toISOString() };
+  const fields = { username, display_name: display, birth_date: birth, marketing_opt_in: optIn, signup_country: signupCountry, signup_region: signupRegion, terms_accepted_at: new Date().toISOString() };
   const taken = () => new HttpError(409, "username_taken", "Esse nome de usuário já está em uso. Escolha outro.");
   if (existing) {
     // cadastro anterior que nunca confirmou o e-mail: atualiza e reenvia o código
