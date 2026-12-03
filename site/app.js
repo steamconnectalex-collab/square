@@ -428,25 +428,25 @@ function registerView() {
     <label class="lbl" for="r-country">País de cadastro <span class="soft">(opcional)</span></label>
     <select id="r-country" class="inp" data-bind="r.country">
       <option value="">Não informar</option>
-      <option value="BR"\${r.country === 'BR' ? ' selected' : ''}>Brasil</option>
-      <option value="PT"\${r.country === 'PT' ? ' selected' : ''}>Portugal</option>
-      <option value="US"\${r.country === 'US' ? ' selected' : ''}>Estados Unidos</option>
-      <option value="CA"\${r.country === 'CA' ? ' selected' : ''}>Canadá</option>
-      <option value="AR"\${r.country === 'AR' ? ' selected' : ''}>Argentina</option>
-      <option value="CL"\${r.country === 'CL' ? ' selected' : ''}>Chile</option>
-      <option value="MX"\${r.country === 'MX' ? ' selected' : ''}>México</option>
-      <option value="GB"\${r.country === 'GB' ? ' selected' : ''}>Reino Unido</option>
-      <option value="ES"\${r.country === 'ES' ? ' selected' : ''}>Espanha</option>
-      <option value="FR"\${r.country === 'FR' ? ' selected' : ''}>França</option>
-      <option value="DE"\${r.country === 'DE' ? ' selected' : ''}>Alemanha</option>
-      <option value="IT"\${r.country === 'IT' ? ' selected' : ''}>Itália</option>
-      <option value="AO"\${r.country === 'AO' ? ' selected' : ''}>Angola</option>
-      <option value="MZ"\${r.country === 'MZ' ? ' selected' : ''}>Moçambique</option>
-      <option value="IN"\${r.country === 'IN' ? ' selected' : ''}>Índia</option>
-      <option value="JP"\${r.country === 'JP' ? ' selected' : ''}>Japão</option>
-      <option value="OTHER"\${r.country === 'OTHER' ? ' selected' : ''}>Outro país</option>
+      <option value="BR"${r.country === 'BR' ? ' selected' : ''}>Brasil</option>
+      <option value="PT"${r.country === 'PT' ? ' selected' : ''}>Portugal</option>
+      <option value="US"${r.country === 'US' ? ' selected' : ''}>Estados Unidos</option>
+      <option value="CA"${r.country === 'CA' ? ' selected' : ''}>Canadá</option>
+      <option value="AR"${r.country === 'AR' ? ' selected' : ''}>Argentina</option>
+      <option value="CL"${r.country === 'CL' ? ' selected' : ''}>Chile</option>
+      <option value="MX"${r.country === 'MX' ? ' selected' : ''}>México</option>
+      <option value="GB"${r.country === 'GB' ? ' selected' : ''}>Reino Unido</option>
+      <option value="ES"${r.country === 'ES' ? ' selected' : ''}>Espanha</option>
+      <option value="FR"${r.country === 'FR' ? ' selected' : ''}>França</option>
+      <option value="DE"${r.country === 'DE' ? ' selected' : ''}>Alemanha</option>
+      <option value="IT"${r.country === 'IT' ? ' selected' : ''}>Itália</option>
+      <option value="AO"${r.country === 'AO' ? ' selected' : ''}>Angola</option>
+      <option value="MZ"${r.country === 'MZ' ? ' selected' : ''}>Moçambique</option>
+      <option value="IN"${r.country === 'IN' ? ' selected' : ''}>Índia</option>
+      <option value="JP"${r.country === 'JP' ? ' selected' : ''}>Japão</option>
+      <option value="OTHER"${r.country === 'OTHER' ? ' selected' : ''}>Outro país</option>
     </select>
-    <input class="inp" style="margin-top:8px" type="text" data-bind="r.region" value="\${esc(r.region)}" maxlength="80" placeholder="Estado / região (opcional)" autocomplete="address-level1">
+    <input class="inp" style="margin-top:8px" type="text" data-bind="r.region" value="${esc(r.region)}" maxlength="80" placeholder="Estado / região (opcional)" autocomplete="address-level1">
     <div class="hint">Informação opcional declarada por você. Não coletamos IP nem localização precisa para este painel.</div>
   </div>
   <div class="field">
@@ -2855,24 +2855,56 @@ function appView() {
 
 function adminModalHTML() {
   if (!A.adminOpen) return '';
-  return `<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
+  return \`<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
     <section class="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
-      <header class="admin-modal-top"><div><span class="admin-modal-kicker">SHIQI · ÁREA RESTRITA</span><h2 id="admin-modal-title">Administração</h2><p>Ferramentas internas da plataforma</p></div><button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">${ic(D.close,18,'currentColor',2)}</button></header>
+      <header class="admin-modal-top">
+        <div class="admin-brand"><span class="admin-brand-mark">S</span><div><span class="admin-modal-kicker">SHIQI · PRIVATE WORKSPACE</span><h2 id="admin-modal-title">Administração</h2><p>Centro de controle da plataforma</p></div></div>
+        <div class="admin-top-actions"><span class="admin-live"><i></i> Ambiente protegido</span><button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">${ic(D.close,18,'currentColor',2)}</button></div>
+      </header>
       <div id="admin-modal-root">
         <main id="admin-shell" class="admin-shell" hidden>
-          <header class="admin-head"><div><h1>Central de análise antifraude</h1><p class="muted">Solicitações, pagamentos, recorrência e trilha de auditoria</p></div><button id="refresh" class="button secondary">Atualizar</button></header>
+          <header class="admin-head"><div><span class="admin-eyebrow">OVERVIEW · SHIQI</span><h1>Painel de controle</h1><p class="muted">Indicadores e ferramentas internas da plataforma</p></div><button id="refresh" class="button secondary">↻ Atualizar dados</button></header>
+          <nav class="admin-tabs" aria-label="Seções administrativas">
+            <button type="button" class="admin-tab active" data-admin-tab="overview">Visão geral</button>
+            <button type="button" class="admin-tab" data-admin-tab="antifraud">Antifraude</button>
+            <button type="button" class="admin-tab" data-admin-tab="origins">Origem dos usuários</button>
+          </nav>
           <section id="access" class="notice" hidden>Área restrita. Sua conta não está autorizada a acessar as funções administrativas.</section>
           <section id="error" class="notice error" hidden></section>
-          <section id="stats" class="stats" aria-live="polite"></section>
-          <section class="toolbar"><input id="search" type="search" placeholder="Buscar por usuário, ID ou justificativa"><select id="status"><option value="all">Todos os status</option><option value="pending_review">Aguardando análise</option><option value="approved">Aprovados</option><option value="denied">Negados</option><option value="processing">Em processamento</option><option value="refunded">Reembolsados</option><option value="failed">Falha</option></select></section>
-          <section id="queue" class="queue" aria-live="polite"><div class="empty">Carregando solicitações…</div></section>
-          <aside id="detail" class="detail" hidden></aside>
-          <footer>Dados restritos ao administrador autorizado. Todas as decisões são registradas na auditoria.</footer>
+          <section id="admin-view-overview" class="admin-view">
+            <div class="admin-kpis">
+              <article class="admin-kpi"><span>Solicitações na fila</span><strong id="overview-open">—</strong><small>Reembolsos aguardando análise</small><i class="kpi-glow purple"></i></article>
+              <article class="admin-kpi"><span>Aprovados / andamento</span><strong id="overview-approved">—</strong><small>Decisões administrativas</small><i class="kpi-glow blue"></i></article>
+              <article class="admin-kpi"><span>Solicitações negadas</span><strong id="overview-denied">—</strong><small>Histórico de decisões</small><i class="kpi-glow amber"></i></article>
+              <article class="admin-kpi"><span>Cadastros com origem</span><strong id="overview-origins">—</strong><small>País e região informados</small><i class="kpi-glow cyan"></i></article>
+            </div>
+            <div class="admin-overview-grid">
+              <article class="admin-card admin-overview-main"><div class="admin-card-head"><div><span class="admin-eyebrow">OPERAÇÕES</span><h2>Central antifraude</h2><p>Solicitações, recorrência e trilha de auditoria</p></div><button class="button primary" type="button" data-admin-tab="antifraud">Abrir central ↗</button></div><div class="admin-mini-bars" id="overview-bars"><span style="width:0%"></span><span style="width:0%"></span><span style="width:0%"></span><span style="width:0%"></span><span style="width:0%"></span><span style="width:0%"></span><span style="width:0%"></span></div><div class="admin-mini-legend"><span><i class="dot purple"></i>Fila</span><span><i class="dot green"></i>Aprovados</span><span><i class="dot red"></i>Negados</span></div></article>
+              <article class="admin-card admin-origin-teaser"><div class="admin-card-head"><div><span class="admin-eyebrow">ANALYTICS</span><h2>Origem dos usuários</h2><p>Distribuição agregada por país e região</p></div><button class="icon-action" type="button" data-admin-tab="origins" aria-label="Abrir origem dos usuários">↗</button></div><div class="origin-teaser-map"><span class="origin-light l1"></span><span class="origin-light l2"></span><span class="origin-light l3"></span><span class="origin-light l4"></span><span class="origin-light l5"></span></div><div class="origin-teaser-foot"><strong id="overview-origin-countries">—</strong><span>países registrados</span></div></article>
+            </div>
+            <footer class="admin-footnote">Acesso exclusivo ao administrador autorizado. As decisões e operações são registradas na trilha de auditoria.</footer>
+          </section>
+          <section id="admin-view-antifraud" class="admin-view" hidden>
+            <header class="admin-section-head"><div><span class="admin-eyebrow">CONTROLE DE RISCO</span><h2>Central de análise antifraude</h2><p class="muted">Solicitações, pagamentos, recorrência e trilha de auditoria</p></div><span class="admin-section-tag">Acesso restrito</span></header>
+            <section id="stats" class="stats" aria-live="polite"></section>
+            <section class="toolbar"><input id="search" type="search" placeholder="Buscar por usuário, ID ou justificativa"><select id="status"><option value="all">Todos os status</option><option value="pending_review">Aguardando análise</option><option value="approved">Aprovados</option><option value="denied">Negados</option><option value="processing">Em processamento</option><option value="refunded">Reembolsados</option><option value="failed">Falha</option></select></section>
+            <section id="queue" class="queue" aria-live="polite"><div class="empty">Carregando solicitações…</div></section>
+            <aside id="detail" class="detail" hidden></aside>
+            <footer class="admin-footnote">Todas as decisões são registradas na auditoria e executadas pelo backend.</footer>
+          </section>
+          <section id="admin-view-origins" class="admin-view" hidden>
+            <header class="admin-section-head"><div><span class="admin-eyebrow">ANALYTICS · CADASTROS</span><h2>Origem dos usuários</h2><p class="muted">País e região declarados no momento do cadastro, exibidos somente em totais agregados</p></div><span class="admin-section-tag">Sem IP ou localização precisa</span></header>
+            <div class="origin-layout">
+              <article class="admin-card origin-map-card"><div class="admin-card-head"><div><span class="admin-eyebrow">DISTRIBUIÇÃO GLOBAL</span><h3>Mapa de cadastros</h3><p>As luzes representam volume agregado por país</p></div><div class="origin-total"><strong id="origin-total">—</strong><span>cadastros</span></div></div><div id="origin-map" class="origin-map"><div class="origin-map-empty">Carregando dados geográficos…</div></div><div class="origin-map-legend"><span><i class="legend-light"></i>Maior concentração</span><span><i class="legend-muted"></i>Sem registros suficientes</span></div></article>
+              <article class="admin-card origin-ranking-card"><div class="admin-card-head"><div><span class="admin-eyebrow">RANKING</span><h3>Países e regiões</h3><p>Atualizado quando o painel é aberto</p></div><span class="origin-refresh" id="origin-updated">—</span></div><div id="origin-list" class="origin-list"><div class="origin-map-empty">Aguardando dados…</div></div></article>
+            </div>
+            <p class="origin-privacy">A localização é opcional e informada pelo próprio usuário. Nenhum IP, endereço ou coordenada individual é armazenado neste relatório. Contas antigas sem informação de origem não são estimadas retroativamente.</p>
+          </section>
+          <div class="admin-modal-loading" id="admin-modal-loading">Verificando autorização administrativa…</div>
         </main>
-        <div class="admin-modal-loading" id="admin-modal-loading">Verificando autorização administrativa…</div>
       </div>
     </section>
-  </div>`;
+  </div>\`;
 }
 
 /* ---- ações da nova casca ---- */
