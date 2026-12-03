@@ -265,40 +265,40 @@ function loadMarvelAtlas() {
 function gameTile(item) {
   const x = item.col * (100 / 3);
   const y = ((318 + item.row * 162) / (1776 - 162)) * 100;
-  return \`<article class="mrv-card" title="\${esc(item.name)} — \${esc(item.price)}">
-    <div class="mrv-card-art" style="--mrv-x:\${x}%;--mrv-y:\${y}%;--mrv-atlas:url('\${marvelAtlasData}')" role="img" aria-label="\${esc(item.name)}, \${esc(item.price)}"></div>
-    <span class="mrv-sr-only">\${esc(item.name)} — \${esc(item.price)}</span>
-  </article>\`;
+  return `<article class="mrv-card" title="${esc(item.name)} — ${esc(item.price)}">
+    <div class="mrv-card-art" style="--mrv-x:${x}%;--mrv-y:${y}%" role="img" aria-label="${esc(item.name)}, ${esc(item.price)}"></div>
+    <span class="mrv-sr-only">${esc(item.name)} — ${esc(item.price)}</span>
+  </article>`;
 }
 function gamesBody() {
-  if (!ST.game) return \`<section class="mrv-landing">
+  if (!ST.game) return `<section class="mrv-landing">
     <div class="mrv-landing-copy"><span class="mrv-kicker">LOJAS DO JOGO</span><h2>Entre no universo dos seus jogos favoritos.</h2><p>Encontre conteúdos e itens de jogos parceiros sem sair do Shiqi.</p></div>
-    <button type="button" class="mrv-game-entry" data-lj="game" data-game="marvel-rivals"><span class="mrv-game-entry-art" aria-hidden="true">MR</span><span><b>Marvel Rivals</b><small>Acessar loja</small></span>\${ic(I.r,16,'currentColor',2)}</button>
-  </section>\`;
+    <button type="button" class="mrv-game-entry" data-lj="game" data-game="marvel-rivals"><span class="mrv-game-entry-art" aria-hidden="true">MR</span><span><b>Marvel Rivals</b><small>Acessar loja</small></span>${ic(I.r,16,'currentColor',2)}</button>
+  </section>`;
   if (!marvelAtlasData) {
     if (!marvelAtlasPromise && !marvelAtlasError) loadMarvelAtlas();
-    return \`<section class="mrv-store">
-      <div class="mrv-load-state">\${marvelAtlasError ? 'Não foi possível carregar as artes da loja.' : 'Carregando a loja Marvel Rivals…'}</div>
-      \${marvelAtlasError ? '<button type="button" class="mbtn" data-lj="gameatlasretry">Tentar novamente</button>' : ''}
-    </section>\`;
+    return `<section class="mrv-store">
+      <div class="mrv-load-state">${marvelAtlasError ? 'Não foi possível carregar as artes da loja.' : 'Carregando a loja Marvel Rivals…'}</div>
+      ${marvelAtlasError ? '<button type="button" class="mbtn" data-lj="gameatlasretry">Tentar novamente</button>' : ''}
+    </section>`;
   }
   const mode = ST.gameFilter === 'all' ? 'all' : ST.gameFilter;
   const items = mode === 'all' ? GAME_ITEMS : GAME_ITEMS.filter((item) => item.group === mode);
-  return \`<main class="mrv-store" aria-label="Loja Marvel Rivals" style="--mrv-atlas:url('${marvelAtlasData}')">
+  return `<main class="mrv-store" aria-label="Loja Marvel Rivals" style="--mrv-atlas:url('${marvelAtlasData}')">
     <div class="mrv-gamebar">
       <div class="mrv-game-title"><span class="mrv-game-icon" aria-hidden="true">MR</span><b>Marvel Rivals</b></div>
       <nav class="mrv-tabs" aria-label="Categorias do catálogo">
-        <button type="button" data-lj="gamefilter" data-filter="new" class="\${mode === 'new' ? 'active' : ''}" aria-pressed="\${mode === 'new'}">New</button>
-        <button type="button" data-lj="gamefilter" data-filter="hot" class="\${mode === 'hot' ? 'active' : ''}" aria-pressed="\${mode === 'hot'}">Hot</button>
-        <button type="button" data-lj="gamefilter" data-filter="all" class="\${mode === 'all' ? 'active' : ''}" aria-pressed="\${mode === 'all'}">Todos</button>
+        <button type="button" data-lj="gamefilter" data-filter="new" class="${mode === 'new' ? 'active' : ''}" aria-pressed="${mode === 'new'}">New</button>
+        <button type="button" data-lj="gamefilter" data-filter="hot" class="${mode === 'hot' ? 'active' : ''}" aria-pressed="${mode === 'hot'}">Hot</button>
+        <button type="button" data-lj="gamefilter" data-filter="all" class="${mode === 'all' ? 'active' : ''}" aria-pressed="${mode === 'all'}">Todos</button>
       </nav>
       <span class="mrv-flex"></span>
-      <button type="button" class="mrv-back" data-lj="gameback">\${ic(I.l,14,'currentColor',2)} Lojas do jogo</button>
+      <button type="button" class="mrv-back" data-lj="gameback">${ic(I.l,14,'currentColor',2)} Lojas do jogo</button>
     </div>
-    <div class="mrv-hero" role="img" aria-label="Luxury Battlepass — R$ 58,13" style="--mrv-atlas:url('\${marvelAtlasData}')"></div>
-    <div class="mrv-catalog-head"><h2>Itens no jogo</h2><span>\${items.length} itens</span></div>
-    <div class="mrv-grid">\${items.map(gameTile).join('')}</div>
-  </main>\`;
+    <div class="mrv-hero" role="img" aria-label="Luxury Battlepass — R$ 58,13" style="--mrv-atlas:url('${marvelAtlasData}')"></div>
+    <div class="mrv-catalog-head"><h2>Itens no jogo</h2><span>${items.length} itens</span></div>
+    <div class="mrv-grid">${items.map(gameTile).join('')}</div>
+  </main>`;
 }
 
 function bodyHTML() {
