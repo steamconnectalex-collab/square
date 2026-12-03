@@ -2832,17 +2832,17 @@ function appView() {
 
 function adminModalHTML() {
   if (!A.adminOpen) return '';
-  return \`<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
+  return `<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
     <section class="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
       <header class="admin-modal-top">
         <div><span class="admin-modal-kicker">SHIQI · ÁREA RESTRITA</span><h2 id="admin-modal-title">Administração</h2><p>Centro de controle da plataforma</p></div>
-        <button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">\${ic(D.close,18,'currentColor',2)}</button>
+        <button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">${ic(D.close,18,'currentColor',2)}</button>
       </header>
       <div id="admin-modal-root">
         <main id="admin-shell" class="admin-shell" hidden>
           <header class="admin-head">
             <div><span class="admin-eyebrow">SHIQI CONTROL CENTER</span><h1>Painel administrativo</h1><p class="muted">Indicadores operacionais, segurança e crescimento da comunidade</p></div>
-            <button id="refresh" class="button secondary">\Atualizar dados</button>
+            <button id="refresh" class="button secondary">Atualizar dados</button>
           </header>
           <nav id="admin-tabs" class="admin-tabs" aria-label="Seções administrativas">
             <button type="button" class="admin-tab active" data-admin-tab="overview">Visão geral</button>
@@ -2896,7 +2896,7 @@ function adminModalHTML() {
         <div class="admin-modal-loading" id="admin-modal-loading">Verificando autorização administrativa…</div>
       </div>
     </section>
-  </div>\`;
+  </div>`;
 }
 
 /* ---- ações da nova casca ---- */
