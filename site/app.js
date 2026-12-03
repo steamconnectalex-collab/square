@@ -2855,7 +2855,7 @@ function appView() {
 
 function adminModalHTML() {
   if (!A.adminOpen) return '';
-  return \`<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
+  return `<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
     <section class="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
       <header class="admin-modal-top">
         <div class="admin-brand"><span class="admin-brand-mark">S</span><div><span class="admin-modal-kicker">SHIQI · PRIVATE WORKSPACE</span><h2 id="admin-modal-title">Administração</h2><p>Centro de controle da plataforma</p></div></div>
@@ -2904,7 +2904,7 @@ function adminModalHTML() {
         </main>
       </div>
     </section>
-  </div>\`;
+  </div>`;
 }
 
 /* ---- ações da nova casca ---- */
