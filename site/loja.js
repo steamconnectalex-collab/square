@@ -274,11 +274,6 @@ function gamesBody() {
   if (!ST.game) return `<section class="jg-welcome"><div class="jg-welcome-copy"><span class="jg-eyebrow">LOJAS PARCEIRAS</span><h2>Loja de Jogos</h2><p>Explore itens e conteúdos dos seus jogos favoritos em um só lugar.</p></div><button type="button" class="jg-game-choice" data-lj="game" data-game="marvel-rivals"><span class="jg-game-logo">MR</span><span><b>Marvel Rivals</b><small>Acessar loja do jogo</small></span>${ic(I.r,16,'currentColor',2)}</button></section>`;
   const items=ST.gameFilter==='hot'?GAME_ITEMS.filter(x=>x.hot):GAME_ITEMS;
   return `<section class="jg-store-shell">
-    <div class="jg-game-nav">
-      <button type="button" class="jg-game-select" data-lj="gameback"><span class="jg-game-logo">MR</span><b>Marvel Rivals</b><span class="jg-chevron">⌄</span></button>
-      <button type="button" class="jg-view-tab ${ST.gameFilter==='new'?'active':''}" data-lj="gamefilter" data-filter="new">New</button>
-      <button type="button" class="jg-view-tab ${ST.gameFilter==='hot'?'active':''}" data-lj="gamefilter" data-filter="hot">Hot</button>
-    </div>
     <button type="button" class="jg-feature" data-lj="gamehero">
       <span class="jg-feature-image"></span>
       <span class="jg-feature-overlay"></span>
@@ -497,7 +492,7 @@ document.addEventListener('click', (e) => {
   if (k === 'dd') { ST.dd = ST.dd === el.dataset.k ? null : el.dataset.k; full(); return; }
   if (k === 'game') { ST.tab='games'; ST.game=el.dataset.game||''; ST.gameFilter='new'; ST.gameItem=''; ST.dd=null; ST.q=''; full(); top(); return; }
   if (k === 'gameback') { ST.game=''; ST.gameFilter='new'; ST.gameItem=''; ST.dd=null; full(); top(); return; }
-  if (k === 'gamefilter') { ST.gameFilter=el.dataset.filter||'new'; paint(); return; }
+  if (k === 'gamefilter') { ST.gameFilter=el.dataset.filter||'new'; full(); return; }
   if (k === 'gameitem') { ST.gameItem=el.dataset.id||''; full(); return; }
   if (k === 'gameitemclose') { if (e.target===el || el.classList.contains('jg-item-close') || e.target.closest('.jg-item-close')) { ST.gameItem=''; full(); } return; }
   if (k === 'gamehero') { ST.gameItem='luxury-pass'; full(); return; }
