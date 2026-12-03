@@ -446,8 +446,8 @@ function registerView() {
       <option value="JP"${r.country === 'JP' ? ' selected' : ''}>Japão</option>
       <option value="OTHER"${r.country === 'OTHER' ? ' selected' : ''}>Outro país</option>
     </select>
-    <input class="inp" style="margin-top:8px" type="text" data-bind="r.region" value="${esc(r.region)}" maxlength="80" placeholder="Estado / região (opcional)" autocomplete="address-level1">
-    <div class="hint">Informação opcional declarada por você. Não coletamos IP nem localização precisa para este painel.</div>
+    <input class="inp" style="margin-top:8px" type="text" data-bind="r.region" value="${esc(r.region)}" maxlength="80" placeholder="Estado / região ampla (opcional)" autocomplete="address-level1">
+    <div class="hint">Informação opcional declarada por você. Informe apenas estado/província ou região ampla; não inclua endereço, bairro ou coordenadas.</div>
   </div>
   <div class="field">
     <label class="lbl" for="r-pass">Senha <span class="req" aria-hidden="true">*</span></label>
