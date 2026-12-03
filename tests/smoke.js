@@ -7,7 +7,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..', 'site');
 const OUT = path.join(__dirname, 'out');
 fs.mkdirSync(OUT, { recursive: true });
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
 const rewrites = new Map(require('../site/vercel.json').rewrites.map(({ source, destination }) => [decodeURIComponent(source), destination]));
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(req.url.split('?')[0]);
@@ -30,6 +30,22 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
 
 (async () => {
   await new Promise((r) => server.listen(3100, r));
+  // ---- Loja de Jogos / Marvel Rivals: verifica arte e composição baseada na referência ----
+  const shopSource = fs.readFileSync(path.join(ROOT, 'loja.js'), 'utf8');
+  const shopCss = fs.readFileSync(path.join(ROOT, 'loja.css'), 'utf8');
+  const atlasPath = path.join(ROOT, 'assets', 'shop', 'marvel-rivals-atlas.b64.txt');
+  const atlasText = fs.readFileSync(atlasPath, 'utf8').trim();
+  const atlasBytes = Buffer.from(atlasText, 'base64');
+  const gameStart = shopSource.indexOf('const GAME_ITEMS = [');
+  const gameEnd = shopSource.indexOf('function bodyHTML()', gameStart);
+  const gameBlock = gameStart >= 0 && gameEnd > gameStart ? shopSource.slice(gameStart, gameEnd) : '';
+  ok('Marvel Rivals catálogo mantém 34 recortes da referência', (gameBlock.match(/id:'[^']+'/g) || []).length === 34);
+  ok('Marvel Rivals usa atlas AVIF válido, com banner e grade de artes', atlasBytes.length === 35993 && atlasBytes.subarray(4, 12).toString() === 'ftypavif');
+  ok('Marvel Rivals apresenta banner panorâmico e grade de quatro colunas', gameBlock.includes('mrv-hero') && shopCss.includes('grid-template-columns:repeat(4,minmax(0,1fr))') && shopCss.includes('aspect-ratio:648/318'));
+  ok('Marvel Rivals não usa os cards abstratos da primeira implementação', !gameBlock.includes('jg-mark') && !gameBlock.includes('Em breve') && !gameBlock.includes('tone-'));
+  const atlasResponse = await fetch('http://127.0.0.1:3100/assets/shop/marvel-rivals-atlas.b64.txt');
+  const servedAtlas = (await atlasResponse.text()).trim();
+  ok('Servidor do site entrega o atlas de imagens da loja', atlasResponse.ok && servedAtlas === atlasText);
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, permissions: ['microphone'] });
   const page = await ctx.newPage();

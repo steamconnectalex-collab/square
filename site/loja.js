@@ -205,39 +205,102 @@ function wishBody() {
   return `<div class="jsec"><h2>Lista de desejos <small>${l.length}</small></h2></div>${l.length ? grid(l) : '<div class="jempty">Sua lista de desejos está vazia. Toque no coração de um item para guardá-lo aqui.</div>'}`;
 }
 const GAME_ITEMS = [
-  {id:'luxury-pass',name:'Luxury Battlepass',type:'Passe de batalha',tone:'red',tag:'Destaque'},
-  {id:'upgraded-pass',name:'Upgraded Luxury Battlepass',type:'Passe de batalha',tone:'gold',tag:'Popular'},
-  {id:'pickup-bundle',name:'Pick-Up Bundle',type:'Pacote',tone:'orange',tag:'Oferta'},
-  {id:'loki-emerald',name:'Loki — Envious Emerald',type:'Visual',tone:'green'},
-  {id:'scarlet-witch',name:'Scarlet Witch — Virtuous',type:'Visual',tone:'pink'},
-  {id:'moon-knight',name:'Moon Knight — Moonlight',type:'Visual',tone:'blue'},
-  {id:'spider-man',name:'Worthy Spider-Man',type:'Visual',tone:'cyan'},
-  {id:'versatile-emotes',name:'Versatile Valet Emotes',type:'Emotes',tone:'violet'},
-  {id:'nightcrawler',name:'Nightcrawler — Steadfast',type:'Visual',tone:'indigo'},
-  {id:'the-hood',name:'The Hood — Astral Obscurity',type:'Visual',tone:'teal'},
-  {id:'gambit',name:'Gambit — Versatile Valet',type:'Visual',tone:'rose'},
-  {id:'jeff-shark',name:'Jeff the Land Shark',type:'Emotes',tone:'aqua'}
+  {id:'upgraded-pass',name:'Upgraded Luxury Battlepass',price:'R$ 118,96',row:0,col:0,group:'new'},
+  {id:'pickup-bundle',name:'Pick-Up Bundle',price:'R$ 17,57',row:0,col:1,group:'new'},
+  {id:'loki-emerald',name:'Loki — Envious Emerald',price:'R$ 120,42',row:0,col:2,group:'hot'},
+  {id:'scarlet-witch',name:'Scarlet Witch — Virtuous',price:'R$ 93,98',row:0,col:3,group:'hot'},
+  {id:'moon-knight',name:'Moon Knight — Moonlight',price:'R$ 93,98',row:1,col:0,group:'hot'},
+  {id:'spider-man-worthy',name:'Worthy Spider-Man',price:'R$ 167,44',row:1,col:1,group:'hot'},
+  {id:'versatile-valet',name:'Versatile Valet Emotes',price:'R$ 135,12',row:1,col:2,group:'hot'},
+  {id:'steadfast-swordsman',name:'Steadfast Swordsman',price:'R$ 111,61',row:1,col:3,group:'hot'},
+  {id:'the-hood',name:'The Hood — Astral Obscurity',price:'R$ 120,42',row:2,col:0,group:'hot'},
+  {id:'gambit',name:'Gambit — Versatile Valet',price:'R$ 120,42',row:2,col:1,group:'hot'},
+  {id:'nightcrawler',name:'Nightcrawler — Steadfast',price:'R$ 93,98',row:2,col:2,group:'hot'},
+  {id:'nightcrawler-emote',name:'Nightcrawler Emoji',price:'R$ 35,20',row:2,col:3,group:'new'},
+  {id:'versatile-emotes',name:'Versatile Valet Emotes',price:'R$ 35,20',row:3,col:0,group:'new'},
+  {id:'worthy-spider-emotes',name:'Worthy Spider-Man Emotes',price:'R$ 135,12',row:3,col:1,group:'new'},
+  {id:'thing-cosmic',name:'The Thing — Cosmic Cook',price:'R$ 93,98',row:3,col:2,group:'hot'},
+  {id:'spider-man-skin',name:'Spider-Man — Worthy',price:'R$ 120,42',row:3,col:3,group:'hot'},
+  {id:'spider-man-emotes',name:'Worthy Spider-Man Emotes',price:'R$ 35,20',row:4,col:0,group:'new'},
+  {id:'elsa-bloodstone',name:'Elsa Bloodstone — Gothic',price:'R$ 93,98',row:4,col:1,group:'hot'},
+  {id:'jeff-shark-emote',name:'Jeff the Land Shark',price:'R$ 93,98',row:4,col:2,group:'hot'},
+  {id:'snap-emote',name:'The Snap Emote',price:'R$ 46,96',row:4,col:3,group:'new'},
+  {id:'celestial-soldier',name:'Celestial Soldier Emotes',price:'R$ 35,20',row:5,col:0,group:'new'},
+  {id:'shawarma-emote',name:'Shawarma Emote',price:'R$ 46,96',row:5,col:1,group:'new'},
+  {id:'fatal-weaver',name:'Fatal Weaver Emotes',price:'R$ 135,12',row:5,col:2,group:'hot'},
+  {id:'black-cat',name:'Black Cat — Fatal Weaver',price:'R$ 120,42',row:5,col:3,group:'hot'},
+  {id:'fatal-weaver-emote',name:'Fatal Weaver Emote',price:'R$ 35,20',row:6,col:0,group:'new'},
+  {id:'sauron-emotes',name:'Sauron Emotes',price:'R$ 135,12',row:6,col:1,group:'hot'},
+  {id:'vampire-king',name:'Vampire King Emotes',price:'R$ 111,61',row:6,col:2,group:'hot'},
+  {id:'cyclops-phoenix',name:'Cyclops — Phoenix',price:'R$ 93,98',row:6,col:3,group:'hot'},
+  {id:'blade-vampire-king',name:'Blade — Vampire King',price:'R$ 93,98',row:7,col:0,group:'hot'},
+  {id:'devil-dinosaur',name:'Devil Dinosaur',price:'R$ 120,42',row:7,col:1,group:'hot'},
+  {id:'phoenix-ice',name:'Phoenix — Ice Phoenix',price:'R$ 120,42',row:7,col:2,group:'hot'},
+  {id:'jeff-land-shark',name:'Jeff the Land Shark',price:'R$ 120,42',row:7,col:3,group:'hot'},
+  {id:'scarlet-witch-immortal',name:'Scarlet Witch — Immortal',price:'R$ 120,42',row:8,col:0,group:'hot'},
+  {id:'magik-punkchild',name:'Magik — Punkchild Bundle',price:'R$ 120,42',row:8,col:1,group:'new'}
 ];
-function gameCard(item,i){
-  return `<article class="jg-card tone-${item.tone}">
-    <div class="jg-art"><span class="jg-orbit"></span><span class="jg-mark">${i%3===0?'✦':i%3===1?'◈':'✧'}</span><span class="jg-game-name">MARVEL<br>RIVALS</span><span class="jg-tag">${item.tag||item.type}</span></div>
-    <div class="jg-info"><div><small>${esc(item.type)}</small><h3>${esc(item.name)}</h3></div><span class="jg-price">Em breve</span></div>
-    <button class="jg-details" type="button" data-lj="soon" data-msg="Estamos preparando o catálogo e a integração oficial deste item. Nenhuma cobrança será realizada nesta prévia.">Ver item</button>
+let marvelAtlasData = '';
+let marvelAtlasPromise = null;
+let marvelAtlasError = false;
+function loadMarvelAtlas() {
+  if (marvelAtlasData || marvelAtlasPromise) return marvelAtlasPromise;
+  marvelAtlasError = false;
+  marvelAtlasPromise = fetch('/assets/shop/marvel-rivals-atlas.b64.txt', { cache: 'force-cache' })
+    .then((response) => {
+      if (!response.ok) throw new Error('Não foi possível carregar as artes da loja.');
+      return response.text();
+    })
+    .then((raw) => {
+      const encoded = raw.trim();
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
+        throw new Error('O arquivo de artes da loja está inválido.');
+      }
+      marvelAtlasData = 'data:image/avif;base64,' + encoded;
+      full();
+    })
+    .catch(() => { marvelAtlasError = true; marvelAtlasPromise = null; full(); });
+  return marvelAtlasPromise;
+}
+function gameTile(item) {
+  const x = item.col * (100 / 3);
+  const y = ((318 + item.row * 162) / (1776 - 162)) * 100;
+  return `<article class="mrv-card" title="${esc(item.name)} — ${esc(item.price)}">
+    <div class="mrv-card-art" style="--mrv-x:${x}%;--mrv-y:${y}%" role="img" aria-label="${esc(item.name)}, ${esc(item.price)}"></div>
+    <span class="mrv-sr-only">${esc(item.name)} — ${esc(item.price)}</span>
   </article>`;
 }
 function gamesBody() {
-  if (!ST.game) return `<section class="jg-welcome"><div class="jg-welcome-copy"><span class="jg-eyebrow">LOJAS PARCEIRAS</span><h2>Loja de Jogos</h2><p>Explore itens e conteúdos dos seus jogos favoritos em um só lugar.</p></div><button type="button" class="jg-game-choice" data-lj="game" data-game="marvel-rivals"><span class="jg-game-logo">MR</span><span><b>Marvel Rivals</b><small>Acessar loja do jogo</small></span>${ic(I.r,16,'currentColor',2)}</button></section>`;
-  const filters=[['all','Todos'],['Visual','Visuais'],['Passe de batalha','Passes'],['Pacote','Pacotes'],['Emotes','Emotes']];
-  const items=ST.gameFilter==='all'?GAME_ITEMS:GAME_ITEMS.filter(x=>x.type===ST.gameFilter);
-  return `<section class="jg-hero">
-    <div class="jg-hero-bg"><span class="jg-hero-sigil">RIVALS</span><span class="jg-hero-glow"></span></div>
-    <div class="jg-hero-content"><span class="jg-eyebrow">LOJA PARCEIRA · MARVEL RIVALS</span><h2>Entre na batalha.<br><em>Do seu jeito.</em></h2><p>Explore visuais, passes e conteúdos do universo Marvel Rivals.</p><span class="jg-coming">Catálogo em preparação</span></div>
-  </section>
-  <div class="jg-toolbar"><div><span class="jg-eyebrow">MARVEL RIVALS</span><h2>Itens do jogo</h2><p>Prévia da loja parceira</p></div><button type="button" class="mbtn ghost sm" data-lj="gameback">${ic(I.l,14,'currentColor',2)} Todas as lojas</button></div>
-  <nav class="jg-filters" aria-label="Filtrar itens">${filters.map(([v,l])=>`<button type="button" class="${ST.gameFilter===v?'active':''}" data-lj="gamefilter" data-filter="${v}" aria-pressed="${ST.gameFilter===v}">${l}</button>`).join('')}</nav>
-  <div class="jg-grid">${items.map(gameCard).join('')}</div>
-  <p class="jg-disclaimer">Prévia visual. Preços, disponibilidade, imagens oficiais e compras serão habilitados após a integração com o parceiro. Esta página não realiza cobranças.</p>`;
+  if (!ST.game) return `<section class="mrv-landing">
+    <div class="mrv-landing-copy"><span class="mrv-kicker">LOJAS DO JOGO</span><h2>Entre no universo dos seus jogos favoritos.</h2><p>Encontre conteúdos e itens de jogos parceiros sem sair do Shiqi.</p></div>
+    <button type="button" class="mrv-game-entry" data-lj="game" data-game="marvel-rivals"><span class="mrv-game-entry-art" aria-hidden="true">MR</span><span><b>Marvel Rivals</b><small>Acessar loja</small></span>${ic(I.r,16,'currentColor',2)}</button>
+  </section>`;
+  if (!marvelAtlasData) {
+    if (!marvelAtlasPromise && !marvelAtlasError) loadMarvelAtlas();
+    return `<section class="mrv-store">
+      <div class="mrv-load-state">${marvelAtlasError ? 'Não foi possível carregar as artes da loja.' : 'Carregando a loja Marvel Rivals…'}</div>
+      ${marvelAtlasError ? '<button type="button" class="mbtn" data-lj="gameatlasretry">Tentar novamente</button>' : ''}
+    </section>`;
+  }
+  const mode = ST.gameFilter === 'all' ? 'all' : ST.gameFilter;
+  const items = mode === 'all' ? GAME_ITEMS : GAME_ITEMS.filter((item) => item.group === mode);
+  return `<main class="mrv-store" aria-label="Loja Marvel Rivals" style="--mrv-atlas:url('${marvelAtlasData}')">
+    <div class="mrv-gamebar">
+      <div class="mrv-game-title"><span class="mrv-game-icon" aria-hidden="true">MR</span><b>Marvel Rivals</b></div>
+      <nav class="mrv-tabs" aria-label="Categorias do catálogo">
+        <button type="button" data-lj="gamefilter" data-filter="new" class="${mode === 'new' ? 'active' : ''}" aria-pressed="${mode === 'new'}">New</button>
+        <button type="button" data-lj="gamefilter" data-filter="hot" class="${mode === 'hot' ? 'active' : ''}" aria-pressed="${mode === 'hot'}">Hot</button>
+        <button type="button" data-lj="gamefilter" data-filter="all" class="${mode === 'all' ? 'active' : ''}" aria-pressed="${mode === 'all'}">Todos</button>
+      </nav>
+      <span class="mrv-flex"></span>
+      <button type="button" class="mrv-back" data-lj="gameback">${ic(I.l,14,'currentColor',2)} Lojas do jogo</button>
+    </div>
+    <div class="mrv-hero" role="img" aria-label="Luxury Battlepass — R$ 58,13"></div>
+    <div class="mrv-catalog-head"><h2>Itens no jogo</h2><span>${items.length} itens</span></div>
+    <div class="mrv-grid">${items.map(gameTile).join('')}</div>
+  </main>`;
 }
+
 function bodyHTML() {
   if (ST.q.trim()) return searchBody();
   return ({ feat: featBody, browse: browseBody, points: pointsBody, wish: wishBody, games: gamesBody }[ST.tab] || featBody)();
@@ -447,6 +510,7 @@ document.addEventListener('click', (e) => {
   if (k === 'game') { ST.tab='games'; ST.game=el.dataset.game||''; ST.gameFilter='all'; ST.dd=null; ST.q=''; full(); top(); return; }
   if (k === 'gameback') { ST.game=''; ST.gameFilter='all'; full(); top(); return; }
   if (k === 'gamefilter') { ST.gameFilter=el.dataset.filter||'all'; paint(); return; }
+  if (k === 'gameatlasretry') { marvelAtlasError=false; marvelAtlasPromise=null; loadMarvelAtlas(); return; }
   if (k === 'browse') { ST.tab = 'browse'; ST.q = ''; ST.dd = null; resetFilters(); if (el.dataset.type) ST.types = [el.dataset.type]; full(); top(); return; }
   if (k === 'col') { ST.tab = 'browse'; ST.q = ''; resetFilters(); ST.col = el.dataset.c; full(); top(); return; }
   if (k === 'wishtab') { ST.tab = ST.tab === 'wish' ? 'feat' : 'wish'; ST.q = ''; full(); return; }
