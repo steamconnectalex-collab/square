@@ -97,7 +97,7 @@ const priceHTML = (it) => (it.pts
   : `<span class="jpr">${money(it.p)}${it.off ? ` <em>(-${it.off}%)</em>` : ''}</span>`);
 
 /* ------------------------------------------------------------ estado */
-const ST = { tab: 'feat', sort: 'foryou', seed: 1, types: [], theme: '', color: '', pts: false, hide: false, page: 1, q: '', dd: null, item: null, col: '', game: '', gameFilter: 'all', plan: 'year', qtab: 'all', qdone: {}, wishOpen: false };
+const ST = { tab: 'feat', sort: 'foryou', seed: 1, types: [], theme: '', color: '', pts: false, hide: false, page: 1, q: '', dd: null, item: null, col: '', game: '', gameFilter: 'new', gameItem: '', plan: 'year', qtab: 'all', qdone: {}, wishOpen: false };
 const uid = () => (api().me && api().me() && api().me().id) || 'anon';
 const wishKey = () => 'sq.wish.' + uid();
 let wish = null;
@@ -137,6 +137,9 @@ function head(title, icon, tabs) {
   return `<header class="x-ph lj-h"><div class="pt">${ic(icon, 22, '#33333A', 1.6)}</div>${tabs}</header>`;
 }
 function shopHead() {
+  if (ST.tab === 'games' && ST.game === 'marvel-rivals') {
+    return `<header class="x-ph lj-h jg-app-head"><div class="pt">${ic(I.shop,22,'#33333A',1.6)}</div><i class="dotsep" aria-hidden="true"></i><span class="jg-app-label">Marvel Rivals</span><button type="button" class="ftab ${ST.gameFilter==='new'?'on':''}" data-lj="gamefilter" data-filter="new">New</button><button type="button" class="ftab ${ST.gameFilter==='hot'?'on':''}" data-lj="gamefilter" data-filter="hot">Hot</button><span class="tsp"></span><button type="button" class="hov sq" data-lj="wishtab" aria-label="Lista de desejos">${ic(I.heart,18,'#33333A',1.8)}</button><span class="jpts">${ic(I.coin,17,'#33333A',1.7)}0</span></header>`;
+  }
   const t = (k, l, dd) => `<span class="jdd${dd ? ' has' : ''}"><button type="button" class="ftab${ST.tab === k ? ' on' : ''}" data-lj="${dd ? 'dd' : 'tab'}" data-k="${k}" aria-pressed="${ST.tab === k}"${dd ? ` aria-haspopup="true" aria-expanded="${ST.dd === k}"` : ''}>${l}${dd ? ic(I.d, 13, 'currentColor', 2.2) : ''}</button>${dd && ST.dd === k ? ddMenu(k) : ''}</span>`;
   return `<header class="x-ph lj-h"><div class="pt">${ic(I.shop, 22, '#33333A', 1.6)}</div><i class="dotsep" aria-hidden="true"></i>
   ${t('feat', 'Destaques')}${t('browse', 'Navegar', true)}${t('points', 'Loja de Pontos')}${t('games', 'Lojas do jogo', true)}
@@ -205,39 +208,87 @@ function wishBody() {
   return `<div class="jsec"><h2>Lista de desejos <small>${l.length}</small></h2></div>${l.length ? grid(l) : '<div class="jempty">Sua lista de desejos está vazia. Toque no coração de um item para guardá-lo aqui.</div>'}`;
 }
 const GAME_ITEMS = [
-  {id:'luxury-pass',name:'Luxury Battlepass',type:'Passe de batalha',tone:'red',tag:'Destaque'},
-  {id:'upgraded-pass',name:'Upgraded Luxury Battlepass',type:'Passe de batalha',tone:'gold',tag:'Popular'},
-  {id:'pickup-bundle',name:'Pick-Up Bundle',type:'Pacote',tone:'orange',tag:'Oferta'},
-  {id:'loki-emerald',name:'Loki — Envious Emerald',type:'Visual',tone:'green'},
-  {id:'scarlet-witch',name:'Scarlet Witch — Virtuous',type:'Visual',tone:'pink'},
-  {id:'moon-knight',name:'Moon Knight — Moonlight',type:'Visual',tone:'blue'},
-  {id:'spider-man',name:'Worthy Spider-Man',type:'Visual',tone:'cyan'},
-  {id:'versatile-emotes',name:'Versatile Valet Emotes',type:'Emotes',tone:'violet'},
-  {id:'nightcrawler',name:'Nightcrawler — Steadfast',type:'Visual',tone:'indigo'},
-  {id:'the-hood',name:'The Hood — Astral Obscurity',type:'Visual',tone:'teal'},
-  {id:'gambit',name:'Gambit — Versatile Valet',type:'Visual',tone:'rose'},
-  {id:'jeff-shark',name:'Jeff the Land Shark',type:'Emotes',tone:'aqua'}
-];
-function gameCard(item,i){
-  return `<article class="jg-card tone-${item.tone}">
-    <div class="jg-art"><span class="jg-orbit"></span><span class="jg-mark">${i%3===0?'✦':i%3===1?'◈':'✧'}</span><span class="jg-game-name">MARVEL<br>RIVALS</span><span class="jg-tag">${item.tag||item.type}</span></div>
-    <div class="jg-info"><div><small>${esc(item.type)}</small><h3>${esc(item.name)}</h3></div><span class="jg-price">Em breve</span></div>
-    <button class="jg-details" type="button" data-lj="soon" data-msg="Estamos preparando o catálogo e a integração oficial deste item. Nenhuma cobrança será realizada nesta prévia.">Ver item</button>
-  </article>`;
+  ['upgraded-luxury-battlepass','Upgraded Luxury Battlepass','118,96','Passe de batalha',0,0,true],
+  ['pick-up-bundle','Pick-Up Bundle','17,57','Pacote',0,1,true],
+  ['loki-envious-emerald','Loki — Envious Emerald','120,42','Visual',0,2,true],
+  ['scarlet-witch-virtual-insanity','Scarlet Witch — Virtual Insanity','93,98','Visual',0,3,true],
+  ['moon-knight-moonjack-hacker','Moon Knight — Moonjack Hacker','93,98','Visual',1,0,true],
+  ['worthy-spider-cosmic-cook','Worthy Spider-Man & The Thing — Cosmic Cook','167,44','Combo',1,1,true],
+  ['versatile-valet-emote-combo','Versatile Valet & Emote Combo','135,12','Emotes',1,2,true],
+  ['steadfast-swordsman-bundle','Steadfast Swordsman Bundle','111,61','Pacote',1,3,true],
+  ['the-hood-astral-oblivion','The Hood — Astral Oblivion','120,42','Visual',2,0,false],
+  ['gambit-versatile-valet','Gambit — Versatile Valet','120,42','Visual',2,1,false],
+  ['nightcrawler-steadfast-swordsman','Nightcrawler — Steadfast Swordsman','93,98','Visual',2,2,false],
+  ['nightcrawler-emote-bundle','Nightcrawler — Emote Bundle','35,20','Emotes',2,3,false],
+  ['versatile-valet-emote-bundle','Versatile Valet — Emote Bundle','35,20','Emotes',3,0,false],
+  ['worthy-spider-emote-combo','Worthy Spider-Man — Emoji Combo','135,12','Combo',3,1,false],
+  ['the-thing-cosmic-cook','The Thing — Cosmic Cook','93,98','Visual',3,2,false],
+  ['spider-man-worthy-spider-man','Spider-Man — Worthy Spider-Man','120,42','Visual',3,3,false],
+  ['worthy-spider-emote-bundle','Worthy Spider-Man — Emoji Bundle','35,20','Emotes',4,0,false],
+  ['elsa-bloodstone-gothic-huntress','Elsa Bloodstone — Gothic Huntress','93,98','Visual',4,1,false],
+  ['jeff-sharknos','Jeff the Land Shark — Sharknos','93,98','Visual',4,2,false],
+  ['snap-emote-combo','The Snap Emote Combo','46,96','Emotes',4,3,false],
+  ['celestial-soldier-emote-bundle','Celestial Soldier — Emoji Bundle','35,20','Emotes',5,0,false],
+  ['shawarma-emote-combo','Shawarma Emote Combo','46,96','Emotes',5,1,false],
+  ['fatal-weaver-emote-combo','Fatal Weaver & Emoji Combo','135,12','Combo',5,2,false],
+  ['black-cat-fatal-weaver','Black Cat — Fatal Weaver','120,42','Visual',5,3,false],
+  ['fatal-weaver-emote-bundle','Fatal Weaver — Emoji Bundle','35,20','Emotes',6,0,false],
+  ['skele-saurus-emote-combo','Skele-Saurus & Emoji Combo','135,12','Combo',6,1,false],
+  ['vampire-king-emote-combo','Vampire King & Emoji Combo','111,61','Combo',6,2,false],
+  ['cyclops-phoenix-cyclops','Cyclops — Phoenix Cyclops','93,98','Visual',6,3,false],
+  ['blade-vampire-king','Blade — Vampire King','93,98','Visual',7,0,false],
+  ['devil-dinosaur-skele-saurus','Devil Dinosaur — Skele-Saurus','120,42','Visual',7,1,false],
+  ['phoenix-ice-phoenix','Phoenix — Ice Phoenix','120,42','Visual',7,2,false],
+  ['jeff-sunshine-land-shark','Jeff the Land Shark — Sunshine Land Shark','120,42','Visual',7,3,false],
+  ['scarlet-witch-immortal-sovereign','Scarlet Witch — Immortal Sovereign','120,42','Visual',8,0,false],
+  ['magik-punkchild-bundle','Magik — Punkchild Bundle','120,42','Visual',8,1,false]
+].map(([id,name,price,type,row,col,hot])=>({id,name,price:'R$ '+price,type,row,col,hot}));
+
+function gamePrice(n){ return 'R$ '+n; }
+function gameSpritePosition(item){
+  return (item.col*100/3)+'% '+(item.row*100/8)+'%';
+}
+function gameCard(item){
+  return \`<button type="button" class="jg-card" data-lj="gameitem" data-id="\${item.id}" aria-label="\${esc(item.name)}, \${item.price}">
+    <span class="jg-card-art" style="--sprite-position:\${gameSpritePosition(item)}"></span>
+    <span class="jg-card-shade"></span>
+    <span class="jg-card-copy">
+      <small>Item no jogo</small>
+      <strong>\${esc(item.name)}</strong>
+      <b>\${item.price}</b>
+    </span>
+  </button>\`;
+}
+function gameItemModal(){
+  const item=GAME_ITEMS.find(x=>x.id===ST.gameItem);
+  if(!item)return '';
+  return \`<div class="jg-item-backdrop" data-lj="gameitemclose">
+    <section class="jg-item-dialog" role="dialog" aria-modal="true" aria-label="\${esc(item.name)}">
+      <button type="button" class="jg-item-close" data-lj="gameitemclose" aria-label="Fechar">×</button>
+      <div class="jg-item-preview" style="--sprite-position:\${gameSpritePosition(item)}"></div>
+      <div class="jg-item-detail"><small>MARVEL RIVALS · ITEM NO JOGO</small><h2>\${esc(item.name)}</h2><strong>\${item.price}</strong><p>Item apresentado na vitrine Marvel Rivals do Shiqi.</p></div>
+    </section>
+  </div>\`;
 }
 function gamesBody() {
-  if (!ST.game) return `<section class="jg-welcome"><div class="jg-welcome-copy"><span class="jg-eyebrow">LOJAS PARCEIRAS</span><h2>Loja de Jogos</h2><p>Explore itens e conteúdos dos seus jogos favoritos em um só lugar.</p></div><button type="button" class="jg-game-choice" data-lj="game" data-game="marvel-rivals"><span class="jg-game-logo">MR</span><span><b>Marvel Rivals</b><small>Acessar loja do jogo</small></span>${ic(I.r,16,'currentColor',2)}</button></section>`;
-  const filters=[['all','Todos'],['Visual','Visuais'],['Passe de batalha','Passes'],['Pacote','Pacotes'],['Emotes','Emotes']];
-  const items=ST.gameFilter==='all'?GAME_ITEMS:GAME_ITEMS.filter(x=>x.type===ST.gameFilter);
-  return `<section class="jg-hero">
-    <div class="jg-hero-bg"><span class="jg-hero-sigil">RIVALS</span><span class="jg-hero-glow"></span></div>
-    <div class="jg-hero-content"><span class="jg-eyebrow">LOJA PARCEIRA · MARVEL RIVALS</span><h2>Entre na batalha.<br><em>Do seu jeito.</em></h2><p>Explore visuais, passes e conteúdos do universo Marvel Rivals.</p><span class="jg-coming">Catálogo em preparação</span></div>
-  </section>
-  <div class="jg-toolbar"><div><span class="jg-eyebrow">MARVEL RIVALS</span><h2>Itens do jogo</h2><p>Prévia da loja parceira</p></div><button type="button" class="mbtn ghost sm" data-lj="gameback">${ic(I.l,14,'currentColor',2)} Todas as lojas</button></div>
-  <nav class="jg-filters" aria-label="Filtrar itens">${filters.map(([v,l])=>`<button type="button" class="${ST.gameFilter===v?'active':''}" data-lj="gamefilter" data-filter="${v}" aria-pressed="${ST.gameFilter===v}">${l}</button>`).join('')}</nav>
-  <div class="jg-grid">${items.map(gameCard).join('')}</div>
-  <p class="jg-disclaimer">Prévia visual. Preços, disponibilidade, imagens oficiais e compras serão habilitados após a integração com o parceiro. Esta página não realiza cobranças.</p>`;
+  if (!ST.game) return \`<section class="jg-welcome"><div class="jg-welcome-copy"><span class="jg-eyebrow">LOJAS PARCEIRAS</span><h2>Loja de Jogos</h2><p>Explore itens e conteúdos dos seus jogos favoritos em um só lugar.</p></div><button type="button" class="jg-game-choice" data-lj="game" data-game="marvel-rivals"><span class="jg-game-logo">MR</span><span><b>Marvel Rivals</b><small>Acessar loja do jogo</small></span>\${ic(I.r,16,'currentColor',2)}</button></section>\`;
+  const items=ST.gameFilter==='hot'?GAME_ITEMS.filter(x=>x.hot):GAME_ITEMS;
+  return \`<section class="jg-store-shell">
+    <div class="jg-game-nav">
+      <button type="button" class="jg-game-select" data-lj="gameback"><span class="jg-game-logo">MR</span><b>Marvel Rivals</b><span class="jg-chevron">⌄</span></button>
+      <button type="button" class="jg-view-tab \${ST.gameFilter==='new'?'active':''}" data-lj="gamefilter" data-filter="new">New</button>
+      <button type="button" class="jg-view-tab \${ST.gameFilter==='hot'?'active':''}" data-lj="gamefilter" data-filter="hot">Hot</button>
+    </div>
+    <button type="button" class="jg-feature" data-lj="gamehero">
+      <span class="jg-feature-image"></span>
+      <span class="jg-feature-overlay"></span>
+      <span class="jg-feature-copy"><small>Item no jogo</small><b>✦ LUXURY BATTLEPASS</b><strong>R$ 58,13</strong></span>
+    </button>
+    <div class="jg-grid">\${items.map(gameCard).join('')}</div>
+    \${gameItemModal()}
+  </section>\`;
 }
+
 function bodyHTML() {
   if (ST.q.trim()) return searchBody();
   return ({ feat: featBody, browse: browseBody, points: pointsBody, wish: wishBody, games: gamesBody }[ST.tab] || featBody)();
@@ -444,9 +495,12 @@ document.addEventListener('click', (e) => {
   if (k === 'closeitem') { if (e.target === el || el.classList.contains('jx2') || e.target.closest('.jx2')) { ST.item = null; shopGiftOpen = false; full(); } return; }
   if (k === 'tab') { ST.tab = el.dataset.k; ST.q = ''; ST.dd = null; ST.item = null; if (ST.tab === 'browse') resetFilters(); full(); return; }
   if (k === 'dd') { ST.dd = ST.dd === el.dataset.k ? null : el.dataset.k; full(); return; }
-  if (k === 'game') { ST.tab='games'; ST.game=el.dataset.game||''; ST.gameFilter='all'; ST.dd=null; ST.q=''; full(); top(); return; }
-  if (k === 'gameback') { ST.game=''; ST.gameFilter='all'; full(); top(); return; }
-  if (k === 'gamefilter') { ST.gameFilter=el.dataset.filter||'all'; paint(); return; }
+  if (k === 'game') { ST.tab='games'; ST.game=el.dataset.game||''; ST.gameFilter='new'; ST.gameItem=''; ST.dd=null; ST.q=''; full(); top(); return; }
+  if (k === 'gameback') { ST.game=''; ST.gameFilter='new'; ST.gameItem=''; ST.dd=null; full(); top(); return; }
+  if (k === 'gamefilter') { ST.gameFilter=el.dataset.filter||'new'; paint(); return; }
+  if (k === 'gameitem') { ST.gameItem=el.dataset.id||''; full(); return; }
+  if (k === 'gameitemclose') { if (e.target===el || el.classList.contains('jg-item-close') || e.target.closest('.jg-item-close')) { ST.gameItem=''; full(); } return; }
+  if (k === 'gamehero') { ST.gameItem='luxury-pass'; full(); return; }
   if (k === 'browse') { ST.tab = 'browse'; ST.q = ''; ST.dd = null; resetFilters(); if (el.dataset.type) ST.types = [el.dataset.type]; full(); top(); return; }
   if (k === 'col') { ST.tab = 'browse'; ST.q = ''; resetFilters(); ST.col = el.dataset.c; full(); top(); return; }
   if (k === 'wishtab') { ST.tab = ST.tab === 'wish' ? 'feat' : 'wish'; ST.q = ''; full(); return; }
