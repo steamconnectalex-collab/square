@@ -1,20 +1,47 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Shiqi — Central antifraude</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F4F4F8">
+<meta name="robots" content="noindex,nofollow">
+<title>Shiqi — Analytics</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/shell.css">
+<link rel="stylesheet" href="/shiqi-theme.css">
 <link rel="stylesheet" href="/admin-refunds.css">
 </head>
-<body>
+<body class="analytics-page">
 <main id="admin-shell" class="admin-shell" hidden>
-  <header class="admin-head"><div><p class="eyebrow">SHIQI · ADMINISTRAÇÃO</p><h1>Central de análise antifraude</h1><p class="muted">Solicitações, pagamentos, recorrência e trilha de auditoria</p></div><button id="refresh" class="button secondary">Atualizar</button></header>
+  <header class="analytics-topbar">
+    <a class="analytics-brand" href="/app" aria-label="Voltar ao Shiqi">
+      <span class="analytics-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6.5h12a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 18 16h-5.3L9 19v-3H6a1.5 1.5 0 0 1-1.5-1.5V8A1.5 1.5 0 0 1 6 6.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
+      <span>shiqi</span><span class="analytics-brand-divider"></span><span class="analytics-brand-section">Analytics</span>
+    </a>
+    <a class="analytics-back" href="/app">Voltar ao Shiqi</a>
+  </header>
+  <header class="admin-head">
+    <div><p class="eyebrow">SHIQI · ADMINISTRAÇÃO</p><h1>Central de análise antifraude</h1><p class="muted">Solicitações, pagamentos, recorrência e trilha de auditoria</p></div>
+    <button id="refresh" class="button secondary">Atualizar</button>
+  </header>
   <section id="access" class="notice" hidden>Área restrita. Entre com uma conta administrativa autorizada.</section>
   <section id="error" class="notice error" hidden></section>
   <section id="stats" class="stats" aria-live="polite"></section>
-  <section class="toolbar"><input id="search" type="search" placeholder="Buscar por usuário, ID ou justificativa"><select id="status"><option value="all">Todos os status</option><option value="pending_review">Aguardando análise</option><option value="approved">Aprovados</option><option value="denied">Negados</option><option value="processing">Em processamento</option><option value="refunded">Reembolsados</option><option value="failed">Falha</option></select></section>
+  <section class="toolbar">
+    <input id="search" type="search" placeholder="Buscar por usuário, ID ou justificativa">
+    <select id="status">
+      <option value="all">Todos os status</option><option value="pending_review">Aguardando análise</option><option value="approved">Aprovados</option><option value="denied">Negados</option><option value="processing">Em processamento</option><option value="refunded">Reembolsados</option><option value="failed">Falha</option>
+    </select>
+  </section>
   <section id="queue" class="queue" aria-live="polite"><div class="empty">Carregando solicitações…</div></section>
   <aside id="detail" class="detail" hidden></aside>
   <footer>Dados restritos à equipe autorizada. Indicadores são fatos históricos, não uma classificação automática de intenção.</footer>
 </main>
-<script src="/config.js"></script><script src="/admin-refunds.js"></script>
-</body></html>
+<script src="/config.js"></script>
+<script src="/admin-refunds.js"></script>
+</body>
+</html>
