@@ -2,7 +2,6 @@
 -- IP e coordenadas precisas não são coletados. A identificação existe apenas na fila
 -- temporária de cadastros ainda não verificados e é apagada ao consolidar o agregado.
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
 
 create table if not exists private.signup_origin_pending (
   user_id uuid primary key references auth.users(id) on delete cascade,
