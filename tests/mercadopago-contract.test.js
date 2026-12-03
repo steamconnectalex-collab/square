@@ -16,7 +16,8 @@ const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_o
 const refundReviewSql = fs.readFileSync("supabase/migrations/20261201170000_subscription_refund_review.sql", "utf8");
 const adminPage = fs.readFileSync("site/admin-refunds.js", "utf8");
 const adminHtml = fs.readFileSync("site/admin-refunds.html", "utf8");
-const analyticsHtml = fs.readFileSync("site/analytics.html", "utf8");\nconst adminCss = fs.readFileSync("site/admin-refunds.css", "utf8");\nconst vercelConfig = JSON.parse(fs.readFileSync("vercel.json", "utf8"));
+const analyticsHtml = fs.readFileSync("site/analytics.html", "utf8");
+const adminCss = fs.readFileSync("site/admin-refunds.css", "utf8");
 
 const checks = [
   ["catálogo de compra no backend reproduz IDs e preços da loja", /buildShopCatalog\(\)/.test(fn) && /amount: price/.test(fn) && /collection\.id \+ "-k" \+ i/.test(fn)],
@@ -107,5 +108,6 @@ for (const [name, passed] of checks) {
   console.log((passed ? "PASS" : "FAIL") + " " + name);
   if (!passed) failed++;
 }
-console.log("\n" + (checks.length - failed) + "/" + checks.length + " verificações passaram.");
+console.log("
+" + (checks.length - failed) + "/" + checks.length + " verificações passaram.");
 if (failed) process.exit(1);
