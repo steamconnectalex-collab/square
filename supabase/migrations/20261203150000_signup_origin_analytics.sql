@@ -11,6 +11,7 @@ create table if not exists private.signup_origin_pending (
   created_at timestamptz not null default now()
 );
 revoke all on table private.signup_origin_pending from public, anon, authenticated, service_role;
+create index if not exists signup_origin_pending_created_at_idx on private.signup_origin_pending(created_at);
 
 create table if not exists public.signup_origin_rollups (
   country_code text not null check (country_code ~ '^[A-Z]{2}$'),
@@ -34,6 +35,7 @@ security definer
 set search_path = ''
 as $$
 begin
+  delete from private.signup_origin_pending where created_at < now() - interval '7 days';
   if p_country_code is null or p_country_code = '' then
     delete from private.signup_origin_pending where user_id = p_user_id;
     return;
