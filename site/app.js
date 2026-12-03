@@ -90,7 +90,7 @@ const logoMark = (s = 18) => ic(D.bubble, s, '#FFFFFF', 1.8);
 const logo = (s = 18) => `<span class="logo" aria-hidden="true">${logoMark(s)}</span>`;
 
 /* --------------------------------------------------------------- state */
-const freshR = () => ({ email: '', display: '', user: '', pass: '', day: '', month: '', year: '', opt: false, terms: false, show: false, touched: false, srv: {}, busy: false, err: '' });
+const freshR = () => ({ email: '', display: '', user: '', pass: '', day: '', month: '', year: '', country: '', region: '', opt: false, terms: false, show: false, touched: false, srv: {}, busy: false, err: '' });
 const freshV = () => ({ code: '', err: '', notice: '', busy: false, coolUntil: 0 });
 const freshF = () => ({ email: '', touched: false, busy: false, err: '', notice: '' });
 const freshN = () => ({ email: '', code: '', manual: false, pass: '', conf: '', show: false, touched: false, busy: false, err: '' });
@@ -425,6 +425,31 @@ function registerView() {
   ${textField('r-display', 'Nome exibido', 'r.display', r.display, { ph: 'Como você quer ser chamado', auto: 'nickname' })}
   ${textField('r-user', 'Nome de usuário', 'r.user', r.user, { req: true, ph: 'seu.usuario', err: e.user, auto: 'username' })}
   <div class="field">
+    <label class="lbl" for="r-country">País de cadastro <span class="soft">(opcional)</span></label>
+    <select id="r-country" class="inp" data-bind="r.country">
+      <option value="">Não informar</option>
+      <option value="BR"\${r.country === 'BR' ? ' selected' : ''}>Brasil</option>
+      <option value="PT"\${r.country === 'PT' ? ' selected' : ''}>Portugal</option>
+      <option value="US"\${r.country === 'US' ? ' selected' : ''}>Estados Unidos</option>
+      <option value="CA"\${r.country === 'CA' ? ' selected' : ''}>Canadá</option>
+      <option value="AR"\${r.country === 'AR' ? ' selected' : ''}>Argentina</option>
+      <option value="CL"\${r.country === 'CL' ? ' selected' : ''}>Chile</option>
+      <option value="MX"\${r.country === 'MX' ? ' selected' : ''}>México</option>
+      <option value="GB"\${r.country === 'GB' ? ' selected' : ''}>Reino Unido</option>
+      <option value="ES"\${r.country === 'ES' ? ' selected' : ''}>Espanha</option>
+      <option value="FR"\${r.country === 'FR' ? ' selected' : ''}>França</option>
+      <option value="DE"\${r.country === 'DE' ? ' selected' : ''}>Alemanha</option>
+      <option value="IT"\${r.country === 'IT' ? ' selected' : ''}>Itália</option>
+      <option value="AO"\${r.country === 'AO' ? ' selected' : ''}>Angola</option>
+      <option value="MZ"\${r.country === 'MZ' ? ' selected' : ''}>Moçambique</option>
+      <option value="IN"\${r.country === 'IN' ? ' selected' : ''}>Índia</option>
+      <option value="JP"\${r.country === 'JP' ? ' selected' : ''}>Japão</option>
+      <option value="OTHER"\${r.country === 'OTHER' ? ' selected' : ''}>Outro país</option>
+    </select>
+    <input class="inp" style="margin-top:8px" type="text" data-bind="r.region" value="\${esc(r.region)}" maxlength="80" placeholder="Estado / região (opcional)" autocomplete="address-level1">
+    <div class="hint">Informação opcional declarada por você. Não coletamos IP nem localização precisa para este painel.</div>
+  </div>
+  <div class="field">
     <label class="lbl" for="r-pass">Senha <span class="req" aria-hidden="true">*</span></label>
     ${pwField('r-pass', 'r.pass', r.pass, r.show, e.pass, 'new-password')}
     <div class="hint${passMsg}" id="r-hint">Use 8 ou mais caracteres, com maiúscula, minúscula, número e símbolo.</div>
@@ -702,6 +727,7 @@ async function doRegister() {
   try {
     const d = await api('/signup', {
       email: r.email.trim(), username: r.user.trim(), display_name: r.display.trim(), password: r.pass,
+      signup_country: r.country || null, signup_region: r.region.trim() || null,
       birth_date: dobParts(r), marketing_opt_in: !!r.opt, accept_terms: !!r.terms
     });
     S.pendingEmail = d.email; tab.set('sq.pending', d.email);
