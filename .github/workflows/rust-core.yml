@@ -54,6 +54,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check Mercado Pago Edge Function
         run: deno check --no-lock supabase/functions/mercadopago/index.ts
+      - name: Type-check authentication Edge Function
+        run: deno check --no-lock supabase/functions/auth/index.ts
 
   frontend:
     name: Frontend JavaScript syntax
