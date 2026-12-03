@@ -110,7 +110,7 @@ const checks = [
   ["origem dos cadastros é agregada por dia e país sem guardar IP ou coordenadas", originSql.includes("signup_origin_daily") && originSql.includes("signup_count") && !originSql.toLowerCase().includes("security definer") && !originSql.toLowerCase().includes("ip_address")],
   ["somente contas com e-mail verificado entram na agregação e a falha analítica não bloqueia a verificação", authFn.includes("record_signup_origin") && authFn.includes("if (/^[A-Z]{2}$/.test(originCountry))") && authFn.includes("signup origin aggregation skipped")],
   ["consulta de origem é protegida pelo mesmo guardião administrativo do painel", fn.includes("admin_signup_origin") && fn.includes("async function adminSignupOrigin") && fn.includes("requireAdmin(req)")]
-  ,["política de privacidade explica a origem aproximada e a agregação sem IP", privacyPolicy.includes("país indicado pela configuração regional") && privacyPolicy.includes("Não armazenamos endereço IP")]
+  ,["política de privacidade explica a origem aproximada e a agregação sem IP", privacyPolicy.includes("país indicado pela configuração regional") && privacyPolicy.toLowerCase().includes("não armazenamos endereço ip")]
 
 ];
 
