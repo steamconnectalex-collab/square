@@ -700,9 +700,11 @@ async function doRegister() {
   if (Object.keys(regErrors()).length) { render(); const bad = document.querySelector('.inp.bad, .dob.bad select'); if (bad) bad.focus(); return; }
   r.busy = true; r.srv = {}; render();
   try {
+    const localeCountry = String(navigator.language || '').match(/[-_]([A-Za-z]{2})$/);
     const d = await api('/signup', {
       email: r.email.trim(), username: r.user.trim(), display_name: r.display.trim(), password: r.pass,
-      birth_date: dobParts(r), marketing_opt_in: !!r.opt, accept_terms: !!r.terms
+      birth_date: dobParts(r), marketing_opt_in: !!r.opt, accept_terms: !!r.terms,
+      origin_country: localeCountry ? localeCountry[1].toUpperCase() : null
     });
     S.pendingEmail = d.email; tab.set('sq.pending', d.email);
     S.v = freshV(); S.v.coolUntil = Date.now() + 30000;
