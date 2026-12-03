@@ -232,6 +232,10 @@ async function signup(body: Record<string, unknown>, ip: string) {
   if (body.accept_terms !== true) throw new HttpError(400, "terms_required", "Aceite os Termos de Uso e a Política de Privacidade para continuar.");
   const display = String(body.display_name ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) || username;
   const optIn = body.marketing_opt_in === true;
+  const signupCountryRaw = String(body.signup_country ?? "").trim().toUpperCase();
+  const signupCountry = signupCountryRaw === "OTHER" ? "ZZ" : signupCountryRaw;
+  if (signupCountry && !/^[A-Z]{2}$/.test(signupCountry)) throw new HttpError(400, "invalid_signup_country", "Selecione um país válido.");
+  const signupRegion = String(body.signup_region ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80) || null;
   await limit(`signup:ip:${ip}`, 10, 3600, "Muitos cadastros deste endereço. Tente de novo mais tarde.");
 
   const existing = await findUser(email);
@@ -250,6 +254,7 @@ async function signup(body: Record<string, unknown>, ip: string) {
 
   const fields = { username, display_name: display, birth_date: birth, marketing_opt_in: optIn, terms_accepted_at: new Date().toISOString() };
   const taken = () => new HttpError(409, "username_taken", "Esse nome de usuário já está em uso. Escolha outro.");
+  let signupUserId = existing?.id ?? null;
   if (existing) {
     // cadastro anterior que nunca confirmou o e-mail: atualiza e reenvia o código
     const { error: ue } = await admin.auth.admin.updateUserById(existing.id, { password });
@@ -264,11 +269,18 @@ async function signup(body: Record<string, unknown>, ip: string) {
       }
       throw error ?? new Error("createUser falhou");
     }
+    signupUserId = data.user.id;
     const { error: pe } = await admin.from("profiles").insert({ id: data.user.id, ...fields });
     if (pe) {
       await admin.auth.admin.deleteUser(data.user.id);
       throw pe.code === "23505" ? taken() : pe;
     }
+  }
+  if (signupUserId) {
+    const { error: originError } = await admin.rpc("stage_signup_origin", {
+      p_user_id: signupUserId, p_country_code: signupCountry, p_region_name: signupRegion,
+    });
+    if (originError) console.error("signup origin staging failed:", originError.message);
   }
   const sent = await issueCode(email, "signup", { soft: true });
   return { ok: true, email, sent };
@@ -282,6 +294,8 @@ async function verify(body: Record<string, unknown>, ip: string) {
   if (!user) throw new HttpError(400, "expired", "Esse código expirou ou já foi usado. Peça um novo código.");
   const { error } = await admin.auth.admin.updateUserById(user.id, { email_confirm: true });
   if (error) throw error;
+  const { error: originError } = await admin.rpc("finalize_signup_origin", { p_user_id: user.id });
+  if (originError) console.error("signup origin finalization failed:", originError.message);
   return { ok: true, ...(await sessionPayload(email, user.id)) };
 }
 
