@@ -63,8 +63,9 @@ function switchTab(name){
  adminRoot.querySelectorAll('[data-admin-tab].admin-tab').forEach(b=>b.classList.toggle('active',b.dataset.adminTab===name));
  if(name==='origins'&&!originsLoaded)loadOrigins();
 }
-let originsLoaded=false;
+let originsLoaded=false,originsLoading=false;
 async function loadOrigins(){
+ if(originsLoading)return;originsLoading=true;
  const map=$('origin-map'),list=$('origin-list');
  if(map)map.innerHTML='<div class="origin-map-empty">Carregando distribuição…</div>';
  try{
@@ -82,9 +83,9 @@ async function loadOrigins(){
   const dots=points.map(c=>{const [x,y]=COUNTRY[c.code][2],r=4+Math.min(9,Math.sqrt(c.total/max)*9);return '<circle class="map-glow" cx="'+x+'" cy="'+y+'" r="'+(r*2.7)+'"/><circle class="map-point" cx="'+x+'" cy="'+y+'" r="'+r+'"><title>'+esc(COUNTRY[c.code][0])+': '+c.total+'</title></circle>'}).join('');
   if(map)map.innerHTML='<svg viewBox="0 0 1000 460" role="img" aria-label="Mapa de origem dos cadastros por país">'+grid+shapes+dots+'</svg>';
   originsLoaded=true;
- }catch(e){if(map)map.innerHTML='<div class="origin-map-empty">Não foi possível carregar a origem dos cadastros.</div>';if(list)list.innerHTML='<div class="origin-map-empty">'+esc(e.message)+'</div>';originsLoaded=false;}
+ }catch(e){if(map)map.innerHTML='<div class="origin-map-empty">Não foi possível carregar a origem dos cadastros.</div>';if(list)list.innerHTML='<div class="origin-map-empty">'+esc(e.message)+'</div>';originsLoaded=false;}finally{originsLoading=false;}
 }
 async function load(){if(!$('queue'))return;showError('');$('access').hidden=true;$('queue').innerHTML='<div class="empty">Carregando…</div>';try{const d=await call('admin_refund_dashboard');$('admin-modal-loading').hidden=true;$('admin-shell').hidden=false;rows=d.requests||[];render();loadOrigins()}catch(e){$('admin-modal-loading').hidden=true;$('admin-shell').hidden=false;if(/admin|forbidden|unauthorized/i.test(e.message))$('access').hidden=false;showError(e.message);$('queue').innerHTML='<div class="empty">Não foi possível carregar a fila.</div>'}}
-function bind(){if(boundRoot===adminRoot)return;boundRoot=adminRoot;$('refresh').onclick=()=>{load();loadOrigins()};$('search').oninput=render;$('status').onchange=render;$('queue').onclick=e=>{const b=e.target.closest('[data-open]');if(b){const x=rows.find(r=>r.id===b.dataset.open);if(x)detail(x)}};adminRoot.addEventListener('click',e=>{const b=e.target.closest('[data-admin-tab]');if(b)switchTab(b.dataset.adminTab)})}
+function bind(){if(boundRoot===adminRoot)return;boundRoot=adminRoot;$('refresh').onclick=load;$('search').oninput=render;$('status').onchange=render;$('queue').onclick=e=>{const b=e.target.closest('[data-open]');if(b){const x=rows.find(r=>r.id===b.dataset.open);if(x)detail(x)}};adminRoot.addEventListener('click',e=>{const b=e.target.closest('[data-admin-tab]');if(b)switchTab(b.dataset.adminTab)})}
 window.SQ_ADMIN={open(){adminRoot=document.getElementById('admin-modal-root');if(!adminRoot)return;originsLoaded=false;const loading=$('admin-modal-loading');if(loading)loading.hidden=false;bind();switchTab('overview');load()},close(){adminRoot=null;boundRoot=null}};
 })();
