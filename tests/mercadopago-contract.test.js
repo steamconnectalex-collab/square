@@ -15,7 +15,7 @@ const deliverySql = fs.readFileSync("supabase/migrations/20261201160000_shop_del
 const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8");
 const refundReviewSql = fs.readFileSync("supabase/migrations/20261201170000_subscription_refund_review.sql", "utf8");
 const adminPage = fs.readFileSync("site/admin-refunds.js", "utf8");
-const adminHtml = fs.readFileSync("site/admin-refunds.html", "utf8");
+const adminHtml = app;
 
 const checks = [
   ["catálogo de compra no backend reproduz IDs e preços da loja", /buildShopCatalog\(\)/.test(fn) && /amount: price/.test(fn) && /collection\.id \+ "-k" \+ i/.test(fn)],
@@ -95,7 +95,10 @@ const checks = [
   ["painel destaca solicitações com prazo administrativo excedido", adminPage.includes("Prazo excedido") && adminPage.includes("Date.parse(x.review_deadline_at)<Date.now()")],
   ["painel identifica recorrência e tipo de solicitação sem criar fila alternativa", adminPage.includes("Solicitações anteriores") && adminPage.includes("Dentro de 7 dias do pagamento") && !adminPage.includes("fila jurídica")],
   ["painel comunica que todas as decisões cabem exclusivamente ao administrador", adminPage.includes("Toda solicitação é decidida exclusivamente pelo administrador")],
-  ["interface usa a identificação de central antifraude", adminHtml.includes("Central de análise antifraude") && adminHtml.includes("trilha de auditoria")]
+  ["interface administrativa abre em modal dentro do app autenticado", adminHtml.includes("adminModalHTML") && adminHtml.includes('data-act="admin-open"') && adminHtml.includes('aria-modal="true"')],
+  ["scripts administrativos são carregados somente junto da aplicação principal", fs.readFileSync("site/index.html", "utf8").includes("/admin-refunds.js") && fs.readFileSync("site/index.html", "utf8").includes("/admin-refunds.css")],
+  ["rota independente da administração foi removida e endereços antigos retornam ao app", !fs.existsSync("site/admin-refunds.html") && fs.readFileSync("vercel.json", "utf8").includes('"/admin-refunds"') && fs.readFileSync("vercel.json", "utf8").includes('"/analytics"')],
+  ["modal mantém identidade visual oficial do Shiqi", fs.readFileSync("site/admin-refunds.css", "utf8").includes("#5845bb") && fs.readFileSync("site/admin-refunds.css", "utf8").includes("Plus Jakarta Sans")]
 ];
 
 let failed = 0;
