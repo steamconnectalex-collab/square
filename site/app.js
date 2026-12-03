@@ -2567,7 +2567,7 @@ function dmColHTML() {
   const nav = (act, icon, label, on, extra = '') => `<button type="button" class="cn${on ? ' on' : ''}" data-act="${act}">${ic(icon, 22, '#33333A', 1.6)}<span>${label}</span>${extra}</button>`;
   const row = (f) => { const on = v === 'dm' && f.dm === A.channel; return `<button type="button" class="dmr${on ? ' on' : ''}" data-act="dm-open" data-id="${f.id}" aria-current="${on}">${xAv(f, 'sm')}<span class="tx"><b>${esc(f.name)}</b></span>${udot(f.dm)}</button>`; };
   return `<button type="button" class="qfind" data-act="qs-open">Encontre ou comece uma conversa</button>
-  <div class="cnav">${nav('go-home', D.users, 'Amigos', v === 'friends')}${nav('go-plus', D.spark, 'Turbo', v === 'plus')}${nav('go-shop', D.grid, 'Loja', v === 'shop')}${nav('go-quests', D.quest, 'Missões', v === 'quests', '<em class="xnb">NOVO</em>')}<button type="button" class="cn" data-act="admin-open">${ic(D.gear, 18, 'currentColor', 2)}<span>Administração</span></button></div>
+  <div class="cnav">${nav('go-home', D.users, 'Amigos', v === 'friends')}${nav('go-plus', D.spark, 'Turbo', v === 'plus')}${nav('go-shop', D.grid, 'Loja', v === 'shop')}${nav('go-quests', D.quest, 'Missões', v === 'quests', '<em class="xnb">NOVO</em>')}${S.session && S.session.user && String(S.session.user.email || '').toLowerCase() === 'alexsnowthh22@gmail.com' ? '<button type="button" class="cn" data-act="admin-open">' + ic(D.gear, 18, 'currentColor', 2) + '<span>Administração</span></button>' : ''}</div>
   <hr class="chr0">
   <div class="dmh"><span>Mensagens diretas</span><button type="button" class="hov sq" data-act="add-tab" aria-label="Criar mensagem direta" title="Criar mensagem direta">${ic(D.plus, 16, '#55555F', 2)}</button></div>
   <button type="button" class="dmr${v === 'official' ? ' on' : ''}" data-act="go-official" aria-current="${v === 'official'}"><span class="xav sm sqo">${logoMark(16)}</span><span class="tx"><b>Shiqi <u class="ofi">${ic(D.check, 10, '#fff', 3.2)}OFICIAL</u></b><small>Mensagem Oficial da Shiqi</small></span></button>
@@ -2870,7 +2870,7 @@ function shellAct(act, el, ev) {
     case 'go-shop': return go('shop');
     case 'go-quests': return go('quests');
     case 'go-plus': return go('plus');
-    case 'admin-open': A.adminOpen = true; render(); setTimeout(() => { if (window.SQ_ADMIN) window.SQ_ADMIN.open(); }, 0); return true;
+    case 'admin-open': if (!S.session || !S.session.user || String(S.session.user.email || '').toLowerCase() !== 'alexsnowthh22@gmail.com') { toast('Acesso administrativo não autorizado.'); return true; } A.adminOpen = true; render(); setTimeout(() => { if (window.SQ_ADMIN) window.SQ_ADMIN.open(); }, 0); return true;
     case 'admin-close': A.adminOpen = false; if (window.SQ_ADMIN) window.SQ_ADMIN.close(); render(); return true;
     case 'admin-modal-bg': if (ev && ev.target === el) { A.adminOpen = false; if (window.SQ_ADMIN) window.SQ_ADMIN.close(); render(); } return true;
     case 'add-tab': A.ftab = 'add'; go('friends'); setTimeout(() => { const f = document.getElementById('af-user'); if (f) f.focus(); }, 0); return true;
