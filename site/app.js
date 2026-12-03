@@ -2862,6 +2862,7 @@ function adminModalHTML() {
         <div class="admin-top-actions"><span class="admin-live"><i></i> Ambiente protegido</span><button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">${ic(D.close,18,'currentColor',2)}</button></div>
       </header>
       <div id="admin-modal-root">
+        <div class="admin-modal-loading" id="admin-modal-loading">Verificando autorização administrativa…</div>
         <main id="admin-shell" class="admin-shell" hidden>
           <header class="admin-head"><div><span class="admin-eyebrow">OVERVIEW · SHIQI</span><h1>Painel de controle</h1><p class="muted">Indicadores e ferramentas internas da plataforma</p></div><button id="refresh" class="button secondary">↻ Atualizar dados</button></header>
           <nav class="admin-tabs" aria-label="Seções administrativas">
@@ -2900,7 +2901,6 @@ function adminModalHTML() {
             </div>
             <p class="origin-privacy">A localização é opcional e informada pelo próprio usuário. Nenhum IP, endereço ou coordenada individual é armazenado neste relatório. Contas antigas sem informação de origem não são estimadas retroativamente.</p>
           </section>
-          <div class="admin-modal-loading" id="admin-modal-loading">Verificando autorização administrativa…</div>
         </main>
       </div>
     </section>
