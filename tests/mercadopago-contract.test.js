@@ -15,6 +15,9 @@ const deliverySql = fs.readFileSync("supabase/migrations/20261201160000_shop_del
 const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8");
 const refundReviewSql = fs.readFileSync("supabase/migrations/20261201170000_subscription_refund_review.sql", "utf8");
 const adminPage = fs.readFileSync("site/admin-refunds.js", "utf8");
+const adminCss = fs.readFileSync("site/admin-refunds.css", "utf8");
+const authFn = fs.readFileSync("supabase/functions/auth/index.ts", "utf8");
+const originSql = fs.readFileSync("supabase/migrations/20261203150000_admin_signup_origin_aggregates.sql", "utf8");
 const adminHtml = app;
 
 const checks = [
@@ -99,6 +102,14 @@ const checks = [
   ["scripts administrativos são carregados somente junto da aplicação principal", fs.readFileSync("site/index.html", "utf8").includes("/admin-refunds.js") && fs.readFileSync("site/index.html", "utf8").includes("/admin-refunds.css")],
   ["rota independente da administração foi removida e endereços antigos retornam ao app", !fs.existsSync("site/admin-refunds.html") && fs.readFileSync("vercel.json", "utf8").includes('"/admin-refunds"') && fs.readFileSync("vercel.json", "utf8").includes('"/analytics"')],
   ["modal mantém identidade visual oficial do Shiqi", fs.readFileSync("site/admin-refunds.css", "utf8").includes("#5845bb") && fs.readFileSync("site/admin-refunds.css", "utf8").includes("Plus Jakarta Sans")]
+  ["modal administrativo usa o tema visual Shiqi e ocupa quase toda a largura", adminCss.includes("width:min(1760px,97vw)") && adminCss.includes("--admin-primary:#5845bb") && adminCss.includes("var(--admin-bg)")],
+  ["dashboard organiza indicadores em cartões e abas sem remover a central antifraude", adminHtml.includes("data-admin-tab=\"overview\"") && adminHtml.includes("data-admin-tab=\"antifraud\"") && adminHtml.includes("data-admin-tab=\"origin\"") && adminHtml.includes("Central de análise antifraude")],
+  ["aba de origem substitui Impressions e apresenta mapa de cadastros", adminHtml.includes("Origem dos usuários") && adminHtml.includes("signup-world-map") && adminPage.includes("renderOrigin")],
+  ["origem é aproximada e o frontend envia somente código regional, não coordenadas", app.includes("origin_country: localeCountry") && !app.includes("getCurrentPosition")],
+  ["origem dos cadastros é agregada por dia e país sem guardar IP ou coordenadas", originSql.includes("signup_origin_daily") && originSql.includes("signup_count") && !originSql.toLowerCase().includes("security definer") && !originSql.toLowerCase().includes("ip_address")],
+  ["somente a função de autenticação registra novos cadastros e a falha analítica não bloqueia o signup", authFn.includes("record_signup_origin") && authFn.includes("if (validOriginCountry)") && authFn.includes("signup origin aggregation skipped")],
+  ["consulta de origem é protegida pelo mesmo guardião administrativo do painel", fn.includes("admin_signup_origin") && fn.includes("async function adminSignupOrigin") && fn.includes("requireAdmin(req)")]
+
 ];
 
 let failed = 0;
