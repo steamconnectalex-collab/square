@@ -108,6 +108,5 @@ for (const [name, passed] of checks) {
   console.log((passed ? "PASS" : "FAIL") + " " + name);
   if (!passed) failed++;
 }
-console.log("
-" + (checks.length - failed) + "/" + checks.length + " verificações passaram.");
+console.log("\n" + (checks.length - failed) + "/" + checks.length + " verificações passaram.");
 if (failed) process.exit(1);
