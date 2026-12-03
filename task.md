@@ -2,7 +2,66 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-11-26 (domínio shiqi.com.br)
+> Última atualização: 2026-12-03 (consolidação de Mercado Pago, administração antifraude, loja Marvel Rivals e publicação Vercel)
+
+---
+
+## Situação consolidada em 03/12/2026
+
+### Repositório, publicação e infraestrutura
+- Repositório: `steamconnectalex-collab/square`; a `main` é a linha principal.
+- Domínio oficial: `https://shiqi.com.br`; Vercel project `square-chat`; Supabase principal `square` (`vjkqyqdabypdylhoupha`).
+- O deploy Vercel de produção associado ao commit `a48d3523fea494ffc4a8e835a2be14a9460ce05d` está `READY` e inclui aliases `shiqi.com.br` e `www.shiqi.com.br`. Esse deploy comprova o frontend daquele commit; não comprova publicação de Edge Functions.
+- Preferência vigente: evitar novos trabalhos que dependam de Railway por limite/custo. Priorizar GitHub Actions, Vercel e Supabase.
+- O workflow `.github/workflows/site-smoke.yml` executa smoke/contratos no GitHub Actions, sem depender da Vercel ou Railway. Sempre conferir a execução específica do commit em análise.
+
+### Mercado Pago — código integrado à main
+- PR #19 (`fix/mercadopago-test-payer-subscribe-button`): comprador Sandbox dedicado e botão Inscrever-se preservado durante requisição.
+- PR #20 (`feat/auto-create-mercadopago-sandbox-buyer`): criação/reutilização automática de usuário comprador de teste; persiste somente ID/e-mail em tabela restrita, não senha.
+- PR #21 (`fix/mercadopago-test-user-endpoint-and-button`): endpoint documentado `POST /users/test` e campo `description`.
+- PR #25 (`fix/unique-active-subscription-per-user`): índice único parcial impede múltiplas assinaturas pendentes/autorizadas/pausadas por usuário; migration aplicada e índice confirmado no Supabase principal.
+- PR #26 (`fix/mercadopago-webhook-atomic-claim`): webhook concorrente seguro, claim/lease atômico por evento, deduplicação e retomada após falha/expiração; RPC restrita a `service_role`.
+- PR #27 (`fix/mercadopago-simulator-404`): evento assinado cujo recurso referenciado retorna 404 definitivo é concluído como ignorado; demais erros preservam retry; não concede plano nem entrega item.
+- Todos os PRs acima foram mesclados em `main`. PRs #19–#21 tratam Sandbox e identidade de teste; não significam habilitação de pagamentos reais.
+- **Pendente crítico:** confirmar que a Edge Function `mercadopago` publicada no Supabase contém as mudanças dos PRs #26 e #27. Merge de código e deploy da Vercel não publicam automaticamente Edge Functions. Não declarar o backend Mercado Pago integralmente atualizado antes dessa verificação.
+- Credenciais de teste `MERCADOPAGO_ACCESS_TOKEN_TEST` e `MERCADOPAGO_WEBHOOK_SECRET_TEST` foram configuradas pelo usuário no Supabase. Nunca registrar seus valores em arquivos.
+- Não iniciar cobrança real nem trocar credenciais para live sem pedido explícito e validação integral.
+
+### Banco, segurança e configurações
+- PR #23 (`fix/settings-account-save-isolation`) foi mesclado: snapshots de preferências associados ao UID, cancelamento de gravações pendentes ao trocar conta/fazer logout e proteção contra respostas atrasadas de leitura sobrescreverem a conta atual. O teste de fumaça cobre logout antes do salvamento agendado.
+- PR #24 (`fix/database-fk-indexes-rate-hits-pk`) foi mesclado: índices para 11 FKs e chave primária identity em `public.rate_hits`; migration aplicada ao Supabase principal e `rate_hits_pkey` verificada.
+- PR #25 também protege a unicidade de assinatura aberta por usuário; migration aplicada e índice verificado.
+- As correções de privacidade de DMs pendentes e transparência da tela Atividades já estão registradas acima no histórico. Não reintroduzir compartilhamento de atividade sem integração real nem enfraquecer RLS/grants.
+- Proteção nativa contra senhas vazadas no Supabase permanece pendente por requisito de plano; não fazer upgrade sem autorização.
+
+### Administração e antifraude
+- PR #28 (`Build Shiqi exclusive antifraud review dashboard`) foi mesclado: histórico cronológico de pagamentos, alertas de prazo administrativo excedido, detalhes de auditoria e consulta de eventos limitada às solicitações carregadas.
+- PR #30 (`Move Shiqi administration into private in-app modal`) foi mesclado: administração integrada ao app autenticado em modal; remove páginas administrativas independentes e redireciona rotas antigas para `/app`. A URL/botão não substitui autorização; backend valida a conta proprietária.
+- PR #32 (`Redesign Shiqi administration dashboard and add signup origin analytics`) foi mesclado: modal administrativo escuro e responsivo, abas Visão geral/Antifraude/Origem dos usuários; origem declarada opcionalmente no cadastro, contadores agregados sem IP/coordenadas e leitura administrativa protegida. Dados históricos não são retroativos.
+- Regra de produto: toda decisão antifraude é exclusiva do administrador e inegociável. Não criar recurso jurídico separado ou exceção automática. Reembolso financeiro só é iniciado depois de aprovação.
+
+### Loja de jogos — Marvel Rivals
+- PR #34 foi mesclado em 03/12/2026 (merge commit `a48d3523fea494ffc4a8e835a2be14a9460ce05d`); PR #33, duplicado/alternativo, foi fechado sem merge.
+- Página Loja > Lojas do jogo > Marvel Rivals reconstruída com banner panorâmico, 34 recortes de itens da captura de referência, grade de quatro colunas, filtros New/Hot/Todos e responsividade.
+- Smoke tests cobrem 34 cards, atlas AVIF, banner, grade e ausência de cards genéricos. GitHub CI e Site smoke tests foram aprovados antes do merge; Vercel production deployment do merge ficou READY.
+- Nomes/preços reproduzem a captura enviada, não consulta atual ao parceiro. Nenhum checkout/cobrança foi ativado.
+- **Pendente:** conferência visual humana em `shiqi.com.br` (Loja → Lojas do jogo → Marvel Rivals).
+
+### Outras regras de produto vigentes
+- Itens comprados na loja podem ser equipados e permanecem permanentemente mesmo sem Turbo/Turbo Basic; assinatura não libera automaticamente todo o catálogo.
+- Turbo Basic: R$ 8,90 mensal / R$ 89,90 anual. Turbo: R$ 24,99 mensal / R$ 249,99 anual.
+- Resend é o canal preferido para e-mails transacionais. O usuário desativou as sete notificações de e-mail do Supabase para evitar mensagens duplicadas; não reativar sem pedido.
+- Upload de imagem de perfil foi aprovado com limite de 15 MB.
+- 2FA com Google Authenticator foi testado e aprovado pelo usuário em duas contas; não assumir que todos os demais fluxos de autenticação foram validados.
+
+### Registro das entregas recentes
+- [x] 2026-12-03 — PRs #24, #25, #26 e #27 integrados à main; migrations #24/#25 verificadas no Supabase; correções de concorrência/idempotência e simulador Mercado Pago integradas no código.
+- [x] 2026-12-03 — PR #28 integrado: central de análise antifraude com histórico e trilha de auditoria.
+- [x] 2026-12-03 — PR #30 integrado: central administrativa movida para modal dentro do app autenticado.
+- [x] 2026-12-03 — PR #32 integrado: redesign administrativo e analytics agregado de origem dos cadastros.
+- [x] 2026-12-03 — PR #34 integrado e publicado na Vercel: loja Marvel Rivals baseada na captura; deployment `dpl_CETWh4YxACuQFt5Go7Z42XShHVdr` READY.
+- [ ] 2026-12-03 — Confirmar publicação da versão atual da Edge Function `mercadopago` no Supabase; não há confirmação nesta rodada de que as alterações #26/#27 foram implantadas na função em produção.
+- [ ] 2026-12-03 — Conferência visual humana da loja Marvel Rivals em produção e testes funcionais ponta a ponta restantes.
 
 ---
 
@@ -13,11 +72,12 @@
 - Valide localmente com os testes simulados. Preserve os testes, as migrações e os fluxos atuais de Auth, SFU e cobrança. O histórico abaixo registra as decisões anteriores à consolidação.
 - O desligamento de recursos de teste ocorre após conferir a publicação e confirmar os recursos a excluir, incluindo dependências e dados existentes.
 
-## Em andamento agora (02/12/2026)
+## Em andamento agora (03/12/2026)
 
-- [ ] **Auditoria global de erros** — revisão estática iniciada em `main` e nos fluxos de CI. PR #23 corrige isolamento de preferências entre contas; `.github/workflows/site-smoke.yml` foi ajustado para também executar em PRs que alterem `task.md`. Os workflows anteriores passaram no commit `dd24a527`, mas a execução ainda não foi observada para o último commit da PR; manter sem merge/publicação até validar o estado final. Revisar os demais módulos e fluxos reais antes de encerrar a auditoria.
-
-- [ ] **Isolamento das configurações entre contas** — PR #23: `fix/settings-account-save-isolation`. A gravação remota usa snapshot associado ao UID; troca de conta e logout cancelam gravações pendentes; respostas atrasadas de leitura não podem sobrescrever a conta atual. Adicionado teste de fumaça para logout antes do prazo de salvamento. **Ainda não validado:** GitHub Actions não retornou execução para o commit da PR; não mesclar nem publicar até obter validação real.
+- [ ] **Auditoria global de erros e validação funcional** — continuar a revisão dos módulos e executar testes reais com duas contas para fluxos de autenticação/MFA, mensagens/DMs, anexos, voz/vídeo, compartilhamento de tela e pagamentos Sandbox. Não encerrar a auditoria apenas com checks automatizados.
+- [ ] **Publicação final do backend Mercado Pago** — os PRs de correção foram integrados à `main`, mas ainda falta confirmar que a Edge Function `mercadopago` em produção no Supabase contém as alterações mais recentes dos PRs #26 e #27. Verificar versão e comportamento antes de declarar o backend totalmente atualizado.
+- [ ] **Validação visual da loja Marvel Rivals em produção** — frontend publicado; falta conferência visual humana no domínio oficial e correção de eventuais diferenças em relação à captura de referência.
+- [ ] **Validação de produção das funcionalidades recentes** — conferir os fluxos administrativos, analytics agregado de origem dos cadastros, isolamento de configurações e webhooks com ambiente de teste, sem iniciar cobrança real.
 
 ## O que estamos construindo
 
