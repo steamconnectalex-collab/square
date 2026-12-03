@@ -66,10 +66,10 @@ begin
    for update;
   if not found then return; end if;
 
-  insert into public.signup_origin_rollups(country_code, region_name, signup_count, updated_at)
+  insert into public.signup_origin_rollups as rollup(country_code, region_name, signup_count, updated_at)
   values (pending.country_code, pending.region_name, 1, now())
   on conflict (country_code, region_name)
-  do update set signup_count = public.signup_origin_rollups.signup_count + 1,
+  do update set signup_count = rollup.signup_count + 1,
                 updated_at = now();
 
   delete from private.signup_origin_pending where user_id = p_user_id;
