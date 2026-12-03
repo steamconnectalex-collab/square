@@ -473,7 +473,7 @@ async function adminRefundDashboard(req: Request) {
     userIds.length ? admin.from("profiles").select("id,username,display_name,created_at").in("id", userIds) : Promise.resolve({ data: [], error: null }),
     subIds.length ? admin.from("billing_subscriptions").select("id,created_at,status,next_payment_date,plan_code,billing_period,amount").in("id", subIds) : Promise.resolve({ data: [], error: null }),
     userIds.length ? admin.from("billing_payments").select("id,user_id,subscription_id,status,amount,approved_at,created_at").in("user_id", userIds) : Promise.resolve({ data: [], error: null }),
-    admin.from("subscription_refund_review_events").select("request_id,event_type,reason,created_at,actor_user_id").order("created_at", { ascending: true }).limit(1000),
+    requests.length ? admin.from("subscription_refund_review_events").select("request_id,event_type,reason,details,created_at,actor_user_id").in("request_id", requests.map((r: any) => r.id)).order("created_at", { ascending: true }) : Promise.resolve({ data: [], error: null }),
     userIds.length ? admin.from("subscription_refund_requests").select("id,user_id,status,amount,requested_at,reason,decision_reason").in("user_id", userIds).order("requested_at", { ascending: false }) : Promise.resolve({ data: [], error: null }),
   ]);
   for (const result of [profilesResult, subscriptionsResult, paymentsResult, eventsResult, historyResult]) if (result.error) throw result.error;
@@ -504,6 +504,9 @@ async function adminRefundDashboard(req: Request) {
       prior_denied_count: history.filter((h: any) => h.id !== row.id && h.status === "denied").length,
       approved_payment_count: approvedPayments.length,
       approved_payment_total: approvedPayments.reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0),
+      payment_history: userPayments.map((p: any) => ({
+        id: p.id, status: p.status, amount: p.amount, approved_at: p.approved_at, created_at: p.created_at,
+      })).sort((a: any, b: any) => Date.parse(b.approved_at || b.created_at || "") - Date.parse(a.approved_at || a.created_at || ""),
       history: history.filter((h: any) => h.id !== row.id).map((h: any) => ({
         id: h.id, status: h.status, amount: h.amount, requested_at: h.requested_at,
         reason: h.reason, decision_reason: h.decision_reason,
