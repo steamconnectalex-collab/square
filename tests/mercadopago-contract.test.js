@@ -18,6 +18,7 @@ const adminPage = fs.readFileSync("site/admin-refunds.js", "utf8");
 const adminCss = fs.readFileSync("site/admin-refunds.css", "utf8");
 const authFn = fs.readFileSync("supabase/functions/auth/index.ts", "utf8");
 const originSql = fs.readFileSync("supabase/migrations/20261203150000_admin_signup_origin_aggregates.sql", "utf8");
+const privacyPolicy = fs.readFileSync("site/privacidade.html", "utf8");
 const adminHtml = app;
 
 const checks = [
@@ -109,6 +110,7 @@ const checks = [
   ["origem dos cadastros é agregada por dia e país sem guardar IP ou coordenadas", originSql.includes("signup_origin_daily") && originSql.includes("signup_count") && !originSql.toLowerCase().includes("security definer") && !originSql.toLowerCase().includes("ip_address")],
   ["somente contas com e-mail verificado entram na agregação e a falha analítica não bloqueia a verificação", authFn.includes("record_signup_origin") && authFn.includes("if (/^[A-Z]{2}$/.test(originCountry))") && authFn.includes("signup origin aggregation skipped")],
   ["consulta de origem é protegida pelo mesmo guardião administrativo do painel", fn.includes("admin_signup_origin") && fn.includes("async function adminSignupOrigin") && fn.includes("requireAdmin(req)")]
+  ,["política de privacidade explica a origem aproximada e a agregação sem IP", privacyPolicy.includes("país indicado pela configuração regional") && privacyPolicy.includes("Não armazenamos endereço IP")]
 
 ];
 
