@@ -345,7 +345,13 @@ async function handleWebhook(req: Request) {
     const { data: existing, error: existingError } = await admin.from("billing_webhook_events")
       .select("processed_at").eq("event_key", eventKey).maybeSingle();
     if (existingError) throw existingError;
-    return reply({ received: true, duplicate: Boolean(existing?.processed_at), in_progress: !existing?.processed_at }, 202);
+    if (existing?.processed_at) return reply({ received: true, duplicate: true }, 200);
+    // Não confirme uma entrega ainda em processamento: se o worker atual cair,
+    // o Mercado Pago precisa reenviar a notificação para recuperar a lease expirada.
+    return new Response(JSON.stringify({ received: false, in_progress: true, retry_after_seconds: 120 }), {
+      status: 503,
+      headers: { ...cors, "content-type": "application/json", "cache-control": "no-store", "retry-after": "120" },
+    });
   }
   let keepPending = false;
   try {
