@@ -513,7 +513,7 @@ async function adminRefundDashboard(req: Request) {
       })),
       audit_events: (eventsByRequest.get(row.id) || []).map((event: any) => ({
         event_type: event.event_type, reason: event.reason, created_at: event.created_at,
-        actor_user_id: event.actor_user_id,
+        actor_user_id: event.actor_user_id, details: event.details || {},
       })),
     };
   });
