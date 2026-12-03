@@ -409,3 +409,9 @@
  .jg-item-preview{min-height:220px;aspect-ratio:1.48/1}
  .jg-item-detail{padding:18px}
 }
+
+/* Ajuste final de escala para corresponder à composição central da referência. */
+.jg-store-shell{width:min(68%,980px);margin:0 auto}
+.jg-feature{aspect-ratio:704/345}
+@media(max-width:900px){.jg-store-shell{width:min(100%,760px)}.jg-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:620px){.jg-store-shell{width:100%}.jg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
