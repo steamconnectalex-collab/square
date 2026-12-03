@@ -330,12 +330,29 @@ async function handleWebhook(req: Request) {
   const requestId = req.headers.get("x-request-id") || crypto.randomUUID();
   // O ID da notificação distingue atualizações legítimas do mesmo recurso e deduplica retries.
   const eventKey = String(payload?.id || (type + ":" + resourceId + ":" + requestId));
-  const { data: prior } = await admin.from("billing_webhook_events").select("processed_at").eq("event_key", eventKey).maybeSingle();
-  if (prior?.processed_at) return reply({ received: true, duplicate: true });
+  // Registra somente a primeira cópia; uma repetição nunca sobrescreve o payload original.
   const { error: inboxError } = await admin.from("billing_webhook_events").upsert({
-    event_key: eventKey, event_type: type, resource_id: resourceId, payload, last_error: null,
-  }, { onConflict: "event_key" });
+    event_key: eventKey, event_type: type, resource_id: resourceId, payload,
+  }, { onConflict: "event_key", ignoreDuplicates: true });
   if (inboxError) throw inboxError;
+  // Claim atômico no Postgres: apenas uma execução obtém a lease por vez.
+  // Uma execução interrompida pode ser retomada após 120s.
+  const { data: claimed, error: claimError } = await admin.rpc("claim_billing_webhook_event", {
+    p_event_key: eventKey, p_lease_seconds: 120,
+  });
+  if (claimError) throw claimError;
+  if (claimed !== true) {
+    const { data: existing, error: existingError } = await admin.from("billing_webhook_events")
+      .select("processed_at").eq("event_key", eventKey).maybeSingle();
+    if (existingError) throw existingError;
+    if (existing?.processed_at) return reply({ received: true, duplicate: true }, 200);
+    // Não confirme uma entrega ainda em processamento: se o worker atual cair,
+    // o Mercado Pago precisa reenviar a notificação para recuperar a lease expirada.
+    return new Response(JSON.stringify({ received: false, in_progress: true, retry_after_seconds: 120 }), {
+      status: 503,
+      headers: { ...cors, "content-type": "application/json", "cache-control": "no-store", "retry-after": "120" },
+    });
+  }
   let keepPending = false;
   try {
     if (type === "payment") {
@@ -395,12 +412,21 @@ async function handleWebhook(req: Request) {
       }
     }
     if (!keepPending) {
-      const { error: doneError } = await admin.from("billing_webhook_events").update({ processed_at: new Date().toISOString(), last_error: null }).eq("event_key", eventKey);
+      const { error: doneError } = await admin.from("billing_webhook_events").update({
+        processed_at: new Date().toISOString(), processing_started_at: null, last_error: null,
+      }).eq("event_key", eventKey);
       if (doneError) throw doneError;
+    } else {
+      // Estado ainda transitório no provedor: libera a lease para uma próxima notificação/retry.
+      const { error: releaseError } = await admin.from("billing_webhook_events")
+        .update({ processing_started_at: null }).eq("event_key", eventKey);
+      if (releaseError) throw releaseError;
     }
     return reply({ received: true });
   } catch (error) {
-    await admin.from("billing_webhook_events").update({ last_error: String(error).slice(0, 1000) }).eq("event_key", eventKey);
+    await admin.from("billing_webhook_events").update({
+      last_error: String(error).slice(0, 1000), processing_started_at: null,
+    }).eq("event_key", eventKey);
     throw error;
   }
 }

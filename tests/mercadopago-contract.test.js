@@ -52,6 +52,7 @@ const checks = [
   ["checkout exige token de usuário validado", /auth\.getUser\(auth\.slice\(7\)\)/.test(fn)],
   ["planos são validados no backend", /hasOwnProperty\.call\(plans, planCode\)/.test(fn)],
   ["webhook valida assinatura HMAC", /crypto\.subtle\.sign\("HMAC"/.test(fn) && /validSignature\(req, resourceId\)/.test(fn)],
+  ["webhook só confirma duplicatas concluídas e pede retry enquanto outra execução mantém a lease", /if \(existing\?\.processed_at\) return reply\(\{ received: true, duplicate: true \}, 200\)/.test(fn) && /status: 503/.test(fn) && /"retry-after": "120"/.test(fn)],
   ["endpoint de teste rejeita evento live", /payload\?\.live_mode === true/.test(fn)],
   ["webhook recebe notificações no endpoint dedicado", /url\.pathname\.endsWith\("\/webhook"\)/.test(fn)],
   ["checkout pendente é solicitado explicitamente", /status:\s*"pending"/.test(fn)],
