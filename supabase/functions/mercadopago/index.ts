@@ -466,7 +466,7 @@ async function adminSignupOrigins(req: Request) {
   const { data, error } = await admin.from("signup_origin_rollups")
     .select("country_code,region_name,signup_count,updated_at")
     .order("signup_count", { ascending: false })
-    .limit(100);
+    .limit(1000);
   if (error) throw error;
   const origins = data || [];
   return reply({
