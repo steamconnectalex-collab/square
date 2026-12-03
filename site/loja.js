@@ -249,44 +249,44 @@ function gameSpritePosition(item){
   return (item.col*100/3)+'% '+(item.row*100/8)+'%';
 }
 function gameCard(item){
-  return \`<button type="button" class="jg-card" data-lj="gameitem" data-id="\${item.id}" aria-label="\${esc(item.name)}, \${item.price}">
-    <span class="jg-card-art" style="--sprite-position:\${gameSpritePosition(item)}"></span>
+  return `<button type="button" class="jg-card" data-lj="gameitem" data-id="${item.id}" aria-label="${esc(item.name)}, ${item.price}">
+    <span class="jg-card-art" style="--sprite-position:${gameSpritePosition(item)}"></span>
     <span class="jg-card-shade"></span>
     <span class="jg-card-copy">
       <small>Item no jogo</small>
-      <strong>\${esc(item.name)}</strong>
-      <b>\${item.price}</b>
+      <strong>${esc(item.name)}</strong>
+      <b>${item.price}</b>
     </span>
-  </button>\`;
+  </button>`;
 }
 function gameItemModal(){
   const item=GAME_ITEMS.find(x=>x.id===ST.gameItem);
   if(!item)return '';
-  return \`<div class="jg-item-backdrop" data-lj="gameitemclose">
-    <section class="jg-item-dialog" role="dialog" aria-modal="true" aria-label="\${esc(item.name)}">
+  return `<div class="jg-item-backdrop" data-lj="gameitemclose">
+    <section class="jg-item-dialog" role="dialog" aria-modal="true" aria-label="${esc(item.name)}">
       <button type="button" class="jg-item-close" data-lj="gameitemclose" aria-label="Fechar">×</button>
-      <div class="jg-item-preview" style="--sprite-position:\${gameSpritePosition(item)}"></div>
-      <div class="jg-item-detail"><small>MARVEL RIVALS · ITEM NO JOGO</small><h2>\${esc(item.name)}</h2><strong>\${item.price}</strong><p>Item apresentado na vitrine Marvel Rivals do Shiqi.</p></div>
+      <div class="jg-item-preview" style="--sprite-position:${gameSpritePosition(item)}"></div>
+      <div class="jg-item-detail"><small>MARVEL RIVALS · ITEM NO JOGO</small><h2>${esc(item.name)}</h2><strong>${item.price}</strong><p>Item apresentado na vitrine Marvel Rivals do Shiqi.</p></div>
     </section>
-  </div>\`;
+  </div>`;
 }
 function gamesBody() {
-  if (!ST.game) return \`<section class="jg-welcome"><div class="jg-welcome-copy"><span class="jg-eyebrow">LOJAS PARCEIRAS</span><h2>Loja de Jogos</h2><p>Explore itens e conteúdos dos seus jogos favoritos em um só lugar.</p></div><button type="button" class="jg-game-choice" data-lj="game" data-game="marvel-rivals"><span class="jg-game-logo">MR</span><span><b>Marvel Rivals</b><small>Acessar loja do jogo</small></span>\${ic(I.r,16,'currentColor',2)}</button></section>\`;
+  if (!ST.game) return `<section class="jg-welcome"><div class="jg-welcome-copy"><span class="jg-eyebrow">LOJAS PARCEIRAS</span><h2>Loja de Jogos</h2><p>Explore itens e conteúdos dos seus jogos favoritos em um só lugar.</p></div><button type="button" class="jg-game-choice" data-lj="game" data-game="marvel-rivals"><span class="jg-game-logo">MR</span><span><b>Marvel Rivals</b><small>Acessar loja do jogo</small></span>${ic(I.r,16,'currentColor',2)}</button></section>`;
   const items=ST.gameFilter==='hot'?GAME_ITEMS.filter(x=>x.hot):GAME_ITEMS;
-  return \`<section class="jg-store-shell">
+  return `<section class="jg-store-shell">
     <div class="jg-game-nav">
       <button type="button" class="jg-game-select" data-lj="gameback"><span class="jg-game-logo">MR</span><b>Marvel Rivals</b><span class="jg-chevron">⌄</span></button>
-      <button type="button" class="jg-view-tab \${ST.gameFilter==='new'?'active':''}" data-lj="gamefilter" data-filter="new">New</button>
-      <button type="button" class="jg-view-tab \${ST.gameFilter==='hot'?'active':''}" data-lj="gamefilter" data-filter="hot">Hot</button>
+      <button type="button" class="jg-view-tab ${ST.gameFilter==='new'?'active':''}" data-lj="gamefilter" data-filter="new">New</button>
+      <button type="button" class="jg-view-tab ${ST.gameFilter==='hot'?'active':''}" data-lj="gamefilter" data-filter="hot">Hot</button>
     </div>
     <button type="button" class="jg-feature" data-lj="gamehero">
       <span class="jg-feature-image"></span>
       <span class="jg-feature-overlay"></span>
       <span class="jg-feature-copy"><small>Item no jogo</small><b>✦ LUXURY BATTLEPASS</b><strong>R$ 58,13</strong></span>
     </button>
-    <div class="jg-grid">\${items.map(gameCard).join('')}</div>
-    \${gameItemModal()}
-  </section>\`;
+    <div class="jg-grid">${items.map(gameCard).join('')}</div>
+    ${gameItemModal()}
+  </section>`;
 }
 
 function bodyHTML() {
