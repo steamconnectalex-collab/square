@@ -424,8 +424,20 @@ async function handleWebhook(req: Request) {
     }
     return reply({ received: true });
   } catch (error) {
+    const message = String(error);
+    // O simulador oficial do Mercado Pago usa IDs fictícios (ex.: 123456).
+    // Um 404 definitivo do recurso não deve gerar retry infinito nem 500.
+    // A assinatura já foi validada e o evento fica auditado como encerrado sem efeito financeiro.
+    if (message.includes("Mercado Pago API 404:")) {
+      const { error: ignoredError } = await admin.from("billing_webhook_events").update({
+        processed_at: new Date().toISOString(), processing_started_at: null,
+        last_error: null,
+      }).eq("event_key", eventKey);
+      if (ignoredError) throw ignoredError;
+      return reply({ received: true, ignored: true, reason: "resource_not_found" }, 200);
+    }
     await admin.from("billing_webhook_events").update({
-      last_error: String(error).slice(0, 1000), processing_started_at: null,
+      last_error: message.slice(0, 1000), processing_started_at: null,
     }).eq("event_key", eventKey);
     throw error;
   }
