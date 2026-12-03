@@ -351,3 +351,61 @@
 .jg-disclaimer{margin:17px 0 4px;color:var(--muted);font-size:10px;line-height:1.5}
 @media(max-width:900px){.jg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.jg-welcome{grid-template-columns:1fr}}
 @media(max-width:620px){.jg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.jg-hero{min-height:250px}.jg-hero-content{padding:23px}.jg-toolbar{align-items:flex-start}.jg-toolbar .mbtn{white-space:nowrap}.jg-info{display:block}.jg-price{display:block;margin-top:5px}.jg-art{aspect-ratio:1/1}}
+
+
+/* ---------------------------------------------------------
+   Marvel Rivals — composição fiel à referência da loja
+   Artes retiradas da captura enviada: banner + atlas de 34 cards.
+---------------------------------------------------------- */
+.jg-store-shell{width:min(760px,100%);margin:0 auto;display:flex;flex-direction:column;gap:13px}
+.jg-app-head .jg-app-label{font-size:13px;font-weight:750;color:var(--ink);white-space:nowrap;margin-right:5px}
+.jg-app-head .ftab{padding-inline:10px}
+.jg-game-nav{display:flex;align-items:center;gap:10px;min-height:28px}
+.jg-game-select{display:inline-flex;align-items:center;gap:8px;padding:0 10px 0 0;border:0;background:transparent;color:var(--ink);font-size:13px;font-weight:750}
+.jg-game-select .jg-game-logo{width:25px;height:25px;border-radius:6px;font-size:9px}
+.jg-game-select .jg-chevron{margin-left:2px;color:var(--muted);font-size:15px}
+.jg-view-tab{height:27px;padding:0 13px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;font-weight:650}
+.jg-view-tab:hover{background:rgba(29,29,34,.06);color:var(--ink)}
+.jg-view-tab.active{background:#E6E5E8;color:#1D1D22}
+.jg-feature{position:relative;display:block;width:100%;aspect-ratio:702/288;padding:0;overflow:hidden;border:1px solid rgba(29,29,34,.12);border-radius:4px;background:#25243A;text-align:left;color:#fff;isolation:isolate}
+.jg-feature-image{position:absolute;inset:0;z-index:-2;background-image:url('/assets/shop/marvel-rivals-featured.webp');background-size:cover;background-position:center 47%;transform:scale(1.002)}
+.jg-feature-overlay{position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(7,8,14,.96) 0%,rgba(7,8,14,.68) 16%,rgba(7,8,14,0) 53%),linear-gradient(90deg,rgba(8,8,16,.24),transparent 54%)}
+.jg-feature-copy{position:absolute;left:13px;bottom:10px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.jg-feature-copy small{font-size:9px;font-weight:650;color:rgba(255,255,255,.88)}
+.jg-feature-copy b{font-size:10px;line-height:1.15;font-weight:850;letter-spacing:.015em;color:#fff}
+.jg-feature-copy strong{font-size:11px;font-weight:850;color:#fff}
+.jg-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.jg-card{position:relative;display:block;aspect-ratio:1/1;min-width:0;overflow:hidden;padding:0;border:1px solid rgba(29,29,34,.12);border-radius:4px;background:#17171D;text-align:left;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:pointer;isolation:isolate}
+.jg-card:hover{transform:translateY(-2px);box-shadow:0 5px 14px rgba(29,29,34,.18)}
+.jg-card:focus-visible,.jg-feature:focus-visible{outline:2px solid #7565B7;outline-offset:3px}
+.jg-card-art{position:absolute;inset:0 0 auto;height:67.22%;z-index:-2;background-image:url('/assets/shop/marvel-rivals-cards.webp');background-repeat:no-repeat;background-size:400% 900%;background-position:var(--sprite-position)}
+.jg-card-shade{position:absolute;inset:40% 0 0;z-index:-1;background:linear-gradient(180deg,rgba(6,7,11,0) 0%,rgba(6,7,11,.52) 23%,rgba(5,6,9,.96) 100%)}
+.jg-card-copy{position:absolute;left:8px;right:7px;bottom:7px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.jg-card-copy small{display:block;color:rgba(255,255,255,.85);font-size:8px;line-height:1.05;font-weight:550}
+.jg-card-copy strong{display:-webkit-box;max-width:100%;overflow:hidden;color:#fff;font-size:9px;line-height:1.08;font-weight:800;text-transform:uppercase;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.jg-card-copy b{display:block;margin-top:1px;color:#fff;font-size:9px;line-height:1.05;font-weight:850}
+.jg-item-backdrop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(19,18,26,.52);backdrop-filter:blur(7px)}
+.jg-item-dialog{position:relative;display:grid;grid-template-columns:minmax(220px,.95fr) minmax(220px,1fr);width:min(620px,100%);overflow:hidden;border:1px solid rgba(29,29,34,.13);border-radius:16px;background:#fff;box-shadow:0 22px 70px rgba(19,18,26,.26)}
+.jg-item-close{position:absolute;z-index:2;top:10px;right:10px;width:31px;height:31px;border:1px solid rgba(29,29,34,.12);border-radius:50%;background:rgba(255,255,255,.9);color:#272630;font-size:20px;line-height:1}
+.jg-item-preview{min-height:275px;background-image:url('/assets/shop/marvel-rivals-cards.webp');background-repeat:no-repeat;background-size:400% 900%;background-position:var(--sprite-position)}
+.jg-item-detail{display:flex;flex-direction:column;justify-content:center;gap:9px;padding:25px}
+.jg-item-detail small{color:#7163AC;font-size:9px;font-weight:800;letter-spacing:.13em}
+.jg-item-detail h2{margin:0;color:#20202A;font:800 21px/1.15 'Plus Jakarta Sans',Inter,sans-serif}
+.jg-item-detail strong{color:#20202A;font-size:17px}
+.jg-item-detail p{margin:2px 0 0;color:#777783;font-size:11px;line-height:1.5}
+@media(max-width:760px){
+ .jg-store-shell{width:100%}
+ .jg-grid{gap:8px}
+ .jg-card-copy{left:6px;right:5px;bottom:6px}
+ .jg-card-copy small{font-size:7px}
+ .jg-card-copy strong,.jg-card-copy b{font-size:8px}
+}
+@media(max-width:520px){
+ .jg-app-head .jg-app-label{font-size:12px}
+ .jg-app-head .ftab{padding-inline:6px;font-size:11px}
+ .jg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .jg-feature{border-radius:5px}
+ .jg-item-dialog{grid-template-columns:1fr}
+ .jg-item-preview{min-height:220px;aspect-ratio:1.48/1}
+ .jg-item-detail{padding:18px}
+}
