@@ -89,7 +89,13 @@ const checks = [
   ["solicitação e evento inicial são gravados na mesma transação", refundReviewSql.includes("create_subscription_refund_request") && refundReviewSql.includes("'created'")],
   ["tabelas antifraude não são acessíveis por anon ou authenticated", refundReviewSql.includes("enable row level security") && refundReviewSql.includes("revoke all on public.subscription_refund_requests from anon, authenticated") && refundReviewSql.includes("revoke all on public.subscription_refund_review_events from anon, authenticated")],
   ["processamento financeiro exige aprovação, confere valor e usa idempotência", fn.includes("request_not_approved") && fn.includes("providerPayment.status") && fn.includes("shiqi-subscription-refund-")],
-  ["usuário pode solicitar análise na área de assinaturas Turbo", settings.includes("refund-request-send") && settings.includes("refund_request_create") && settings.includes("plan() === 'turbo'")]
+  ["usuário pode solicitar análise na área de assinaturas Turbo", settings.includes("refund-request-send") && settings.includes("refund_request_create") && settings.includes("plan() === 'turbo'")],
+  ["painel antifraude consulta eventos de auditoria somente das solicitações exibidas", fn.includes(".in(\"request_id\", requests.map((r: any) => r.id))") && !fn.includes(".order(\"created_at\", { ascending: true }).limit(1000)")],
+  ["painel disponibiliza histórico cronológico dos pagamentos para análise", fn.includes("payment_history: userPayments.map") && adminPage.includes("Histórico de pagamentos") && adminPage.includes("approved_at||p.created_at")],
+  ["painel destaca solicitações com prazo administrativo excedido", adminPage.includes("Prazo excedido") && adminPage.includes("Date.parse(x.review_deadline_at)<Date.now()")],
+  ["painel identifica recorrência e tipo de solicitação sem criar fila alternativa", adminPage.includes("Solicitações anteriores") && adminPage.includes("Dentro de 7 dias do pagamento") && !adminPage.includes("fila jurídica")],
+  ["painel comunica que todas as decisões cabem exclusivamente ao administrador", adminPage.includes("Toda solicitação é decidida exclusivamente pelo administrador")],
+  ["interface usa a identificação de central antifraude", adminHtml.includes("Central de análise antifraude") && adminHtml.includes("trilha de auditoria")]
 ];
 
 let failed = 0;
