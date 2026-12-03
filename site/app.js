@@ -2871,8 +2871,8 @@ function shellAct(act, el, ev) {
     case 'go-quests': return go('quests');
     case 'go-plus': return go('plus');
     case 'admin-open': A.adminOpen = true; render(); setTimeout(() => { if (window.SQ_ADMIN) window.SQ_ADMIN.open(); }, 0); return true;
-    case 'admin-close': A.adminOpen = false; render(); return true;
-    case 'admin-modal-bg': if (ev && ev.target === el) { A.adminOpen = false; render(); } return true;
+    case 'admin-close': A.adminOpen = false; if (window.SQ_ADMIN) window.SQ_ADMIN.close(); render(); return true;
+    case 'admin-modal-bg': if (ev && ev.target === el) { A.adminOpen = false; if (window.SQ_ADMIN) window.SQ_ADMIN.close(); render(); } return true;
     case 'add-tab': A.ftab = 'add'; go('friends'); setTimeout(() => { const f = document.getElementById('af-user'); if (f) f.focus(); }, 0); return true;
     case 'ftab': A.ftab = el.dataset.k; go('friends'); if (A.ftab === 'add') setTimeout(() => { const f = document.getElementById('af-user'); if (f) f.focus(); }, 0); return true;
     case 'open-boost': if (window.SQ_SET) window.SQ_SET.open('boost'); return true;
@@ -3045,6 +3045,7 @@ $root.addEventListener('keydown', (e) => {
   if (e.target.matches && e.target.matches('.modal input[data-mf]') && e.key === 'Enter') { e.preventDefault(); modalSubmit(); }
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && S.view === 'app' && A.adminOpen) { A.adminOpen = false; if (window.SQ_ADMIN) window.SQ_ADMIN.close(); render(); return; }
   if (e.key === 'Escape' && S.view === 'app' && A.modal) { closeModal(); return; }
   if (e.key === 'Escape' && S.view === 'app' && (A.panel || A.emojiOpen || A.pop || A.drawer)) { A.panel = null; A.emojiOpen = false; A.pop = null; A.drawer = false; render(); }
 });
