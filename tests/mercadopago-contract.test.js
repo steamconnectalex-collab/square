@@ -106,7 +106,7 @@ const checks = [
   ["origem é agregada em contadores sem persistir IP ou identificador de usuário", signupOriginSql.includes("signup_origin_rollups") && signupOriginSql.includes("signup_count") && signupOriginSql.includes("private.signup_origin_pending") && signupOriginSql.includes("delete from private.signup_origin_pending") && !signupOriginSql.toLowerCase().includes("inet")],
   ["tabela agregada de origem está protegida por RLS e sem acesso de anon/authenticated", signupOriginSql.includes("enable row level security") && signupOriginSql.includes("revoke all on table public.signup_origin_rollups from public, anon, authenticated")],
   ["endpoint de origem exige a mesma validação administrativa exclusiva", fn.includes("async function adminSignupOrigins") && fn.includes("const access = await requireAdmin(req)") && fn.includes('body?.action === "admin_signup_origins"')],
-  ["mapa consulta apenas o resumo agregado e não carrega perfis individuais", adminPage.includes("call('admin_signup_origins')") && adminPage.includes("signup_count") && !adminPage.includes("profiles?select=id,signup_country") && adminPage.includes("const COUNTRY=") && adminPage.includes("ZZ:['Outros países'") ]
+  ["mapa consulta apenas o resumo agregado e não carrega perfis individuais", adminPage.includes("call('admin_signup_origins')") && adminPage.includes("signup_count") && !adminPage.includes("profiles?select=id,signup_country") && adminPage.includes("const CENTROIDS=") && adminPage.includes("const WORLD_PATH=") && adminPage.includes("CENTROIDS[c.code]") && adminPage.includes("WORLD_PATH") ]
 ];
 
 let failed = 0;
