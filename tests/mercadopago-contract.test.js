@@ -7,6 +7,7 @@ const signupOriginSql = fs.readFileSync("supabase/migrations/20261203150000_sign
 const sql = fs.readFileSync("supabase/migrations/20261201090000_mercadopago_billing.sql", "utf8");
 const settings = fs.readFileSync("site/settings-pages.js", "utf8");
 const shop = fs.readFileSync("site/loja.js", "utf8");
+const shopCss = fs.readFileSync("site/loja.css", "utf8");
 const smoke = fs.readFileSync("tests/smoke.js", "utf8");
 const app = fs.readFileSync("site/app.js", "utf8");
 const profile = fs.readFileSync("site/perfil.js", "utf8");
@@ -107,6 +108,15 @@ const checks = [
   ["tabela agregada de origem está protegida por RLS e sem acesso de anon/authenticated", signupOriginSql.includes("enable row level security") && signupOriginSql.includes("revoke all on table public.signup_origin_rollups from public, anon, authenticated")],
   ["endpoint de origem exige a mesma validação administrativa exclusiva", fn.includes("async function adminSignupOrigins") && fn.includes("const access = await requireAdmin(req)") && fn.includes('body?.action === "admin_signup_origins"')],
   ["mapa consulta apenas o resumo agregado e não carrega perfis individuais", adminPage.includes("call('admin_signup_origins')") && adminPage.includes("signup_count") && !adminPage.includes("profiles?select=id,signup_country") && adminPage.includes("const CENTROIDS=") && adminPage.includes("const WORLD_PATH=") && adminPage.includes("CENTROIDS[c.code]") && adminPage.includes("WORLD_PATH") ]
+
+  ["Marvel Rivals usa o banner recortado da referência enviada", shop.includes("R$ 58,13") && shop.includes("LUXURY BATTLEPASS") && shopCss.includes("marvel-rivals-featured.webp")],
+  ["catálogo Marvel Rivals contém os 34 cards exibidos na referência", (shop.slice(shop.indexOf("const GAME_ITEMS = ["), shop.indexOf("function gamePrice")).match(/^\s+\['/gm) || []).length === 34],
+  ["cards usam a arte real do atlas e exibem nome e preço sobre a imagem", shop.includes("class=\"jg-card-art\"") && shop.includes("<small>Item no jogo</small>") && shop.includes("<b>\${item.price}</b>") && shopCss.includes("marvel-rivals-cards.webp") && shopCss.includes("background-size:400% 900%")],
+  ["grade da loja mantém quatro colunas quadradas em desktop", shopCss.includes("grid-template-columns:repeat(4,minmax(0,1fr))") && shopCss.includes("aspect-ratio:1/1")],
+  ["banner mantém a proporção larga da referência e usa o recorte correto", shopCss.includes("aspect-ratio:704/345") && shopCss.includes(".jg-store-shell{width:min(68%,980px)")],
+  ["navegação da loja de jogos oferece Marvel Rivals e abas New e Hot sem duplicação", shop.includes("jg-app-label") && shop.includes("data-filter=\"new\"") && shop.includes("data-filter=\"hot\"") && !shop.includes("class=\"jg-game-nav\"")],
+  ["cards e banner são servidos como arquivos WebP reais no site", fs.readFileSync("site/assets/shop/marvel-rivals-featured.webp").subarray(0,4).toString() === "RIFF" && fs.readFileSync("site/assets/shop/marvel-rivals-featured.webp").subarray(8,12).toString() === "WEBP" && fs.readFileSync("site/assets/shop/marvel-rivals-cards.webp").subarray(0,4).toString() === "RIFF" && fs.readFileSync("site/assets/shop/marvel-rivals-cards.webp").subarray(8,12).toString() === "WEBP"]
+
 ];
 
 let failed = 0;
