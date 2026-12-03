@@ -2841,7 +2841,7 @@ function adminModalHTML() {
         <main id="admin-shell" class="admin-shell" hidden>
           <header class="admin-head">
             <div><span class="admin-eyebrow">SHIQI CONTROL CENTER</span><h1>Painel administrativo</h1><p class="muted">Indicadores operacionais, segurança e crescimento da comunidade</p></div>
-            <button id="refresh" class="button secondary">\${ic(D.refresh,15,'currentColor',2)} Atualizar dados</button>
+            <button id="refresh" class="button secondary">\Atualizar dados</button>
           </header>
           <nav id="admin-tabs" class="admin-tabs" aria-label="Seções administrativas">
             <button type="button" class="admin-tab active" data-admin-tab="overview">Visão geral</button>
