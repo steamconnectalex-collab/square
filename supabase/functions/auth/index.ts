@@ -252,8 +252,9 @@ async function signup(body: Record<string, unknown>, ip: string) {
     await admin.auth.admin.deleteUser(owner.id);
   }
 
-  const fields = { username, display_name: display, birth_date: birth, marketing_opt_in: optIn, signup_country: signupCountry, signup_region: signupRegion, terms_accepted_at: new Date().toISOString() };
+  const fields = { username, display_name: display, birth_date: birth, marketing_opt_in: optIn, terms_accepted_at: new Date().toISOString() };
   const taken = () => new HttpError(409, "username_taken", "Esse nome de usuário já está em uso. Escolha outro.");
+  let signupUserId = existing?.id ?? null;
   if (existing) {
     // cadastro anterior que nunca confirmou o e-mail: atualiza e reenvia o código
     const { error: ue } = await admin.auth.admin.updateUserById(existing.id, { password });
@@ -268,11 +269,18 @@ async function signup(body: Record<string, unknown>, ip: string) {
       }
       throw error ?? new Error("createUser falhou");
     }
+    signupUserId = data.user.id;
     const { error: pe } = await admin.from("profiles").insert({ id: data.user.id, ...fields });
     if (pe) {
       await admin.auth.admin.deleteUser(data.user.id);
       throw pe.code === "23505" ? taken() : pe;
     }
+  }
+  if (signupUserId) {
+    const { error: originError } = await admin.rpc("stage_signup_origin", {
+      p_user_id: signupUserId, p_country_code: signupCountry, p_region_name: signupRegion,
+    });
+    if (originError) console.error("signup origin staging failed:", originError.message);
   }
   const sent = await issueCode(email, "signup", { soft: true });
   return { ok: true, email, sent };
@@ -286,6 +294,8 @@ async function verify(body: Record<string, unknown>, ip: string) {
   if (!user) throw new HttpError(400, "expired", "Esse código expirou ou já foi usado. Peça um novo código.");
   const { error } = await admin.auth.admin.updateUserById(user.id, { email_confirm: true });
   if (error) throw error;
+  const { error: originError } = await admin.rpc("finalize_signup_origin", { p_user_id: user.id });
+  if (originError) console.error("signup origin finalization failed:", originError.message);
   return { ok: true, ...(await sessionPayload(email, user.id)) };
 }
 
