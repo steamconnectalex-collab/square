@@ -67,7 +67,11 @@
     {
       "source": "/missoes",
       "destination": "/"
+    },
+    {
+      "source": "/analytics",
+      "destination": "/admin-refunds"
     }
   ],
   "outputDirectory": "site"
-}
+}\n
