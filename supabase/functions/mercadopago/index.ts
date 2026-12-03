@@ -431,7 +431,7 @@ async function handleWebhook(req: Request) {
     if (message.includes("Mercado Pago API 404:")) {
       const { error: ignoredError } = await admin.from("billing_webhook_events").update({
         processed_at: new Date().toISOString(), processing_started_at: null,
-        last_error: null,
+        last_error: "ignored: Mercado Pago returned HTTP 404; no payment or entitlement was applied.",
       }).eq("event_key", eventKey);
       if (ignoredError) throw ignoredError;
       return reply({ received: true, ignored: true, reason: "resource_not_found" }, 200);
