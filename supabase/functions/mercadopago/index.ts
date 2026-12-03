@@ -506,7 +506,7 @@ async function adminRefundDashboard(req: Request) {
       approved_payment_total: approvedPayments.reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0),
       payment_history: userPayments.map((p: any) => ({
         id: p.id, status: p.status, amount: p.amount, approved_at: p.approved_at, created_at: p.created_at,
-      })).sort((a: any, b: any) => Date.parse(b.approved_at || b.created_at || "") - Date.parse(a.approved_at || a.created_at || ""),
+      })).sort((a: any, b: any) => Date.parse(b.approved_at || b.created_at || "") - Date.parse(a.approved_at || a.created_at || "")),
       history: history.filter((h: any) => h.id !== row.id).map((h: any) => ({
         id: h.id, status: h.status, amount: h.amount, requested_at: h.requested_at,
         reason: h.reason, decision_reason: h.decision_reason,
