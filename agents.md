@@ -44,3 +44,30 @@ A pessoa que está construindo este projeto é **iniciante**. Escreva e explique
 - **Testes:** depois de mudar o site, rode `node tests/smoke.js` (precisa do Playwright) e confira que tudo passa antes de publicar.
 - **Texto na tela e mensagens de erro para o usuário final:** sempre em português do Brasil.
 - **Publicação:** o site vai para a Vercel (projeto `square-chat`); o backend vai para o Supabase (função `auth`). Depois de publicar, confira no ar e registre no `task.md`.
+
+
+## Estado operacional atualizado — 2026-12-03
+
+- Repositório principal: `steamconnectalex-collab/square`; branch permanente: `main`; domínio: `shiqi.com.br`; Vercel project: `square-chat`; Supabase principal: projeto `square` (`vjkqyqdabypdylhoupha`).
+- **Preferência de infraestrutura:** priorize GitHub Actions, Vercel e Supabase. Não crie novos serviços nem dependa de Railway para avançar, pois o usuário pediu para evitar novos custos/limites do Railway. O que já existe pode permanecer.
+- **Documentação obrigatória:** mantenha `task.md`, `README.md` e `agents.md` coerentes. Registre o que foi realmente feito, a data, PR/commit, validação, implantação e pendências. Não marque como validado algo que só foi revisado estaticamente.
+- **Fluxo Git:** trabalhe em branch própria, atualize os documentos, abra PR para `main), aguarde CI aplicável e faça merge quando os checks exigidos estiverem verdes. Não sobrescreva a `main` diretamente nem faça force-push. Depois do merge, confira o commit final e a implantação.
+- **Separação de publicação:** deploy READY da Vercel comprova o frontend daquele commit, não comprova deploy de Supabase Edge Functions, migrations nem serviços externos. Para funções, confira a versão/estado no Supabase; para migrations, confirme aplicação e efeito no banco; para Vercel, confira deployment, target production e aliases.
+- **Mercado Pago:** as alterações dos PRs #19, #20, #21, #25, #26 e #27 foram integradas à `main`. A integração contempla correções do comprador Sandbox, criação automática do usuário de teste, prevenção de assinaturas pendentes/ativas duplicadas, claim atômico/idempotência do webhook e tratamento de recurso 404 do simulador. Não usar credenciais de teste como credenciais live. Não ativar cobrança real nem afirmar que a Edge Function está atualizada sem verificar publicação no Supabase.
+- **Regras de negócio da loja:** itens adquiridos na loja podem ser equipados e permanecer permanentemente mesmo sem Turbo/Turbo Basic; assinaturas não liberam automaticamente todo o catálogo. Não reverter essa decisão sem pedido explícito.
+- **Planos:** Turbo Basic — R$ 8,90 mensal / R$ 89,90 anual; Turbo — R$ 24,99 mensal / R$ 249,99 anual. Preserve os valores definidos até nova orientação.
+- **Administração/antifraude:** decisões são exclusivamente do administrador e inegociáveis. Não criar fluxo paralelo de recurso jurídico nem exceção automática. Reembolso financeiro é etapa separada e só deve ser iniciado após aprovação administrativa.
+- **Marvel Rivals:** catálogo visual de 34 itens, banner e filtros New/Hot/Todos, reproduzindo a captura de referência. Valores da captura são apenas referência visual; não habilitar checkout ou alegar preços atuais do parceiro sem integração comercial verificada.
+- **Privacidade:** não reintroduzir controles de compartilhamento de atividade que não tenham backend real. Não ampliar políticas RLS/grants para contornar problemas; preservar as barreiras existentes.
+
+## Regras de registro e comunicação
+
+Ao registrar uma entrega, separar explicitamente:
+1. Código integrado (PR/commit).
+2. CI e smoke tests (checks e resultado real).
+3. Migrações aplicadas (ambiente e verificação).
+4. Edge Functions publicadas (nome/versão e confirmação).
+5. Frontend publicado (deployment ID, estado e aliases).
+6. Teste funcional humano ainda pendente.
+
+Nunca diga apenas “foi para produção” quando somente uma dessas camadas foi atualizada. Explique em português do Brasil, sem jargão desnecessário.
