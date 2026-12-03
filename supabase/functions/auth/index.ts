@@ -233,7 +233,7 @@ async function signup(body: Record<string, unknown>, ip: string) {
   const display = String(body.display_name ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40) || username;
   const optIn = body.marketing_opt_in === true;
   const signupCountryRaw = String(body.signup_country ?? "").trim().toUpperCase();
-  const signupCountry = signupCountryRaw === "OTHER" ? null : signupCountryRaw;
+  const signupCountry = signupCountryRaw === "OTHER" ? "ZZ" : signupCountryRaw;
   if (signupCountry && !/^[A-Z]{2}$/.test(signupCountry)) throw new HttpError(400, "invalid_signup_country", "Selecione um país válido.");
   const signupRegion = String(body.signup_region ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 80) || null;
   await limit(`signup:ip:${ip}`, 10, 3600, "Muitos cadastros deste endereço. Tente de novo mais tarde.");
