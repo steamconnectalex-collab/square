@@ -15,7 +15,7 @@ const deliverySql = fs.readFileSync("supabase/migrations/20261201160000_shop_del
 const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8");
 const refundReviewSql = fs.readFileSync("supabase/migrations/20261201170000_subscription_refund_review.sql", "utf8");
 const adminPage = fs.readFileSync("site/admin-refunds.js", "utf8");
-const adminHtml = fs.readFileSync("site/admin-refunds.html", "utf8");
+const adminHtml = fs.readFileSync("site/admin-refunds.html", "utf8");\nconst adminCss = fs.readFileSync("site/admin-refunds.css", "utf8");\nconst vercelConfig = JSON.parse(fs.readFileSync("vercel.json", "utf8"));
 
 const checks = [
   ["catálogo de compra no backend reproduz IDs e preços da loja", /buildShopCatalog\(\)/.test(fn) && /amount: price/.test(fn) && /collection\.id \+ "-k" \+ i/.test(fn)],
@@ -95,7 +95,10 @@ const checks = [
   ["painel destaca solicitações com prazo administrativo excedido", adminPage.includes("Prazo excedido") && adminPage.includes("Date.parse(x.review_deadline_at)<Date.now()")],
   ["painel identifica recorrência e tipo de solicitação sem criar fila alternativa", adminPage.includes("Solicitações anteriores") && adminPage.includes("Dentro de 7 dias do pagamento") && !adminPage.includes("fila jurídica")],
   ["painel comunica que todas as decisões cabem exclusivamente ao administrador", adminPage.includes("Toda solicitação é decidida exclusivamente pelo administrador")],
-  ["interface usa a identificação de central antifraude", adminHtml.includes("Central de análise antifraude") && adminHtml.includes("trilha de auditoria")]
+  ["interface usa a identificação de central antifraude", adminHtml.includes("Central de análise antifraude") && adminHtml.includes("trilha de auditoria")],
+  ["rota pública /analytics aponta para a central administrativa", vercelConfig.rewrites.some(r => r.source === "/analytics" && r.destination === "/admin-refunds")],
+  ["analytics carrega os estilos compartilhados e tipografia oficial do Shiqi", adminHtml.includes('href="/style.css"') && adminHtml.includes('href="/shell.css"') && adminHtml.includes('href="/shiqi-theme.css"') && adminHtml.includes("Plus+Jakarta+Sans")],
+  ["analytics reutiliza superfícies translúcidas, paleta lavanda e componentes responsivos Shiqi", adminCss.includes("rgba(214,200,240") && adminCss.includes("backdrop-filter: blur") && adminCss.includes("--shiqi-primary") && adminCss.includes("@media (max-width: 640px)")]
 ];
 
 let failed = 0;
