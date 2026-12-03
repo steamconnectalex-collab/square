@@ -282,6 +282,11 @@ async function verify(body: Record<string, unknown>, ip: string) {
   if (!user) throw new HttpError(400, "expired", "Esse código expirou ou já foi usado. Peça um novo código.");
   const { error } = await admin.auth.admin.updateUserById(user.id, { email_confirm: true });
   if (error) throw error;
+  const originCountry = String(body.origin_country ?? "").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(originCountry)) {
+    const { error: originError } = await admin.rpc("record_signup_origin", { p_country: originCountry });
+    if (originError) console.warn("signup origin aggregation skipped:", originError.message);
+  }
   return { ok: true, ...(await sessionPayload(email, user.id)) };
 }
 

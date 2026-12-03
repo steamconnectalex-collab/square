@@ -460,6 +460,14 @@ async function requireAdmin(req: Request) {
   }
   return { user };
 }
+async function adminSignupOrigin(req: Request) {
+  const access = await requireAdmin(req);
+  if (access.error) return access.error;
+  const { data, error } = await admin.rpc("admin_signup_origin_summary");
+  if (error) throw error;
+  return reply({ origin: data || { total: 0, countries: [], daily: [], updated_at: new Date().toISOString() } });
+}
+
 async function adminRefundDashboard(req: Request) {
   const access = await requireAdmin(req);
   if (access.error) return access.error;
@@ -709,6 +717,7 @@ Deno.serve(async (req: Request) => {
     if (url.pathname.endsWith("/webhook")) return await handleWebhook(req);
     const body = await req.clone().json().catch(() => ({}));
     if (body?.action === "admin_refund_dashboard") return await adminRefundDashboard(req);
+    if (body?.action === "admin_signup_origin") return await adminSignupOrigin(req);
     if (body?.action === "admin_refund_decide") return await adminRefundDecide(req);
     if (body?.action === "admin_refund_process") return await adminRefundProcess(req);
     if (body?.action === "refund_request_create") return await createRefundRequest(req);

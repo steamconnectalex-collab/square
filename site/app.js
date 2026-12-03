@@ -441,6 +441,7 @@ function registerView() {
   <div class="chk"><input id="r-opt" type="checkbox" data-bind="r.opt"${r.opt ? ' checked' : ''}><label for="r-opt">(Opcional) Pode me mandar e-mails com novidades, dicas e ofertas especiais. Você pode mudar isso a qualquer momento.</label></div>
   <div class="chk"><input id="r-terms" type="checkbox" data-bind="r.terms"${r.terms ? ' checked' : ''}><label for="r-terms">Li e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>. Tenho pelo menos 13 anos.</label></div>
   ${e.terms ? `<div class="err" role="alert">${esc(e.terms)}</div>` : ''}
+  <p class="hint">Para estatísticas gerais da comunidade, usamos apenas o país aproximado da configuração regional do navegador. Não coletamos localização precisa nem armazenamos seu IP para esse painel.</p>
   ${alertBox(r.err)}
   ${submitBtn(r.busy, 'Criar conta', 'Criando conta…')}
   <div class="small">Já tem uma conta? <button type="button" class="lnk" data-act="to-login">Entre aqui</button></div>
@@ -700,9 +701,11 @@ async function doRegister() {
   if (Object.keys(regErrors()).length) { render(); const bad = document.querySelector('.inp.bad, .dob.bad select'); if (bad) bad.focus(); return; }
   r.busy = true; r.srv = {}; render();
   try {
+    const localeCountry = String(navigator.language || '').match(/[-_]([A-Za-z]{2})$/);
     const d = await api('/signup', {
       email: r.email.trim(), username: r.user.trim(), display_name: r.display.trim(), password: r.pass,
-      birth_date: dobParts(r), marketing_opt_in: !!r.opt, accept_terms: !!r.terms
+      birth_date: dobParts(r), marketing_opt_in: !!r.opt, accept_terms: !!r.terms,
+      origin_country: localeCountry ? localeCountry[1].toUpperCase() : null
     });
     S.pendingEmail = d.email; tab.set('sq.pending', d.email);
     S.v = freshV(); S.v.coolUntil = Date.now() + 30000;
@@ -722,7 +725,8 @@ async function doVerify() {
   if (v.code.length < 6) { v.err = 'Digite os 6 caracteres do código.'; paintOtp(); return; }
   v.busy = true; v.err = ''; v.notice = ''; render();
   try {
-    const d = await api('/verify', { email: S.pendingEmail, code: v.code });
+    const localeCountry = String(navigator.language || '').match(/[-_]([A-Za-z]{2})$/);
+    const d = await api('/verify', { email: S.pendingEmail, code: v.code, origin_country: localeCountry ? localeCountry[1].toUpperCase() : null });
     await onSignedIn(d);
   } catch (e) {
     v.busy = false; v.err = e.message || 'Não foi possível verificar o código.';
@@ -2831,17 +2835,64 @@ function adminModalHTML() {
   if (!A.adminOpen) return '';
   return `<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
     <section class="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
-      <header class="admin-modal-top"><div><span class="admin-modal-kicker">SHIQI · ÁREA RESTRITA</span><h2 id="admin-modal-title">Administração</h2><p>Ferramentas internas da plataforma</p></div><button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">${ic(D.close,18,'currentColor',2)}</button></header>
+      <header class="admin-modal-top">
+        <div><span class="admin-modal-kicker">SHIQI · ÁREA RESTRITA</span><h2 id="admin-modal-title">Administração</h2><p>Centro de controle da plataforma</p></div>
+        <button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">${ic(D.close,18,'currentColor',2)}</button>
+      </header>
       <div id="admin-modal-root">
         <main id="admin-shell" class="admin-shell" hidden>
-          <header class="admin-head"><div><h1>Central de análise antifraude</h1><p class="muted">Solicitações, pagamentos, recorrência e trilha de auditoria</p></div><button id="refresh" class="button secondary">Atualizar</button></header>
+          <header class="admin-head">
+            <div><span class="admin-eyebrow">SHIQI CONTROL CENTER</span><h1>Painel administrativo</h1><p class="muted">Indicadores operacionais, segurança e crescimento da comunidade</p></div>
+            <button id="refresh" class="button secondary">Atualizar dados</button>
+          </header>
+          <nav id="admin-tabs" class="admin-tabs" aria-label="Seções administrativas">
+            <button type="button" class="admin-tab active" data-admin-tab="overview">Visão geral</button>
+            <button type="button" class="admin-tab" data-admin-tab="antifraud">Antifraude</button>
+            <button type="button" class="admin-tab" data-admin-tab="origin">Origem dos usuários</button>
+          </nav>
           <section id="access" class="notice" hidden>Área restrita. Sua conta não está autorizada a acessar as funções administrativas.</section>
           <section id="error" class="notice error" hidden></section>
-          <section id="stats" class="stats" aria-live="polite"></section>
-          <section class="toolbar"><input id="search" type="search" placeholder="Buscar por usuário, ID ou justificativa"><select id="status"><option value="all">Todos os status</option><option value="pending_review">Aguardando análise</option><option value="approved">Aprovados</option><option value="denied">Negados</option><option value="processing">Em processamento</option><option value="refunded">Reembolsados</option><option value="failed">Falha</option></select></section>
-          <section id="queue" class="queue" aria-live="polite"><div class="empty">Carregando solicitações…</div></section>
-          <aside id="detail" class="detail" hidden></aside>
-          <footer>Dados restritos ao administrador autorizado. Todas as decisões são registradas na auditoria.</footer>
+          <section id="admin-overview" class="admin-view">
+            <div class="admin-kpis" id="overview-kpis"></div>
+            <div class="admin-grid">
+              <article class="admin-card admin-activity">
+                <div class="admin-card-head"><div><span class="admin-eyebrow">OPERAÇÃO</span><h2>Atividade de solicitações</h2><p>Volume recebido nos últimos 14 dias</p></div><span class="admin-live"><i></i> Dados atuais</span></div>
+                <div id="activity-chart" class="admin-chart"></div>
+              </article>
+              <article class="admin-card admin-priority">
+                <div class="admin-card-head"><div><span class="admin-eyebrow">ATENÇÃO</span><h2>Fila prioritária</h2><p>Solicitações aguardando análise</p></div><button class="text-action" data-admin-tab="antifraud">Ver fila</button></div>
+                <div id="priority-list" class="admin-priority-list"></div>
+              </article>
+              <article class="admin-card admin-origin-preview">
+                <div class="admin-card-head"><div><span class="admin-eyebrow">COMUNIDADE</span><h2>Origem dos usuários</h2><p>Distribuição aproximada por país</p></div><button class="text-action" data-admin-tab="origin">Explorar mapa</button></div>
+                <div class="admin-map-preview"><div id="overview-origin-total" class="map-total">0 <small>cadastros mapeados</small></div><div id="overview-origin-countries" class="map-country-tags"></div><div class="map-spark" aria-hidden="true">✦</div></div>
+              </article>
+              <article class="admin-card admin-summary">
+                <div class="admin-card-head"><div><span class="admin-eyebrow">RESUMO</span><h2>Distribuição antifraude</h2><p>Estado das solicitações registradas</p></div></div>
+                <div id="status-summary" class="status-summary"></div>
+              </article>
+            </div>
+          </section>
+          <section id="admin-antifraud" class="admin-view" hidden>
+            <header class="admin-section-head"><div><span class="admin-eyebrow">SEGURANÇA E CONFIANÇA</span><h2>Central de análise antifraude</h2><p class="muted">Solicitações, pagamentos, recorrência e trilha de auditoria</p></div><div class="admin-section-count" id="antifraud-count">0 solicitações</div></header>
+            <section id="stats" class="stats" aria-live="polite"></section>
+            <section class="toolbar"><input id="search" type="search" placeholder="Buscar por usuário, ID ou justificativa"><select id="status"><option value="all">Todos os status</option><option value="pending_review">Aguardando análise</option><option value="approved">Aprovados</option><option value="denied">Negados</option><option value="processing">Em processamento</option><option value="refunded">Reembolsados</option><option value="failed">Falha</option></select></section>
+            <section id="queue" class="queue" aria-live="polite"><div class="empty">Carregando solicitações…</div></section>
+            <aside id="detail" class="detail" hidden></aside>
+            <footer>Dados restritos ao administrador autorizado. Todas as decisões são registradas na auditoria.</footer>
+          </section>
+          <section id="admin-origin" class="admin-view" hidden>
+            <header class="admin-section-head"><div><span class="admin-eyebrow">CRESCIMENTO DA COMUNIDADE</span><h2>Origem dos usuários</h2><p class="muted">País aproximado informado pela configuração regional do navegador no cadastro</p></div><div class="admin-section-count" id="origin-updated">Aguardando dados</div></header>
+            <div class="origin-kpis" id="origin-kpis"></div>
+            <div class="origin-layout">
+              <article class="admin-card origin-map-card"><div class="admin-card-head"><div><span class="admin-eyebrow">DISTRIBUIÇÃO GLOBAL</span><h2>Mapa de cadastros</h2><p>As luzes representam volume agregado por país</p></div><span class="map-legend"><i></i> Origem registrada</span></div>
+                <div id="signup-world-map" class="signup-world-map"></div>
+                <p class="map-disclaimer">Privacidade: o Shiqi guarda somente totais diários por país. Não armazenamos IP, localização exata nem coordenadas individuais. A origem é aproximada e pode refletir o idioma/região configurado no navegador.</p>
+              </article>
+              <article class="admin-card origin-ranking"><div class="admin-card-head"><div><span class="admin-eyebrow">RANKING</span><h2>Países com mais cadastros</h2><p>Contagens agregadas desde a ativação</p></div></div><div id="origin-country-list" class="origin-country-list"></div></article>
+            </div>
+          </section>
+          <footer class="admin-footer">Acesso exclusivo do administrador. Ações sensíveis exigem autorização no servidor e ficam registradas na auditoria.</footer>
         </main>
         <div class="admin-modal-loading" id="admin-modal-loading">Verificando autorização administrativa…</div>
       </div>
