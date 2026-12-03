@@ -441,6 +441,7 @@ function registerView() {
   <div class="chk"><input id="r-opt" type="checkbox" data-bind="r.opt"${r.opt ? ' checked' : ''}><label for="r-opt">(Opcional) Pode me mandar e-mails com novidades, dicas e ofertas especiais. Você pode mudar isso a qualquer momento.</label></div>
   <div class="chk"><input id="r-terms" type="checkbox" data-bind="r.terms"${r.terms ? ' checked' : ''}><label for="r-terms">Li e aceito os <a href="/termos" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>. Tenho pelo menos 13 anos.</label></div>
   ${e.terms ? `<div class="err" role="alert">${esc(e.terms)}</div>` : ''}
+  <p class="hint">Para estatísticas gerais da comunidade, usamos apenas o país aproximado da configuração regional do navegador. Não coletamos localização precisa nem armazenamos seu IP para esse painel.</p>
   ${alertBox(r.err)}
   ${submitBtn(r.busy, 'Criar conta', 'Criando conta…')}
   <div class="small">Já tem uma conta? <button type="button" class="lnk" data-act="to-login">Entre aqui</button></div>
