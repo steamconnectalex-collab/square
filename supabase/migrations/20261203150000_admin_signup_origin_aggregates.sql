@@ -13,7 +13,6 @@ grant all on public.signup_origin_daily to service_role;
 create or replace function public.record_signup_origin(p_country text)
 returns void
 language plpgsql
-security definer
 set search_path = ''
 as $$
 declare
@@ -33,7 +32,6 @@ create or replace function public.admin_signup_origin_summary()
 returns jsonb
 language sql
 stable
-security definer
 set search_path = ''
 as $$
   select jsonb_build_object(
