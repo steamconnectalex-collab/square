@@ -19,10 +19,10 @@ declare
   v_country text := upper(coalesce(p_country, ''));
 begin
   if v_country !~ '^[A-Z]{2}$' then return; end if;
-  insert into public.signup_origin_daily(signup_date, country_code, signup_count, updated_at)
+  insert into public.signup_origin_daily as daily(signup_date, country_code, signup_count, updated_at)
   values (current_date, v_country, 1, now())
   on conflict (signup_date, country_code)
-  do update set signup_count = public.signup_origin_daily.signup_count + 1, updated_at = now();
+  do update set signup_count = daily.signup_count + 1, updated_at = now();
 end;
 $$;
 revoke all on function public.record_signup_origin(text) from public, anon, authenticated;
