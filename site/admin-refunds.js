@@ -58,6 +58,13 @@ function detail(x){
 }
 async function decide(decision){const reason=$('decision-reason').value.trim();if(decision==='denied'&&reason.length<5){alert('Informe o motivo da negativa.');return}if(!confirm(decision==='approved'?'Registrar aprovação desta solicitação?':'Registrar negativa desta solicitação?'))return;try{await call('admin_refund_decide',{request_id:selected.id,decision,decision_reason:reason});$('detail').hidden=true;await load()}catch(e){showError(e.message)}}
 async function processRefund(){if(!confirm('Enviar a solicitação de reembolso aprovada ao Mercado Pago?'))return;try{const result=await call('admin_refund_process',{request_id:selected.id});$('detail').hidden=true;await load();showError(result.status==='refunded'?'Reembolso confirmado pelo Mercado Pago.':'Reembolso enviado; aguardando confirmação do Mercado Pago.')}catch(e){showError(e.message)}}
+const COUNTRY={
+ BR:['Brasil','🇧🇷',[355,322]],PT:['Portugal','🇵🇹',[493,177]],US:['Estados Unidos','🇺🇸',[220,155]],CA:['Canadá','🇨🇦',[225,100]],
+ AR:['Argentina','🇦🇷',[338,380]],CL:['Chile','🇨🇱',[322,365]],MX:['México','🇲🇽',[270,225]],GB:['Reino Unido','🇬🇧',[488,143]],
+ ES:['Espanha','🇪🇸',[494,188]],FR:['França','🇫🇷',[508,166]],DE:['Alemanha','🇩🇪',[526,151]],IT:['Itália','🇮🇹',[530,180]],
+ AO:['Angola','🇦🇴',[520,300]],MZ:['Moçambique','🇲🇿',[562,337]],IN:['Índia','🇮🇳',[682,242]],JP:['Japão','🇯🇵',[810,194]],
+ ZZ:['Outros países','🌐',null]
+};
 function switchTab(name){
  ['overview','antifraud','origins'].forEach(k=>{const view=$('admin-view-'+k);if(view)view.hidden=k!==name;});
  adminRoot.querySelectorAll('[data-admin-tab].admin-tab').forEach(b=>b.classList.toggle('active',b.dataset.adminTab===name));
