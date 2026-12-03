@@ -2829,9 +2829,9 @@ function appView() {
 
 function adminModalHTML() {
   if (!A.adminOpen) return '';
-  return \`<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
+  return `<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
     <section class="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
-      <header class="admin-modal-top"><div><span class="admin-modal-kicker">SHIQI · ÁREA RESTRITA</span><h2 id="admin-modal-title">Administração</h2><p>Ferramentas internas da plataforma</p></div><button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">\${ic(D.close,18,'currentColor',2)}</button></header>
+      <header class="admin-modal-top"><div><span class="admin-modal-kicker">SHIQI · ÁREA RESTRITA</span><h2 id="admin-modal-title">Administração</h2><p>Ferramentas internas da plataforma</p></div><button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">${ic(D.close,18,'currentColor',2)}</button></header>
       <div id="admin-modal-root">
         <main id="admin-shell" class="admin-shell" hidden>
           <header class="admin-head"><div><h1>Central de análise antifraude</h1><p class="muted">Solicitações, pagamentos, recorrência e trilha de auditoria</p></div><button id="refresh" class="button secondary">Atualizar</button></header>
@@ -2846,7 +2846,7 @@ function adminModalHTML() {
         <div class="admin-modal-loading" id="admin-modal-loading">Verificando autorização administrativa…</div>
       </div>
     </section>
-  </div>\`;
+  </div>`;
 }
 
 /* ---- ações da nova casca ---- */
