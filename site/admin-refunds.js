@@ -21,7 +21,7 @@ function detail(x){
   $('detail').innerHTML='<div class="detail-head"><div><h2>Análise da solicitação</h2><p class="muted">'+esc(x.id)+'</p></div><button class="close" id="close">×</button></div>'+
   '<dl><div><dt>Usuário</dt><dd>'+esc(x.display_name||'—')+' (@'+esc(x.username||'—')+')</dd></div>'+
   '<div><dt>Conta criada</dt><dd>'+date(x.account_created_at)+'</dd></div>'+
-  '<div><dt>Plano / valor</dt><dd>Turbo · '+money(x.amount)+'</dd></div>'+
+  '<div><dt>Plano / valor</dt><dd>Turbo · '+esc(x.billing_period==='year'?'Anual':'Mensal')+' · '+money(x.amount)+'</dd></div>'+
   '<div><dt>Assinatura</dt><dd>'+date(x.subscription_created_at)+'</dd></div>'+
   '<div><dt>Pagamento original</dt><dd>'+esc(x.payment_id||'—')+'</dd></div>'+
   '<div><dt>Tipo de solicitação</dt><dd>'+(legal?'Prazo legal de arrependimento':'Comercial')+'</dd></div>'+
@@ -29,13 +29,14 @@ function detail(x){
   '<div><dt>Decisões anteriores</dt><dd>'+x.prior_approved_count+' aprovadas · '+x.prior_denied_count+' negadas</dd></div>'+
   '<div><dt>Pagamentos aprovados</dt><dd>'+x.approved_payment_count+'</dd></div>'+
   '<div><dt>Valor aprovado histórico</dt><dd>'+money(x.approved_payment_total)+'</dd></div></dl>'+
-  '<h3>Justificativa do usuário</h3><p>'+esc(x.reason)+'</p><h3>Histórico</h3>'+
+  '<h3>Justificativa do usuário</h3><p>'+esc(x.reason)+'</p><h3>Histórico de pagamentos</h3>'+
+  ((x.payment_history||[]).map(p=>'<div class="history"><b>'+esc(p.status)+'</b><p>'+date(p.approved_at||p.created_at)+' · '+money(p.amount)+'</p><p class="muted">ID: '+esc(p.id)+'</p></div>').join('')||'<p class="muted">Nenhum pagamento localizado.</p>')+'<h3>Solicitações anteriores</h3>'+
   (x.history||[]).map(h=>'<div class="history"><b>'+esc(statusLabel(h.status))+'</b><p>'+date(h.requested_at)+' · '+money(h.amount)+'</p><p>'+esc(h.decision_reason||h.reason||'')+'</p></div>').join('')+
   '<h3>Eventos de auditoria</h3>'+
   ((x.audit_events||[]).map(h=>'<div class="history"><b>'+esc(h.event_type)+'</b><p>'+date(h.created_at)+' · '+esc(h.actor_user_id||'Sistema')+'</p><p>'+esc(h.reason||'')+'</p></div>').join('')||'<p class="muted">Nenhum evento registrado.</p>')+
   '<h3>Motivo da decisão administrativa</h3><textarea id="decision-reason" placeholder="Obrigatório para negar; registre a análise e os fatos considerados."></textarea>'+
   '<div class="actions">'+actions+'</div>'+
-  '<p class="muted">Decisão e processamento financeiro são etapas separadas. O reembolso somente será solicitado ao Mercado Pago após aprovação.</p>';
+  '<p class="muted">Toda solicitação é decidida exclusivamente pelo administrador. A decisão é registrada na auditoria. O reembolso financeiro é uma etapa posterior e só pode ser iniciado após aprovação.</p>';
   $('close').onclick=()=>$('detail').hidden=true;
   if($('approve'))$('approve').onclick=()=>decide('approved');
   if($('deny'))$('deny').onclick=()=>decide('denied');
