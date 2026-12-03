@@ -2567,7 +2567,7 @@ function dmColHTML() {
   const nav = (act, icon, label, on, extra = '') => `<button type="button" class="cn${on ? ' on' : ''}" data-act="${act}">${ic(icon, 22, '#33333A', 1.6)}<span>${label}</span>${extra}</button>`;
   const row = (f) => { const on = v === 'dm' && f.dm === A.channel; return `<button type="button" class="dmr${on ? ' on' : ''}" data-act="dm-open" data-id="${f.id}" aria-current="${on}">${xAv(f, 'sm')}<span class="tx"><b>${esc(f.name)}</b></span>${udot(f.dm)}</button>`; };
   return `<button type="button" class="qfind" data-act="qs-open">Encontre ou comece uma conversa</button>
-  <div class="cnav">${nav('go-home', D.users, 'Amigos', v === 'friends')}${nav('go-plus', D.spark, 'Turbo', v === 'plus')}${nav('go-shop', D.grid, 'Loja', v === 'shop')}${nav('go-quests', D.quest, 'Missões', v === 'quests', '<em class="xnb">NOVO</em>')}</div>
+  <div class="cnav">${nav('go-home', D.users, 'Amigos', v === 'friends')}${nav('go-plus', D.spark, 'Turbo', v === 'plus')}${nav('go-shop', D.grid, 'Loja', v === 'shop')}${nav('go-quests', D.quest, 'Missões', v === 'quests', '<em class="xnb">NOVO</em>')}<button type="button" class="cn" data-act="admin-open">${ic(D.gear, 18, 'currentColor', 2)}<span>Administração</span></button></div>
   <hr class="chr0">
   <div class="dmh"><span>Mensagens diretas</span><button type="button" class="hov sq" data-act="add-tab" aria-label="Criar mensagem direta" title="Criar mensagem direta">${ic(D.plus, 16, '#55555F', 2)}</button></div>
   <button type="button" class="dmr${v === 'official' ? ' on' : ''}" data-act="go-official" aria-current="${v === 'official'}"><span class="xav sm sqo">${logoMark(16)}</span><span class="tx"><b>Shiqi <u class="ofi">${ic(D.check, 10, '#fff', 3.2)}OFICIAL</u></b><small>Mensagem Oficial da Shiqi</small></span></button>
@@ -2823,9 +2823,31 @@ function appView() {
     const p = findPerson(A.pop.id);
     if (p) fm = `<div class="pop fm" role="menu" style="left:${A.pop.x}px;top:${A.pop.y}px"><button type="button" class="pi" data-act="profile" data-id="${p.id}"><span class="tx"><b>Ver perfil</b></span></button><button type="button" class="pi" data-act="dm-open" data-id="${p.id}"><span class="tx"><b>Enviar mensagem</b></span></button><button type="button" class="pi bad" data-act="fr-remove" data-id="${p.id}"><span class="tx"><b>Remover amigo</b></span></button><button type="button" class="pi bad" data-act="fr-block" data-id="${p.id}"><span class="tx"><b>Bloquear</b></span></button></div>`;
   }
-  return `<div class="x">${titlebarHTML()}<div class="x-bd">${leftHTML()}<main class="x-main" aria-label="Conteúdo">${page}</main></div>${panelHTML}${fm}${!ready ? '' : ''}${modalHTML()}${imageViewerHTML()}</div>`;
+  return `<div class="x">${titlebarHTML()}<div class="x-bd">${leftHTML()}<main class="x-main" aria-label="Conteúdo">${page}</main></div>${panelHTML}${fm}${!ready ? '' : ''}${modalHTML()}${adminModalHTML()}${imageViewerHTML()}</div>`;
 }
 
+
+function adminModalHTML() {
+  if (!A.adminOpen) return '';
+  return \`<div class="admin-modal" data-act="admin-modal-bg" role="presentation">
+    <section class="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+      <header class="admin-modal-top"><div><span class="admin-modal-kicker">SHIQI · ÁREA RESTRITA</span><h2 id="admin-modal-title">Administração</h2><p>Ferramentas internas da plataforma</p></div><button type="button" class="admin-modal-close" data-act="admin-close" aria-label="Fechar administração">\${ic(D.close,18,'currentColor',2)}</button></header>
+      <div id="admin-modal-root">
+        <main id="admin-shell" class="admin-shell" hidden>
+          <header class="admin-head"><div><h1>Central de análise antifraude</h1><p class="muted">Solicitações, pagamentos, recorrência e trilha de auditoria</p></div><button id="refresh" class="button secondary">Atualizar</button></header>
+          <section id="access" class="notice" hidden>Área restrita. Sua conta não está autorizada a acessar as funções administrativas.</section>
+          <section id="error" class="notice error" hidden></section>
+          <section id="stats" class="stats" aria-live="polite"></section>
+          <section class="toolbar"><input id="search" type="search" placeholder="Buscar por usuário, ID ou justificativa"><select id="status"><option value="all">Todos os status</option><option value="pending_review">Aguardando análise</option><option value="approved">Aprovados</option><option value="denied">Negados</option><option value="processing">Em processamento</option><option value="refunded">Reembolsados</option><option value="failed">Falha</option></select></section>
+          <section id="queue" class="queue" aria-live="polite"><div class="empty">Carregando solicitações…</div></section>
+          <aside id="detail" class="detail" hidden></aside>
+          <footer>Dados restritos ao administrador autorizado. Todas as decisões são registradas na auditoria.</footer>
+        </main>
+        <div class="admin-modal-loading" id="admin-modal-loading">Verificando autorização administrativa…</div>
+      </div>
+    </section>
+  </div>\`;
+}
 
 /* ---- ações da nova casca ---- */
 async function afSend() {
@@ -2848,6 +2870,9 @@ function shellAct(act, el, ev) {
     case 'go-shop': return go('shop');
     case 'go-quests': return go('quests');
     case 'go-plus': return go('plus');
+    case 'admin-open': A.adminOpen = true; render(); setTimeout(() => { if (window.SQ_ADMIN) window.SQ_ADMIN.open(); }, 0); return true;
+    case 'admin-close': A.adminOpen = false; render(); return true;
+    case 'admin-modal-bg': if (ev && ev.target === el) { A.adminOpen = false; render(); } return true;
     case 'add-tab': A.ftab = 'add'; go('friends'); setTimeout(() => { const f = document.getElementById('af-user'); if (f) f.focus(); }, 0); return true;
     case 'ftab': A.ftab = el.dataset.k; go('friends'); if (A.ftab === 'add') setTimeout(() => { const f = document.getElementById('af-user'); if (f) f.focus(); }, 0); return true;
     case 'open-boost': if (window.SQ_SET) window.SQ_SET.open('boost'); return true;
