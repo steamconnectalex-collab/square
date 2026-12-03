@@ -107,7 +107,7 @@ const checks = [
   ["aba de origem substitui Impressions e apresenta mapa de cadastros", adminHtml.includes("Origem dos usuários") && adminHtml.includes("signup-world-map") && adminPage.includes("renderOrigin")],
   ["origem é aproximada e o frontend envia somente código regional, não coordenadas", app.includes("origin_country: localeCountry") && !app.includes("getCurrentPosition")],
   ["origem dos cadastros é agregada por dia e país sem guardar IP ou coordenadas", originSql.includes("signup_origin_daily") && originSql.includes("signup_count") && !originSql.toLowerCase().includes("security definer") && !originSql.toLowerCase().includes("ip_address")],
-  ["somente a função de autenticação registra novos cadastros e a falha analítica não bloqueia o signup", authFn.includes("record_signup_origin") && authFn.includes("if (validOriginCountry)") && authFn.includes("signup origin aggregation skipped")],
+  ["somente contas com e-mail verificado entram na agregação e a falha analítica não bloqueia a verificação", authFn.includes("record_signup_origin") && authFn.includes("if (/^[A-Z]{2}$/.test(originCountry))") && authFn.includes("signup origin aggregation skipped")],
   ["consulta de origem é protegida pelo mesmo guardião administrativo do painel", fn.includes("admin_signup_origin") && fn.includes("async function adminSignupOrigin") && fn.includes("requireAdmin(req)")]
 
 ];
