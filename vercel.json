@@ -69,5 +69,17 @@
       "destination": "/"
     }
   ],
-  "outputDirectory": "site"
+  "outputDirectory": "site",
+  "redirects": [
+    {
+      "source": "/admin-refunds",
+      "destination": "/app",
+      "permanent": false
+    },
+    {
+      "source": "/analytics",
+      "destination": "/app",
+      "permanent": false
+    }
+  ]
 }
