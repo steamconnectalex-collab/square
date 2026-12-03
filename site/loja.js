@@ -284,7 +284,7 @@ function gamesBody() {
   }
   const mode = ST.gameFilter === 'all' ? 'all' : ST.gameFilter;
   const items = mode === 'all' ? GAME_ITEMS : GAME_ITEMS.filter((item) => item.group === mode);
-  return \`<main class="mrv-store" aria-label="Loja Marvel Rivals">
+  return \`<main class="mrv-store" aria-label="Loja Marvel Rivals" style="--mrv-atlas:url('${marvelAtlasData}')">
     <div class="mrv-gamebar">
       <div class="mrv-game-title"><span class="mrv-game-icon" aria-hidden="true">MR</span><b>Marvel Rivals</b></div>
       <nav class="mrv-tabs" aria-label="Categorias do catálogo">
