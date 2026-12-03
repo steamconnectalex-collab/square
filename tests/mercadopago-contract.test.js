@@ -2,6 +2,8 @@ const fs = require("node:fs");
 const assert = require("node:assert/strict");
 
 const fn = fs.readFileSync("supabase/functions/mercadopago/index.ts", "utf8");
+const authFn = fs.readFileSync("supabase/functions/auth/index.ts", "utf8");
+const signupOriginSql = fs.readFileSync("supabase/migrations/20261203150000_signup_origin_analytics.sql", "utf8");
 const sql = fs.readFileSync("supabase/migrations/20261201090000_mercadopago_billing.sql", "utf8");
 const settings = fs.readFileSync("site/settings-pages.js", "utf8");
 const shop = fs.readFileSync("site/loja.js", "utf8");
@@ -98,7 +100,13 @@ const checks = [
   ["interface administrativa abre em modal dentro do app autenticado", adminHtml.includes("adminModalHTML") && adminHtml.includes('data-act="admin-open"') && adminHtml.includes('aria-modal="true"')],
   ["scripts administrativos são carregados somente junto da aplicação principal", fs.readFileSync("site/index.html", "utf8").includes("/admin-refunds.js") && fs.readFileSync("site/index.html", "utf8").includes("/admin-refunds.css")],
   ["rota independente da administração foi removida e endereços antigos retornam ao app", !fs.existsSync("site/admin-refunds.html") && fs.readFileSync("vercel.json", "utf8").includes('"/admin-refunds"') && fs.readFileSync("vercel.json", "utf8").includes('"/analytics"')],
-  ["modal mantém identidade visual oficial do Shiqi", fs.readFileSync("site/admin-refunds.css", "utf8").includes("#5845bb") && fs.readFileSync("site/admin-refunds.css", "utf8").includes("Plus Jakarta Sans")]
+  ["administração usa painel escuro Shiqi e modal horizontal amplo", fs.readFileSync("site/admin-refunds.css", "utf8").includes("#08090d") && fs.readFileSync("site/admin-refunds.css", "utf8").includes("min(98vw,1840px)") && fs.readFileSync("site/admin-refunds.css", "utf8").includes("Plus Jakarta Sans")],
+  ["painel administrativo possui abas de visão geral, antifraude e origem", adminHtml.includes('data-admin-tab="overview"') && adminHtml.includes('data-admin-tab="antifraud"') && adminHtml.includes('data-admin-tab="origins"')],
+  ["origem dos cadastros usa país e região opcionais informados pelo usuário", adminHtml.includes("País de cadastro") && app.includes("signup_country: r.country") && app.includes("signup_region: r.region") && authFn.includes("signupCountry") && authFn.includes("signupRegion")],
+  ["origem é agregada em contadores sem persistir IP ou identificador de usuário", signupOriginSql.includes("signup_origin_rollups") && signupOriginSql.includes("signup_count") && !signupOriginSql.toLowerCase().includes("inet") && !signupOriginSql.includes("user_id")],
+  ["tabela agregada de origem está protegida por RLS e sem acesso de anon/authenticated", signupOriginSql.includes("enable row level security") && signupOriginSql.includes("revoke all on table public.signup_origin_rollups from public, anon, authenticated")],
+  ["endpoint de origem exige a mesma validação administrativa exclusiva", fn.includes("async function adminSignupOrigins") && fn.includes("const access = await requireAdmin(req)") && fn.includes('body?.action === "admin_signup_origins"')],
+  ["mapa consulta apenas o resumo agregado e não carrega perfis individuais", adminPage.includes("call('admin_signup_origins')") && adminPage.includes("signup_count") && !adminPage.includes("profiles?select=id,signup_country") ]
 ];
 
 let failed = 0;
