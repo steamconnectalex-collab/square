@@ -248,6 +248,8 @@ async function signup(body: Record<string, unknown>, ip: string) {
     await admin.auth.admin.deleteUser(owner.id);
   }
 
+  const originCountry = String(body.origin_country ?? "").trim().toUpperCase();
+  const validOriginCountry = /^[A-Z]{2}$/.test(originCountry) ? originCountry : null;
   const fields = { username, display_name: display, birth_date: birth, marketing_opt_in: optIn, terms_accepted_at: new Date().toISOString() };
   const taken = () => new HttpError(409, "username_taken", "Esse nome de usuário já está em uso. Escolha outro.");
   if (existing) {
@@ -268,6 +270,10 @@ async function signup(body: Record<string, unknown>, ip: string) {
     if (pe) {
       await admin.auth.admin.deleteUser(data.user.id);
       throw pe.code === "23505" ? taken() : pe;
+    }
+    if (validOriginCountry) {
+      const { error: originError } = await admin.rpc("record_signup_origin", { p_country: validOriginCountry });
+      if (originError) console.warn("signup origin aggregation skipped:", originError.message);
     }
   }
   const sent = await issueCode(email, "signup", { soft: true });
