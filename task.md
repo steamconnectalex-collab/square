@@ -60,9 +60,8 @@
 - [x] 2026-12-03 — PR #30 integrado: central administrativa movida para modal dentro do app autenticado.
 - [x] 2026-12-03 — PR #32 integrado: redesign administrativo e analytics agregado de origem dos cadastros.
 - [x] 2026-12-03 — PR #34 integrado e publicado na Vercel: loja Marvel Rivals baseada na captura; deployment `dpl_CETWh4YxACuQFt5Go7Z42XShHVdr` READY.
-- [x] 2026-12-04 — Confirmada a Edge Function `mercadopago` em produção (v11) com código idêntico ao da `main`; isso confirmou a publicação dos fixes #26/#27 e também identificou o defeito do campo `sandbox_init_point` no checkout de assinatura. A correção foi preparada na branch `fix/immediate-priorities-a-b`, ainda aguardando CI/PR/merge e publicação.
+- [x] 2026-12-04 — Correção do checkout de assinatura integrada pelo PR #36 (`14348046`) e publicada no Supabase: Edge Function `mercadopago` v12, `ACTIVE`, `verify_jwt=false`; código publicado conferido byte a byte com a `main`, usando exclusivamente `MERCADOPAGO_ACCESS_TOKEN_TEST`. O fluxo real com comprador Sandbox ainda precisa de validação funcional; nenhuma cobrança real foi iniciada.
 - [x] 2026-12-04 — Inventário somente de leitura do histórico de migrations (46 arquivos locais × 51 registros remotos) documentado em `docs/MIGRATION_RECONCILIATION.md`; nenhum SQL remoto foi executado.
-- [ ] 2026-12-03 — Conferência visual humana da loja Marvel Rivals em produção e testes funcionais ponta a ponta restantes.
 - [ ] 2026-12-03 — Conferência visual humana da loja Marvel Rivals em produção e testes funcionais ponta a ponta restantes.
 
 ---
@@ -87,16 +86,16 @@
 
 ### B — Checkout de assinatura Mercado Pago (Sandbox)
 
-- [x] Confirmado que a Edge Function `mercadopago` publicada está na versão 11 e seu código é idêntico ao arquivo da `main`; a versão em produção continha a leitura de `sandbox_init_point` no endpoint `POST /preapproval`.
-- [x] Corrigido em branch própria: assinatura passa a ler `init_point`, validar HTTPS, domínio permitido, rota `/subscriptions/checkout` e `preapproval_id` correspondente ao ID retornado pela API.
-- [x] Atualizado o teste de contrato. O checkout de itens da loja, que usa outro endpoint, permanece inalterado.
-- [ ] Aguardar CI do PR; somente depois do merge publicar a Edge Function e confirmar a nova versão/código no Supabase.
-- [ ] Validar o botão de assinatura com comprador e credenciais Sandbox. Nenhuma cobrança real deve ser iniciada.
+- [x] Confirmado que a Edge Function publicada v11 usava `sandbox_init_point` incorretamente no endpoint `POST /preapproval`.
+- [x] Corrigido e integrado pelo PR #36: a assinatura usa `init_point` e valida HTTPS, domínio oficial, rota `/subscriptions/checkout`, ausência de credenciais na URL e correspondência do `preapproval_id`.
+- [x] Teste de contrato atualizado; checkout de itens da loja permanece inalterado.
+- [x] Edge Function `mercadopago` publicada como versão 12; status `ACTIVE`, `verify_jwt=false`, código ativo idêntico à `main` e token exclusivamente `MERCADOPAGO_ACCESS_TOKEN_TEST`.
+- [ ] Validar o botão de assinatura ponta a ponta com comprador e credenciais Sandbox. Nenhuma cobrança real deve ser iniciada.
 
 ## Em andamento agora (2026-12-04)
 
 - [ ] **A — concluir reconciliação de migrations** conforme `docs/MIGRATION_RECONCILIATION.md`; manter a produção sem alterações até recuperar e comparar os SQLs históricos.
-- [ ] **B — validar e publicar a correção de checkout** após CI e merge; testar somente no Sandbox.
+- [ ] **B — teste ponta a ponta do checkout** com comprador Sandbox; a Edge Function v12 já foi publicada e conferida. Testar somente no Sandbox.
 - [ ] **Auditoria global de erros e validação funcional** — executar testes reais com duas contas para autenticação/MFA, mensagens/DMs, anexos, voz/vídeo, compartilhamento de tela e pagamentos Sandbox.
 - [ ] **Validação visual da loja Marvel Rivals em produção** — conferir manualmente no domínio oficial e corrigir diferenças em relação à captura de referência.
 - [ ] **Validação de produção das funcionalidades recentes** — conferir fluxos administrativos, analytics agregado de origem dos cadastros, isolamento de configurações e webhooks no ambiente de teste, sem iniciar cobrança real.
