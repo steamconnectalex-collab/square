@@ -303,14 +303,27 @@ async function createSubscription(req: Request) {
       back_url: SITE_URL + "/app?billing=return",
     }),
   });
-  const checkoutUrl = result?.sandbox_init_point;
-  if (!result?.id || typeof checkoutUrl !== "string" || !/^https:\/\/([a-z0-9-]+\.)*mercadopago\.(com\.br|com)(\/|$)/i.test(checkoutUrl)) {
+  // A API de preapproval retorna init_point mesmo usando credenciais de teste.
+  // O token usado acima é exclusivamente MERCADOPAGO_ACCESS_TOKEN_TEST; não há fallback live.
+  const checkoutUrl = result?.init_point;
+  let parsedCheckoutUrl: URL | null = null;
+  try {
+    if (typeof checkoutUrl === "string") parsedCheckoutUrl = new URL(checkoutUrl);
+  } catch {
+    // A validação abaixo recusa qualquer endereço que não possa ser analisado.
+  }
+  const checkoutHostAllowed = !!parsedCheckoutUrl &&
+    /^(?:[a-z0-9-]+\.)*mercadopago\.(?:com\.br|com)$/i.test(parsedCheckoutUrl.hostname);
+  if (!result?.id || !parsedCheckoutUrl || parsedCheckoutUrl.protocol !== "https:" ||
+      !checkoutHostAllowed || parsedCheckoutUrl.pathname !== "/subscriptions/checkout" ||
+      parsedCheckoutUrl.searchParams.get("preapproval_id") !== String(result.id)) {
     throw new Error("Mercado Pago não retornou um link de assinatura válido.");
   }
+  const validatedCheckoutUrl = parsedCheckoutUrl.toString();
   const { error: dbError } = await admin.from("billing_subscriptions").insert({
     user_id: user.id, provider_preapproval_id: String(result.id), external_reference: externalReference,
     plan_code: planCode, billing_period: period, amount, currency: "BRL",
-    status: result.status === "authorized" ? "authorized" : "pending", checkout_url: checkoutUrl,
+    status: result.status === "authorized" ? "authorized" : "pending", checkout_url: validatedCheckoutUrl,
     next_payment_date: result.next_payment_date || null,
   });
   if (dbError) throw dbError;
