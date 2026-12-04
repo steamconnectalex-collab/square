@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-03 (consolidação de Mercado Pago, administração antifraude, loja Marvel Rivals e publicação Vercel)
+> Última atualização: 2026-12-04 (prioridades imediatas A/B: inventário de migrations e correção do checkout Mercado Pago)
 
 ---
 
@@ -60,7 +60,9 @@
 - [x] 2026-12-03 — PR #30 integrado: central administrativa movida para modal dentro do app autenticado.
 - [x] 2026-12-03 — PR #32 integrado: redesign administrativo e analytics agregado de origem dos cadastros.
 - [x] 2026-12-03 — PR #34 integrado e publicado na Vercel: loja Marvel Rivals baseada na captura; deployment `dpl_CETWh4YxACuQFt5Go7Z42XShHVdr` READY.
-- [ ] 2026-12-03 — Confirmar publicação da versão atual da Edge Function `mercadopago` no Supabase; não há confirmação nesta rodada de que as alterações #26/#27 foram implantadas na função em produção.
+- [x] 2026-12-04 — Confirmada a Edge Function `mercadopago` em produção (v11) com código idêntico ao da `main`; isso confirmou a publicação dos fixes #26/#27 e também identificou o defeito do campo `sandbox_init_point` no checkout de assinatura. A correção foi preparada na branch `fix/immediate-priorities-a-b`, ainda aguardando CI/PR/merge e publicação.
+- [x] 2026-12-04 — Inventário somente de leitura do histórico de migrations (46 arquivos locais × 51 registros remotos) documentado em `docs/MIGRATION_RECONCILIATION.md`; nenhum SQL remoto foi executado.
+- [ ] 2026-12-03 — Conferência visual humana da loja Marvel Rivals em produção e testes funcionais ponta a ponta restantes.
 - [ ] 2026-12-03 — Conferência visual humana da loja Marvel Rivals em produção e testes funcionais ponta a ponta restantes.
 
 ---
@@ -72,12 +74,32 @@
 - Valide localmente com os testes simulados. Preserve os testes, as migrações e os fluxos atuais de Auth, SFU e cobrança. O histórico abaixo registra as decisões anteriores à consolidação.
 - O desligamento de recursos de teste ocorre após conferir a publicação e confirmar os recursos a excluir, incluindo dependências e dados existentes.
 
-## Em andamento agora (03/12/2026)
+## Prioridades imediatas — 2026-12-04
 
-- [ ] **Auditoria global de erros e validação funcional** — continuar a revisão dos módulos e executar testes reais com duas contas para fluxos de autenticação/MFA, mensagens/DMs, anexos, voz/vídeo, compartilhamento de tela e pagamentos Sandbox. Não encerrar a auditoria apenas com checks automatizados.
-- [ ] **Publicação final do backend Mercado Pago** — os PRs de correção foram integrados à `main`, mas ainda falta confirmar que a Edge Function `mercadopago` em produção no Supabase contém as alterações mais recentes dos PRs #26 e #27. Verificar versão e comportamento antes de declarar o backend totalmente atualizado.
-- [ ] **Validação visual da loja Marvel Rivals em produção** — frontend publicado; falta conferência visual humana no domínio oficial e correção de eventuais diferenças em relação à captura de referência.
-- [ ] **Validação de produção das funcionalidades recentes** — conferir os fluxos administrativos, analytics agregado de origem dos cadastros, isolamento de configurações e webhooks com ambiente de teste, sem iniciar cobrança real.
+### A — Reconciliação do histórico de migrations
+
+- [x] Inventário somente de leitura: 46 arquivos SQL locais e 51 registros no histórico remoto.
+- [x] Criado `docs/MIGRATION_RECONCILIATION.md` com correspondências comprovadas, consolidações históricas, versões duplicadas e migrations sem arquivo local independente.
+- [x] Confirmado que `0027_restringir_execucao_aal2.sql` é exclusivo do projeto paralelo e não deve ser aplicado em produção.
+- [ ] Recuperar os SQLs históricos que não existem como arquivos locais independentes e concluir a comparação integral de cada migration.
+- [ ] Preparar uma sequência local canônica e validá-la em ambiente isolado antes de qualquer reparo de histórico.
+- **Bloqueio de segurança:** não executar `supabase db push`, `supabase migration repair`, `apply_migration`, reset ou DDL na produção enquanto a reconciliação integral não estiver comprovada.
+
+### B — Checkout de assinatura Mercado Pago (Sandbox)
+
+- [x] Confirmado que a Edge Function `mercadopago` publicada está na versão 11 e seu código é idêntico ao arquivo da `main`; a versão em produção continha a leitura de `sandbox_init_point` no endpoint `POST /preapproval`.
+- [x] Corrigido em branch própria: assinatura passa a ler `init_point`, validar HTTPS, domínio permitido, rota `/subscriptions/checkout` e `preapproval_id` correspondente ao ID retornado pela API.
+- [x] Atualizado o teste de contrato. O checkout de itens da loja, que usa outro endpoint, permanece inalterado.
+- [ ] Aguardar CI do PR; somente depois do merge publicar a Edge Function e confirmar a nova versão/código no Supabase.
+- [ ] Validar o botão de assinatura com comprador e credenciais Sandbox. Nenhuma cobrança real deve ser iniciada.
+
+## Em andamento agora (2026-12-04)
+
+- [ ] **A — concluir reconciliação de migrations** conforme `docs/MIGRATION_RECONCILIATION.md`; manter a produção sem alterações até recuperar e comparar os SQLs históricos.
+- [ ] **B — validar e publicar a correção de checkout** após CI e merge; testar somente no Sandbox.
+- [ ] **Auditoria global de erros e validação funcional** — executar testes reais com duas contas para autenticação/MFA, mensagens/DMs, anexos, voz/vídeo, compartilhamento de tela e pagamentos Sandbox.
+- [ ] **Validação visual da loja Marvel Rivals em produção** — conferir manualmente no domínio oficial e corrigir diferenças em relação à captura de referência.
+- [ ] **Validação de produção das funcionalidades recentes** — conferir fluxos administrativos, analytics agregado de origem dos cadastros, isolamento de configurações e webhooks no ambiente de teste, sem iniciar cobrança real.
 
 ## O que estamos construindo
 
