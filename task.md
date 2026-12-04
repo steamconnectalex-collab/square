@@ -77,14 +77,12 @@
 
 ### A — Reconciliação do histórico de migrations
 
-- [x] Inventário somente de leitura: 46 arquivos SQL locais e 51 registros no histórico remoto.
-- [x] Criado `docs/MIGRATION_RECONCILIATION.md` com correspondências comprovadas, consolidações históricas, versões duplicadas e migrations sem arquivo local independente.
-- [x] Confirmado que `0027_restringir_execucao_aal2.sql` é exclusivo do projeto paralelo e não deve ser aplicado em produção.
-- [x] Busca forense no GitHub concluída: os arquivos independentes correspondentes aos nomes históricos ausentes não foram localizados nas ramificações antigas consultadas nem no histórico dos caminhos pesquisados.
-- [ ] Recuperar os SQLs históricos a partir de uma cópia/backup dos próprios arquivos de migration ou de outro repositório confiável; um dump do schema atual pode servir para criar uma baseline, mas não recupera os SQLs nem a ordem histórica original. Não reconstruir esses arquivos por suposição.
-- [ ] Preparar uma sequência local canônica e validá-la em ambiente isolado antes de qualquer reparo de histórico.
-- **Bloqueio de segurança:** não executar `supabase db push`, `supabase migration repair`, `apply_migration`, reset ou DDL na produção enquanto a reconciliação integral não estiver comprovada.
-
+- [x] Inventário somente de leitura: 46 arquivos SQL locais antigos e 51 registros no histórico remoto.
+- [x] Recuperado o SQL original dos 51 registros diretamente de `supabase_migrations.schema_migrations.statements` (51/51 preenchidos; um bloco SQL por migration).
+- [x] Reconstruídos 51 arquivos ativos em `supabase/migrations/` usando os 14 dígitos da versão remota como prefixo; versões únicas e alinhadas 51/51.
+- [x] Os 46 arquivos locais anteriores foram preservados em `docs/archive/supabase-migrations-before-recovery/`; o arquivo `0027_restringir_execucao_aal2.sql`, exclusivo do projeto paralelo, ficou somente no arquivo histórico.
+- [ ] Confirmar com `supabase migration list --remote` em checkout com Supabase CLI e validar `db reset` apenas em banco local descartável antes do próximo push.
+- **Segurança:** nenhuma migration, DDL ou registro de histórico foi alterado no Supabase de produção. Não executar `db push` nem `migration repair` até concluir a validação local/CLI.
 ### B — Checkout de assinatura Mercado Pago (Sandbox)
 
 - [x] Confirmado que a Edge Function publicada v11 usava `sandbox_init_point` incorretamente no endpoint `POST /preapproval`.
@@ -96,7 +94,7 @@
 
 ## Em andamento agora (2026-12-04)
 
-- [ ] **A — recuperar os SQLs históricos ausentes** a partir de backup/exportação confiável; a busca no GitHub e nas ramificações antigas consultadas não encontrou os arquivos originais. Manter a produção sem alterações.
+- [ ] **A — validar a sequência recuperada com Supabase CLI** (`migration list --remote`) e testar `db reset` somente em banco local descartável; 51/51 arquivos ativos já foram reconstruídos do histórico remoto.
 - [ ] **B — teste ponta a ponta do checkout** com o comprador Sandbox já registrado; falta usar a senha mostrada no painel Mercado Pago e uma sessão autenticada do Shiqi. A Edge Function v12 já foi publicada e conferida. Testar somente no Sandbox.
 - [ ] **Auditoria global de erros e validação funcional** — executar testes reais com duas contas para autenticação/MFA, mensagens/DMs, anexos, voz/vídeo, compartilhamento de tela e pagamentos Sandbox.
 - [ ] **Validação visual da loja Marvel Rivals em produção** — conferir manualmente no domínio oficial e corrigir diferenças em relação à captura de referência.
@@ -104,8 +102,8 @@
 
 ### 2026-12-04 — Continuidade das prioridades A/B
 - **Mercado Pago Sandbox:** confirmado por consulta somente de leitura que há um comprador de teste em `billing_test_accounts`. O checkout busca esse e-mail se `MERCADOPAGO_TEST_PAYER_EMAIL` estiver ausente; portanto, não é necessário configurar esse segredo para o fluxo atual. A senha não é persistida (corretamente) e deve ser consultada no painel de Contas de teste do Mercado Pago. O teste ponta a ponta ainda exige uma sessão válida de usuário do Shiqi e o login interativo do comprador; não foi simulado nem declarado aprovado.
-- **Migrations:** consulta por caminhos no histórico do GitHub e inspeção das ramificações históricas `shiqi-parallel-dev`, `shiqi-integration`, `feat/shiqi-turbo-backend` e `feat/auto-create-mercadopago-sandbox-buyer` não localizou os SQLs independentes correspondentes aos registros antigos ausentes. A API de histórico do Supabase consultada expõe versão/nome, não o texto SQL original. A recuperação permanece bloqueada até obter backup/exportação confiável; nenhum SQL ou histórico remoto foi alterado.
-- **Próximo passo:** obter uma cópia dos arquivos SQL originais (ou outra fonte histórica confiável) e então montar a sequência canônica em ambiente isolado; em paralelo, realizar o checkout Sandbox com conta compradora e sessão Shiqi autenticada. Não executar DDL, `db push` ou `migration repair` em produção.
+- **Migrations:** recuperados os 51 SQLs originais da coluna `statements` de `supabase_migrations.schema_migrations` (193.765 caracteres SQL armazenados no histórico; um bloco por registro). Criados 51 arquivos ativos com os 14 dígitos de versão exatos do Supabase. Os 46 arquivos locais anteriores foram preservados em `docs/archive/supabase-migrations-before-recovery/`; `0027_restringir_execucao_aal2.sql`, que só pertencia ao projeto paralelo, não está na pasta ativa. Nenhuma SQL/DDL foi executada e nenhum registro remoto foi alterado.
+- **Próximo passo:** validar a lista local/remota com `supabase migration list --remote` e executar `supabase db reset` apenas em um banco local descartável antes do próximo push; em paralelo, realizar o checkout Sandbox com a conta compradora já registrada e uma sessão Shiqi autenticada. Não executar `db push` ou `migration repair` antes dessas validações.
 
 ## O que estamos construindo
 

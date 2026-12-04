@@ -1,7 +1,3 @@
--- Enforce the recipient's current per-server DM permission for pending DM requests.
--- Existing accepted conversations remain available; pending senders cannot continue
--- messaging after the recipient disables DMs for their shared server.
-begin;
 
 create or replace function private.dm_request_recipient_allows(p_sender uuid, p_recipient uuid)
 returns boolean
@@ -63,5 +59,3 @@ $function$;
 
 revoke all on function private.can_post(uuid) from public, anon;
 grant execute on function private.can_post(uuid) to authenticated, service_role;
-
-commit;
