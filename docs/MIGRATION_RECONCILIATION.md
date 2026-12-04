@@ -66,3 +66,30 @@ Antes de liberar uma sincronização, é necessário:
 - Comentários de origem encontrados em `0001_acesso_a_conta.sql`, `0002_chat_e_perfil.sql`, `0011_musica_base.sql`, `0027_restringir_execucao_aal2.sql` e `0028_shiqi_aal2_production.sql`.
 
 Este documento registra o estado comprovado da inspeção. Não declara a reconciliação de produção concluída; registra exatamente o que pode ser mapeado com segurança e o que ainda precisa recuperar do histórico.
+
+
+## Recuperação dos SQLs originais — 2026-12-04
+
+A inspeção inicial da tabela `supabase_migrations.schema_migrations` havia usado apenas a listagem de versões e nomes. Uma consulta somente de leitura à própria tabela revelou também a coluna `statements`, que guarda o SQL executado para cada migration.
+
+### Resultado comprovado
+
+- Registros remotos: **51**.
+- Registros com `statements` preenchido: **51 de 51**.
+- Cada registro contém um bloco SQL completo.
+- Conteúdo SQL original armazenado: aproximadamente **193.765 caracteres**.
+- Foram criados **51 arquivos canônicos** em `supabase/migrations/`, com nomes no formato `<version>_<name>.sql` e prefixos idênticos aos 14 dígitos de `version` no Supabase.
+- Os 46 arquivos locais anteriores foram preservados, sem perda, em `docs/archive/supabase-migrations-before-recovery/`. Isso mantém o material antigo para auditoria, mas o retira da pasta que o Supabase CLI considera ativa.
+- `0027_restringir_execucao_aal2.sql`, exclusivo do projeto paralelo, está preservado somente no arquivo histórico e não integra a sequência remota de produção.
+
+### Efeito e validação
+
+A reconstrução alterou somente arquivos no GitHub. **Nenhuma migration foi reaplicada, nenhum DDL foi executado, nenhum registro foi apagado ou alterado em `supabase_migrations.schema_migrations`, e nenhum dado da aplicação foi tocado.**
+
+Como a documentação do Supabase informa que `migration list` compara os timestamps dos arquivos locais com as versões remotas, os prefixos recuperados agora correspondem aos registros **51/51**. A confirmação final com o CLI (`supabase migration list --remote`) e um `db reset` em banco local descartável permanecem como validação antes do próximo `db push`. Não executar `db push` ou `migration repair` em produção antes dessa validação.
+
+O comando oficial `supabase migration fetch` também recupera arquivos a partir da tabela de histórico; nesta sessão, a mesma fonte foi consultada somente para leitura pela coluna `statements`, pois o CLI não está disponível no ambiente conectado. Consulte a [referência oficial do comando](https://supabase.com/docs/reference/cli/supabase-migration-fetch).
+
+## Observação relacionada ao checkout Sandbox
+
+A consulta somente de leitura confirmou que já existe um registro de comprador em `public.billing_test_accounts`. A Edge Function `mercadopago` v12 usa esse e-mail automaticamente quando a variável opcional `MERCADOPAGO_TEST_PAYER_EMAIL` não está definida. Assim, a configuração desse segredo não é necessária para o caminho atual. A senha do comprador não é armazenada no banco; ela deve ser obtida no painel Mercado Pago Developers, em Contas de teste → Comprador. O teste ponta a ponta continua pendente até que exista também uma sessão autenticada do Shiqi para iniciar o checkout.

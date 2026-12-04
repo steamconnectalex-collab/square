@@ -77,28 +77,33 @@
 
 ### A — Reconciliação do histórico de migrations
 
-- [x] Inventário somente de leitura: 46 arquivos SQL locais e 51 registros no histórico remoto.
-- [x] Criado `docs/MIGRATION_RECONCILIATION.md` com correspondências comprovadas, consolidações históricas, versões duplicadas e migrations sem arquivo local independente.
-- [x] Confirmado que `0027_restringir_execucao_aal2.sql` é exclusivo do projeto paralelo e não deve ser aplicado em produção.
-- [ ] Recuperar os SQLs históricos que não existem como arquivos locais independentes e concluir a comparação integral de cada migration.
-- [ ] Preparar uma sequência local canônica e validá-la em ambiente isolado antes de qualquer reparo de histórico.
-- **Bloqueio de segurança:** não executar `supabase db push`, `supabase migration repair`, `apply_migration`, reset ou DDL na produção enquanto a reconciliação integral não estiver comprovada.
-
+- [x] Inventário somente de leitura: 46 arquivos SQL locais antigos e 51 registros no histórico remoto.
+- [x] Recuperado o SQL original dos 51 registros diretamente de `supabase_migrations.schema_migrations.statements` (51/51 preenchidos; um bloco SQL por migration).
+- [x] Reconstruídos 51 arquivos ativos em `supabase/migrations/` usando os 14 dígitos da versão remota como prefixo; versões únicas e alinhadas 51/51.
+- [x] Os 46 arquivos locais anteriores foram preservados em `docs/archive/supabase-migrations-before-recovery/`; o arquivo `0027_restringir_execucao_aal2.sql`, exclusivo do projeto paralelo, ficou somente no arquivo histórico.
+- [ ] Confirmar com `supabase migration list --remote` em checkout com Supabase CLI e validar `db reset` apenas em banco local descartável antes do próximo push.
+- **Segurança:** nenhuma migration, DDL ou registro de histórico foi alterado no Supabase de produção. Não executar `db push` nem `migration repair` até concluir a validação local/CLI.
 ### B — Checkout de assinatura Mercado Pago (Sandbox)
 
 - [x] Confirmado que a Edge Function publicada v11 usava `sandbox_init_point` incorretamente no endpoint `POST /preapproval`.
 - [x] Corrigido e integrado pelo PR #36: a assinatura usa `init_point` e valida HTTPS, domínio oficial, rota `/subscriptions/checkout`, ausência de credenciais na URL e correspondência do `preapproval_id`.
 - [x] Teste de contrato atualizado; checkout de itens da loja permanece inalterado.
 - [x] Edge Function `mercadopago` publicada como versão 12; status `ACTIVE`, `verify_jwt=false`, código ativo idêntico à `main` e token exclusivamente `MERCADOPAGO_ACCESS_TOKEN_TEST`.
-- [ ] Validar o botão de assinatura ponta a ponta com comprador e credenciais Sandbox. Nenhuma cobrança real deve ser iniciada.
+- [x] Confirmado que existe um comprador Sandbox em `billing_test_accounts`; a função usa esse e-mail automaticamente quando `MERCADOPAGO_TEST_PAYER_EMAIL` não está definido. A variável é apenas uma substituição opcional, não um bloqueio.
+- [ ] Validar o botão de assinatura ponta a ponta com comprador e uma sessão autenticada do Shiqi. A senha do comprador fica no painel do Mercado Pago Developers e não é armazenada no banco; nenhuma cobrança real deve ser iniciada.
 
 ## Em andamento agora (2026-12-04)
 
-- [ ] **A — concluir reconciliação de migrations** conforme `docs/MIGRATION_RECONCILIATION.md`; manter a produção sem alterações até recuperar e comparar os SQLs históricos.
-- [ ] **B — teste ponta a ponta do checkout** com comprador Sandbox; a Edge Function v12 já foi publicada e conferida. Testar somente no Sandbox.
+- [ ] **A — validar a sequência recuperada com Supabase CLI** (`migration list --remote`) e testar `db reset` somente em banco local descartável; 51/51 arquivos ativos já foram reconstruídos do histórico remoto.
+- [ ] **B — teste ponta a ponta do checkout** com o comprador Sandbox já registrado; falta usar a senha mostrada no painel Mercado Pago e uma sessão autenticada do Shiqi. A Edge Function v12 já foi publicada e conferida. Testar somente no Sandbox.
 - [ ] **Auditoria global de erros e validação funcional** — executar testes reais com duas contas para autenticação/MFA, mensagens/DMs, anexos, voz/vídeo, compartilhamento de tela e pagamentos Sandbox.
 - [ ] **Validação visual da loja Marvel Rivals em produção** — conferir manualmente no domínio oficial e corrigir diferenças em relação à captura de referência.
 - [ ] **Validação de produção das funcionalidades recentes** — conferir fluxos administrativos, analytics agregado de origem dos cadastros, isolamento de configurações e webhooks no ambiente de teste, sem iniciar cobrança real.
+
+### 2026-12-04 — Continuidade das prioridades A/B
+- **Mercado Pago Sandbox:** confirmado por consulta somente de leitura que há um comprador de teste em `billing_test_accounts`. O checkout busca esse e-mail se `MERCADOPAGO_TEST_PAYER_EMAIL` estiver ausente; portanto, não é necessário configurar esse segredo para o fluxo atual. A senha não é persistida (corretamente) e deve ser consultada no painel de Contas de teste do Mercado Pago. O teste ponta a ponta ainda exige uma sessão válida de usuário do Shiqi e o login interativo do comprador; não foi simulado nem declarado aprovado.
+- **Migrations:** recuperados os 51 SQLs originais da coluna `statements` de `supabase_migrations.schema_migrations` (193.765 caracteres SQL armazenados no histórico; um bloco por registro). Criados 51 arquivos ativos com os 14 dígitos de versão exatos do Supabase. Os 46 arquivos locais anteriores foram preservados em `docs/archive/supabase-migrations-before-recovery/`; `0027_restringir_execucao_aal2.sql`, que só pertencia ao projeto paralelo, não está na pasta ativa. Nenhuma SQL/DDL foi executada e nenhum registro remoto foi alterado.
+- **Próximo passo:** validar a lista local/remota com `supabase migration list --remote` e executar `supabase db reset` apenas em um banco local descartável antes do próximo push; em paralelo, realizar o checkout Sandbox com a conta compradora já registrada e uma sessão Shiqi autenticada. Não executar `db push` ou `migration repair` antes dessas validações.
 
 ## O que estamos construindo
 
