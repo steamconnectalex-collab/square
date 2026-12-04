@@ -81,7 +81,7 @@
 - [x] Criado `docs/MIGRATION_RECONCILIATION.md` com correspondências comprovadas, consolidações históricas, versões duplicadas e migrations sem arquivo local independente.
 - [x] Confirmado que `0027_restringir_execucao_aal2.sql` é exclusivo do projeto paralelo e não deve ser aplicado em produção.
 - [x] Busca forense no GitHub concluída: os arquivos independentes correspondentes aos nomes históricos ausentes não foram localizados nas ramificações antigas consultadas nem no histórico dos caminhos pesquisados.
-- [ ] Recuperar os SQLs históricos por backup/exportação confiável do projeto de origem; a lista de migrations do Supabase fornece versão e nome, não o corpo SQL original. Não reconstruir esses arquivos por suposição.
+- [ ] Recuperar os SQLs históricos a partir de uma cópia/backup dos próprios arquivos de migration ou de outro repositório confiável; um dump do schema atual pode servir para criar uma baseline, mas não recupera os SQLs nem a ordem histórica original. Não reconstruir esses arquivos por suposição.
 - [ ] Preparar uma sequência local canônica e validá-la em ambiente isolado antes de qualquer reparo de histórico.
 - **Bloqueio de segurança:** não executar `supabase db push`, `supabase migration repair`, `apply_migration`, reset ou DDL na produção enquanto a reconciliação integral não estiver comprovada.
 
@@ -105,7 +105,7 @@
 ### 2026-12-04 — Continuidade das prioridades A/B
 - **Mercado Pago Sandbox:** confirmado por consulta somente de leitura que há um comprador de teste em `billing_test_accounts`. O checkout busca esse e-mail se `MERCADOPAGO_TEST_PAYER_EMAIL` estiver ausente; portanto, não é necessário configurar esse segredo para o fluxo atual. A senha não é persistida (corretamente) e deve ser consultada no painel de Contas de teste do Mercado Pago. O teste ponta a ponta ainda exige uma sessão válida de usuário do Shiqi e o login interativo do comprador; não foi simulado nem declarado aprovado.
 - **Migrations:** consulta por caminhos no histórico do GitHub e inspeção das ramificações históricas `shiqi-parallel-dev`, `shiqi-integration`, `feat/shiqi-turbo-backend` e `feat/auto-create-mercadopago-sandbox-buyer` não localizou os SQLs independentes correspondentes aos registros antigos ausentes. A API de histórico do Supabase consultada expõe versão/nome, não o texto SQL original. A recuperação permanece bloqueada até obter backup/exportação confiável; nenhum SQL ou histórico remoto foi alterado.
-- **Próximo passo:** obter/exportar os SQLs originais do projeto/backup e então montar a sequência canônica em ambiente isolado; em paralelo, realizar o checkout Sandbox com conta compradora e sessão Shiqi autenticada. Não executar DDL, `db push` ou `migration repair` em produção.
+- **Próximo passo:** obter uma cópia dos arquivos SQL originais (ou outra fonte histórica confiável) e então montar a sequência canônica em ambiente isolado; em paralelo, realizar o checkout Sandbox com conta compradora e sessão Shiqi autenticada. Não executar DDL, `db push` ou `migration repair` em produção.
 
 ## O que estamos construindo
 
