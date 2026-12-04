@@ -66,3 +66,14 @@ Antes de liberar uma sincronização, é necessário:
 - Comentários de origem encontrados em `0001_acesso_a_conta.sql`, `0002_chat_e_perfil.sql`, `0011_musica_base.sql`, `0027_restringir_execucao_aal2.sql` e `0028_shiqi_aal2_production.sql`.
 
 Este documento registra o estado comprovado da inspeção. Não declara a reconciliação de produção concluída; registra exatamente o que pode ser mapeado com segurança e o que ainda precisa recuperar do histórico.
+
+
+## Resultado da recuperação histórica — 2026-12-04
+
+Foi feita uma segunda tentativa de localizar os SQLs independentes usando o histórico de caminhos do GitHub e as árvores de migrações das ramificações históricas consultadas (`shiqi-parallel-dev`, `shiqi-integration`, `feat/shiqi-turbo-backend` e `feat/auto-create-mercadopago-sandbox-buyer`). Os arquivos originais correspondentes aos registros antigos sem par local não apareceram nessas fontes. Os arquivos locais atuais são snapshots, consolidações ou migrations posteriores; não substituem automaticamente o texto original de cada migration.
+
+A listagem de migrations do projeto Supabase retorna os identificadores de versão e os nomes registrados, mas não o corpo SQL que foi executado. Portanto, não há base suficiente para reconstruir fielmente os SQLs históricos ausentes apenas com essa lista. A recuperação precisa vir de um backup/exportação SQL confiável ou de outra cópia original do projeto. Até lá, não criar migrations históricas sintéticas, não renomear arquivos com prefixos duplicados e não alterar o histórico remoto.
+
+## Observação relacionada ao checkout Sandbox
+
+A consulta somente de leitura confirmou que já existe um registro de comprador em `public.billing_test_accounts`. A Edge Function `mercadopago` v12 usa esse e-mail automaticamente quando a variável opcional `MERCADOPAGO_TEST_PAYER_EMAIL` não está definida. Assim, a configuração desse segredo não é necessária para o caminho atual. A senha do comprador não é armazenada no banco; ela deve ser obtida no painel Mercado Pago Developers, em Contas de teste → Comprador. O teste ponta a ponta continua pendente até que exista também uma sessão autenticada do Shiqi para iniciar o checkout.
