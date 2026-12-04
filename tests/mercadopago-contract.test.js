@@ -1,21 +1,27 @@
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 
+function readMigration(suffix) {
+  const matches = fs.readdirSync("supabase/migrations").filter((name) => name.endsWith(`_${suffix}.sql`));
+  assert.equal(matches.length, 1, `expected exactly one migration ending in _${suffix}.sql`);
+  return fs.readFileSync(`supabase/migrations/${matches[0]}`, "utf8");
+}
+
 const fn = fs.readFileSync("supabase/functions/mercadopago/index.ts", "utf8");
 const authFn = fs.readFileSync("supabase/functions/auth/index.ts", "utf8");
-const signupOriginSql = fs.readFileSync("supabase/migrations/20261203150000_signup_origin_analytics.sql", "utf8");
-const sql = fs.readFileSync("supabase/migrations/20261201090000_mercadopago_billing.sql", "utf8");
+const signupOriginSql = readMigration("signup_origin_analytics");
+const sql = readMigration("mercadopago_billing");
 const settings = fs.readFileSync("site/settings-pages.js", "utf8");
 const shop = fs.readFileSync("site/loja.js", "utf8");
 const smoke = fs.readFileSync("tests/smoke.js", "utf8");
 const app = fs.readFileSync("site/app.js", "utf8");
 const profile = fs.readFileSync("site/perfil.js", "utf8");
-const inventorySql = fs.readFileSync("supabase/migrations/20261201120000_shop_inventory_equipment.sql", "utf8");
-const giftingSql = fs.readFileSync("supabase/migrations/20261201140000_shop_gifting.sql", "utf8");
-const refundSql = fs.readFileSync("supabase/migrations/20261201150000_shop_refunds.sql", "utf8");
-const deliverySql = fs.readFileSync("supabase/migrations/20261201160000_shop_delivery_conflicts.sql", "utf8");
-const shopOrdersSql = fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8");
-const refundReviewSql = fs.readFileSync("supabase/migrations/20261201170000_subscription_refund_review.sql", "utf8");
+const inventorySql = readMigration("shop_inventory_equipment");
+const giftingSql = readMigration("shop_gifting");
+const refundSql = readMigration("shop_refunds");
+const deliverySql = readMigration("shop_delivery_conflicts");
+const shopOrdersSql = readMigration("shop_orders");
+const refundReviewSql = readMigration("subscription_refund_review");
 const adminPage = fs.readFileSync("site/admin-refunds.js", "utf8");
 const adminHtml = app;
 
@@ -25,15 +31,15 @@ const checks = [
   ["checkout individual usa preço do servidor e preferência Checkout Pro", /body\?\.action === "shop_purchase"/.test(fn) && /api\.mercadopago\.com/.test(fn) && /amount \/ 100/.test(fn) && /checkout\/preferences/.test(fn)],
   ["pagamento da loja só concede inventário após aprovação confirmada", /payment\.status/.test(fn) && /status === "approved"/.test(fn) && /grant_shop_item/.test(fn) && /transaction_amount/.test(fn)],
   ["webhook de pagamentos da loja valida HMAC e consulta API de pagamentos", /"payment"/.test(fn) && /validSignature\(req, resourceId\)/.test(fn) && /\/v1\/payments\//.test(fn)],
-  ["pedidos individuais têm RLS e leitura limitada ao proprietário", /create table if not exists public\.shop_orders/.test(fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8")) && /user_id = \(select auth\.uid\(\)\)/.test(fs.readFileSync("supabase/migrations/20261201130000_shop_orders.sql", "utf8"))],
+  ["pedidos individuais têm RLS e leitura limitada ao proprietário", /create table if not exists public\.shop_orders/.test(readMigration("shop_orders")) && /user_id = \(select auth\.uid\(\)\)/.test(readMigration("shop_orders"))],
   ["loja oferece checkout para itens com preço monetário", /data-lj="buy"/.test(shop) && /action: "shop_purchase"/.test(shop)],
   ["inventário identifica itens já adquiridos e remove opção de recompra", /shop_inventory/.test(shop) && /shopInventory\.has\(it\.id\)/.test(shop) && /Você já adquiriu este item/.test(shop)],
   ["inventário é isolado por usuário e respostas antigas não contaminam outra sessão", /shopInventoryUser !== currentUser/.test(shop) && /uid\(\) === requestedUser/.test(shop) && /shopInventory = new Set\(\)/.test(shop)],
   ["usuário proprietário só vê opção de presentear no lugar de comprar", /data-lj="giftform"/.test(shop) && /data-lj="sendgift"/.test(shop) && /action: "shop_gift_purchase"/.test(shop)],
   ["backend bloqueia recompra e exige propriedade para presentear", /if \(!giftMode && owned\) return reply\(\{ error: "already_owned"/.test(fn) && /if \(giftMode && !owned\)/.test(fn)],
   ["presente valida usuário exato, não permite auto-presente ou duplicidade", /eq\("username", username\)/.test(fn) && /cannot_gift_self/.test(fn) && /recipient_already_owns/.test(fn)],
-  ["checkout pendente é separado por destinatário do presente", /is\("recipient_user_id", recipientUserId\)/.test(fn) && /shop_orders_one_pending_per_item_recipient_idx/.test(fs.readFileSync("supabase/migrations/20261201140000_shop_gifting.sql", "utf8"))],
-  ["não permite múltiplos pedidos pendentes para a mesma conta/item", /coalesce\(recipient_user_id, user_id\), item_id/.test(fs.readFileSync("supabase/migrations/20261201140000_shop_gifting.sql", "utf8")) && /item_order_pending/.test(fn)],
+  ["checkout pendente é separado por destinatário do presente", /is\("recipient_user_id", recipientUserId\)/.test(fn) && /shop_orders_one_pending_per_item_recipient_idx/.test(readMigration("shop_gifting"))],
+  ["não permite múltiplos pedidos pendentes para a mesma conta/item", /coalesce\(recipient_user_id, user_id\), item_id/.test(readMigration("shop_gifting")) && /item_order_pending/.test(fn)],
   ["webhook concede presente ao destinatário após pagamento aprovado", /p_user_id: order\.recipient_user_id \|\| order\.user_id/.test(fn)],
   ["reembolso e chargeback revogam apenas o item concedido pelo pedido correspondente", /status === "refunded" \|\| status === "charged_back"/.test(fn) && /revoke_shop_item/.test(fn) && /p_source_ref: String\(order\.id\)/.test(fn) && /source_ref = p_source_ref/.test(refundSql)],
   ["função de revogação é exclusiva de service_role", /revoke all on function public\.revoke_shop_item\(uuid, text, text\) from public, anon, authenticated/.test(refundSql) && /grant execute on function public\.revoke_shop_item\(uuid, text, text\) to service_role/.test(refundSql)],
