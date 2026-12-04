@@ -315,6 +315,7 @@ async function createSubscription(req: Request) {
   const checkoutHostAllowed = !!parsedCheckoutUrl &&
     /^(?:[a-z0-9-]+\.)*mercadopago\.(?:com\.br|com)$/i.test(parsedCheckoutUrl.hostname);
   if (!result?.id || !parsedCheckoutUrl || parsedCheckoutUrl.protocol !== "https:" ||
+      parsedCheckoutUrl.username !== "" || parsedCheckoutUrl.password !== "" || parsedCheckoutUrl.port !== "" ||
       !checkoutHostAllowed || parsedCheckoutUrl.pathname !== "/subscriptions/checkout" ||
       parsedCheckoutUrl.searchParams.get("preapproval_id") !== String(result.id)) {
     throw new Error("Mercado Pago não retornou um link de assinatura válido.");
@@ -327,7 +328,7 @@ async function createSubscription(req: Request) {
     next_payment_date: result.next_payment_date || null,
   });
   if (dbError) throw dbError;
-  return reply({ checkout_url: checkoutUrl, status: result.status || "pending" });
+  return reply({ checkout_url: validatedCheckoutUrl, status: result.status || "pending" });
 }
 async function handleWebhook(req: Request) {
   if (!MP_WEBHOOK_SECRET || !MP_TOKEN) return reply({ error: "webhook_not_configured" }, 503);
