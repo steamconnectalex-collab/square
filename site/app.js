@@ -1229,8 +1229,38 @@ async function eventNotes() {
     });
   } catch (e) { /* tenta no próximo ciclo */ }
 }
+async function pollFriendProfileNotes() {
+  const w = A;
+  if (!w || w.world !== 'ready' || w.profileNotePolling || !w.friends || !w.friends.length ||
+      (w.me && w.me.presence === 'dnd') || !SPV('n_friend_profile', true)) return;
+  w.profileNotePolling = true;
+  const prev = {};
+  w.friends.forEach((f) => { prev[f.id] = { on: f.on, upd: f.upd }; });
+  try {
+    // Usa a mesma RPC que aplica profile_share; não revela atualizações de perfis limitados.
+    const rows = await sb('/rest/v1/rpc/profiles_full', {
+      method: 'POST', body: { p_ids: w.friends.map((f) => f.id).slice(0, 200) }
+    });
+    if (A !== w || !Array.isArray(rows)) return;
+    const updated = {};
+    rows.forEach((p) => { updated[p.id] = p.profile_updated_at || ''; });
+    w.friends = w.friends.map((f) => Object.assign({}, f, {
+      upd: Object.prototype.hasOwnProperty.call(updated, f.id) ? updated[f.id] : ''
+    }));
+    friendNotes(prev);
+  } catch (e) {
+    // Uma falha temporária não deve interromper o heartbeat; tenta novamente no próximo ciclo.
+  } finally {
+    if (A === w) w.profileNotePolling = false;
+  }
+}
 async function beat(first) {
-  if (S.view !== 'app' || !A || document.hidden) return;
+  if (S.view !== 'app' || !A) return;
+  // O heartbeat de presença continua pausado em segundo plano, mas notificações de perfil não.
+  if (document.hidden) {
+    if (!first) await pollFriendProfileNotes();
+    return;
+  }
   const w = A;
   try {
     await sb('/rest/v1/profiles?id=eq.' + myId(), { method: 'PATCH', body: { last_seen: new Date().toISOString() } });
