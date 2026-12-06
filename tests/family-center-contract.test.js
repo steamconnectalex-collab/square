@@ -26,6 +26,12 @@ assert.ok(migration.includes("interval '1 hour'"));
 assert.ok(migration.includes('family_links_open_pair_uq'));
 assert.ok(migration.includes('family_links_revoke_on_block'));
 assert.ok(migration.includes('private.revoke_family_links_on_block'));
+const blockTrigger = fn('private.revoke_family_links_on_block()');
+assert.ok(blockTrigger.includes('security definer'));
+assert.ok(blockTrigger.includes('new.blocker'));
+assert.ok(blockTrigger.includes('new.blocked'));
+assert.ok(blockTrigger.includes("set status = 'revoked'"));
+assert.ok(migration.includes('grant execute on function private.revoke_family_links_on_block() to authenticated, service_role'));
 
 const create = fn('private.aal2_impl__family_invite_create()');
 assert.ok(create.includes('auth.uid()'));
