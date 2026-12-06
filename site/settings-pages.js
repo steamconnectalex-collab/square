@@ -133,7 +133,7 @@ function familyPanel(links, age) {
     (canLink
       ? hr() + h2('fam-invite', 'Conectar uma conta') +
         '<div class="srow big"><div class="stx"><b>Gerar código de convite</b><small>O código vale por 20 minutos, só pode ser usado uma vez e não revela sua senha ou seus dados privados.</small></div><button type="button" class="sbtn primary" data-sa="family-create-code">Gerar código</button></div>' +
-        '<div class="srow big"><div class="stx"><b>Recebeu um código?</b><small>Digite o código enviado pela outra pessoa.</small><input id="family-code" class="sinp" maxlength="12" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="12 caracteres"></div><button type="button" class="sbtn" data-sa="family-claim">Usar código</button></div>'
+        '<div class="srow big"><div class="stx"><b>Recebeu um código?</b><small>Digite o código enviado pela outra pessoa.</small><input id="family-code" class="sinp" maxlength="32" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="32 caracteres"></div><button type="button" class="sbtn" data-sa="family-claim">Usar código</button></div>'
       : '<div class="sbox"><b>Central indisponível</b><p class="sdesc">Não foi possível confirmar que esta conta tem pelo menos 13 anos. Confira a data de nascimento cadastrada antes de criar um vínculo.</p></div>');
 }
 async function familyOpen() {
@@ -185,7 +185,7 @@ Object.assign(SET.acts, {
   'family-claim': async () => {
     const input = document.getElementById('family-code');
     const code = (input && input.value || '').trim().toLowerCase();
-    if (!/^[0-9a-f]{12}$/.test(code)) { toast('Digite o código de 12 caracteres.'); return; }
+    if (!/^[0-9a-f]{32}$/.test(code)) { toast('Digite o código de 32 caracteres.'); return; }
     try {
       await api().rpc('family_invite_claim', { p_code: code });
       toast('Convite confirmado. A conta adolescente precisa aprovar o vínculo.');
