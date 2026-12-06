@@ -45,3 +45,5 @@ jobs:
         run: node tests/mercadopago-contract.test.js
       - name: Run DM and friend privacy contract tests
         run: node tests/dm-privacy-contract.test.js
+      - name: Run Family Center contract tests
+        run: node tests/family-center-contract.test.js
