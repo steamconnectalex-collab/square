@@ -1000,13 +1000,16 @@ async function hydrateAttachmentImages(root = $root) {
   }
 }
 const mentionsMe = (text) => { const u = A && A.me && A.me.user; return !!u && new RegExp('(^|[^a-z0-9_])@' + u.replace(/[^a-z0-9_.]/gi, '') + '(?![a-z0-9_])', 'i').test(text || ''); };
-/* filtro de spam (regra simples): 2+ links ou link encurtado; "all" vale para todos, "unknown" só para quem não é amigo */
+/* Filtro local e conservador: vários links, encurtadores conhecidos ou isca promocional acompanhada de link. */
+const SPAM_SHORTENER_RE = /(?:^|[\s(])(?:https?:\/\/)?(?:www\.)?(?:bit\.ly|tinyurl\.com|cutt\.ly|is\.gd|t\.co|lnkd\.in|ow\.ly|buff\.ly|rebrand\.ly|rb\.gy|tiny\.cc|shorturl\.at|soo\.gd|s\.id|short\.io)\//i;
+const SPAM_BAIT_RE = /\b(?:ganhe|ganhar|pr[eê]mio|gr[aá]tis|clique\s+aqui|renda\s+garantida|dobr[ea]\s+seu\s+dinheiro|pix\s+gr[aá]tis|resgate\s+agora|confirme\s+sua\s+conta|verifique\s+sua\s+conta|senha\s+expirad[ao])\b/i;
 function isSpam(m) {
   const lvl = window.SQ_SET ? window.SQ_SET.P('spam') : 'unknown';
   if (lvl === 'none' || !m || m.from === myId() || (A.spamOk && A.spamOk[m.id])) return false;
   if (lvl === 'unknown' && relOf(m.from) === 'friend') return false;
-  const t = String(m.text || ''), links = t.match(/https?:\/\/\S+|www\.\S+/gi) || [];
-  return links.length >= 2 || /(?:bit\.ly|tinyurl\.com|cutt\.ly|is\.gd|t\.co)\//i.test(t);
+  const t = String(m.text || '');
+  const links = t.match(/(?:https?:\/\/|www\.)[^\s<>"']+/gi) || [];
+  return links.length >= 2 || SPAM_SHORTENER_RE.test(t) || (links.length === 1 && SPAM_BAIT_RE.test(t));
 }
 function msgBody(m) {
   if (/^::sticker::/.test(m.text || '')) { const st = SPV('stickers', 'always'); return `<span class="stk ${st === 'never' ? 'still' : st === 'hover' ? 'hv' : 'an'}" role="img" aria-label="Figurinha">${esc(m.text.slice(11))}</span>`; }

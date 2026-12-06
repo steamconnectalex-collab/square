@@ -260,7 +260,7 @@ ${tg('ios_age', 'Permitir acesso a servidores com restrição de idade no iOS', 
 ${link('Aparência', 'Mostrar/ocultar mídia no chat e conteúdo de spoiler', 'look', 'look')}
 ${hr()}
 ${h2('pm-spam', 'Filtros de spam')}
-${rd('spam', 'Filtrar automaticamente mensagens de spam suspeitas', 'A Shiqi pode filtrar algumas mensagens que contêm spam. Essas mensagens vão para a sua caixa de envio de spam.', [['all', 'Filtrar todos os envios de spam'], ['unknown', 'Filtrar mensagens de desconhecidos (recomendado)'], ['none', 'Não filtrar envios de spam']])}
+${rd('spam', 'Filtrar automaticamente mensagens de spam suspeitas', 'Mensagens suspeitas ficam recolhidas no próprio chat. Você pode mostrar qualquer mensagem manualmente.', [['all', 'Filtrar todos os envios de spam'], ['unknown', 'Filtrar mensagens de desconhecidos (recomendado)'], ['none', 'Não filtrar envios de spam']])}
 ${hr()}
 ${h2('pm-dm', 'Permissões de mensagens diretas (DM)')}
 <div class="sgrp"><select class="ssel" data-k="dm_scope" aria-label="Servidor"><option value="all">Todos os servidores</option>${servers().map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></div>
