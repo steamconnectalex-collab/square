@@ -121,7 +121,7 @@ function familyPanel(links, age) {
       return '<div class="srow big"><div class="stx"><b>Solicitação de vínculo familiar</b><small>' + name + ' quer se conectar como responsável. Você precisa aprovar; nada é compartilhado antes disso.</small></div><div class="sbtnrow"><button type="button" class="sbtn" data-sa="family-respond" data-id="' + id + '" data-accept="false">Recusar</button><button type="button" class="sbtn primary" data-sa="family-respond" data-id="' + id + '" data-accept="true">Aprovar</button></div></div>';
     }
     if (l.status === 'pending') {
-      return '<div class="srow big"><div class="stx"><b>Convite enviado</b><small>Aguardando aprovação de ' + name + ', que controla a conta adolescente.</small></div><button type="button" class="sbtn dangerghost" data-sa="family-revoke" data-id="' + id + '">Cancelar</button></div>';
+      return '<div class="srow big"><div class="stx"><b>Convite enviado</b><small>Aguardando aprovação da conta adolescente ' + name + '.</small></div><button type="button" class="sbtn dangerghost" data-sa="family-revoke" data-id="' + id + '">Cancelar</button></div>';
     }
     return '<div class="srow big"><div class="stx"><b>' + name + '</b><small>Vínculo ativo · Seu papel: ' + (l.my_role === 'teen' ? 'Adolescente' : 'Responsável') + '. Nenhuma mensagem ou conteúdo privado é compartilhado.</small></div><button type="button" class="sbtn dangerghost" data-sa="family-revoke" data-id="' + id + '">Desconectar</button></div>';
   }).join('');
@@ -177,9 +177,9 @@ Object.assign(SET.acts, {
       SET.modal({ title: 'Código de convite', body: '<p class="sgd">Compartilhe este código somente com a pessoa que deseja conectar. Ele expira em 20 minutos e só pode ser usado uma vez.</p><div class="sbox" style="text-align:center"><b style="font:600 24px/1.4 monospace;letter-spacing:.12em;user-select:all">' + esc(SET._familyCode) + '</b></div><p class="sgd">Depois que a outra pessoa usar o código, a conta adolescente ainda precisará aprovar o vínculo.</p>', actions: [{ label: 'Copiar código', act: 'family-copy-code' }, { label: 'Fechar', act: 'modal-close', cls: 'primary' }] });
     } catch (e) { toast(familyError(e)); }
   },
-  'family-copy-code': () => {
+  'family-copy-code': async () => {
     if (!SET._familyCode) return;
-    try { navigator.clipboard.writeText(SET._familyCode); toast('Código copiado'); }
+    try { await navigator.clipboard.writeText(SET._familyCode); toast('Código copiado'); }
     catch (e) { toast('Selecione e copie o código exibido.'); }
   },
   'family-claim': async () => {
