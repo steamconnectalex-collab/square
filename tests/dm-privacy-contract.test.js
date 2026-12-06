@@ -10,8 +10,8 @@ const friendshipMigration = read('supabase/migrations/20261123181713_permissoes_
 const settingsUI = read('site/settings-pages.js');
 
 function functionSql(name, source = migration) {
-  const escaped = name.replaceAll('.', '\\\\.').replaceAll('(', '\\\\(').replaceAll(')', '\\\\)');
-  const match = source.match(new RegExp('create or replace function ' + escaped + '[\\\\s\\\\S]*?\\\\$function\\\\$;', 'i'));
+  const escaped = name.replaceAll('.', '\\.').replaceAll('(', '\\(').replaceAll(')', '\\)');
+  const match = source.match(new RegExp('create or replace function ' + escaped + '[\\s\\S]*?\\$function\\$;', 'i'));
   assert.ok(match, 'função SQL ausente: ' + name);
   return match[0].toLowerCase();
 }
