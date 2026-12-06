@@ -1,0 +1,46 @@
+// Contratos de privacidade das DMs e pedidos de amizade.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const migration = read('supabase/migrations/20261205200000_enforce_dm_preferences_for_existing_conversations.sql');
+const friendshipMigration = read('supabase/migrations/20261123181713_permissoes_de_amizade.sql');
+const settingsUI = read('site/settings-pages.js');
+
+function functionSql(name, source = migration) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = source.match(new RegExp('create or replace function ' + escaped + '[\\s\\S]*?\\$function\\$;', 'i'));
+  assert.ok(match, 'função SQL ausente: ' + name);
+  return match[0].toLowerCase();
+}
+
+const dmAllowed = functionSql('private.dm_allowed(a uuid, b uuid)');
+assert.match(dmAllowed, /private\\.dm_request_recipient_allows\\(a, b\\)/);
+assert.match(dmAllowed, /private\\.dm_request_recipient_allows\\(b, a\\)/);
+assert.match(dmAllowed, /status = 'accepted'/);
+assert.match(dmAllowed, /public\\.blocks/);
+assert.match(dmAllowed, /set search_path = ''/);
+
+const channelMember = functionSql('private.is_channel_member(p_channel uuid)');
+assert.match(channelMember, /join public\\.dm_members mine/);
+assert.match(channelMember, /private\\.dm_allowed\\(mine\\.user_id, other_member\\.user_id\\)/);
+
+const canPost = functionSql('private.can_post(p_channel uuid)');
+assert.match(canPost, /private\\.dm_allowed\\(sender_member\\.user_id, recipient_member\\.user_id\\)/);
+assert.doesNotMatch(canPost, /recipient_member\\.state <> 'request'/);
+
+const openDm = functionSql('private.aal2_impl__open_dm(p_other uuid)');
+assert.match(openDm, /private\\.dm_request_recipient_allows\\(p_other, me\\)/);
+assert.match(openDm, /if not coalesce\\(v_allow, false\\)/);
+
+for (const key of ['fr_all', 'fr_fof', 'fr_server']) {
+  assert.ok(friendshipMigration.includes(key), 'backend de amizade precisa respeitar ' + key);
+  assert.ok(settingsUI.includes("'" + key + "'"), 'UI precisa expor ' + key);
+}
+assert.ok(settingsUI.includes("tg('dm_allow'"), 'UI precisa expor a permissão de DMs');
+assert.ok(settingsUI.includes("tg('dm_requests'"), 'UI precisa expor solicitações de DMs');
+
+console.log('DM privacy contract: OK');
+console.log('Friend request privacy contract: OK');
