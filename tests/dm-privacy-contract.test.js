@@ -37,7 +37,8 @@ assert.ok(channelMember.includes('mine.user_id = (select auth.uid())'));
 const canPost = functionSql('private.can_post(p_channel uuid)');
 assert.ok(canPost.includes('private.dm_allowed(sender_member.user_id, recipient_member.user_id)'));
 assert.ok(canPost.includes('sender_member.user_id = (select auth.uid())'));
-assert.ok(!canPost.includes("recipient_member.state <> 'request'"));
+assert.ok(canPost.includes("recipient_member.state <> 'request'"));
+assert.ok(canPost.includes('private.dm_request_recipient_allows(sender_member.user_id, recipient_member.user_id)'));
 
 const attachmentRead = functionSql('private.can_read_attachment(p_path text)', attachmentMigration);
 assert.ok(attachmentRead.includes('private.dm_allowed((select auth.uid()), other_member.user_id)'));
