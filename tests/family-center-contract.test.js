@@ -9,12 +9,13 @@ const migration = read('supabase/migrations/20261206160000_family_center.sql').t
 const settings = read('site/settings-pages.js');
 
 function fn(name) {
-  const escaped = name.replaceAll('.', '\\\\.').replaceAll('(', '\\\\(').replaceAll(')', '\\\\)');
-  const match = migration.match(new RegExp('create or replace function ' + escaped + '[\\\\s\\\\S]*?\\\\$function\\\\$', 'i'));
-  assert.ok(match, 'função SQL ausente: ' + name);
-  return match[0];
+  const start = migration.indexOf('create or replace function ' + name.toLowerCase());
+  assert.ok(start >= 0, 'função SQL ausente: ' + name);
+  const first = migration.indexOf('$function$', start);
+  const second = migration.indexOf('$function$', first + 10);
+  assert.ok(first >= 0 && second >= 0, 'corpo SQL incompleto: ' + name);
+  return migration.slice(start, second + 10);
 }
-
 assert.ok(migration.includes('alter table public.family_invites enable row level security'));
 assert.ok(migration.includes('alter table public.family_links enable row level security'));
 assert.ok(migration.includes('revoke all on public.family_invites, public.family_links from public, anon, authenticated'));
