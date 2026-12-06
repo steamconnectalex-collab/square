@@ -92,11 +92,13 @@
 - [x] Confirmado que existe um comprador Sandbox em `billing_test_accounts`; a função usa esse e-mail automaticamente quando `MERCADOPAGO_TEST_PAYER_EMAIL` não está definido. A variável é apenas uma substituição opcional, não um bloqueio.
 - [ ] Validar o botão de assinatura ponta a ponta com comprador e uma sessão autenticada do Shiqi. A senha do comprador fica no painel do Mercado Pago Developers e não é armazenada no banco; nenhuma cobrança real deve ser iniciada.
 
-## Em andamento agora (2026-12-04)
+## Em andamento agora (2026-12-05)
 
 - [ ] **A — validar a sequência recuperada com Supabase CLI** (`migration list --remote`) e testar `db reset` somente em banco local descartável; 51/51 arquivos ativos já foram reconstruídos do histórico remoto.
 - [ ] **B — teste ponta a ponta do checkout** com o comprador Sandbox já registrado; falta usar a senha mostrada no painel Mercado Pago e uma sessão autenticada do Shiqi. A Edge Function v12 já foi publicada e conferida. Testar somente no Sandbox.
 - [ ] **Auditoria global de erros e validação funcional** — executar testes reais com duas contas para autenticação/MFA, mensagens/DMs, anexos, voz/vídeo, compartilhamento de tela e pagamentos Sandbox.
+- [ ] **C — privacidade de DMs antigas:** implementação no PR #40 (`fix/dm-privacy-enforcement`) com smoke/CI/contratos aprovados. Migration ainda não aplicada; merge aguardando decisão segura sobre a integração Supabase que pode aplicar migrations ao integrar PRs.
+- [ ] **D — filtros de spam:** corrigir a descrição incorreta da caixa de spam e fortalecer heurísticas conservadoras no cliente, sem apagar/ocultar dados no banco. Branch: `fix/spam-filter-protection`.
 - [ ] **Validação visual da loja Marvel Rivals em produção** — conferir manualmente no domínio oficial e corrigir diferenças em relação à captura de referência.
 - [ ] **Validação de produção das funcionalidades recentes** — conferir fluxos administrativos, analytics agregado de origem dos cadastros, isolamento de configurações e webhooks no ambiente de teste, sem iniciar cobrança real.
 
@@ -356,3 +358,7 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - [x] Corrigida a configuração de publicação na raiz: criado `vercel.json` com `outputDirectory: "site"`, preservando cabeçalhos de segurança e rewrites existentes. A configuração anterior estava apenas em `site/vercel.json`, enquanto os logs da Vercel mostravam build pela raiz `.` e saída vazia em 52 ms.
 - [ ] Validar a próxima publicação Vercel verificando arquivos estáticos e resposta das rotas antes de considerar o domínio oficial atualizado. A implantação anterior `dpl_2GdquRkxzXQVaAC2vEUdphURQR5a` está `READY`, mas os logs indicam que nenhum arquivo foi preparado; não tratar `READY` como publicação funcional.
 - [ ] Confirmar execução do workflow `Site smoke tests` na Actions; a consulta ao commit `e2122590a623d8d8d4ef440821c69bddb71f3a41` não retornou runs associados.
+
+### 2026-12-05 — Filtros de spam
+- Iniciada auditoria do filtro existente em `site/app.js` e da opção `spam` em `site/settings-pages.js`. O filtro atual recolhe mensagens com dois ou mais links ou encurtadores conhecidos; a interface promete uma caixa de spam que não existe. A próxima alteração vai alinhar a descrição ao comportamento real e acrescentar sinais conservadores com cobertura no smoke test. Branch `fix/spam-filter-protection`.
+- PR #40 permanece aberto com CI e smoke tests aprovados; a migration não foi aplicada e o merge está separado para evitar disparar uma aplicação de banco não autorizada.
