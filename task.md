@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-04 (prioridades imediatas A/B: inventário de migrations e correção do checkout Mercado Pago)
+> Última atualização: 2026-12-05 (PR #39 integrado; auditoria e correção de privacidade das DMs em andamento)
 
 ---
 
@@ -31,7 +31,8 @@
 - PR #23 (`fix/settings-account-save-isolation`) foi mesclado: snapshots de preferências associados ao UID, cancelamento de gravações pendentes ao trocar conta/fazer logout e proteção contra respostas atrasadas de leitura sobrescreverem a conta atual. O teste de fumaça cobre logout antes do salvamento agendado.
 - PR #24 (`fix/database-fk-indexes-rate-hits-pk`) foi mesclado: índices para 11 FKs e chave primária identity em `public.rate_hits`; migration aplicada ao Supabase principal e `rate_hits_pkey` verificada.
 - PR #25 também protege a unicidade de assinatura aberta por usuário; migration aplicada e índice verificado.
-- As correções de privacidade de DMs pendentes e transparência da tela Atividades já estão registradas acima no histórico. Não reintroduzir compartilhamento de atividade sem integração real nem enfraquecer RLS/grants.
+- PR #39 (`fix/profile-update-notifications-background`) integrado à `main` em 2026-12-05: notificações de atualização de perfil continuam sendo consultadas quando a aba fica em segundo plano, usando `profiles_full` para preservar a privacidade. CI principal e smoke tests passaram; sem deploy manual na Vercel.
+- As correções anteriores de privacidade de DMs pendentes e transparência da tela Atividades já estão registradas acima no histórico. A auditoria de 2026-12-05 encontrou uma lacuna adicional: DMs antigas/aceitas entre não amigos ainda podem ignorar a preferência `dm_allow`; correção em andamento. Não reintroduzir compartilhamento de atividade sem integração real nem enfraquecer RLS/grants.
 - Proteção nativa contra senhas vazadas no Supabase permanece pendente por requisito de plano; não fazer upgrade sem autorização.
 
 ### Administração e antifraude
@@ -92,7 +93,11 @@
 - [x] Confirmado que existe um comprador Sandbox em `billing_test_accounts`; a função usa esse e-mail automaticamente quando `MERCADOPAGO_TEST_PAYER_EMAIL` não está definido. A variável é apenas uma substituição opcional, não um bloqueio.
 - [ ] Validar o botão de assinatura ponta a ponta com comprador e uma sessão autenticada do Shiqi. A senha do comprador fica no painel do Mercado Pago Developers e não é armazenada no banco; nenhuma cobrança real deve ser iniciada.
 
-## Em andamento agora (2026-12-04)
+## Em andamento agora (2026-12-05)
+
+- [ ] **C — corrigir privacidade de DMs já existentes:** fazer `private.dm_allowed` respeitar a permissão recíproca por usuário/servidor e aplicar a mesma regra à leitura de mensagens, envio e abertura de conversas antigas. Preservar DMs entre amigos e os estados de solicitação. Branch: `fix/dm-privacy-enforcement`. Não aplicar a migration no banco de produção nesta etapa.
+- [ ] **D — filtros de spam:** auditar e fortalecer a filtragem atual, que é somente visual no navegador; não ocultar nem apagar mensagens no banco.
+- [ ] **E — validar permissões de amizade:** a função atual já consulta `fr_all`, `fr_fof` e `fr_server`; adicionar cobertura de contrato para garantir que a UI e o backend permaneçam alinhados.
 
 - [ ] **A — validar a sequência recuperada com Supabase CLI** (`migration list --remote`) e testar `db reset` somente em banco local descartável; 51/51 arquivos ativos já foram reconstruídos do histórico remoto.
 - [ ] **B — teste ponta a ponta do checkout** com o comprador Sandbox já registrado; falta usar a senha mostrada no painel Mercado Pago e uma sessão autenticada do Shiqi. A Edge Function v12 já foi publicada e conferida. Testar somente no Sandbox.
@@ -356,3 +361,7 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - [x] Corrigida a configuração de publicação na raiz: criado `vercel.json` com `outputDirectory: "site"`, preservando cabeçalhos de segurança e rewrites existentes. A configuração anterior estava apenas em `site/vercel.json`, enquanto os logs da Vercel mostravam build pela raiz `.` e saída vazia em 52 ms.
 - [ ] Validar a próxima publicação Vercel verificando arquivos estáticos e resposta das rotas antes de considerar o domínio oficial atualizado. A implantação anterior `dpl_2GdquRkxzXQVaAC2vEUdphURQR5a` está `READY`, mas os logs indicam que nenhum arquivo foi preparado; não tratar `READY` como publicação funcional.
 - [ ] Confirmar execução do workflow `Site smoke tests` na Actions; a consulta ao commit `e2122590a623d8d8d4ef440821c69bddb71f3a41` não retornou runs associados.
+
+### 2026-12-05 — Continuidade de configurações e privacidade
+- **PR #39:** integrado à `main` (commit `96dbb6bec26e5eb0de7e5ecdb382aa22aacc5290`). Smoke tests e contrato Mercado Pago concluídos com sucesso no GitHub Actions. Nenhuma publicação manual na Vercel foi feita.
+- **Auditoria de DMs:** as permissões de pedidos de amizade já são verificadas pela função `private.aal2_impl__send_friend_request` (`fr_all`, `fr_fof`, `fr_server`). Foi identificada uma lacuna nas DMs existentes: a função `private.dm_allowed` verifica bloqueio/amizade/servidor, mas não revalida as preferências `dm_allow` e `dm_over`; além disso, `private.is_channel_member` permite leitura de DMs antigas sem chamar essa verificação. Correção em branch própria; migration será versionada, revisada e testada, sem aplicação em produção.
