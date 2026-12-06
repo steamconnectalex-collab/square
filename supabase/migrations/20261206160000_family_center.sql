@@ -127,7 +127,7 @@ declare
   link_id uuid;
 begin
   if me is null then raise exception 'not_authenticated'; end if;
-  if p_code is null or lower(btrim(p_code)) !~ '^[0-9a-f]{32}
+  if p_code is null or lower(btrim(p_code)) !~ '^[0-9a-f]{32}$' then
     raise exception 'family_invalid_invite';
   end if;
 
