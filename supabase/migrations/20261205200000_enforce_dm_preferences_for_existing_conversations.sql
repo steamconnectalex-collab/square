@@ -106,6 +106,10 @@ as $function$
     where sender_member.channel_id = p_channel
       and sender_member.user_id = (select auth.uid())
       and private.dm_allowed(sender_member.user_id, recipient_member.user_id)
+      and (
+        recipient_member.state <> 'request'
+        or private.dm_request_recipient_allows(sender_member.user_id, recipient_member.user_id)
+      )
   )
 $function$;
 
