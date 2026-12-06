@@ -57,10 +57,8 @@ begin
   where p.id = me and p.deactivated_at is null;
 
   if not found or birth is null then raise exception 'family_age_unknown'; end if;
-  if birth <= (current_date - interval '18 years')::date then
-    null;
-  elsif birth > (current_date - interval '18 years')::date then
-    null;
+  if birth > (current_date - interval '13 years')::date then
+    raise exception 'family_minimum_age';
   end if;
 
   perform pg_catalog.pg_advisory_xact_lock(
@@ -131,6 +129,10 @@ begin
 
   if creator_birth is null or claimant_birth is null then
     raise exception 'family_age_unknown';
+  end if;
+  if creator_birth > (current_date - interval '13 years')::date
+     or claimant_birth > (current_date - interval '13 years')::date then
+    raise exception 'family_minimum_age';
   end if;
 
   if creator_birth <= (current_date - interval '18 years')::date
