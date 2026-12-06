@@ -99,6 +99,54 @@ ${btnRow('Desative sua conta', 'Desative temporariamente sua conta.', 'Desativar
 ${btnRow('Encerrar sua conta', 'Encerre sua conta permanentemente.', 'Excluir conta', 'del-acct', 'dangersolid')}`;
   }
 });
+
+function familyError(e) {
+  const m = String((e && e.message) || e || '');
+  if (/family_age_unknown/.test(m)) return 'Não foi possível confirmar a data de nascimento desta conta.';
+  if (/family_minimum_age/.test(m)) return 'A Central da Família está disponível a partir dos 13 anos.';
+  if (/family_requires_adult_and_teen/.test(m)) return 'O vínculo precisa ser entre uma pessoa adulta e uma pessoa adolescente.';
+  if (/family_invalid_invite/.test(m)) return 'Código inválido, expirado ou já utilizado.';
+  if (/family_cannot_link_self/.test(m)) return 'Você não pode criar um vínculo com sua própria conta.';
+  if (/family_already_linked/.test(m)) return 'Já existe um vínculo pendente ou ativo entre essas contas.';
+  if (/family_invite_rate_limited/.test(m)) return 'Você já criou muitos convites nesta hora. Tente novamente mais tarde.';
+  if (/family_request_not_found|family_link_not_found/.test(m)) return 'Esse vínculo não está mais disponível. Atualize a tela.';
+  if (/AAL2 required/.test(m)) return 'Por segurança, confirme sua autenticação em duas etapas e tente novamente.';
+  return 'Não foi possível concluir. Confira sua conexão e tente novamente.';
+}
+function familyPanel(links, age) {
+  const rows = (links || []).map((l) => {
+    const name = esc(l.other_display_name || l.other_username || 'Conta Shiqi');
+    const id = esc(l.id);
+    if (l.status === 'pending' && l.my_role === 'teen') {
+      return '<div class="srow big"><div class="stx"><b>Solicitação de vínculo familiar</b><small>' + name + ' quer se conectar como responsável. Você precisa aprovar; nada é compartilhado antes disso.</small></div><div class="sbtnrow"><button type="button" class="sbtn" data-sa="family-respond" data-id="' + id + '" data-accept="false">Recusar</button><button type="button" class="sbtn primary" data-sa="family-respond" data-id="' + id + '" data-accept="true">Aprovar</button></div></div>';
+    }
+    if (l.status === 'pending') {
+      return '<div class="srow big"><div class="stx"><b>Convite enviado</b><small>Aguardando aprovação de ' + name + ', que controla a conta adolescente.</small></div><button type="button" class="sbtn dangerghost" data-sa="family-revoke" data-id="' + id + '">Cancelar</button></div>';
+    }
+    return '<div class="srow big"><div class="stx"><b>' + name + '</b><small>Vínculo ativo · Seu papel: ' + (l.my_role === 'teen' ? 'Adolescente' : 'Responsável') + '. Nenhuma mensagem ou conteúdo privado é compartilhado.</small></div><button type="button" class="sbtn dangerghost" data-sa="family-revoke" data-id="' + id + '">Desconectar</button></div>';
+  }).join('');
+  const canLink = age === 'adult' || age === 'teen';
+  return h2('fam-status', 'Vínculos familiares') +
+    '<p class="sdesc">A Central conecta uma conta adulta a uma conta adolescente somente com convite e aprovação explícita do adolescente.</p>' +
+    box('<b>Privacidade preservada</b><p class="sdesc">O responsável não pode ler mensagens, DMs, anexos, conversas, lista de contatos, presença ou atividade. Nesta etapa, o vínculo registra apenas a conexão familiar. Você pode desconectar quando quiser.</p>') +
+    (rows || '<div class="sempty"><b>Nenhum vínculo familiar</b><small>Crie um convite ou use um código recebido para iniciar a conexão.</small></div>') +
+    (canLink
+      ? hr() + h2('fam-invite', 'Conectar uma conta') +
+        '<div class="srow big"><div class="stx"><b>Gerar código de convite</b><small>O código vale por 20 minutos, só pode ser usado uma vez e não revela sua senha ou seus dados privados.</small></div><button type="button" class="sbtn primary" data-sa="family-create-code">Gerar código</button></div>' +
+        '<div class="srow big"><div class="stx"><b>Recebeu um código?</b><small>Digite o código enviado pela outra pessoa.</small><input id="family-code" class="sinp" maxlength="12" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="12 caracteres"></div><button type="button" class="sbtn" data-sa="family-claim">Usar código</button></div>'
+      : '<div class="sbox"><b>Central indisponível</b><p class="sdesc">Não foi possível confirmar que esta conta tem pelo menos 13 anos. Confira a data de nascimento cadastrada antes de criar um vínculo.</p></div>');
+}
+async function familyOpen() {
+  try {
+    const age = await api().rpc('my_age_group');
+    SET.setState('age', String(age || 'unknown'));
+    const links = await api().rpc('family_list');
+    SET.modal({ title: 'Central da Família', body: familyPanel(Array.isArray(links) ? links : [], String(age || 'unknown')), actions: [{ label: 'Fechar', act: 'modal-close' }] });
+  } catch (e) {
+    toast(familyError(e));
+  }
+}
+
 Object.assign(SET.acts, {
   'show-email': () => { SET.setState('showEmail', !SET.getState('showEmail')); SET.redraw(); },
   'ed-user': () => SET.modal({ title: 'Mudar nome de usuário', body: `<label class="sgl" for="u-in">Novo nome de usuário</label><input id="u-in" class="sinp" maxlength="20" autocomplete="off" value="${esc(((api().me && api().me()) || {}).user || '')}"><small class="sgd">De 3 a 20 letras minúsculas, números, ponto ou sublinhado.</small><p class="smerr" id="u-err" role="alert"></p>`, actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Salvar', act: 'save-user', cls: 'primary' }] }),
@@ -121,7 +169,48 @@ Object.assign(SET.acts, {
   'logout-others': async () => { try { const r = await api().authFetch('/auth/v1/logout?scope=others', { method: 'POST' }); if (!r.ok) throw new Error('x'); SET.modal(null); toast('Os outros dispositivos foram desconectados'); } catch (e) { toast('Não deu certo. Tente de novo.'); } },
   'acc-ok': () => toast('Sua conta está em dia. Nenhuma violação registrada.'),
   'dm-over': (t) => { const sc = P('dm_scope'), all = dmOver(), cur = Object.assign({}, all[sc] || {}); const base = t.dataset.f === 'allow' ? P('dm_allow') !== false : P('dm_requests') !== false; const was = cur[t.dataset.f] === undefined ? base : !!cur[t.dataset.f]; cur[t.dataset.f] = !was; all[sc] = cur; SET.setP('dm_over', all); SET.redraw(); },
-  family: () => toast(SOON),
+  family: () => familyOpen(),
+  'family-create-code': async () => {
+    try {
+      const code = await api().rpc('family_invite_create');
+      SET._familyCode = String(code || '');
+      SET.modal({ title: 'Código de convite', body: '<p class="sgd">Compartilhe este código somente com a pessoa que deseja conectar. Ele expira em 20 minutos e só pode ser usado uma vez.</p><div class="sbox" style="text-align:center"><b style="font:600 24px/1.4 monospace;letter-spacing:.12em;user-select:all">' + esc(SET._familyCode) + '</b></div><p class="sgd">Depois que a outra pessoa usar o código, a conta adolescente ainda precisará aprovar o vínculo.</p>', actions: [{ label: 'Copiar código', act: 'family-copy-code' }, { label: 'Fechar', act: 'modal-close', cls: 'primary' }] });
+    } catch (e) { toast(familyError(e)); }
+  },
+  'family-copy-code': () => {
+    if (!SET._familyCode) return;
+    try { navigator.clipboard.writeText(SET._familyCode); toast('Código copiado'); }
+    catch (e) { toast('Selecione e copie o código exibido.'); }
+  },
+  'family-claim': async () => {
+    const input = document.getElementById('family-code');
+    const code = (input && input.value || '').trim().toLowerCase();
+    if (!/^[0-9a-f]{12}$/.test(code)) { toast('Digite o código de 12 caracteres.'); return; }
+    try {
+      await api().rpc('family_invite_claim', { p_code: code });
+      toast('Convite confirmado. A conta adolescente precisa aprovar o vínculo.');
+      await familyOpen();
+    } catch (e) { toast(familyError(e)); }
+  },
+  'family-respond': async (t) => {
+    try {
+      await api().rpc('family_link_respond', { p_link: t.dataset.id, p_accept: t.dataset.accept === 'true' });
+      toast(t.dataset.accept === 'true' ? 'Vínculo familiar aprovado.' : 'Solicitação recusada.');
+      await familyOpen();
+    } catch (e) { toast(familyError(e)); }
+  },
+  'family-revoke': (t) => {
+    SET._familyLink = t.dataset.id;
+    SET.modal({ title: 'Desconectar vínculo?', body: '<p>O vínculo familiar será encerrado imediatamente. A outra pessoa deixará de aparecer na sua Central da Família.</p>', actions: [{ label: 'Voltar', act: 'modal-close' }, { label: 'Desconectar', act: 'family-revoke-confirm', cls: 'dangersolid' }] });
+  },
+  'family-revoke-confirm': async () => {
+    try {
+      await api().rpc('family_link_revoke', { p_link: SET._familyLink });
+      SET._familyLink = null;
+      toast('Vínculo familiar encerrado.');
+      await familyOpen();
+    } catch (e) { toast(familyError(e)); }
+  },
   /* ---- trocar e-mail ---- */
   'ed-email': () => SET.modal({ title: 'Mudar e-mail', body: '<label class="sgl" for="em-new">Novo e-mail</label><input id="em-new" class="sinp" type="email" autocomplete="off"><label class="sgl" for="em-pw">Sua senha atual</label><input id="em-pw" class="sinp" type="password" autocomplete="current-password"><small class="sgd">Enviamos um código para o novo endereço para confirmar que ele é seu.</small><p class="smerr" id="em-err" role="alert"></p>', actions: [{ label: 'Cancelar', act: 'modal-close' }, { label: 'Enviar código', act: 'em-send', cls: 'primary' }] }),
   'em-send': async () => {
