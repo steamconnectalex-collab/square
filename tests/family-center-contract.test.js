@@ -36,6 +36,8 @@ assert.ok(claim.includes('for update'));
 assert.ok(claim.includes('i.consumed_at is null'));
 assert.ok(claim.includes('i.expires_at > now()'));
 assert.ok(claim.includes('family_requires_adult_and_teen'));
+assert.ok(claim.includes('public.blocks'));
+assert.ok(claim.includes('family_blocked'));
 assert.ok(claim.includes('guardian := invite.creator_id'));
 assert.ok(claim.includes('teen := me'));
 assert.ok(claim.includes("values (guardian, teen, 'pending')"));
