@@ -93,7 +93,7 @@ ${h2('acc-status', 'Status da conta')}
 <button type="button" class="sst chevrow" data-sa="acc-ok">${check}<div class="stx"><b>Status da Conta</b><small>Agradecemos por respeitar os <a class="lnk" href="/termos" target="_blank" rel="noopener">termos de serviço</a> da Shiqi. Se você tiver uma violação, ela aparecerá aqui.</small></div><span class="sav">Tudo certo!</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#33333A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
 ${hr()}
 ${h2('acc-fam', 'Central da Família')}
-<button type="button" class="srow chevrow fam" data-sa="family"><span class="stx"><b>Configurar Central da Família</b><small>Conecte-se com um responsável para que ele possa ficar por dentro. Suas mensagens permanecem privadas e você sempre poderá saber exatamente o que ele vê.</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#33333A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+<button type="button" class="srow chevrow fam" data-sa="family"><span class="stx"><b>Configurar Central da Família</b><small>Conecte voluntariamente uma conta adulta. A conta adolescente precisa aprovar o vínculo, que não comprova parentesco ou guarda legal. Mensagens e conteúdo privado permanecem inacessíveis.</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#33333A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
 ${hr()}
 ${btnRow('Desative sua conta', 'Desative temporariamente sua conta.', 'Desativar conta', 'deact', 'dangerghost')}
 ${btnRow('Encerrar sua conta', 'Encerre sua conta permanentemente.', 'Excluir conta', 'del-acct', 'dangersolid')}`;
@@ -118,17 +118,17 @@ function familyPanel(links, age) {
     const name = esc(l.other_display_name || l.other_username || 'Conta Shiqi');
     const id = esc(l.id);
     if (l.status === 'pending' && l.my_role === 'teen') {
-      return '<div class="srow big"><div class="stx"><b>Solicitação de vínculo familiar</b><small>' + name + ' quer se conectar como responsável. Você precisa aprovar; nada é compartilhado antes disso.</small></div><div class="sbtnrow"><button type="button" class="sbtn" data-sa="family-respond" data-id="' + id + '" data-accept="false">Recusar</button><button type="button" class="sbtn primary" data-sa="family-respond" data-id="' + id + '" data-accept="true">Aprovar</button></div></div>';
+      return '<div class="srow big"><div class="stx"><b>Solicitação de vínculo familiar</b><small>' + name + ' quer se conectar como conta adulta vinculada. Você precisa aprovar; nada é compartilhado antes disso.</small></div><div class="sbtnrow"><button type="button" class="sbtn" data-sa="family-respond" data-id="' + id + '" data-accept="false">Recusar</button><button type="button" class="sbtn primary" data-sa="family-respond" data-id="' + id + '" data-accept="true">Aprovar</button></div></div>';
     }
     if (l.status === 'pending') {
       return '<div class="srow big"><div class="stx"><b>Convite enviado</b><small>Aguardando aprovação da conta adolescente ' + name + '.</small></div><button type="button" class="sbtn dangerghost" data-sa="family-revoke" data-id="' + id + '">Cancelar</button></div>';
     }
-    return '<div class="srow big"><div class="stx"><b>' + name + '</b><small>Vínculo ativo · Seu papel: ' + (l.my_role === 'teen' ? 'Adolescente' : 'Responsável') + '. Nenhuma mensagem ou conteúdo privado é compartilhado.</small></div><button type="button" class="sbtn dangerghost" data-sa="family-revoke" data-id="' + id + '">Desconectar</button></div>';
+    return '<div class="srow big"><div class="stx"><b>' + name + '</b><small>Vínculo ativo · Seu papel: ' + (l.my_role === 'teen' ? 'Adolescente' : 'Conta adulta') + '. Nenhuma mensagem ou conteúdo privado é compartilhado.</small></div><button type="button" class="sbtn dangerghost" data-sa="family-revoke" data-id="' + id + '">Desconectar</button></div>';
   }).join('');
   const canLink = age === 'adult' || age === 'teen';
   return h2('fam-status', 'Vínculos familiares') +
-    '<p class="sdesc">A Central conecta uma conta adulta a uma conta adolescente somente com convite e aprovação explícita do adolescente.</p>' +
-    box('<b>Privacidade preservada</b><p class="sdesc">O responsável não pode ler mensagens, DMs, anexos, conversas, lista de contatos, presença ou atividade. Nesta etapa, o vínculo registra apenas a conexão familiar. Você pode desconectar quando quiser.</p>') +
+    '<p class="sdesc">A Central conecta uma conta adulta a uma conta adolescente somente com convite e aprovação explícita do adolescente. O vínculo é voluntário e não comprova parentesco ou guarda legal.</p>' +
+    box('<b>Privacidade preservada</b><p class="sdesc">A conta adulta vinculada não pode ler mensagens, DMs, anexos, conversas, lista de contatos, presença ou atividade. Nesta etapa, o vínculo registra apenas a conexão familiar. Você pode desconectar quando quiser.</p>') +
     (rows || '<div class="sempty"><b>Nenhum vínculo familiar</b><small>Crie um convite ou use um código recebido para iniciar a conexão.</small></div>') +
     (canLink
       ? hr() + h2('fam-invite', 'Conectar uma conta') +
