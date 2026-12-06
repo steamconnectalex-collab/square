@@ -511,6 +511,26 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('#msgs .spamn [data-act="spam-show"]');
   ok('"Mostrar mesmo assim" revela a mensagem', /GANHE/.test(await page.textContent('#msgs')));
 
+  // link único comum não deve ser tratado como spam.
+  const normalLink = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: 'Veja o guia: https://exemplo.com/guia', created_at: new Date().toISOString(), edited_at: null };
+  world.messages.push(normalLink);
+  wsConn.send(JSON.stringify({ topic: 'realtime:sq', event: 'postgres_changes', payload: { data: { type: 'INSERT', record: normalLink } } }));
+  await page.waitForFunction((needle) => document.getElementById('msgs').textContent.includes(needle), 'Veja o guia');
+  ok('link único legítimo não é filtrado', !(await page.locator('#msgs .spamn [data-id="' + normalLink.id + '"]').count()));
+
+  // Uma isca de prêmio com link e um encurtador conhecido são sinais fortes.
+  const baitSpam = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: 'GANHE AGORA seu prêmio: https://exemplo.com/promo', created_at: new Date().toISOString(), edited_at: null };
+  world.messages.push(baitSpam);
+  wsConn.send(JSON.stringify({ topic: 'realtime:sq', event: 'postgres_changes', payload: { data: { type: 'INSERT', record: baitSpam } } }));
+  await page.waitForSelector('#msgs .spamn [data-id="' + baitSpam.id + '"]', { timeout: 4000 });
+  ok('isca promocional com link único é recolhida', true);
+
+  const shortSpam = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: 'Acesse https://bit.ly/promo', created_at: new Date().toISOString(), edited_at: null };
+  world.messages.push(shortSpam);
+  wsConn.send(JSON.stringify({ topic: 'realtime:sq', event: 'postgres_changes', payload: { data: { type: 'INSERT', record: shortSpam } } }));
+  await page.waitForSelector('#msgs .spamn [data-id="' + shortSpam.id + '"]', { timeout: 4000 });
+  ok('encurtador conhecido é recolhido', true);
+
   // spoiler, link e botão de enviar
   const sp = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: 'olha ||segredo|| em https://exemplo.com/a', created_at: new Date().toISOString(), edited_at: null };
   world.messages.push(sp);
