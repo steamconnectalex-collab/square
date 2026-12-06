@@ -26,15 +26,25 @@ as $function$
           and f.user_a = least(a, b)
           and f.user_b = greatest(a, b)
       )
-      or (
-        exists (
-          select 1
-          from public.server_members x
-          join public.server_members y on y.server_id = x.server_id
-          where x.user_id = a and y.user_id = b
-        )
-        and private.dm_request_recipient_allows(a, b)
-        and private.dm_request_recipient_allows(b, a)
+      or exists (
+        select 1
+        from public.server_members sender_member
+        join public.server_members recipient_member
+          on recipient_member.server_id = sender_member.server_id
+        join public.profiles sender_profile on sender_profile.id = a
+        join public.profiles recipient_profile on recipient_profile.id = b
+        where sender_member.user_id = a
+          and recipient_member.user_id = b
+          and coalesce(
+            recipient_profile.settings->'dm_over'->sender_member.server_id::text->>'allow',
+            recipient_profile.settings->>'dm_allow',
+            'true'
+          ) <> 'false'
+          and coalesce(
+            sender_profile.settings->'dm_over'->sender_member.server_id::text->>'allow',
+            sender_profile.settings->>'dm_allow',
+            'true'
+          ) <> 'false'
       )
     )
 $function$;
@@ -162,7 +172,7 @@ begin
     ) q;
 
     if not coalesce(v_allow, false) then raise exception 'dm_closed'; end if;
-    if not private.dm_request_recipient_allows(p_other, me) then
+    if not private.dm_allowed(me, p_other) then
       raise exception 'dm_closed';
     end if;
     if not coalesce(v_noreq, false) then st := 'request'; end if;
