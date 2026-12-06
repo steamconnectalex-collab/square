@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-04 (prioridades imediatas A/B: inventário de migrations e correção do checkout Mercado Pago)
+> Última atualização: 2026-12-06 (PR #42 integrado; retomada da correção de privacidade das DMs)
 
 ---
 
@@ -94,12 +94,12 @@
 
 ## Em andamento agora (2026-12-05)
 
-- [ ] **Confiabilidade de desativação/exclusão de conta:** propagar falhas de revogação de sessões e de limpeza do Storage, processar arquivos em lotes e cobrir a confirmação EXCLUIR no smoke test. Branch: `fix/account-lifecycle-reliability`. Sem migrations e sem alteração em produção.
+- [x] 2026-12-06 — **Confiabilidade de desativação/exclusão de conta:** PR #42 integrado à `main` (commit `34fed2f`), com revogação de sessões antes da desativação e limpeza recursiva/loteada do Storage antes da limpeza relacional. CI aprovado e deploy Vercel Production `READY`; nenhuma migration ou alteração no banco.
 
 - [ ] **A — validar a sequência recuperada com Supabase CLI** (`migration list --remote`) e testar `db reset` somente em banco local descartável; 51/51 arquivos ativos já foram reconstruídos do histórico remoto.
 - [ ] **B — teste ponta a ponta do checkout** com o comprador Sandbox já registrado; falta usar a senha mostrada no painel Mercado Pago e uma sessão autenticada do Shiqi. A Edge Function v12 já foi publicada e conferida. Testar somente no Sandbox.
 - [ ] **Auditoria global de erros e validação funcional** — executar testes reais com duas contas para autenticação/MFA, mensagens/DMs, anexos, voz/vídeo, compartilhamento de tela e pagamentos Sandbox.
-- [ ] **C — privacidade de DMs antigas:** implementação no PR #40 (`fix/dm-privacy-enforcement`) com smoke/CI/contratos aprovados. Migration ainda não aplicada; merge aguardando decisão segura sobre a integração Supabase que pode aplicar migrations ao integrar PRs.
+- [ ] **C — privacidade de DMs antigas:** reaplicar a implementação do PR #40 sobre a `main` atual, resolver conflitos e validar os contratos. A migration continua sem aplicação no Supabase de produção; merge só após CI e revisão do impacto da integração Supabase.
 - [x] 2026-12-05 — **D — filtros de spam:** descrição corrigida e heurísticas conservadoras fortalecidas no cliente pelo PR #41 (merge `218896e`); smoke test, Rust/Clippy/build e contratos passaram.
 - [ ] **Validação visual da loja Marvel Rivals em produção** — conferir manualmente no domínio oficial e corrigir diferenças em relação à captura de referência.
 - [ ] **Validação de produção das funcionalidades recentes** — conferir fluxos administrativos, analytics agregado de origem dos cadastros, isolamento de configurações e webhooks no ambiente de teste, sem iniciar cobrança real.
@@ -360,6 +360,10 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - [x] Corrigida a configuração de publicação na raiz: criado `vercel.json` com `outputDirectory: "site"`, preservando cabeçalhos de segurança e rewrites existentes. A configuração anterior estava apenas em `site/vercel.json`, enquanto os logs da Vercel mostravam build pela raiz `.` e saída vazia em 52 ms.
 - [ ] Validar a próxima publicação Vercel verificando arquivos estáticos e resposta das rotas antes de considerar o domínio oficial atualizado. A implantação anterior `dpl_2GdquRkxzXQVaAC2vEUdphURQR5a` está `READY`, mas os logs indicam que nenhum arquivo foi preparado; não tratar `READY` como publicação funcional.
 - [ ] Confirmar execução do workflow `Site smoke tests` na Actions; a consulta ao commit `e2122590a623d8d8d4ef440821c69bddb71f3a41` não retornou runs associados.
+
+### 2026-12-06 — Continuidade e privacidade
+- PR #42 integrado à `main` pelo commit `34fed2f`; CI passou e o deploy de produção da Vercel foi confirmado como `READY`. Nenhuma migration ou alteração no Supabase foi aplicada nesta entrega.
+- Retomada da correção de privacidade das DMs existentes. O PR #40 estava em conflito com a `main` após os merges recentes; será reaberto em branch atualizada, com os contratos cobrindo leitura, envio, anexos e preferências recíprocas. A migration não será aplicada automaticamente.
 
 ### 2026-12-05 — Filtros de spam e continuidade
 - PR #41 integrado à `main` pelo merge `218896e66efecfedd99aaf20e1eeb5e92a3a468d`; todos os checks passaram. Nenhuma migration, alteração no banco ou deploy manual de produção foi executado.
