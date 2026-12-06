@@ -1122,7 +1122,8 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForFunction(() => /pelo menos 13 anos/.test(document.body.textContent));
   ok('cadastro: menor de 13 anos é barrado', true);
   await page.selectOption('#r-year', '2000');
-  await page.click('button.btn[type=submit]');
+  // O formulário já foi validado antes; ao corrigir a idade, o rerender exibe
+  // imediatamente o erro de termos ainda não aceitos. Não há novo submit aqui.
   await page.waitForFunction(() => /Aceite os Termos de Uso/.test(document.body.textContent));
   ok('cadastro: sem aceitar os termos não segue', true);
   ok('cadastro: links para Termos e Privacidade', (await page.locator('a[href="/termos"]').count()) === 1 && (await page.locator('a[href="/privacidade"]').count()) === 1);
