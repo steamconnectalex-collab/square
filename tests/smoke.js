@@ -253,6 +253,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       case '/email/change/request': return send(200, { ok: true, email: body.new_email });
       case '/email/change/confirm': return send(200, { ok: true, email: body.new_email });
       case '/account/deactivate': return send(401, { ok: false, error: 'invalid_credentials', message: 'Senha incorreta.' });
+      case '/account/delete': return body.confirm === 'EXCLUIR'
+        ? send(200, { ok: true })
+        : send(400, { ok: false, error: 'confirm_required', message: 'Digite EXCLUIR para confirmar.' });
       case '/qr/info': return send(200, { ok: true, device: 'Chrome no Windows' });
       case '/qr/approve': return send(200, { ok: true, status: 'approved' });
       default:
@@ -1077,6 +1080,12 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.fill('#da-pw', 'errada'); await page.click('#setroot [data-sa="deact-ok"]');
   await page.waitForFunction(() => /Senha incorreta/.test((document.getElementById('da-err') || {}).textContent || ''));
   ok('desativar conta com senha errada mostra erro', true);
+  await page.click('#setroot [data-sa="modal-close"]');
+  await page.click('#setroot [data-sa="del-acct"]'); await page.waitForSelector('#setroot .smodal #dl-cf');
+  await page.fill('#dl-pw', 'Senha1234!'); await page.fill('#dl-cf', 'APAGAR');
+  await page.click('#setroot [data-sa="del-ok"]');
+  await page.waitForFunction(() => /Digite EXCLUIR para confirmar/.test((document.getElementById('dl-err') || {}).textContent || ''));
+  ok('excluir conta exige a confirmação exata antes de prosseguir', true);
   await page.click('#setroot [data-sa="modal-close"]');
   await page.click('#setroot [data-sa="page"][data-id="plus"]');
   await page.click('#setroot .splus-hero [data-sa="turbo"]');
