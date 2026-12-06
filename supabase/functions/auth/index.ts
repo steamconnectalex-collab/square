@@ -463,9 +463,12 @@ async function accountDeactivate(req: Request, body: Record<string, unknown>) {
   const user = await requireUser(req);
   await limit(`acct:${user.id}`, 8, 3600);
   await checkPasswordOf(user.email!, body.password);
+  // Revoga primeiro as outras sessões e não informa sucesso se a revogação falhar.
+  // O RPC usa service_role, então continua funcionando mesmo invalidando a sessão atual.
+  const { error: revokeError } = await admin.rpc("revoke_user_sessions", { p_user: user.id });
+  if (revokeError) throw revokeError;
   const { error } = await admin.from("profiles").update({ deactivated_at: new Date().toISOString(), presence: "invisible" }).eq("id", user.id);
   if (error) throw error;
-  await admin.rpc("revoke_user_sessions", { p_user: user.id });
   return { ok: true };
 }
 async function accountDelete(req: Request, body: Record<string, unknown>) {
@@ -476,8 +479,27 @@ async function accountDelete(req: Request, body: Record<string, unknown>) {
   const { error: pe } = await admin.rpc("purge_user_data", { p_user: user.id });
   if (pe) throw pe;
   for (const bucket of ["avatars", "attachments"]) {
-    const { data: files } = await admin.storage.from(bucket).list(user.id, { limit: 1000 });
-    if (files?.length) await admin.storage.from(bucket).remove(files.map((f) => `${user.id}/${f.name}`));
+    const storage = admin.storage.from(bucket);
+    let offset = 0;
+    while (true) {
+      const { data: files, error: listError } = await storage.list(user.id, {
+        limit: 1000, offset, sortBy: { column: "name", order: "asc" },
+      });
+      if (listError) throw listError;
+      if (!files?.length) break;
+      const paths = files.filter((file) => file.id !== null).map((file) => `${user.id}/${file.name}`);
+      // A Storage API limita a quantidade de objetos por remoção; apaga em lotes.
+      for (let i = 0; i < paths.length; i += 100) {
+        const { error: removeError } = await storage.remove(paths.slice(i, i + 100));
+        if (removeError) throw removeError;
+      }
+      // Pastas inesperadas não são ignoradas: a exclusão para em vez de deixar arquivos órfãos.
+      if (files.some((file) => file.id === null)) {
+        throw new Error(`Unexpected nested storage folder in ${bucket}/${user.id}`);
+      }
+      if (files.length < 1000) break;
+      offset += files.length;
+    }
   }
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) throw error;
