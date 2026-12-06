@@ -24,6 +24,8 @@ assert.ok(migration.includes('extensions.gen_random_bytes(16)'));
 assert.ok(migration.includes("interval '20 minutes'"));
 assert.ok(migration.includes("interval '1 hour'"));
 assert.ok(migration.includes('family_links_open_pair_uq'));
+assert.ok(migration.includes('family_links_revoke_on_block'));
+assert.ok(migration.includes('private.revoke_family_links_on_block'));
 
 const create = fn('private.aal2_impl__family_invite_create()');
 assert.ok(create.includes('auth.uid()'));
