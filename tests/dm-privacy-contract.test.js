@@ -35,6 +35,8 @@ assert.ok(!canPost.includes("recipient_member.state <> 'request'"));
 
 const openDm = functionSql('private.aal2_impl__open_dm(p_other uuid)');
 assert.ok(openDm.includes('private.dm_allowed(me, p_other)'));
+assert.ok(openDm.includes('into mycfg from public.profiles where id = me'));
+assert.ok(openDm.includes('q.ea and q.sa and not q.er'));
 assert.ok(openDm.includes('if not coalesce(v_allow, false)'));
 
 for (const key of ['fr_all', 'fr_fof', 'fr_server']) {
