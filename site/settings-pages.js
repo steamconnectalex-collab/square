@@ -107,6 +107,7 @@ function familyError(e) {
   if (/family_requires_adult_and_teen/.test(m)) return 'O vínculo precisa ser entre uma pessoa adulta e uma pessoa adolescente.';
   if (/family_invalid_invite/.test(m)) return 'Código inválido, expirado ou já utilizado.';
   if (/family_cannot_link_self/.test(m)) return 'Você não pode criar um vínculo com sua própria conta.';
+  if (/family_blocked/.test(m)) return 'Não é possível criar um vínculo entre contas que se bloquearam.';
   if (/family_already_linked/.test(m)) return 'Já existe um vínculo pendente ou ativo entre essas contas.';
   if (/family_invite_rate_limited/.test(m)) return 'Você já criou muitos convites nesta hora. Tente novamente mais tarde.';
   if (/family_request_not_found|family_link_not_found/.test(m)) return 'Esse vínculo não está mais disponível. Atualize a tela.';
