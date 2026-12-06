@@ -34,6 +34,30 @@ create unique index family_links_open_pair_uq
 create index family_links_guardian_idx on public.family_links (guardian_id, created_at desc);
 create index family_links_teen_idx on public.family_links (teen_id, created_at desc);
 
+-- Bloquear alguém também encerra qualquer vínculo familiar entre as contas.
+create or replace function private.revoke_family_links_on_block()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  update public.family_links
+  set status = 'revoked', revoked_at = now()
+  where status in ('pending', 'active')
+    and (
+      (guardian_id = new.blocker and teen_id = new.blocked)
+      or (guardian_id = new.blocked and teen_id = new.blocker)
+    );
+  return new;
+end
+$function$;
+
+revoke all on function private.revoke_family_links_on_block() from public, anon, authenticated;
+create trigger family_links_revoke_on_block
+after insert on public.blocks
+for each row execute function private.revoke_family_links_on_block();
+
 alter table public.family_invites enable row level security;
 alter table public.family_links enable row level security;
 revoke all on public.family_invites, public.family_links from public, anon, authenticated;
