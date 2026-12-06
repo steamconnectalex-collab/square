@@ -480,25 +480,32 @@ async function accountDelete(req: Request, body: Record<string, unknown>) {
   if (pe) throw pe;
   for (const bucket of ["avatars", "attachments"]) {
     const storage = admin.storage.from(bucket);
-    let offset = 0;
-    while (true) {
-      const { data: files, error: listError } = await storage.list(user.id, {
-        limit: 1000, offset, sortBy: { column: "name", order: "asc" },
-      });
-      if (listError) throw listError;
-      if (!files?.length) break;
-      const paths = files.filter((file) => file.id !== null).map((file) => `${user.id}/${file.name}`);
-      // A Storage API limita a quantidade de objetos por remoção; apaga em lotes.
-      for (let i = 0; i < paths.length; i += 100) {
-        const { error: removeError } = await storage.remove(paths.slice(i, i + 100));
-        if (removeError) throw removeError;
+    const collectFiles = async (prefix: string, depth = 0): Promise<string[]> => {
+      if (depth > 8) throw new Error(`Storage folder nesting is too deep in ${bucket}/${user.id}`);
+      const paths: string[] = [];
+      let offset = 0;
+      while (true) {
+        const { data: entries, error: listError } = await storage.list(prefix, {
+          limit: 1000, offset, sortBy: { column: "name", order: "asc" },
+        });
+        if (listError) throw listError;
+        if (!entries?.length) break;
+        for (const entry of entries) {
+          const path = `${prefix}/${entry.name}`;
+          if (entry.id == null) paths.push(...await collectFiles(path, depth + 1));
+          else paths.push(path);
+        }
+        if (entries.length < 1000) break;
+        offset += entries.length;
       }
-      // Pastas inesperadas não são ignoradas: a exclusão para em vez de deixar arquivos órfãos.
-      if (files.some((file) => file.id === null)) {
-        throw new Error(`Unexpected nested storage folder in ${bucket}/${user.id}`);
-      }
-      if (files.length < 1000) break;
-      offset += files.length;
+      return paths;
+    };
+    const paths = await collectFiles(user.id);
+    // A API do Storage aceita lotes; qualquer falha interrompe a exclusão em vez
+    // de deixar arquivos privados órfãos e retornar sucesso ao usuário.
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error: removeError } = await storage.remove(paths.slice(i, i + 100));
+      if (removeError) throw removeError;
     }
   }
   const { error } = await admin.auth.admin.deleteUser(user.id);
