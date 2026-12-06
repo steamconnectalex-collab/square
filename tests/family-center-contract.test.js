@@ -33,8 +33,8 @@ assert.ok(create.includes('family_invite_rate_limited'));
 
 const claim = fn('private.aal2_impl__family_invite_claim(p_code text)');
 assert.ok(claim.includes('for update'));
-assert.ok(claim.includes('invite.consumed_at is null'));
-assert.ok(claim.includes('invite.expires_at > now()'));
+assert.ok(claim.includes('i.consumed_at is null'));
+assert.ok(claim.includes('i.expires_at > now()'));
 assert.ok(claim.includes('family_requires_adult_and_teen'));
 assert.ok(claim.includes('guardian := invite.creator_id'));
 assert.ok(claim.includes('teen := me'));
