@@ -165,6 +165,12 @@ begin
   if not exists (select 1 from public.family_links where id = link_two and status = 'active') then
     raise exception 'teen_initiated_link_flow_failed';
   end if;
+
+  -- Um bloqueio posterior encerra o vínculo ativo automaticamente.
+  insert into public.blocks(blocker, blocked) values (adult_two, teen);
+  if not exists (select 1 from public.family_links where id = link_two and status = 'revoked') then
+    raise exception 'block_did_not_revoke_family_link';
+  end if;
 end
 $test$;
 
