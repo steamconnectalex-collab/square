@@ -20,7 +20,7 @@ assert.ok(migration.includes('alter table public.family_invites enable row level
 assert.ok(migration.includes('alter table public.family_links enable row level security'));
 assert.ok(migration.includes('revoke all on public.family_invites, public.family_links from public, anon, authenticated'));
 assert.ok(migration.includes('extensions.digest(convert_to(code,'));
-assert.ok(migration.includes('extensions.gen_random_bytes(6)'));
+assert.ok(migration.includes('extensions.gen_random_bytes(16)'));
 assert.ok(migration.includes("interval '20 minutes'"));
 assert.ok(migration.includes("interval '1 hour'"));
 assert.ok(migration.includes('family_links_open_pair_uq'));
