@@ -10,6 +10,7 @@ create schema extensions;
 create extension pgcrypto with schema extensions;
 
 create table auth.users (id uuid primary key);
+create table public.blocks (blocker uuid not null, blocked uuid not null, primary key (blocker, blocked));
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   birth_date date,
@@ -145,10 +146,19 @@ begin
     raise exception 'anon_has_direct_family_invite_access';
   end if;
 
-  -- O adolescente também pode iniciar o convite; o adulto aceita o código.
+  -- Uma conta bloqueada não pode formar vínculo familiar.
   perform set_config('request.jwt.claim.sub', teen::text, true);
   code_two := public.family_invite_create();
+  insert into public.blocks(blocker, blocked) values (teen, adult_two);
   perform set_config('request.jwt.claim.sub', adult_two::text, true);
+  begin
+    perform public.family_invite_claim(code_two);
+    raise exception 'TEST_EXPECTED_BLOCKED_LINK';
+  exception when others then
+    if sqlerrm = 'TEST_EXPECTED_BLOCKED_LINK' then raise; end if;
+    if sqlerrm <> 'family_blocked' then raise; end if;
+  end;
+  delete from public.blocks where blocker = teen and blocked = adult_two;
   link_two := public.family_invite_claim(code_two);
   perform set_config('request.jwt.claim.sub', teen::text, true);
   perform public.family_link_respond(link_two, true);
