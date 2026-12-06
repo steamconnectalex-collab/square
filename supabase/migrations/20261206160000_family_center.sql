@@ -54,6 +54,7 @@ end
 $function$;
 
 revoke all on function private.revoke_family_links_on_block() from public, anon, authenticated;
+grant execute on function private.revoke_family_links_on_block() to authenticated, service_role;
 create trigger family_links_revoke_on_block
 after insert on public.blocks
 for each row execute function private.revoke_family_links_on_block();
