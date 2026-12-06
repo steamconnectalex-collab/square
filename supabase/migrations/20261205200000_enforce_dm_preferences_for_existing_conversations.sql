@@ -121,6 +121,7 @@ declare
   me uuid := auth.uid();
   ch uuid;
   cfg jsonb;
+  mycfg jsonb;
   v_allow boolean;
   v_noreq boolean;
   st text := 'active';
@@ -153,8 +154,10 @@ begin
 
     select coalesce(settings, '{}'::jsonb)
       into cfg from public.profiles where id = p_other;
+    select coalesce(settings, '{}'::jsonb)
+      into mycfg from public.profiles where id = me;
 
-    select bool_or(q.ea), bool_or(q.ea and not q.er)
+    select bool_or(q.ea), bool_or(q.ea and q.sa and not q.er)
       into v_allow, v_noreq
     from (
       select
@@ -162,6 +165,10 @@ begin
           (cfg->'dm_over'->(a.server_id::text)->>'allow')::boolean,
           coalesce((cfg->>'dm_allow')::boolean, true)
         ) as ea,
+        coalesce(
+          (mycfg->'dm_over'->(a.server_id::text)->>'allow')::boolean,
+          coalesce((mycfg->>'dm_allow')::boolean, true)
+        ) as sa,
         coalesce(
           (cfg->'dm_over'->(a.server_id::text)->>'req')::boolean,
           coalesce((cfg->>'dm_requests')::boolean, true)
