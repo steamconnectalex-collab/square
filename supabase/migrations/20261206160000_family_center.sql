@@ -118,6 +118,13 @@ begin
 
   if not found then raise exception 'family_invalid_invite'; end if;
   if invite.creator_id = me then raise exception 'family_cannot_link_self'; end if;
+  if exists (
+    select 1 from public.blocks b
+    where (b.blocker = invite.creator_id and b.blocked = me)
+       or (b.blocker = me and b.blocked = invite.creator_id)
+  ) then
+    raise exception 'family_blocked';
+  end if;
 
   select p.birth_date into creator_birth
   from public.profiles p
