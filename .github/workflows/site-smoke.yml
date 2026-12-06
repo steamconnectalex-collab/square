@@ -8,12 +8,14 @@ on:
       - 'vercel.json'
       - 'task.md'
       - 'tests/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/site-smoke.yml'
   pull_request:
     paths:
       - 'task.md'
       - 'site/**'
       - 'tests/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/site-smoke.yml'
   workflow_dispatch:
 
@@ -41,3 +43,5 @@ jobs:
         run: node tests/smoke.js
       - name: Run Mercado Pago contract tests
         run: node tests/mercadopago-contract.test.js
+      - name: Run DM and friend privacy contract tests
+        run: node tests/dm-privacy-contract.test.js
