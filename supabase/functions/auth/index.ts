@@ -476,8 +476,6 @@ async function accountDelete(req: Request, body: Record<string, unknown>) {
   await limit(`acct:${user.id}`, 8, 3600);
   await checkPasswordOf(user.email!, body.password);
   if (String(body.confirm ?? "").trim().toUpperCase() !== "EXCLUIR") throw new HttpError(400, "confirm_required", 'Digite EXCLUIR para confirmar.');
-  const { error: pe } = await admin.rpc("purge_user_data", { p_user: user.id });
-  if (pe) throw pe;
   for (const bucket of ["avatars", "attachments"]) {
     const storage = admin.storage.from(bucket);
     const collectFiles = async (prefix: string, depth = 0): Promise<string[]> => {
@@ -508,6 +506,8 @@ async function accountDelete(req: Request, body: Record<string, unknown>) {
       if (removeError) throw removeError;
     }
   }
+  const { error: pe } = await admin.rpc("purge_user_data", { p_user: user.id });
+  if (pe) throw pe;
   const { error } = await admin.auth.admin.deleteUser(user.id);
   if (error) throw error;
   return { ok: true };
