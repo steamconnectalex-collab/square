@@ -10,30 +10,30 @@ const friendshipMigration = read('supabase/migrations/20261123181713_permissoes_
 const settingsUI = read('site/settings-pages.js');
 
 function functionSql(name, source = migration) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = source.match(new RegExp('create or replace function ' + escaped + '[\\s\\S]*?\\$function\\$;', 'i'));
+  const escaped = name.replaceAll('.', '\\\\.').replaceAll('(', '\\\\(').replaceAll(')', '\\\\)');
+  const match = source.match(new RegExp('create or replace function ' + escaped + '[\\\\s\\\\S]*?\\\\$function\\\\$;', 'i'));
   assert.ok(match, 'função SQL ausente: ' + name);
   return match[0].toLowerCase();
 }
 
 const dmAllowed = functionSql('private.dm_allowed(a uuid, b uuid)');
-assert.match(dmAllowed, /private\\.dm_request_recipient_allows\\(a, b\\)/);
-assert.match(dmAllowed, /private\\.dm_request_recipient_allows\\(b, a\\)/);
-assert.match(dmAllowed, /status = 'accepted'/);
-assert.match(dmAllowed, /public\\.blocks/);
-assert.match(dmAllowed, /set search_path = ''/);
+assert.ok(dmAllowed.includes('private.dm_request_recipient_allows(a, b)'));
+assert.ok(dmAllowed.includes('private.dm_request_recipient_allows(b, a)'));
+assert.ok(dmAllowed.includes("status = 'accepted'"));
+assert.ok(dmAllowed.includes('public.blocks'));
+assert.ok(dmAllowed.includes("set search_path = ''"));
 
 const channelMember = functionSql('private.is_channel_member(p_channel uuid)');
-assert.match(channelMember, /join public\\.dm_members mine/);
-assert.match(channelMember, /private\\.dm_allowed\\(mine\\.user_id, other_member\\.user_id\\)/);
+assert.ok(channelMember.includes('join public.dm_members mine'));
+assert.ok(channelMember.includes('private.dm_allowed(mine.user_id, other_member.user_id)'));
 
 const canPost = functionSql('private.can_post(p_channel uuid)');
-assert.match(canPost, /private\\.dm_allowed\\(sender_member\\.user_id, recipient_member\\.user_id\\)/);
-assert.doesNotMatch(canPost, /recipient_member\\.state <> 'request'/);
+assert.ok(canPost.includes('private.dm_allowed(sender_member.user_id, recipient_member.user_id)'));
+assert.ok(!canPost.includes("recipient_member.state <> 'request'"));
 
 const openDm = functionSql('private.aal2_impl__open_dm(p_other uuid)');
-assert.match(openDm, /private\\.dm_request_recipient_allows\\(p_other, me\\)/);
-assert.match(openDm, /if not coalesce\\(v_allow, false\\)/);
+assert.ok(openDm.includes('private.dm_request_recipient_allows(p_other, me)'));
+assert.ok(openDm.includes('if not coalesce(v_allow, false)'));
 
 for (const key of ['fr_all', 'fr_fof', 'fr_server']) {
   assert.ok(friendshipMigration.includes(key), 'backend de amizade precisa respeitar ' + key);
