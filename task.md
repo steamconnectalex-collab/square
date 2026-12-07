@@ -6,6 +6,19 @@
 
 ---
 
+## Auditoria de continuidade — 2026-12-07
+
+- [x] PR #43, #44 e #45 integradas à `main`; PR #44 aplicada no Supabase e PR #45 publicada na Vercel. A Central da Família ainda precisa de teste funcional com duas contas reais.
+- [x] Edge Function `mercadopago`: versão 12, estado `ACTIVE`, `verify_jwt=false`; confirmada no projeto Supabase de produção. Isso confirma a versão publicada, não substitui o teste funcional Sandbox do checkout.
+- [x] Inventário atual de migrations: 53 arquivos ativos locais e 53 registros remotos. Foi encontrada uma única divergência de timestamp: o arquivo local da Central da Família usava `20261206160000`, enquanto o histórico remoto registrou a aplicação como `20261207213907`. A branch `chore/reconcile-family-migration-version` renomeia o arquivo para alinhar o prefixo local ao registro remoto; não altera SQL nem executa comandos no banco.
+- [ ] Após merge da correção de nome, confirmar correspondência exata 53/53 por versão e executar `supabase migration list --remote` com CLI em ambiente de desenvolvimento.
+- [ ] Executar `supabase db reset` somente em banco local descartável e conferir schema/testes antes de liberar qualquer operação de sincronização.
+- [ ] Validar checkout de assinatura exclusivamente no Sandbox com comprador de teste e sessão autenticada do Shiqi. Não iniciar cobrança real.
+- [ ] Validar Family Center com duas contas reais (adulto e adolescente) e autenticação AAL2; não expor dados de mensagens/atividade.
+- [ ] Notificações: a PR #45 cobre permissão e notificação de teste em primeiro plano. Web Push/background delivery ainda não existe; requer service worker, assinatura push, entrega server-side e gestão segura das chaves.
+- [ ] Testes funcionais reais pendentes: autenticação/MFA, DMs e anexos, voz/SFU, pagamentos Sandbox e conferência visual da loja Marvel Rivals.
+- [ ] Revisar e encerrar PRs antigos que foram superados por entregas posteriores (#40, #29 e #31), após conferir diffs e histórico; não mesclar versões duplicadas.
+
 ## Situação consolidada em 03/12/2026
 
 ### Repositório, publicação e infraestrutura
