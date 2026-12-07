@@ -16,6 +16,8 @@ SET.esc = esc;
 let prefs = {};
 let uid = '';
 let saveT = null;
+let saveQueue = Promise.resolve();
+let saveFailureNotified = false;
 const lsKey = () => 'sq.prefs.' + (uid || 'anon');
 const lsGet = () => { try { return JSON.parse(localStorage.getItem(lsKey()) || '{}') || {}; } catch (e) { return {}; } };
 const lsSet = (o) => { try { localStorage.setItem(lsKey(), JSON.stringify(o)); } catch (e) { /* sem armazenamento */ } };
@@ -32,7 +34,18 @@ function persist() {
     // Nunca enviar preferências de uma conta depois da troca de sessão.
     if (!owner || uid !== owner) return;
     const a = api();
-    if (a.rpc) a.rpc('save_my_settings', { p: snapshot }).catch(() => { /* fica só no navegador */ });
+    if (!a.rpc) return;
+    // Serializa gravações para que uma alteração antiga não sobrescreva a mais recente.
+    saveQueue = saveQueue.catch(() => {}).then(() => {
+      if (!owner || uid !== owner) return;
+      return Promise.resolve(a.rpc('save_my_settings', { p: snapshot }));
+    }).then(() => {
+      if (uid === owner) saveFailureNotified = false;
+    }).catch(() => {
+      if (uid !== owner || saveFailureNotified) return;
+      saveFailureNotified = true;
+      if (a.toast) a.toast('Não foi possível sincronizar suas configurações. Elas continuam neste dispositivo; tente novamente.');
+    });
   }, 900);
 }
 const setP = SET.setP = (k, v) => { if (k === 'theme' && !P('sync_theme')) { try { localStorage.setItem('sq.theme.local', v); } catch (e) { /* ok */ } } prefs[k] = v; persist(); applyAll(); syncControls(); };
@@ -76,7 +89,7 @@ function applyAll() {
   const reduce = !!P('reduce_motion') || (P('sync_motion') && mq && mq.matches);
   root.classList.toggle('pf-reduce', !!reduce);
   root.classList.toggle('pf-compact', P('chat_display') === 'compact');
-  root.classList.toggle('pf-noav', !P('show_avatars'));
+  root.classList.toggle('pf-noav', !P('show_avatars') || P('chat_display') === 'compact');
   root.classList.toggle('pf-noatt', !P('msg_attach'));
   root.classList.toggle('pf-noemoanim', P('play_emoji') === false);
   root.classList.toggle('pf-nostream-inv', false);

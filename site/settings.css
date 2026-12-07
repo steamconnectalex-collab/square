@@ -298,3 +298,13 @@ html.pf-hide-personal .semail{filter:blur(6px)}
   .sks{flex-wrap:wrap}
   .splus-hero h2{font-size:22px}
 }
+
+/* Densidade visual das listas: valores sincronizados em profiles.settings. */
+html[data-side="compact"] .x .cn { height: 34px; gap: 9px; padding-inline: 8px; font-size: 13px; }
+html[data-side="compact"] .x .dmr { min-height: 36px; gap: 9px; padding-block: 2px; }
+html[data-side="compact"] .x .x-cs { gap: 1px; padding-top: 8px; }
+html[data-side="roomy"] .x .cn { height: 48px; gap: 14px; padding-inline: 12px; }
+html[data-side="roomy"] .x .dmr { min-height: 52px; gap: 14px; padding-block: 7px; }
+html[data-side="roomy"] .x .x-cs { gap: 5px; padding-top: 16px; }
+html.pf-compact .x-chat .msg-start .av40 { display: none; }
+html.pf-compact .x-chat .msg-start .msg-content { max-width: 100%; }
