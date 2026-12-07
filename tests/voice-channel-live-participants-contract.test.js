@@ -31,9 +31,9 @@ assert.doesNotMatch(capacityMigration, /if n >= 6 then raise exception 'voice_fu
 
 console.log('Voice channel live participants contracts: OK');
 
-assert.match(rosterMigration, /create or replace function private\\.is_voice_channel_member\\(p_channel uuid\\)/i, 'função dedicada para leitura de participantes em canais de voz');
-assert.match(rosterMigration, /c\\.kind\\s*=\\s*'voice'/i, 'acesso restrito a canais de voz');
-assert.match(rosterMigration, /join public\\.server_members m on m\\.server_id = c\\.server_id/i, 'somente membros do servidor podem ver o roster');
-assert.match(rosterMigration, /using \\(private\\.is_voice_channel_member\\(channel_id\\)\\)/i, 'policy de leitura usa autorização específica para voz');
-assert.match(rosterMigration, /revoke all on function private\\.is_voice_channel_member\\(uuid\\) from public, anon/i, 'função não fica pública nem disponível a anon');
-assert.match(rosterMigration, /grant execute on function private\\.is_voice_channel_member\\(uuid\\) to authenticated/i, 'somente usuários autenticados podem consultar o roster');
+assert.ok(rosterMigration.includes('create or replace function private.is_voice_channel_member(p_channel uuid)'), 'função dedicada para leitura de participantes em canais de voz');
+assert.ok(rosterMigration.includes("and c.kind = 'voice'"), 'acesso restrito a canais de voz');
+assert.ok(rosterMigration.includes('join public.server_members m on m.server_id = c.server_id'), 'somente membros do servidor podem ver o roster');
+assert.ok(rosterMigration.includes('using (private.is_voice_channel_member(channel_id))'), 'policy de leitura usa autorização específica para voz');
+assert.ok(rosterMigration.includes('revoke all on function private.is_voice_channel_member(uuid) from public, anon'), 'função não fica pública nem disponível a anon');
+assert.ok(rosterMigration.includes('grant execute on function private.is_voice_channel_member(uuid) to authenticated'), 'somente usuários autenticados podem consultar o roster');
