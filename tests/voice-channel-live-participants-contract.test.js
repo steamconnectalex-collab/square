@@ -53,3 +53,5 @@ console.log('Voice single-device session contracts: OK');
 assert.ok(app.includes("d.type === 'DELETE' && row.session_id === VC.sessionId"), 'remoção da linha por troca de sala também encerra o dispositivo antigo');
 assert.ok(app.includes('Você · outro dispositivo'), 'lista da sala identifica a própria conta conectada em outro dispositivo');
 assert.ok(app.includes('Sua conta já está conectada em outro dispositivo'), 'prévia informa que entrar transfere a chamada');
+
+assert.ok(app.includes("d.type === 'DELETE' ? d.old_record : d.record"), 'Realtime usa old_record ao sair da sala para assumir outra');
