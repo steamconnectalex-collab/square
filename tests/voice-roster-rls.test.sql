@@ -107,7 +107,7 @@ begin
   select session_id into current_session from public.voice_members
    where channel_id='33333333-3333-4333-8333-333333333333'
      and user_id='11111111-1111-4111-8111-111111111111';
-  if current_session <> 'bbbbbbbb-0000-4000-8000-000000000002' then
+  if current_session is distinct from 'bbbbbbbb-0000-4000-8000-000000000002'::uuid then
     raise exception 'new device must replace the previous voice session';
   end if;
   begin
