@@ -51,5 +51,5 @@ assert.ok(sessionMigration.includes('and session_id = p_session'), 'leave só re
 console.log('Voice single-device session contracts: OK');
 
 assert.ok(app.includes("d.type === 'DELETE' && row.session_id === VC.sessionId"), 'remoção da linha por troca de sala também encerra o dispositivo antigo');
-assert.ok(app.includes('você em outro dispositivo'), 'lista da sala identifica a própria conta conectada em outro dispositivo');
+assert.ok(app.includes('Você · outro dispositivo'), 'lista da sala identifica a própria conta conectada em outro dispositivo');
 assert.ok(app.includes('Sua conta já está conectada em outro dispositivo'), 'prévia informa que entrar transfere a chamada');
