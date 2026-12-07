@@ -49,6 +49,8 @@ jobs:
         run: node tests/family-center-contract.test.js
       - name: Run notifications permission contract tests
         run: node tests/notifications-permission-contract.test.js
+      - name: Run account data export contract tests
+        run: node tests/account-data-export-contract.test.js
 
   family-db:
     runs-on: ubuntu-latest

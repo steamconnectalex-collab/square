@@ -305,7 +305,7 @@ ${tg('dp_sponsored_activity', 'Usar minha atividade da Shiqi para personalizar o
 ${tg('dp_sponsored_third', 'Usar dados de terceiros para personalizar o conteúdo patrocinado', 'Permite que a Shiqi personalize o conteúdo patrocinado, como missões, usando dados que ela recebe de anunciantes e outros provedores de dados. Se você recusar, ainda poderá ver missões, mas elas não serão personalizadas usando dados de terceiros. <a class="lnk" href="/privacidade" target="_blank" rel="noopener">Saiba mais</a>')}
 ${tg('dp_public_web', 'Mostrar o conteúdo das minhas mensagens em canais públicos em páginas da web', 'Permita que o conteúdo das mensagens que você envia em canais públicos apareça em páginas da web. Os administradores dos Servidores do Descobrir controlam quais canais podem ser descobertos. Essas mensagens aparecerão exatamente como você as escreveu, mas não mostrarão seu nome de usuário. <a class="lnk" href="/privacidade" target="_blank" rel="noopener">Saiba mais</a>')}
 ${tg('dp_voice_clips', 'Permitir que minha voz seja gravada nos clipes', 'Permite que sua voz seja incluída quando alguém no mesmo canal de voz usa clipes.')}
-${btnRow('Solicitar meus dados', 'Se você precisar de uma cópia dos seus dados pessoais de todo o histórico da sua conta, poderá obtê-la aqui. <a class="lnk" href="/privacidade" target="_blank" rel="noopener">Saiba mais</a> sobre como funciona a solicitação de uma cópia dos seus dados.', 'Solicitar dados', 'export')}
+${btnRow('Solicitar meus dados', 'Baixe uma cópia dos dados disponíveis da sua conta: perfil básico, servidores, mensagens enviadas por você, músicas favoritas, playlists e preferências. O arquivo não inclui mensagens escritas por outras pessoas nem dados que sua sessão não pode consultar. <a class="lnk" href="/privacidade" target="_blank" rel="noopener">Saiba mais</a> sobre como funciona a solicitação de uma cópia dos seus dados.', 'Solicitar dados', 'export')}
 ${hr()}
 ${h2('dp-profile', 'Privacidade do perfil', 'Controle quem pode ver suas informações de perfil — como sua bio e contas conectadas. <a class="lnk" href="/privacidade" target="_blank" rel="noopener">Saiba mais</a>')}
 ${rd('profile_share', 'Compartilhe meu perfil completo com', '', [['all', 'Amigos e todos os servidores', 'Seu perfil completo é visível para amigos e para qualquer servidor em que você estiver.'], ['small', 'Amigos e servidores pequenos apenas', 'Seu perfil completo é visível para amigos e para qualquer servidor em que você estiver com 200 membros ou menos. Todos os outros veem uma versão limitada.'], ['friends', 'Apenas amigos', 'Seu perfil completo é visível apenas para amigos. O restante vê uma versão limitada.']])}
@@ -314,20 +314,55 @@ ${tg('share_profile_update', 'Compartilhar quando eu atualizar meu perfil', 'Per
 ${link('Privacidade nas atividades', 'Controle como sua atividade de jogo e app é compartilhada — o que é visível e quem a vê. ' + share, 'activity', 'activity')}`;
   }
 });
+async function exportAllRows(a, path, pageSize = 1000) {
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const batch = await a.sb(path + (path.includes('?') ? '&' : '?') + 'limit=' + pageSize + '&offset=' + offset);
+    if (!Array.isArray(batch)) throw new Error('Resposta inválida ao exportar dados');
+    rows.push(...batch);
+    if (batch.length < pageSize) return rows;
+  }
+}
+
 SET.acts.export = async () => {
-  const a = api(); toast('Preparando seus dados…');
+  const a = api();
+  toast('Preparando seus dados…');
   try {
+    const userId = a.myId && a.myId();
+    if (!userId || !a.sb) throw new Error('Sessão indisponível');
     const me = a.me && a.me();
     const [msgs, favs, pls] = await Promise.all([
-      a.sb('/rest/v1/messages?select=id,channel_id,content,created_at,edited_at,attachment_path&author_id=eq.' + a.myId() + '&order=created_at.desc&limit=5000').catch(() => []),
-      a.sb('/rest/v1/music_favorites?select=track_id,track,created_at&limit=1000').catch(() => []),
-      a.sb('/rest/v1/playlists?select=id,name,shared,created_at&limit=100').catch(() => [])
+      exportAllRows(a, '/rest/v1/messages?select=id,channel_id,content,created_at,edited_at,attachment_path&author_id=eq.' + encodeURIComponent(userId) + '&order=created_at.desc,id.desc'),
+      exportAllRows(a, '/rest/v1/music_favorites?select=track_id,track,created_at&user_id=eq.' + encodeURIComponent(userId) + '&order=created_at.desc,track_id.asc'),
+      exportAllRows(a, '/rest/v1/playlists?select=id,name,created_at,owner_id&owner_id=eq.' + encodeURIComponent(userId) + '&order=created_at.desc,id.asc')
     ]);
-    const out = { exportado_em: new Date().toISOString(), conta: { id: a.myId(), email: a.email && a.email(), usuario: me && me.user, nome: me && me.name }, servidores: servers().map((s) => ({ id: s.id, nome: s.name })), mensagens_enviadas: msgs, musicas_favoritas: favs, playlists: pls, preferencias: JSON.parse(JSON.stringify(SET.allPrefs ? SET.allPrefs() : {})) };
-    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }), url = URL.createObjectURL(blob), l = document.createElement('a');
-    l.href = url; l.download = 'meus-dados-square.json'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    const playlists = await Promise.all(pls.map(async (playlist) => {
+      const tracks = await exportAllRows(a, '/rest/v1/playlist_tracks?select=id,position,track,created_at&playlist_id=eq.' + encodeURIComponent(playlist.id) + '&order=position.asc,id.asc');
+      return Object.assign({}, playlist, { faixas: tracks });
+    }));
+    const out = {
+      exportado_em: new Date().toISOString(),
+      formato: 'shiqi-account-export-v1',
+      conta: { id: userId, email: a.email && a.email(), usuario: me && me.user, nome: me && me.name },
+      servidores: servers().map((s) => ({ id: s.id, nome: s.name })),
+      mensagens_enviadas: msgs,
+      musicas_favoritas: favs,
+      playlists,
+      preferencias: JSON.parse(JSON.stringify(SET.allPrefs ? SET.allPrefs() : {}))
+    };
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob), linkEl = document.createElement('a');
+    linkEl.href = url;
+    linkEl.download = 'meus-dados-shiqi.json';
+    document.body.appendChild(linkEl);
+    linkEl.click();
+    linkEl.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
     toast('Download dos seus dados iniciado');
-  } catch (e) { toast('Não consegui reunir seus dados agora. Tente de novo.'); }
+  } catch (e) {
+    console.error('[Shiqi] Falha ao exportar dados da conta:', e);
+    toast('Não consegui reunir todos os seus dados. Nenhum arquivo foi gerado; tente novamente.');
+  }
 };
 
 /* ============================================ PERMISSÕES DE MENSAGENS */
