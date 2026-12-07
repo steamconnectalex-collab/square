@@ -37,3 +37,15 @@ assert.ok(rosterMigration.includes('join public.server_members m on m.server_id 
 assert.ok(rosterMigration.includes('using (private.is_voice_channel_member(channel_id))'), 'policy de leitura usa autorização específica para voz');
 assert.ok(rosterMigration.includes('revoke all on function private.is_voice_channel_member(uuid) from public, anon'), 'função não fica pública nem disponível a anon');
 assert.ok(rosterMigration.includes('grant execute on function private.is_voice_channel_member(uuid) to authenticated'), 'somente usuários autenticados podem consultar o roster');
+
+const sessionMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261207233000_voice_single_active_session.sql'), 'utf8');
+assert.ok(app.includes("rpc('voice_join_session', { p_channel: ch, p_session: sessionId })"), 'entrar cria uma sessão exclusiva por dispositivo');
+assert.ok(app.includes("rpc('voice_ping_session', { p_channel: ch, p_session: sessionId })"), 'heartbeat valida a sessão ativa');
+assert.ok(app.includes("rpc('voice_leave_session', { p_session: v.sessionId })"), 'saída antiga não remove a sessão mais nova');
+assert.ok(app.includes('function voiceSessionReplaced()'), 'dispositivo antigo encerra a mídia quando a sessão é substituída');
+assert.ok(app.includes('row.session_id !== VC.sessionId'), 'Realtime detecta a substituição da sessão em outro dispositivo');
+assert.ok(sessionMigration.includes('add column if not exists session_id uuid'), 'cada presença armazena o identificador da sessão');
+assert.ok(sessionMigration.includes('set session_id = excluded.session_id'), 'nova entrada substitui atomicamente a sessão anterior');
+assert.ok(sessionMigration.includes("raise exception 'voice_session_replaced'"), 'sessão antiga é rejeitada pelo backend');
+assert.ok(sessionMigration.includes('and session_id = p_session'), 'leave só remove a sessão que o dispositivo possui');
+console.log('Voice single-device session contracts: OK');
