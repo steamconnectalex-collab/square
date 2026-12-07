@@ -8,6 +8,8 @@ end $$;
 
 create schema if not exists auth;
 create schema if not exists private;
+do $ begin if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if; end $;
+create or replace function private.assert_aal2() returns void language sql as $ select $;
 create or replace function auth.uid()
 returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -37,6 +39,7 @@ insert into public.voice_members(channel_id,user_id) values
  ('55555555-5555-4555-8555-555555555555','77777777-7777-4777-8777-777777777777');
 
 \ir ../supabase/migrations/20261207230000_voice_roster_server_visibility.sql
+\ir ../supabase/migrations/20261207233000_voice_single_active_session.sql
 
 begin;
 set local role authenticated;
@@ -84,3 +87,42 @@ begin
 end $$;
 
 select 'voice roster RLS integration: OK' as result;
+
+-- Two devices for one account: the newest session wins, and the old device
+-- cannot refresh or remove the new device's row.
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select public.voice_join_session(
+  '33333333-3333-4333-8333-333333333333',
+  'aaaaaaaa-0000-4000-8000-000000000001'
+);
+select public.voice_join_session(
+  '33333333-3333-4333-8333-333333333333',
+  'bbbbbbbb-0000-4000-8000-000000000002'
+);
+do $$
+declare current_session uuid;
+begin
+  select session_id into current_session from public.voice_members
+   where channel_id='33333333-3333-4333-8333-333333333333'
+     and user_id='11111111-1111-4111-8111-111111111111';
+  if current_session <> 'bbbbbbbb-0000-4000-8000-000000000002' then
+    raise exception 'new device must replace the previous voice session';
+  end if;
+  begin
+    perform public.voice_ping_session('33333333-3333-4333-8333-333333333333','aaaaaaaa-0000-4000-8000-000000000001');
+    raise exception 'stale device heartbeat should fail';
+  exception when others then
+    if sqlerrm <> 'voice_session_replaced' then raise; end if;
+  end;
+  perform public.voice_leave_session('aaaaaaaa-0000-4000-8000-000000000001');
+  if not exists (select 1 from public.voice_members where session_id='bbbbbbbb-0000-4000-8000-000000000002') then
+    raise exception 'old device leave must not remove the active device';
+  end if;
+  perform public.voice_ping_session('33333333-3333-4333-8333-333333333333','bbbbbbbb-0000-4000-8000-000000000002');
+end $$;
+reset role;
+commit;
+
+select 'voice single active session integration: OK' as result;
