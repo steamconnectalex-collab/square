@@ -37,7 +37,7 @@ begin
 end
 $$;
 
-\i supabase/migrations/20261206160000_family_center.sql
+\i supabase/migrations/20261207213907_family_center.sql
 
 do $test$
 declare
