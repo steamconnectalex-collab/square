@@ -425,7 +425,7 @@ function plusHTML() {
   <h2 class="jp-h" id="jp-cmp">COMPARE NOSSOS PLANOS</h2>
   <p class="jp-compare-intro">Veja lado a lado o que está incluído em cada assinatura.</p>
   <div class="jtab-wrap"><div class="jtab" role="table" aria-label="Comparação dos planos Shiqi"><div class="jtr jth2" role="row"><span>Preços e funcionalidades</span><span><b>Básico</b><small>Grátis</small></span><span><b>Turbo Básico</b><small>R$ 8,90/mês</small></span><span class="pop"><i>MAIS COMPLETO</i><b>Turbo</b><small>R$ 24,99/mês</small></span></div>
-  ${PLUS_ROWS.map((g) => \`<div class="jtg">${g[0]}</div>${g[1].map((r) => \`<div class="jtr" role="row"><span>${r[0]}</span><span>${cell(r[1])}</span><span>${cell(r[2])}</span><span class="pop">${cell(r[3])}</span></div>\`).join('')}\`).join('')}</div></div>
+  ${PLUS_ROWS.map((g) => `<div class="jtg">${g[0]}</div>${g[1].map((r) => `<div class="jtr" role="row"><span>${r[0]}</span><span>${cell(r[1])}</span><span>${cell(r[2])}</span><span class="pop">${cell(r[3])}</span></div>`).join('')}`).join('')}</div></div>
   <section class="jp-end"><h2>O QUE VOCÊ ESTÁ ESPERANDO?</h2><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Turbo</button></div></section></div></div>`;
 }
 
