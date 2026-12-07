@@ -372,8 +372,15 @@ SET.acts['tab-sens'] = (t) => { SET.setState('tab_sens', t.dataset.id); SET.redr
 page({ id: 'notif', label: 'Notificações', title: 'Notificações', kw: 'som alerta email badge',
   subs: [{ id: 'nt-over', label: 'Visão geral' }, { id: 'nt-sound', label: 'Sons' }, { id: 'nt-badge', label: 'Insígnias' }, { id: 'nt-mail', label: 'E-mail' }, { id: 'nt-adv', label: 'Avançado' }],
   render() {
+    const desktopPermission = !('Notification' in window) ? 'Este navegador não oferece notificações nativas.' :
+      Notification.permission === 'granted' ? 'Permissão concedida neste navegador.' :
+      Notification.permission === 'denied' ? 'Permissão bloqueada pelo navegador. Altere-a nas permissões do site para ativar.' :
+      'O navegador ainda precisa da sua permissão.';
+    const desktopTest = P('n_desktop') && ('Notification' in window) && Notification.permission === 'granted'
+      ? '<button type="button" class="sbtn" data-sa="notif-test">Enviar notificação de teste</button>' : '';
     return `${h2('nt-over', 'Visão geral')}
-${tg('n_desktop', 'Ativar notificações na área de trabalho', 'Se você deseja configurar notificações por canal ou por servidor individualmente, clique com botão direito no ícone do servidor desejado e selecione “Configurações de notificação”.')}
+${tg('n_desktop', 'Ativar notificações na área de trabalho', 'Receba avisos enquanto a Shiqi estiver em segundo plano. O navegador precisa permitir notificações para este site.')}
+<p class="snote" role="status">${esc(desktopPermission)}</p>${desktopTest}
 <b class="sgl">Notifique-me quando…</b>
 ${tg('n_stream', 'Pessoas que conheço começam a transmitir em pequenos servidores', '')}${tg('n_anniv', 'Um amigo e eu chegamos a um aniversário de amizade', '')}${tg('n_friend_online', 'Amigos ficam online', '')}${tg('n_event', 'Um servidor tem um evento futuro', '')}${tg('n_friend_profile', 'Amigos atualizam o perfil deles', '')}
 ${hr()}
@@ -394,11 +401,41 @@ ${h2('nt-adv', 'Avançado')}
 ${expand('adv-n', 'Mostrar Configurações de Notificação Avançadas', 'Atraso de notificação em dispositivo móvel e muito mais', `${sel('n_delay', 'Atraso de notificação em dispositivo móvel', 'Espera um pouco antes de avisar no celular se você estiver ativo no computador.', [['never', 'Sem atraso'], ['1', '1 minuto'], ['5', '5 minutos'], ['10', '10 minutos']])}${tg('n_preview', 'Mostrar prévia da mensagem nas notificações', 'Quando desligado, a notificação só diz que chegou uma nova mensagem.')}`)}`;
   }
 });
+SET.acts['notif-test'] = () => {
+  if (!P('n_desktop') || !('Notification' in window) || Notification.permission !== 'granted') {
+    toast('Ative as notificações e permita o acesso no navegador antes de testar.');
+    return;
+  }
+  try {
+    new Notification('Shiqi — teste de notificação', {
+      body: P('n_preview') ? 'As notificações da área de trabalho estão funcionando.' : 'Você tem uma nova notificação',
+      icon: '/favicon.svg',
+      tag: 'shiqi-notification-test',
+      silent: true
+    });
+    toast('Notificação de teste enviada.');
+  } catch (e) { toast('O navegador não conseguiu exibir a notificação de teste.'); }
+};
 SET.acts.unsub = async () => { try { await api().rpc('unsubscribe_marketing'); SET.setP('e_tips', false); SET.setP('e_rec', false); toast('Você não receberá mais e-mails de marketing'); } catch (e) { toast('Não deu certo. Tente de novo.'); } };
 SET.onToggle = (k, v) => {
   if (k === 'n_desktop' && v) {
-    if (!('Notification' in window)) { SET.setP('n_desktop', false); toast('Este navegador não mostra notificações na área de trabalho.'); return; }
-    Notification.requestPermission().then((r) => { if (r !== 'granted') { SET.setP('n_desktop', false); toast('Permita as notificações para este site no navegador.'); } });
+    if (!('Notification' in window)) { SET.setP('n_desktop', false); toast('Este navegador não oferece notificações nativas.'); return; }
+    if (Notification.permission === 'denied') {
+      SET.setP('n_desktop', false);
+      toast('A permissão está bloqueada. Altere-a nas permissões do site no navegador.');
+      return;
+    }
+    if (Notification.permission === 'granted') return;
+    Notification.requestPermission().then((r) => {
+      if (r !== 'granted' && P('n_desktop')) {
+        SET.setP('n_desktop', false);
+        toast('Permita as notificações para este site no navegador.');
+      }
+      if (r === 'granted' && P('n_desktop')) { toast('Notificações da área de trabalho ativadas.'); SET.redraw(); }
+    }).catch(() => {
+      if (P('n_desktop')) SET.setP('n_desktop', false);
+      toast('Não foi possível solicitar a permissão ao navegador.');
+    });
   }
   if (k === 'streamer') toast(v ? 'Modo streamer ligado' : 'Modo streamer desligado');
   if (k === 'dm_scope') SET.redraw();
