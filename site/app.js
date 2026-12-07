@@ -1768,6 +1768,8 @@ function vadTick() {
   if (!thr || rms >= thr) VCG.hold = now + hold;
   VCG.gate.gain.value = now <= VCG.hold ? 1 : 0;
 }
+function voiceSessionId() { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20); }
+function voiceSessionReplaced() { if (!VC) return; voiceLeave(true); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
 async function voiceJoin(ch) {
   if (VC && VC.ch === ch) return;
   if (VC && SPV('warn_switch', true) && !window.confirm('Você já está em um canal de voz. Sair dele e entrar neste?')) return;
@@ -1778,7 +1780,8 @@ async function voiceJoin(ch) {
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: wantAudio }); }
   catch (e0) { try { delete wantAudio.deviceId; stream = await navigator.mediaDevices.getUserMedia({ audio: wantAudio }); } catch (e) { stream = null; } }
   if (!stream) return toast('Não consegui usar o microfone. Libere o microfone para este site no navegador e tente de novo.');
-  try { await rpc('voice_join', { p_channel: ch }); }
+  const sessionId = voiceSessionId();
+  try { await rpc('voice_join_session', { p_channel: ch, p_session: sessionId }); }
   catch (e) { stream.getTracks().forEach((t) => t.stop()); return toast(errText(e)); }
   let raw = stream, gain = null, ctx = null;
   try {
@@ -1788,7 +1791,7 @@ async function voiceJoin(ch) {
     src.connect(gain); gain.connect(gate); gate.connect(dest); gain.connect(an); stream = dest.stream; VCG = { gate, an, buf: new Uint8Array(an.fftSize), hold: 0 };
   } catch (e) { try { if (ctx) ctx.close(); } catch (e2) { /* ok */ } ctx = null; gain = null; stream = raw; }
   const voiceToken = await freshToken().catch(() => null);
-  VC = { ch, t0: Date.now(), stream, raw, ctx, gain, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { rpc('voice_ping', { p_channel: ch }).catch(() => {}); }, 15000) };
+  VC = { ch, sessionId, t0: Date.now(), stream, raw, ctx, gain, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { const active = VC; if (!active || active.sessionId !== sessionId) return; rpc('voice_ping_session', { p_channel: ch, p_session: sessionId }).catch((e) => { const message = errText(e); if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(message)) voiceSessionReplaced(); }); }, 10000) };
   voiceApply();
   if (window.SQ_SET) { window.SQ_SET.fx('join'); window.SQ_SET.entrySound((SERVERS.find((x) => (x.voice || []).some((c) => c.id === ch)) || {}).id); }
   A.voice = ch;
@@ -1897,7 +1900,7 @@ async function voiceSignal(ev, d) {
 /* ---- estado, câmera, tela, quem fala, efeitos ---- */
 function voiceState() {
   if (!VC) return;
-  rpc('voice_set_state', { p_muted: !!A.muted, p_deafened: !!A.deafened, p_video: !!VC.cam, p_screen: !!VC.scr }).catch(() => {});
+  rpc('voice_set_state_session', { p_session: VC.sessionId, p_muted: !!A.muted, p_deafened: !!A.deafened, p_video: !!VC.cam, p_screen: !!VC.scr }).catch((e) => { if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(errText(e))) voiceSessionReplaced(); });
 }
 function addVideoTrack(peer) {
   const tr = VC && VC.vstream && VC.vstream.getVideoTracks()[0]; if (!tr || !peer.vsender) return;
@@ -1995,7 +1998,7 @@ function voiceLeave(quiet) {
   if (v.ctx) { try { v.ctx.close(); } catch (e) { /* ok */ } }
   rtSend(VTOP(v.ch), 'phx_leave', {});
   if (A) A.voice = null;
-  rpc('voice_leave', {}).catch(() => {});
+  if (v.sessionId) rpc('voice_leave_session', { p_session: v.sessionId }).catch(() => {});
   if (A && A.vrost) { A.vrost[v.ch] = (A.vrost[v.ch] || []).filter((u) => u !== myId()); }
   if (!quiet && S.view === 'app') render();
 }
@@ -2003,7 +2006,7 @@ let wrTimer = null;
 function reloadSoon() { clearTimeout(wrTimer); const w = A; wrTimer = setTimeout(() => { if (A === w && S.view === 'app') loadWorld(); }, 400); }
 function rtChange(d) {
   if (!d || !A) return;
-  if (d.table === 'voice_members') { loadVoice(); return; }
+  if (d.table === 'voice_members') { const row = d.record || {}; if (VC && row.user_id === myId() && row.channel_id === VC.ch && row.session_id && row.session_id !== VC.sessionId) voiceSessionReplaced(); loadVoice(); return; }
   const r = d.record || {}, old = d.old_record || {};
   if (d.table === 'friendships') {
     if (d.type === 'INSERT' && r.requester && r.requester !== myId()) toast('Novo pedido de amizade');
