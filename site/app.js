@@ -100,7 +100,7 @@ const S = {
   lId: '', lPw: '', lShow: false, lTouched: false, lErr: '', lBusy: false, lMfa: false, lCode: '', lRecUse: false, lTotp: false,
   qr: null,
   r: freshR(), pendingEmail: tab.get('sq.pending') || '', v: freshV(), f: freshF(), n: freshN(),
-  ap: null
+  ap: null, joinCode: ''
 };
 let timers = { qrPoll: null, qrClock: null, resend: null };
 
@@ -269,6 +269,12 @@ function route() {
       if (!S.ap) { view = authed ? 'app' : 'login'; break; }
       if (!authed) { S.after = 'qr'; history.replaceState(null, '', location.pathname + '#login'); view = 'login'; break; }
       view = 'approve';
+      break;
+    }
+    case 'join': {
+      S.joinCode = inviteCode(q.get('c') || '');
+      if (!authed) { S.after = 'app'; history.replaceState({ shiqi: true }, '', location.pathname + '#login'); view = 'login'; }
+      else view = 'app';
       break;
     }
     case 'app': view = authed ? 'app' : 'login'; break;
@@ -1703,7 +1709,11 @@ const isDesk = () => window.matchMedia('(min-width:901px)').matches;
 const vclock = () => { const t = VC && VC.t0 ? Math.floor((Date.now() - VC.t0) / 1000) : 0; return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 let VC = null; // { ch, stream, peers: { uid: { pc, audio, queue } }, ping }
 const vsend = (event, payload) => { if (VC) rtSend(VTOP(VC.ch), 'broadcast', { type: 'broadcast', event, payload: Object.assign({ from: myId() }, payload) }); };
-const voiceRoster = (ch) => ((A && A.vrost[ch]) || []);
+const voiceRoster = (ch) => {
+  const ids = ((A && A.vrost[ch]) || []).slice();
+  if (VC && VC.ch === ch && myId() && !ids.includes(myId())) ids.unshift(myId());
+  return ids;
+};
 async function loadVoice() {
   const w = A; if (!w) return;
   try {
@@ -2205,7 +2215,7 @@ function voiceBarHTML() {
 }
 /* ------------------------------------------------------------- janelas */
 const inviteCode = (v) => { const s = String(v || '').trim(); const mm = s.match(/[?&]c=([0-9a-z]+)/i); return (mm ? mm[1] : s).toLowerCase().replace(/[^0-9a-z]/g, ''); };
-const inviteLink = (code) => location.origin + location.pathname + '#join?c=' + code;
+const inviteLink = (code) => location.origin + '/#join?c=' + encodeURIComponent(code);
 const mField = (id, label, field, value, o = {}) => `<div class="mf"><label for="${id}">${label}</label>${o.area
   ? `<textarea id="${id}" data-mf data-app-bind="m:${field}" maxlength="${o.max || 190}" rows="3" placeholder="${esc(o.ph || '')}">${esc(value)}</textarea>`
   : `<input id="${id}" data-mf type="text" data-app-bind="m:${field}" maxlength="${o.max || 60}" value="${esc(value)}" placeholder="${esc(o.ph || '')}" autocomplete="off" spellcheck="false">`}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</div>`;
@@ -2645,7 +2655,7 @@ function srvColHTML(s) {
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
   ${cs.text ? '' : s.text.map((c) => { const on = A.channel === c.id; return `<div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="chan" data-id="${c.id}" aria-current="${on}">${ic(D.hash, 18, '#55555F', 1.9)}<span>${esc(c.name)}</span></button><span class="chx"><button type="button" class="hov" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>`; }).join('')}
   ${sec('voice', 'Canais de Voz', 'voice', 'Adicionar canal de voz')}
-  ${cs.voice ? '' : s.voice.map((g) => { const on = A.voice === g.id; return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${g.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(g.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(g.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span><span class="chx"><button type="button" class="hov" data-act="vback" aria-label="Abrir o chat de texto" title="Chat de texto">${ic(D.bubble, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="vinvite" aria-label="Convidar pessoas" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span>` : ''}</div>${voiceRoster(g.id).map((u) => { const p = s.byId[u]; return p ? `<div class="xvu"><span class="xav xs" style="background:${p.g}">${esc(p.ini)}</span><span>${esc(p.name)}</span></div>` : ''; }).join('')}</div>`; }).join('')}`;
+  ${cs.voice ? '' : s.voice.map((g) => { const on = A.voice === g.id; return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${g.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(g.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(g.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span><span class="chx"><button type="button" class="hov" data-act="vback" aria-label="Abrir o chat de texto" title="Chat de texto">${ic(D.bubble, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="vinvite" aria-label="Convidar pessoas" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span>` : ''}</div>${voiceRoster(g.id).map((u) => { const p = s.byId[u] || (u === myId() ? A.me : null); return p ? `<div class="xvu"><span class="xav xs" style="background:${p.g}">${esc(p.ini)}</span><span>${esc(p.name)}</span></div>` : ''; }).join('')}</div>`; }).join('')}`;
 }
 function userPopHTML() {
   const me = A.me || {}, sub = A.pop.sub || '', pr = me.presence || 'online';
@@ -2752,7 +2762,7 @@ function voicePageHTML(srv, g) {
   let ids = voiceRoster(g.id).slice(); if (inCall && !ids.includes(me)) ids.unshift(me);
   ids = ids.filter((u, i) => ids.indexOf(u) === i);
   if (inCall) ids.sort((a, b) => (a === me ? -1 : b === me ? 1 : 0));
-  const people = ids.map((u) => srv.byId[u]).filter(Boolean);
+  const people = ids.map((u) => srv.byId[u] || (u === me ? A.me : null)).filter(Boolean);
   const off = A.muted || A.deafened;
   const head = `<header class="vph"><button type="button" class="vib" data-act="vback" aria-label="Voltar ao chat">${ic(D.down, 22, '#1D1D22', 2.2)}</button><span class="vchip"><span class="vcn">${esc(g.name)}</span>${ic(D.chevR, 16, '#1D1D22', 2.4)}</span><span class="tsp"></span>${inCall ? `<button type="button" class="vib${A.deafened ? '' : ' sel'}" data-act="deaf" aria-pressed="${!!A.deafened}" aria-label="${A.deafened ? 'Ativar áudio' : 'Desativar áudio'}">${ic(A.deafened ? D.volOff : D.volume, 22, A.deafened ? '#B3261E' : '#fff', 2)}</button>` : ''}<button type="button" class="vib" data-act="vinvite" aria-label="Adicionar pessoas">${ic(D.userPlus, 22, '#1D1D22', 1.8)}</button><button type="button" class="vib" data-act="vback" aria-label="Abrir o chat de texto">${ic(D.bubble, 22, '#1D1D22', 1.8)}</button></header>`;
   if (!inCall) {
