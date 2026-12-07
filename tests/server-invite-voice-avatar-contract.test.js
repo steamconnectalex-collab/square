@@ -19,4 +19,13 @@ assert.ok(source.includes("data-voice-user=\"${esc(u)}\""), 'lista lateral deve 
 assert.ok(source.includes("const people = ids.map((u) => voicePerson(srv, u))"), 'grade da chamada deve manter todos os participantes do roster');
 assert.ok(source.includes("const missing = Array.from(new Set(Object.keys(r).flatMap((channelId) => r[channelId])))"), 'perfis ausentes devem ser carregados a partir do roster ativo');
 assert.ok(source.includes("avatar_path,last_seen,presence"), 'busca complementar deve carregar o caminho do avatar');
+assert.ok(source.includes("(!cached || !cached.avatar)"), 'perfil sem avatar no cache deve ser recarregado para a lista de voz');
+assert.ok(source.includes("return ids.slice(0, 10)"), 'roster deve manter até dez participantes e incluir o usuário local');
+assert.ok(source.includes("const full = people.length >= 10"), 'tela de pré-entrada deve respeitar o limite de dez pessoas');
+assert.ok(source.includes("mnote\">Até 10 pessoas por sala."), 'texto de criação de canal deve informar dez vagas');
+assert.ok(source.includes("class=\"xvu-media\" title=\"Câmera ligada\""), 'lista lateral deve indicar câmera ligada');
+assert.ok(source.includes("class=\"xvu-media\" title=\"Compartilhando a tela\""), 'lista lateral deve indicar compartilhamento de tela');
+assert.ok(source.includes("class=\"vmi\" title=\"Câmera ligada\""), 'grade da chamada deve indicar câmera ligada');
+assert.ok(source.includes("class=\"vmi\" title=\"Compartilhando a tela\""), 'grade da chamada deve indicar compartilhamento de tela');
+
 console.log('Server invite routing and voice self-avatar contracts: OK');
