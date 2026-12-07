@@ -701,7 +701,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.screenshot({ path: OUT + '/4d-missoes.png' });
   await page.click('.cn:has-text("Turbo")');
   await page.waitForSelector('#lj .jp-hero');
-  ok('Turbo mostra planos e comparação', /ESCOLHA SEU PLANO/.test(await page.textContent('#lj')) && (await page.locator('#lj .jtr').count()) > 10);
+  ok('Turbo mostra três planos e comparação com Básico, Turbo Básico e Turbo', /ESCOLHA SEU PLANO/.test(await page.textContent('#lj')) && (await page.locator('#lj .jplan').count()) === 3 && (await page.locator('#lj .jtr').first().locator('span').count()) === 4 && /Básico/.test(await page.textContent('#lj .jtab')) && /R\$ 24,99\/mês/.test(await page.textContent('#lj .jtab')));
   await page.screenshot({ path: OUT + '/4e-plus.png', fullPage: false });
   // celular: nenhuma tela pode ter rolagem horizontal
   for (const [w, h] of [[360, 740], [768, 1024]]) {
@@ -1090,7 +1090,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('#setroot [data-sa="page"][data-id="plus"]');
   await page.click('#setroot .splus-hero [data-sa="turbo"]');
   await page.waitForSelector('#lj .jp-hero');
-  ok('Configurações Turbo encaminham para os planos com checkout integrado', (await page.locator('#lj .jplan').count()) === 2 && /ESCOLHA SEU PLANO/.test(await page.textContent('#lj')));
+  ok('Configurações Turbo encaminham para os três planos com checkout integrado', (await page.locator('#lj .jplan').count()) === 3 && (await page.locator('#lj .jplan-free').count()) === 1 && /ESCOLHA SEU PLANO/.test(await page.textContent('#lj')));
   await page.keyboard.press('Escape');
   ok('Esc fecha as Configurações', (await page.locator('#setroot .set').count()) === 0);
 
