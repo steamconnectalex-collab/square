@@ -1720,8 +1720,30 @@ async function loadVoice() {
     const rows = await sb('/rest/v1/voice_members?select=channel_id,user_id,seen_at,muted,deafened,video,screen');
     if (A !== w) return;
     const lim = Date.now() - 45000, r = {}, st = {};
-    rows.forEach((x) => { if (new Date(x.seen_at).getTime() >= lim) { (r[x.channel_id] = r[x.channel_id] || []).push(x.user_id); st[x.user_id] = { m: !!x.muted || !!x.deafened, d: !!x.deafened, v: !!x.video, s: !!x.screen }; } });
+    rows.forEach((x) => {
+      if (x.user_id && new Date(x.seen_at).getTime() >= lim) {
+        (r[x.channel_id] = r[x.channel_id] || []).push(x.user_id);
+        st[x.user_id] = { m: !!x.muted || !!x.deafened, d: !!x.deafened, v: !!x.video, s: !!x.screen };
+      }
+    });
     A.vrost = r; A.vst = st;
+    // A lista de voz pode conter um membro cuja entrada de perfil ainda não foi carregada no cache do servidor.
+    const missing = Array.from(new Set(Object.keys(r).flatMap((channelId) => r[channelId])))
+      .filter((uid) => uid !== myId() && !findPerson(uid));
+    if (missing.length) {
+      try {
+        const profiles = await sb('/rest/v1/profiles?select=id,username,display_name,avatar_path,last_seen,presence,deactivated_at,profile_updated_at,plan&id=in.(' + missing.join(',') + ')');
+        const full = await sb('/rest/v1/rpc/profiles_full', { method: 'POST', body: { p_ids: missing.slice(0, 200) } }).catch(() => []);
+        const fullBy = {}; (full || []).forEach((p) => { fullBy[p.id] = p; });
+        profiles.forEach((p) => {
+          const profile = person(Object.assign({ bio: '', status_text: '', accent: '#9D8CCF', created_at: null }, p, fullBy[p.id] || {}), p.id, '');
+          A.known[p.id] = profile;
+          SERVERS.forEach((server) => {
+            if (server.voice.some((channel) => (r[channel.id] || []).includes(p.id))) server.byId[p.id] = profile;
+          });
+        });
+      } catch (e) { /* a chamada ainda mostra o participante com avatar genérico */ }
+    }
     if (VC && (r[VC.ch] || []).length >= 3) maybeStartVoiceSfu().catch(() => {});
     if (A.vwatch && !(st[A.vwatch] && st[A.vwatch].v)) A.vwatch = null;
     if (S.view === 'app' && A.world === 'ready') render();
@@ -2655,7 +2677,7 @@ function srvColHTML(s) {
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
   ${cs.text ? '' : s.text.map((c) => { const on = A.channel === c.id; return `<div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="chan" data-id="${c.id}" aria-current="${on}">${ic(D.hash, 18, '#55555F', 1.9)}<span>${esc(c.name)}</span></button><span class="chx"><button type="button" class="hov" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>`; }).join('')}
   ${sec('voice', 'Canais de Voz', 'voice', 'Adicionar canal de voz')}
-  ${cs.voice ? '' : s.voice.map((g) => { const on = A.voice === g.id; return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${g.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(g.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(g.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span><span class="chx"><button type="button" class="hov" data-act="vback" aria-label="Abrir o chat de texto" title="Chat de texto">${ic(D.bubble, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="vinvite" aria-label="Convidar pessoas" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span>` : ''}</div>${voiceRoster(g.id).map((u) => { const p = s.byId[u] || (u === myId() ? A.me : null); return p ? `<div class="xvu"><span class="xav xs" style="background:${p.g}">${esc(p.ini)}</span><span>${esc(p.name)}</span></div>` : ''; }).join('')}</div>`; }).join('')}`;
+  ${cs.voice ? '' : s.voice.map((g) => { const on = A.voice === g.id; return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${g.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(g.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(g.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span><span class="chx"><button type="button" class="hov" data-act="vback" aria-label="Abrir o chat de texto" title="Chat de texto">${ic(D.bubble, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="vinvite" aria-label="Convidar pessoas" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span>` : ''}</div>${voiceRoster(g.id).map((u) => { const p = voicePerson(s, u); return `<div class="xvu" data-voice-user="${esc(u)}"><span class="xav xs" style="background:${p.g}" title="${esc(p.name)}">${esc(p.ini || '')}</span><span>${esc(p.name)}</span></div>`; }).join('')}</div>`; }).join('')}`;
 }
 function userPopHTML() {
   const me = A.me || {}, sub = A.pop.sub || '', pr = me.presence || 'online';
@@ -2757,12 +2779,18 @@ function dmPageHTML() {
   return `<header class="x-ph dm-header"><div class="pt" data-dm-peer="${esc(peer.id)}" tabindex="0" aria-haspopup="true">${ic(D.at, 22, '#33333A', 1.6)}<h1>${esc(peer.name)}</h1><i class="sd ${sdCls(peer)} inl"></i></div><span class="tsp"></span><button type="button" class="hov sq${A.panel === 'search' ? ' sel' : ''}" data-act="nav" data-k="search" aria-label="Buscar mensagens" title="Buscar mensagens">${ic(D.search, 20, '#33333A', 1.7)}</button><button type="button" class="hov sq" data-act="profile" data-id="${peer.id}" aria-label="Ver perfil" title="Ver perfil">${ic(D.user, 20, '#33333A', 1.7)}</button></header>
   <div class="x-pb"><div class="x-chat"><div class="msgs" id="msgs" role="log" aria-label="Mensagens" aria-live="polite">${serverMsgsHTML()}</div>${composerHTML(true, 'Conversar com @' + peer.name)}</div></div>`;
 }
+function voicePerson(srv, uid) {
+  const cached = srv.byId[uid] || (uid === myId() ? A.me : null) || (A.known && A.known[uid]) || findPerson(uid);
+  if (cached) return cached;
+  // Nunca remover da interface alguém que o backend confirma estar na chamada.
+  return { id: uid, name: 'Membro', user: '', avatar: '', g: gradFor(uid), ini: '?', presence: 'off', on: false };
+}
 function voicePageHTML(srv, g) {
   const inCall = A.voice === g.id, me = myId();
   let ids = voiceRoster(g.id).slice(); if (inCall && !ids.includes(me)) ids.unshift(me);
   ids = ids.filter((u, i) => ids.indexOf(u) === i);
   if (inCall) ids.sort((a, b) => (a === me ? -1 : b === me ? 1 : 0));
-  const people = ids.map((u) => srv.byId[u] || (u === me ? A.me : null)).filter(Boolean);
+  const people = ids.map((u) => voicePerson(srv, u));
   const off = A.muted || A.deafened;
   const head = `<header class="vph"><button type="button" class="vib" data-act="vback" aria-label="Voltar ao chat">${ic(D.down, 22, '#1D1D22', 2.2)}</button><span class="vchip"><span class="vcn">${esc(g.name)}</span>${ic(D.chevR, 16, '#1D1D22', 2.4)}</span><span class="tsp"></span>${inCall ? `<button type="button" class="vib${A.deafened ? '' : ' sel'}" data-act="deaf" aria-pressed="${!!A.deafened}" aria-label="${A.deafened ? 'Ativar áudio' : 'Desativar áudio'}">${ic(A.deafened ? D.volOff : D.volume, 22, A.deafened ? '#B3261E' : '#fff', 2)}</button>` : ''}<button type="button" class="vib" data-act="vinvite" aria-label="Adicionar pessoas">${ic(D.userPlus, 22, '#1D1D22', 1.8)}</button><button type="button" class="vib" data-act="vback" aria-label="Abrir o chat de texto">${ic(D.bubble, 22, '#1D1D22', 1.8)}</button></header>`;
   if (!inCall) {
@@ -2776,7 +2804,7 @@ function voicePageHTML(srv, g) {
     const badges = `${st.d ? `<span class="vbd" title="Sem áudio">${ic(D.volOff, 14, '#fff', 2)}</span>` : st.m ? `<span class="vbd" title="Microfone silenciado">${ic(D.micOff, 14, '#fff', 2)}</span>` : ''}`;
     const watching = mine || A.vwatch === p.id;
     const media = st.v ? (watching ? `<video class="vvid${st.s ? ' fit' : ''}" data-vs="${esc(p.id)}" autoplay playsinline muted></video>` : `<button type="button" class="vwatch" data-act="vwatch" data-id="${esc(p.id)}">${ic(st.s ? D.screen : D.camera, 20, '#fff', 1.8)}<b>Assistir transmissão</b></button>`) : '';
-    return `<div class="vt" data-vt="${esc(p.id)}"><span class="vav" style="background:${p.g}">${esc(p.ini)}</span>${media}<span class="vnm">${esc(mine ? 'Você' : p.name)}${badges}</span></div>`;
+    return `<div class="vt" data-vt="${esc(p.id)}"><span class="vav" style="background:${p.g}" title="${esc(p.name)}">${esc(p.ini || '')}</span>${media}<span class="vnm">${esc(mine ? 'Você' : p.name)}${badges}</span></div>`;
   };
   const cam = !!(VC && VC.cam), scr = !!(VC && VC.scr);
   const fx = A.vfxOpen ? fxMenuHTML() : '';
