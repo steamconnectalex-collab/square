@@ -38,37 +38,43 @@ insert into public.voice_members(channel_id,user_id) values
 
 \ir ../supabase/migrations/20261207230000_voice_roster_server_visibility.sql
 
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 do $$
 declare n integer;
 begin
-  perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
-  execute 'set local role authenticated';
   select count(*) into n from public.voice_members;
   if n <> 1 then raise exception 'server member should see exactly its own server voice roster, got %', n; end if;
   if exists (select 1 from public.voice_members where channel_id='44444444-4444-4444-8444-444444444444') then raise exception 'server member can see another server roster'; end if;
   if exists (select 1 from public.voice_members where channel_id='55555555-5555-4555-8555-555555555555') then raise exception 'voice roster policy exposed text channel row'; end if;
 end $$;
 reset role;
+commit;
 
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
 do $$
 declare n integer;
 begin
-  perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
-  execute 'set local role authenticated';
   select count(*) into n from public.voice_members;
   if n <> 1 then raise exception 'second server member should see only its own server roster, got %', n; end if;
 end $$;
 reset role;
+commit;
 
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
 do $$
 declare n integer;
 begin
-  perform set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
-  execute 'set local role authenticated';
   select count(*) into n from public.voice_members;
   if n <> 0 then raise exception 'non-member must not see voice rosters, got %', n; end if;
 end $$;
 reset role;
+commit;
 
 do $$
 begin
