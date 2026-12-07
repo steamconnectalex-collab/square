@@ -51,6 +51,8 @@ jobs:
         run: node tests/notifications-permission-contract.test.js
       - name: Run account data export contract tests
         run: node tests/account-data-export-contract.test.js
+      - name: Run server invite and voice avatar contract tests
+        run: node tests/server-invite-voice-avatar-contract.test.js
 
   family-db:
     runs-on: ubuntu-latest
