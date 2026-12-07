@@ -56,7 +56,7 @@ const checks = [
   ["página de configurações usa os preços anuais aprovados", /R\$ 89,90\/ano/.test(settings) && /R\$ 249,99\/ano/.test(settings)],
   ["opção de presentear não inicia uma cobrança", /SET\.acts\.gift = \(\) => toast/.test(settings)],
   ["loja não mantém o rótulo antigo da insígnia", !/Insígnia de perfil Plus/.test(shop) && /Insígnia de perfil Turbo/.test(shop)],
-  ["smoke test cobre o caminho das Configurações até o checkout Turbo", /Configurações Turbo encaminham para os planos com checkout integrado/.test(smoke)],
+  ["smoke test cobre o caminho das Configurações até o checkout Turbo", /Configurações Turbo encaminham para os três planos com checkout integrado/.test(smoke)],
   ["checkout exige token de usuário validado", /auth\.getUser\(auth\.slice\(7\)\)/.test(fn)],
   ["planos são validados no backend", /hasOwnProperty\.call\(plans, planCode\)/.test(fn)],
   ["webhook valida assinatura HMAC", /crypto\.subtle\.sign\("HMAC"/.test(fn) && /validSignature\(req, resourceId\)/.test(fn)],
