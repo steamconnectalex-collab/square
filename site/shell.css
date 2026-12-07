@@ -95,7 +95,7 @@
 .chx .hov{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center}
 .xvg{display:flex;flex-direction:column}
 .xvu{display:flex;align-items:center;gap:8px;padding:3px 8px 3px 30px;font-size:13px;color:var(--ink2)}
-.xvu span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xvu .xvu-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.xvu-media,.vmi{display:inline-flex;align-items:center;justify-content:center;flex:none;width:17px;height:17px;border-radius:5px;background:rgba(75,75,200,.1);color:#4B4BC8}.vmi{margin-left:4px;width:18px;height:18px}
 
 /* ---- janelinhas (popups) ---- */
 .pop{position:absolute;z-index:30;padding:6px;border-radius:14px;background:#fff;border:1px solid rgba(29,29,34,.08);box-shadow:0 20px 50px rgba(40,40,70,.22)}
