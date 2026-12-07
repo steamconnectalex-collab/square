@@ -47,6 +47,8 @@ jobs:
         run: node tests/dm-privacy-contract.test.js
       - name: Run Family Center contract tests
         run: node tests/family-center-contract.test.js
+      - name: Run notifications permission contract tests
+        run: node tests/notifications-permission-contract.test.js
 
   family-db:
     runs-on: ubuntu-latest
