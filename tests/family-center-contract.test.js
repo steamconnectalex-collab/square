@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const migration = read('supabase/migrations/20261206160000_family_center.sql').toLowerCase();
+const migration = read('supabase/migrations/20261207213907_family_center.sql').toLowerCase();
 const settings = read('site/settings-pages.js');
 
 function fn(name) {
