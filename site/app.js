@@ -2006,7 +2006,7 @@ let wrTimer = null;
 function reloadSoon() { clearTimeout(wrTimer); const w = A; wrTimer = setTimeout(() => { if (A === w && S.view === 'app') loadWorld(); }, 400); }
 function rtChange(d) {
   if (!d || !A) return;
-  if (d.table === 'voice_members') { const row = d.record || d.old_record || {}; if (VC && row.user_id === myId() && row.channel_id === VC.ch && ((d.type === 'DELETE' && row.session_id === VC.sessionId) || (d.type !== 'DELETE' && d.record && d.record.session_id && d.record.session_id !== VC.sessionId))) voiceSessionReplaced(); loadVoice(); return; }
+  if (d.table === 'voice_members') { const row = (d.type === 'DELETE' ? d.old_record : d.record) || {}; if (VC && row.user_id === myId() && row.channel_id === VC.ch && ((d.type === 'DELETE' && row.session_id === VC.sessionId) || (d.type !== 'DELETE' && row.session_id && row.session_id !== VC.sessionId))) voiceSessionReplaced(); loadVoice(); return; }
   const r = d.record || {}, old = d.old_record || {};
   if (d.table === 'friendships') {
     if (d.type === 'INSERT' && r.requester && r.requester !== myId()) toast('Novo pedido de amizade');
