@@ -196,7 +196,7 @@
 
 /* Turbo */
 .lj.plus{padding:0 0 60px}
-.lj.plus>*{margin-left:auto;margin-right:auto;width:min(880px,calc(100% - 40px))}
+.lj.plus>*{margin-left:auto;margin-right:auto;width:min(1120px,calc(100% - 40px))}
 .lj.plus>.jp-hero,.lj.plus>.jp-end{width:100%;margin-top:0}
 .jp-hero,.jp-end{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:56px 24px 64px;background:linear-gradient(170deg,#E4DAF6,#F6D3E4 55%,#D3EAF3)}
 .jp-hero h1,.jp-end h2{margin:0;max-width:640px;font:800 clamp(30px,5vw,48px)/1.05 'Plus Jakarta Sans',Inter,sans-serif;font-style:italic;letter-spacing:-.02em}
@@ -217,6 +217,20 @@
 .jp-two>*+*,.jp-two>*{margin-top:0}
 .lj.plus>.jp-card,.lj.plus>.jp-two{margin-top:16px}
 .jp-two.plans{align-items:start}
+.jp-plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px auto 0;width:min(1120px,calc(100% - 40px))}
+.jp-plans>*{margin-top:0!important;min-width:0}
+.jplan{min-height:100%;padding:20px}
+.jplan-kicker{font-size:10px;font-weight:800;letter-spacing:.1em;color:#6660A8}
+.jplan-desc{margin:0;min-height:42px;color:var(--ink2);font-size:12px;line-height:1.45}
+.jplan-price{display:flex;align-items:baseline;gap:6px;font:800 25px 'Plus Jakarta Sans',Inter,sans-serif}
+.jplan-price small{font:600 11px Inter,sans-serif;color:var(--muted)}
+.jplan-current{display:flex;align-items:center;justify-content:center;min-height:42px;margin-top:auto;border:1px solid rgba(29,29,34,.12);border-radius:12px;color:var(--muted);font-size:12px;font-weight:700}
+.jp-compare-intro{margin:8px auto 0;text-align:center;color:var(--muted);font-size:13px}
+.jtab-wrap{width:min(1120px,calc(100% - 40px));margin:16px auto 0;overflow-x:auto;border-radius:18px;overscroll-behavior-x:contain}
+.jtab{min-width:720px;margin:0}
+.jtr{grid-template-columns:minmax(220px,1.6fr) repeat(3,minmax(125px,1fr))}
+.jtr>.pop{background:rgba(157,140,207,.14)}
+.jth2>span:nth-child(n+2){flex-direction:column;align-items:center;gap:3px}
 .jplan{display:flex;flex-direction:column;gap:10px;padding:22px;border-radius:20px;background:rgba(255,255,255,.72);border:1px solid rgba(29,29,34,.08)}
 .jplan.pop{background:linear-gradient(160deg,#E4DAF6,#F6D3E4);border-color:#9D8CCF}
 .jplan h3{margin:0;font:800 20px 'Plus Jakarta Sans',Inter,sans-serif;font-style:italic}
@@ -259,6 +273,11 @@
   .jsearch{width:150px;flex:none}
   .jp-hero .jgem{display:none}
   .jpair,.jp-two,.jqg{grid-template-columns:1fr}
+  .jp-plans{grid-template-columns:1fr;width:calc(100% - 28px);max-width:480px}
+  .jplan{min-height:0}
+  .jplan-desc{min-height:0}
+  .jtab-wrap{width:calc(100% - 28px)}
+  .jtab{min-width:680px}
   .jhero{flex-direction:column;align-items:flex-start;padding:22px 20px}
   .jht b{font-size:26px}
   .jmb{grid-template-columns:1fr}
