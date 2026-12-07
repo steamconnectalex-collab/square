@@ -12,6 +12,11 @@ assert.ok(source.includes("mode: 'join'") && source.includes("code: S.joinCode")
 assert.ok(source.includes("const inviteLink = (code) => location.origin + '/#join?c=' + encodeURIComponent(code)"), 'link de convite deve apontar para a raiz, não para /app');
 assert.ok(source.includes("const voiceRoster = (ch) => {"), 'roster de voz deve ser calculado');
 assert.ok(source.includes("VC && VC.ch === ch && myId() && !ids.includes(myId())"), 'participante local deve permanecer no roster da própria chamada');
-assert.ok(source.includes("s.byId[u] || (u === myId() ? A.me : null)"), 'lista lateral deve usar o perfil local quando ele não vier no mapa de membros');
-assert.ok(source.includes("srv.byId[u] || (u === me ? A.me : null)"), 'grade da chamada deve renderizar o perfil local');
+assert.ok(source.includes("function voicePerson(srv, uid)"), 'roster deve resolver perfis de participantes com fallback');
+assert.ok(source.includes("A.known && A.known[uid]"), 'roster deve consultar o cache global de perfis');
+assert.ok(source.includes("name: 'Membro'"), 'participante confirmado não pode desaparecer se o perfil falhar');
+assert.ok(source.includes("data-voice-user=\"${esc(u)}\""), 'lista lateral deve renderizar cada participante ativo');
+assert.ok(source.includes("const people = ids.map((u) => voicePerson(srv, u))"), 'grade da chamada deve manter todos os participantes do roster');
+assert.ok(source.includes("const missing = Array.from(new Set(Object.keys(r).flatMap((channelId) => r[channelId])))"), 'perfis ausentes devem ser carregados a partir do roster ativo');
+assert.ok(source.includes("avatar_path,last_seen,presence"), 'busca complementar deve carregar o caminho do avatar');
 console.log('Server invite routing and voice self-avatar contracts: OK');
