@@ -1769,7 +1769,7 @@ function vadTick() {
   VCG.gate.gain.value = now <= VCG.hold ? 1 : 0;
 }
 function voiceSessionId() { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20); }
-function voiceSessionReplaced() { if (!VC) return; voiceLeave(true); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
+function voiceSessionReplaced() { if (!VC) return; voiceLeave(true); loadVoice(); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
 async function voiceJoin(ch) {
   if (VC && VC.ch === ch) return;
   if (VC && SPV('warn_switch', true) && !window.confirm('Você já está em um canal de voz. Sair dele e entrar neste?')) return;
