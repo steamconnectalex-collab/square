@@ -2175,7 +2175,7 @@ function serverMsgsHTML() {
         : '';
       const stamp = time ? `<time class="msg-clock" datetime="${esc(m.at)}" aria-label="Enviada às ${esc(time)}">${esc(time)}</time>` : '';
       const profile = `<button type="button" class="an" data-act="profile" data-id="${esc(m.from)}">${esc(name)}</button>`;
-      const avatar = startsGroup && !own ? `<div class="col"><button type="button" class="av40" data-act="profile" data-id="${esc(m.from)}" aria-label="Ver perfil de ${esc(name)}" style="background:${person?.g || G.slate}">${esc(person?.ini || '')}</button></div>` : '';
+      const avatar = startsGroup ? `<div class="col"><button type="button" class="av40" data-act="profile" data-id="${esc(m.from)}" aria-label="Ver perfil de ${esc(name)}" style="background:${person?.g || G.slate}">${esc(person?.ini || '')}</button></div>` : '';
       const edited = m.edited ? ' <small class="ed">(editada)</small>' : '';
       const imageOnly = m.img && (!m.text?.trim() || m.text === '📷 Imagem') && !isSpam(m);
       const bubble = imageOnly ? 'bub image-only' : 'bub';
