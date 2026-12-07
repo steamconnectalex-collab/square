@@ -6,11 +6,16 @@ const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'site/app.js'), 'utf8');
 const shell = fs.readFileSync(path.join(root, 'site/shell.css'), 'utf8');
 const capacityMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261129214116_shiqi_aal2_wrappers_production.sql'), 'utf8');
+const rosterMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261207230000_voice_roster_server_visibility.sql'), 'utf8');
 
 assert.match(app, /const voiceRoster = \(ch\) => \{[\s\S]*?return ids\.slice\(0, 10\);/, 'roster deve incluir até dez participantes');
 assert.match(app, /VC && VC\.ch === ch && myId\(\) && !ids\.includes\(myId\(\)\)/, 'usuário local deve ser incluído quando está na sala');
 assert.match(app, /!cached \|\| !cached\.avatar/, 'perfil em cache sem avatar deve ser atualizado');
-assert.match(app, /style="background:\$\{p\.g\}"/, 'avatar usa o fundo resolvido com imagem do perfil');
+assert.match(app, /function voiceAvatarHTML\(p, cls\)/, 'participante de voz usa renderizador próprio de avatar');
+assert.match(app, /class="voice-avatar-img" src="\$\{esc\(avatarUrl\(p\.avatar\)\)\}"/, 'avatar real é carregado pela URL pública do Storage');
+assert.match(app, /voiceAvatarHTML\(p, 'xav xs'\)/, 'lista lateral renderiza avatar real');
+assert.match(app, /voiceAvatarHTML\(p, 'vav sm'\)/, 'prévia da chamada renderiza avatar real');
+assert.match(app, /voiceAvatarHTML\(p, 'vav'\)/, 'grade da chamada renderiza avatar real');
 assert.match(app, /const full = people\.length >= 10/, 'prévia deve bloquear somente quando as dez vagas estão ocupadas');
 assert.match(app, /Até 10 pessoas por sala/, 'modal de criação informa a capacidade correta');
 assert.match(app, /máximo de 10 pessoas/, 'mensagem de sala cheia informa o limite correto');
@@ -25,3 +30,10 @@ assert.match(capacityMigration, /if n >= 10 then raise exception 'voice_full'; e
 assert.doesNotMatch(capacityMigration, /if n >= 6 then raise exception 'voice_full'; end if;/, 'backend não pode limitar a sala a seis pessoas');
 
 console.log('Voice channel live participants contracts: OK');
+
+assert.match(rosterMigration, /create or replace function private\\.is_voice_channel_member\\(p_channel uuid\\)/i, 'função dedicada para leitura de participantes em canais de voz');
+assert.match(rosterMigration, /c\\.kind\\s*=\\s*'voice'/i, 'acesso restrito a canais de voz');
+assert.match(rosterMigration, /join public\\.server_members m on m\\.server_id = c\\.server_id/i, 'somente membros do servidor podem ver o roster');
+assert.match(rosterMigration, /using \\(private\\.is_voice_channel_member\\(channel_id\\)\\)/i, 'policy de leitura usa autorização específica para voz');
+assert.match(rosterMigration, /revoke all on function private\\.is_voice_channel_member\\(uuid\\) from public, anon/i, 'função não fica pública nem disponível a anon');
+assert.match(rosterMigration, /grant execute on function private\\.is_voice_channel_member\\(uuid\\) to authenticated/i, 'somente usuários autenticados podem consultar o roster');
