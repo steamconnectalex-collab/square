@@ -1,0 +1,27 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const app = fs.readFileSync(path.join(root, 'site/app.js'), 'utf8');
+const shell = fs.readFileSync(path.join(root, 'site/shell.css'), 'utf8');
+const capacityMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261129214116_shiqi_aal2_wrappers_production.sql'), 'utf8');
+
+assert.match(app, /const voiceRoster = \(ch\) => \{[\s\S]*?return ids\.slice\(0, 10\);/, 'roster deve incluir até dez participantes');
+assert.match(app, /VC && VC\.ch === ch && myId\(\) && !ids\.includes\(myId\(\)\)/, 'usuário local deve ser incluído quando está na sala');
+assert.match(app, /!cached \|\| !cached\.avatar/, 'perfil em cache sem avatar deve ser atualizado');
+assert.match(app, /style="background:\$\{p\.g\}"/, 'avatar usa o fundo resolvido com imagem do perfil');
+assert.match(app, /const full = people\.length >= 10/, 'prévia deve bloquear somente quando as dez vagas estão ocupadas');
+assert.match(app, /Até 10 pessoas por sala/, 'modal de criação informa a capacidade correta');
+assert.match(app, /máximo de 10 pessoas/, 'mensagem de sala cheia informa o limite correto');
+assert.match(app, /class="xvu-media" title="Câmera ligada"/, 'lista do canal mostra câmera ligada');
+assert.match(app, /class="xvu-media" title="Compartilhando a tela"/, 'lista do canal mostra compartilhamento de tela');
+assert.match(app, /class="vmi" title="Câmera ligada"/, 'grade da chamada mostra câmera ligada');
+assert.match(app, /class="vmi" title="Compartilhando a tela"/, 'grade da chamada mostra compartilhamento de tela');
+assert.match(app, /\.slice\(0, 10\)/, 'grade da chamada não ultrapassa dez participantes');
+assert.match(shell, /\.vgrid\.n10/, 'layout mobile possui regra para dez participantes');
+assert.match(shell, /\.xvu-media,\.vmi/, 'indicadores de mídia possuem estilo visível');
+assert.match(capacityMigration, /if n >= 10 then raise exception 'voice_full'; end if;/, 'backend de produção admite dez pessoas por sala');
+assert.doesNotMatch(capacityMigration, /if n >= 6 then raise exception 'voice_full'; end if;/, 'backend não pode limitar a sala a seis pessoas');
+
+console.log('Voice channel live participants contracts: OK');
