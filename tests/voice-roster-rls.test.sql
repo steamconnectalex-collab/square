@@ -8,8 +8,8 @@ end $$;
 
 create schema if not exists auth;
 create schema if not exists private;
-do $ begin if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if; end $;
-create or replace function private.assert_aal2() returns void language sql as $ select $;
+do $role$ begin if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role; end if; end $role$;
+create or replace function private.assert_aal2() returns void language plpgsql as $func$ begin return; end $func$;
 create or replace function auth.uid()
 returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
