@@ -232,8 +232,9 @@ async function callback(req: Request) {
       const code = url.searchParams.get("code") || "";
       if (!code || !row.verifier_ciphertext) throw new Error("oauth_code_missing");
       const verifier = await unseal(row.verifier_ciphertext);
-      tokenData = await exchange(p, code, verifier);
-      const access = String(tokenData.access_token || "");
+      const exchanged = await exchange(p, code, verifier);
+      tokenData = exchanged;
+      const access = String(exchanged.access_token || "");
       if (!access) throw new Error("provider_token_missing");
       identity = await profile(p, access);
     }
