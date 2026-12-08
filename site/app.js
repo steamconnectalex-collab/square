@@ -2343,6 +2343,9 @@ async function sendTo(key, text, img, alt) {
   const rows = await sb('/rest/v1/messages?select=' + FIELDS, { method: 'POST', body, prefer: 'return=representation' });
   const m = mapMsg(rows[0]), th = A.threads[key];
   if (th && !th.some((x) => x.id === m.id)) th.push(m);
+  if (window.SQ_PUSH && typeof window.SQ_PUSH.dispatch === 'function') {
+    void window.SQ_PUSH.dispatch(m.id).catch((error) => console.warn('Push dispatch failed:', error?.message || error));
+  }
 }
 function syncSend() {
   const b = document.getElementById('send-btn'); if (b) b.hidden = !A.draft.trim() && !SPV('send_btn', false);

@@ -413,9 +413,16 @@ page({ id: 'notif', label: 'Notificações', title: 'Notificações', kw: 'som a
       'O navegador ainda precisa da sua permissão.';
     const desktopTest = P('n_desktop') && ('Notification' in window) && Notification.permission === 'granted'
       ? '<button type="button" class="sbtn" data-sa="notif-test">Enviar notificação de teste</button>' : '';
+    const pushStatus = !window.SQ_PUSH || !window.SQ_PUSH.supported()
+      ? 'Este navegador ou esta conexão não oferece notificações em segundo plano.'
+      : Notification.permission === 'denied'
+        ? 'Permissão bloqueada no navegador.'
+        : window.SQ_PUSH.isSubscribed()
+          ? 'Notificações em segundo plano ativadas neste dispositivo.'
+          : 'Notificações em segundo plano exigem a configuração do serviço Push da Shiqi.';
     return `${h2('nt-over', 'Visão geral')}
-${tg('n_desktop', 'Ativar notificações na área de trabalho', 'Receba avisos enquanto a Shiqi estiver em segundo plano. O navegador precisa permitir notificações para este site.')}
-<p class="snote" role="status">${esc(desktopPermission)}</p>${desktopTest}
+${tg('n_desktop', 'Ativar notificações na área de trabalho', 'Receba avisos mesmo quando a Shiqi estiver fechada. O navegador precisa permitir notificações e o serviço de notificações em segundo plano precisa estar configurado.')}
+<p class="snote" role="status">${esc(desktopPermission)}</p><p class="snote" role="status">${esc(pushStatus)}</p>${desktopTest}
 <b class="sgl">Notifique-me quando…</b>
 ${tg('n_stream', 'Pessoas que conheço começam a transmitir em pequenos servidores', '')}${tg('n_anniv', 'Um amigo e eu chegamos a um aniversário de amizade', '')}${tg('n_friend_online', 'Amigos ficam online', '')}${tg('n_event', 'Um servidor tem um evento futuro', '')}${tg('n_friend_profile', 'Amigos atualizam o perfil deles', '')}
 ${hr()}
@@ -441,15 +448,9 @@ SET.acts['notif-test'] = () => {
     toast('Ative as notificações e permita o acesso no navegador antes de testar.');
     return;
   }
-  try {
-    new Notification('Shiqi — teste de notificação', {
-      body: P('n_preview') ? 'As notificações da área de trabalho estão funcionando.' : 'Você tem uma nova notificação',
-      icon: '/favicon.svg',
-      tag: 'shiqi-notification-test',
-      silent: true
-    });
-    toast('Notificação de teste enviada.');
-  } catch (e) { toast('O navegador não conseguiu exibir a notificação de teste.'); }
+  Promise.resolve(window.SQ_PUSH && window.SQ_PUSH.test())
+    .then(() => toast('Notificação de teste enviada.'))
+    .catch(() => toast('O navegador não conseguiu exibir a notificação de teste.'));
 };
 SET.acts.unsub = async () => { try { await api().rpc('unsubscribe_marketing'); SET.setP('e_tips', false); SET.setP('e_rec', false); toast('Você não receberá mais e-mails de marketing'); } catch (e) { toast('Não deu certo. Tente de novo.'); } };
 SET.onToggle = (k, v) => {
@@ -460,18 +461,30 @@ SET.onToggle = (k, v) => {
       toast('A permissão está bloqueada. Altere-a nas permissões do site no navegador.');
       return;
     }
-    if (Notification.permission === 'granted') return;
+    if (Notification.permission === 'granted') {
+      if (window.SQ_PUSH) window.SQ_PUSH.enable()
+        .then(() => SET.redraw())
+        .catch((error) => toast(error.message === 'web_push_not_configured' ? 'O envio em segundo plano ainda não está configurado neste ambiente.' : 'Não foi possível ativar as notificações em segundo plano.'));
+      return;
+    }
     Notification.requestPermission().then((r) => {
       if (r !== 'granted' && P('n_desktop')) {
         SET.setP('n_desktop', false);
         toast('Permita as notificações para este site no navegador.');
       }
-      if (r === 'granted' && P('n_desktop')) { toast('Notificações da área de trabalho ativadas.'); SET.redraw(); }
+      if (r === 'granted' && P('n_desktop')) {
+        toast('Notificações da área de trabalho ativadas.');
+        if (window.SQ_PUSH) window.SQ_PUSH.enable()
+          .then(() => SET.redraw())
+          .catch((error) => toast(error.message === 'web_push_not_configured' ? 'O envio em segundo plano ainda não está configurado neste ambiente.' : 'Não foi possível ativar as notificações em segundo plano.'));
+        else SET.redraw();
+      }
     }).catch(() => {
       if (P('n_desktop')) SET.setP('n_desktop', false);
       toast('Não foi possível solicitar a permissão ao navegador.');
     });
   }
+  if (k === 'n_desktop' && !v && window.SQ_PUSH) window.SQ_PUSH.disable().catch(() => toast('Não foi possível desativar este dispositivo.'));
   if (k === 'streamer') toast(v ? 'Modo streamer ligado' : 'Modo streamer desligado');
   if (k === 'dm_scope') SET.redraw();
   if (k === 'lang') return;

@@ -144,6 +144,7 @@ SET.boot = async (userId) => {
       if (changed) { delete prefs.sync_theme; lsSet(prefs); applyAll(); syncControls(); }
     }
   } catch (e) { /* sem conexão: usa as do navegador */ }
+  window.dispatchEvent(new Event('sq:settings-ready'));
 };
 SET.forget = () => { clearTimeout(saveT); saveT = null; notificationEpoch++; uid = ''; prefs = {}; applyAll(); };
 
@@ -244,6 +245,7 @@ SET.notify = (kind, title, body, meta = {}) => {
   if (!P('n_desktop') || !document.hidden || (P('streamer') && P('s_mute_notif')) ||
       !('Notification' in window) || Notification.permission !== 'granted') return;
 
+  if ((type === 'message' || type === 'server_message') && window.SQ_PUSH && window.SQ_PUSH.isSubscribed()) return;
   const epoch = notificationEpoch;
   const delay = P('n_delay') === 'never' ? 0 : Math.max(0, Number(P('n_delay')) || 0);
   const show = () => {
