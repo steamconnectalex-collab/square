@@ -513,6 +513,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('RPC create_server chamada com o nome e servidor marcado como público', calls.some((c) => c[1] === '/rest/v1/rpc/create_server' && c[2].p_name === 'Clube do Teste') && world.publicCalls.length === 1 && world.publicCalls[0].p_public === true);
   ok('servidor novo tem as 6 dicas, Geral e Sala principal', (await page.locator('.wlc .wc').count()) === 6 && /Geral/.test(await page.textContent('.x-col')) && /Sala principal/.test(await page.textContent('.x-col')));
   ok('o servidor entra no trilho', (await page.locator('.x-rail .rt[data-act="srv-open"]').count()) === 1);
+  // Abrir um canal real para testar a rolagem do histórico da conversa.
+  await page.locator('.x-col .chn').first().click();
+  await page.waitForSelector('.x-chat .msgs');
   // roda do mouse: trilho, canais e histórico são regiões isoladas.
   await page.evaluate(() => {
     for (const selector of ['.x-rail','.x-cs','.x-chat .msgs']) {
