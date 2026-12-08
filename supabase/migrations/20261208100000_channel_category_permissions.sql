@@ -324,6 +324,7 @@ revoke all on function private.is_channel_member(uuid), private.can_post(uuid) f
 grant execute on function private.is_channel_member(uuid), private.can_post(uuid) to authenticated, service_role;
 
 -- Channel reads are protected at the database boundary. Preserve DM visibility.
+alter table public.channels enable row level security;
 drop policy if exists channels_select_member on public.channels;
 create policy channels_select_member on public.channels
   for select to authenticated
@@ -331,6 +332,29 @@ create policy channels_select_member on public.channels
     (server_id is not null and private.is_channel_member(id))
     or (server_id is null and private.is_dm_member(id))
   );
+
+-- Message policies reuse the guarded helpers, so direct REST writes cannot bypass overrides.
+alter table public.messages enable row level security;
+drop policy if exists messages_select_member on public.messages;
+create policy messages_select_member on public.messages
+  for select to authenticated
+  using (private.is_channel_member(channel_id));
+
+drop policy if exists messages_insert_member on public.messages;
+create policy messages_insert_member on public.messages
+  for insert to authenticated
+  with check (author_id = (select auth.uid()) and private.can_post(channel_id));
+
+drop policy if exists messages_update_own on public.messages;
+create policy messages_update_own on public.messages
+  for update to authenticated
+  using (author_id = (select auth.uid()))
+  with check (author_id = (select auth.uid()) and private.can_post(channel_id));
+
+drop policy if exists messages_delete_own_or_owner on public.messages;
+create policy messages_delete_own_or_owner on public.messages
+  for delete to authenticated
+  using (author_id = (select auth.uid()) or private.is_channel_owner(channel_id));
 
 -- Categories are visible when their own permission allows access or at least one
 -- child channel is explicitly visible through a channel-level allow.
