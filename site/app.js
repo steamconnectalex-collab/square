@@ -1029,7 +1029,7 @@ function msgBody(m) {
   const me = A && A.me && A.me.user ? A.me.user.toLowerCase() : '';
   if (/^::server-invite::/.test(m.text || '')) {
     let invite = null; try { invite = JSON.parse(String(m.text).slice(17)); } catch (e) { return '<span class="spamn">Convite inválido.</span>'; }
-    const expired = !invite.expiresAt || Date.now() >= Number(invite.expiresAt);
+    const expired = !!invite.expiresAt && Date.now() >= Number(invite.expiresAt);
     const server = SERVERS.find((x) => x.id === invite.serverId);
     return `<div class="server-invite-card">
       <a class="server-invite-url" href="${esc(inviteLink(invite.code))}" target="_blank" rel="noopener noreferrer">${esc(inviteLink(invite.code))}</a>
@@ -2349,7 +2349,7 @@ function modalHTML() {
       <div class="invite-settings-actions"><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="invite-save-settings" ${m.busy ? 'disabled' : ''}>${m.busy ? 'Gerando…' : 'Gerar um novo link'}</button></div>
     </div>`;
     foot = '';
-else if (m.type === 'edit') {
+  } else if (m.type === 'edit') {
     title = 'Editar mensagem'; label = 'Salvar';
     body = mField('mf-text', 'Mensagem', 'text', m.text, { max: 2000 });
   } else if (m.type === 'del') {
