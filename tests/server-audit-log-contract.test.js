@@ -17,6 +17,9 @@ ok(app.includes('p_limit: 51') && app.includes('rows.slice(0, 50)') && app.inclu
 ok(app.includes('data-audit-filter') && app.includes('data-app-bind="m:auditSearch"') && app.includes('audit-apply'), 'interface deve filtrar por tipo e pesquisar pessoas/ações');
 ok(app.includes('serverAuditActionLabel') && app.includes('serverAuditDetail') && app.includes('serverAuditDate'), 'eventos devem ser apresentados com rótulos e horários legíveis');
 ok(!app.includes("O registro de auditoria ainda não está disponível"), 'a permissão de auditoria não deve continuar bloqueada no editor');
+ok(!app.includes("const unavailable = key === 'view_audit_log'"), 'view_audit_log não pode continuar marcado como indisponível após a implementação da auditoria');
+ok(app.includes("const canGrant = serverCan(key, srv) && (!administratorSelected || key === 'administrator');"), 'concessão de view_audit_log deve respeitar a permissão do ator e a regra de administrador');
+ok(app.includes('A permissão de auditoria libera a consulta do histórico do servidor.'), 'o editor deve explicar a finalidade da permissão de auditoria');
 ok(css.includes('.server-audit-modal') && css.includes('.server-audit-feed') && css.includes('@media(max-width:620px)'), 'registro deve ter layout próprio e responsivo');
 
 ok(migration.includes('create table if not exists public.server_audit_logs'), 'migration deve criar tabela durável de auditoria');
