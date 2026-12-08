@@ -83,3 +83,4 @@ assert.ok(cleanupMigration.includes('seen_at < now() - interval \'45 seconds\'')
 assert.ok(cleanupMigration.includes('create or replace function public.cleanup_stale_temporary_memberships'), 'limpeza de associação temporária deve estar disponível por RPC autenticada');
 assert.ok(source.includes("rpc('cleanup_stale_temporary_memberships'"), 'cliente deve executar a limpeza enquanto usa o servidor');
 assert.ok(inviteMigration.includes("temporary_invite_requires_voice"), 'associação temporária exige convite vinculado a uma sala de voz');
+assert.ok(inviteMigration.includes('perform private.assert_aal2()') && temporaryMigration.includes('perform private.assert_aal2()'), 'criação e uso de convites devem exigir autenticação reforçada');
