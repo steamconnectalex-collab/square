@@ -66,7 +66,6 @@ as $$
 declare uid uuid := (select auth.uid());
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
-  perform private.assert_aal2();
   if p_public is null then raise exception 'invalid_visibility'; end if;
 
   update public.servers
