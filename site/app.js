@@ -1204,6 +1204,17 @@ const serverSettingsDraftFrom = (snapshot) => Object.assign(cloneServerProfile(s
   tagsText: (snapshot.tags || []).join(', '),
   gamesText: (snapshot.games || []).join(', ')
 });
+const serverRoleSnapshot = (source) => ({
+  name: source.name || '',
+  color: source.color || '#99AAB5',
+  position: Number(source.position) || 1,
+  permissions: (source.permissions || []).slice(),
+  style: source.style || 'solid',
+  icon: source.icon || '',
+  gradientStart: source.gradientStart || source.gradient_start || '#D9CDF2',
+  gradientEnd: source.gradientEnd || source.gradient_end || '#9D8CCF'
+});
+const cloneServerRole = (snapshot) => JSON.parse(JSON.stringify(snapshot));
 const serverSettingsDraftValues = (modal) => Object.assign({}, modal.draft, {
   tags: parseServerList(modal.draft.tagsText, 12, 32),
   games: parseServerList(modal.draft.gamesText, 20, 48)
@@ -2813,10 +2824,13 @@ function modalHTML() {
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
+  const roleEditorFooter = m.type === 'server-role-edit'
+    ? `<button type="button" class="mbtn ghost" data-act="server-role-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar cargo'}</button>`
+    : null;
   return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
-    <footer class="mfoot">${settingsFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
+    <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
   </div></div>`;
 }
 async function loadEvents(m) {
@@ -3022,6 +3036,11 @@ async function modalSubmit() {
           p_style: style, p_icon: icon, p_gradient_start: gradientStart, p_gradient_end: gradientEnd
         });
       }
+      const savedRole = serverRoleSnapshot({ name, color, position: m.roleId ? Number(m.position) : 1,
+        permissions, style, icon, gradientStart, gradientEnd });
+      m.persisted = cloneServerRole(savedRole);
+      m.original = cloneServerRole(savedRole);
+      m.draft = cloneServerRole(savedRole);
       await loadWorld(() => {});
       A.modal = { type: 'server-roles', roleOrder: null, roleQuery: '', reordering: false };
       render(); toast(m.roleId ? 'Cargo atualizado' : 'Cargo criado');
@@ -3156,6 +3175,15 @@ function modalAct(act, el, ev) {
     case 'modal-close': closeModal(); return true;
     case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = ['overview','appearance','community','danger'].includes(el.dataset.section) ? el.dataset.section : 'overview'; A.modal.err = ''; render(); } return true;
     case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.draft.isPublic = !A.modal.draft.isPublic; render(); } return true;
+    case 'server-role-reset': {
+      const m = A.modal;
+      if (m && m.type === 'server-role-edit' && !m.busy && m.original) {
+        const snapshot = cloneServerRole(m.original);
+        Object.assign(m, cloneServerRole(snapshot), { draft: cloneServerRole(snapshot), err: '' });
+        render();
+      }
+      return true;
+    }
     case 'server-settings-reset': {
       const m = A.modal;
       if (m && m.type === 'server-settings' && !m.busy) {
@@ -3177,7 +3205,14 @@ function modalAct(act, el, ev) {
       return true;
     }
     case 'server-roles': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) { toast('Você não tem permissão para gerenciar cargos.'); return true; } A.pop = null; A.modal = { type: 'server-roles' }; render(); return true; }
-    case 'server-role-new': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) return true; A.modal = { type: 'server-role-edit', roleId: null, name: '', color: '#99AAB5', style: 'solid', icon: '', gradientStart: '#D9CDF2', gradientEnd: '#9D8CCF', position: 1, permissions: [], permissionQuery: '', err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-role-new': {
+      const s = curServer(); if (!s || !serverCan('manage_roles', s)) return true;
+      const defaults = serverRoleSnapshot({ name: '', color: '#99AAB5', position: 1, permissions: [], style: 'solid', icon: '', gradientStart: '#D9CDF2', gradientEnd: '#9D8CCF' });
+      A.modal = Object.assign({ type: 'server-role-edit', roleId: null, permissionQuery: '', err: '', busy: false }, defaults, {
+        original: cloneServerRole(defaults), persisted: cloneServerRole(defaults), draft: cloneServerRole(defaults)
+      });
+      render(); focusModal(); return true;
+    }
     case 'channel-permissions': openChannelPermissionEditor(el.dataset.scope === 'category' ? 'category' : 'channel', el.dataset.id); return true;
     case 'channel-permission-cycle': {
       const m = A.modal, key = el.dataset.permission;
@@ -3191,9 +3226,17 @@ function modalAct(act, el, ev) {
       render();
       return true;
     }
-    case 'server-role-edit-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-edit', roleId: role.id, name: role.name, color: role.color || '#99AAB5', style: role.style || 'solid', icon: role.icon || '', gradientStart: role.gradient_start || '#D9CDF2', gradientEnd: role.gradient_end || '#9D8CCF', position: role.position, permissions: (role.permissions || []).slice(), permissionQuery: '', err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-role-edit-open': {
+      const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role);
+      if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; }
+      const snapshot = serverRoleSnapshot(role);
+      A.modal = Object.assign({ type: 'server-role-edit', roleId: role.id, permissionQuery: '', err: '', busy: false }, cloneServerRole(snapshot), {
+        original: cloneServerRole(snapshot), persisted: cloneServerRole(snapshot), draft: cloneServerRole(snapshot)
+      });
+      render(); focusModal(); return true;
+    }
     case 'server-role-delete-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode excluir este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-delete', roleId: role.id, name: role.name, err: '', busy: false }; render(); return true; }
-    case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s) || key === 'view_audit_log') return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); render(); return true; }
+    case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s) || key === 'view_audit_log') return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); if (m.draft) m.draft.permissions = m.permissions.slice(); render(); return true; }
     case 'server-role-move': {
       const m = A.modal, s = curServer(), id = el.dataset.role, direction = el.dataset.direction;
       if (!m || m.type !== 'server-roles' || !s || m.reordering) return true;
@@ -3959,6 +4002,7 @@ $root.addEventListener('input', (e) => {
           if (colorText) colorText.textContent = t.value.toUpperCase();
         } else {
           m[field] = t.value;
+          if (m.type === 'server-role-edit' && m.draft) m.draft[field] = t.value;
           if (m.type === 'server-role-edit' && ['name','color','style','icon','gradientStart','gradientEnd'].includes(field)) updateServerRolePreview(m);
           if (m.type === 'server-roles' && field === 'roleQuery') {
             const q = t.value.trim().toLowerCase();
