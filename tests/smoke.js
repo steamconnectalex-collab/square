@@ -58,7 +58,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], serverRoles: [], serverMemberRoles: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], serverRoles: [], serverMemberRoles: [], overrides: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
@@ -69,6 +69,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     if (path === 'server_categories') return send(200, world.categories.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path === 'server_roles') return send(200, world.serverRoles.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path === 'server_member_roles') return send(200, world.serverMemberRoles.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
+    if (path === 'server_permission_overrides') return send(200, world.overrides.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
       if (fn === 'profiles_full') return send(200, world.profiles.filter((x) => (body.p_ids || []).includes(x.id)).map((x) => ({ id: x.id, bio: x.bio || '', status_text: x.status_text || '', accent: x.accent || '#9D8CCF', created_at: x.created_at || null, profile_updated_at: null })));
@@ -116,6 +117,25 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       if (fn === 'update_server_role') { const role = world.serverRoles.find((r) => r.id === body.p_role); if (role) Object.assign(role, { name: body.p_name, color: body.p_color, position: body.p_position, permissions: body.p_permissions || [] }); return send(204, null); }
       if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
       if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
+      if (fn === 'set_channel_permission_override') {
+        world.overrides = world.overrides.filter((x) => !(
+          x.server_id === body.p_server && x.scope_type === body.p_scope_type &&
+          x.scope_id === body.p_scope_id && x.target_type === body.p_target_type &&
+          (x.target_id || null) === (body.p_target_id || null)
+        ));
+        if ((body.p_allow || []).length || (body.p_deny || []).length) {
+          world.overrides.push({
+            server_id: body.p_server,
+            scope_type: body.p_scope_type,
+            scope_id: body.p_scope_id,
+            target_type: body.p_target_type,
+            target_id: body.p_target_id || null,
+            allow_permissions: body.p_allow || [],
+            deny_permissions: body.p_deny || []
+          });
+        }
+        return send(204, null);
+      }
       if (fn === 'create_server_category') {
         const id = 'cat' + world.nextId++;
         world.categories.push({ id, server_id: body.p_server, name: body.p_name, position: world.categories.length });
@@ -144,6 +164,8 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       if (fn === 'kick_member' || fn === 'ban_member') { world.members = world.members.filter((x) => !(x.server_id === body.p_server && x.user_id === body.p_user)); if (fn === 'ban_member') world.bans.push({ user_id: body.p_user, username: 'marina', display_name: 'Marina Rocha' }); return send(204, null); }
       if (fn === 'list_bans') return send(200, world.bans);
       if (fn === 'unban_member') { world.bans = world.bans.filter((b) => b.user_id !== body.p_user); return send(204, null); }
+      if (fn === 'can_speak_in_channel') return send(200, true);
+      if (fn === 'voice_set_state_session') { world.vstate = body; world.voice.forEach((r) => { if (r.user_id === 'u1' && r.session_id === body.p_session) Object.assign(r, { muted: !!body.p_muted || !!body.p_deafened, deafened: !!body.p_deafened, video: !!body.p_video, screen: !!body.p_screen }); }); return send(204, null); }
       if (fn === 'voice_join_session') { world.voice = [{ channel_id: body.p_channel, user_id: 'u1', session_id: body.p_session, seen_at: new Date().toISOString() }]; return send(204, null); }
       if (fn === 'voice_ping_session') { const row = world.voice.find((r) => r.user_id === 'u1' && r.session_id === body.p_session); if (!row) return send(409, { message: 'voice_session_replaced' }); row.seen_at = new Date().toISOString(); return send(204, null); }
       if (fn === 'voice_leave_session') { world.voice = world.voice.filter((r) => r.session_id !== body.p_session); return send(204, null); }
@@ -475,6 +497,27 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.server-member-role[data-role="' + role.id + '"]');
   await page.waitForFunction(() => document.querySelector('.server-member-role[aria-pressed="true"]'));
   ok('proprietário atribui cargo a um membro pela janela de perfil', world.serverMemberRoles.some((r) => r.server_id === roleServerId && r.user_id === 'u2' && r.role_id === role.id));
+  await page.keyboard.press('Escape');
+  // Permissões por canal devem abrir pela engrenagem e persistir no RPC.
+  await page.click('.x-col [data-act="channel-permissions"][data-scope="channel"]');
+  await page.waitForSelector('.channel-permissions-modal .channel-permission-option');
+  await page.click('.channel-permission-option[data-permission="view_channel"]');
+  await page.click('.channel-permissions-modal [data-act="modal-submit"]');
+  await page.waitForFunction(() => !document.querySelector('.channel-permissions-modal') || document.querySelector('.channel-permissions-modal .channel-permission-option[data-permission="view_channel"].allow'));
+  ok('proprietário configura permissões por canal pela engrenagem', world.overrides.some((o) => o.server_id === roleServerId && o.scope_type === 'channel' && o.target_type === 'everyone' && o.allow_permissions.includes('view_channel')));
+  await page.keyboard.press('Escape');
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="category-create"]');
+  await page.waitForSelector('.modal');
+  await page.fill('#mf-name', 'Privado');
+  await page.click('.modal [data-act="modal-submit"]');
+  await page.waitForFunction(() => document.querySelector('.srv-category-label'));
+  await page.click('.x-col .srv-category-label [data-act="channel-permissions"][data-scope="category"]');
+  await page.waitForSelector('.channel-permissions-modal .channel-permission-option');
+  await page.click('.channel-permission-option[data-permission="view_channel"]');
+  await page.click('.channel-permissions-modal [data-act="modal-submit"]');
+  await page.waitForFunction(() => document.querySelector('.channel-permissions-modal .channel-permission-option[data-permission="view_channel"].allow'));
+  ok('proprietário configura permissões por categoria pela engrenagem', world.overrides.some((o) => o.server_id === roleServerId && o.scope_type === 'category' && o.target_type === 'everyone' && o.allow_permissions.includes('view_channel')));
   await page.keyboard.press('Escape');
   await page.screenshot({ path: OUT + '/2d-servidor.png' });
   // explorar
