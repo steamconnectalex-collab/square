@@ -2,14 +2,14 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-08 (Web Push — primeira implementação em validação)
+> Última atualização: 2026-12-08 (Web Push — implementação e testes em validação)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
 - [x] **1. Aparência:** concluída na PR #64, integrada à `main` pelo merge commit `ad50008f5c053e81479ba39c0c378b1fc82ecc3f`; tema e sincronização isolados por conta/dispositivo, com preservação da escolha local e sincronização controlada entre dispositivos.
 - [x] **2. Acessibilidade:** concluída na PR #65, integrada à `main` pelo merge commit `2235e3d3e7ea86dd991eb15711961f8793fbabaa`; alto contraste, densidade lateral funcional, sincronização em tempo real de movimento reduzido, leitura de mensagens por voz e descrições corrigidas. CI, smoke browser, contratos e PostgreSQL aprovados. Teste manual com leitor de tela real permanece na validação geral.
 - [x] **3. Alinhamento e apresentação do chat:** base implementada e validada pela PR #49; reabrir somente para corrigir lacunas encontradas na auditoria.
-- [~] **4. Web Push:** Service Worker, inscrições por dispositivo, envio pelo Edge Function e filtros de privacidade/menções implementados no código; faltam validações e ativação com secrets/migration/deploy autorizados.
+- [~] **4. Web Push:** Service Worker, inscrições por dispositivo, Edge Function autenticada com VAPID, remoção de endpoints expirados e filtros de privacidade, permissões de canal, bloqueios e menções implementados. Validar contratos, tipos e PostgreSQL; ativação requer secrets, migration e deploy autorizados.
 - [ ] **5. Filtros de conteúdo:** revisar filtros existentes e implementar proteção de imagens sem introduzir custo recorrente não autorizado.
 - [ ] **6. Presentes e GIFs:** completar inventário, envio/recebimento e seletor de GIFs com integração aprovada.
 - [ ] **7. Integrações externas:** implementar conexões OAuth e estados reais para Steam, Twitch, Spotify e YouTube, conforme credenciais disponíveis.
@@ -409,3 +409,5 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - **Implementação de spam preparada:** `site/app.js` agora recolhe mensagens com 2+ links, encurtadores conhecidos ou um único link acompanhado de frases típicas de isca promocional; mensagens próprias e amigos no modo `unknown` continuam fora do filtro. A descrição da configuração foi corrigida: não existe caixa de spam separada, a mensagem fica recolhida no chat e pode ser revelada. `tests/smoke.js` cobre link legítimo, isca com link e encurtador. Aguardando CI; nenhuma mensagem é apagada e nenhuma alteração de backend/banco foi feita.
 
 - [ ] **Web Push:** implementação na branch `feat/web-push-background-notifications`; migration e Edge Function adicionadas ao repositório, sem aplicação no projeto Supabase nem deploy. Secrets VAPID ainda não configurados.
+
+- [ ] **Web Push — ativação de ambiente:** migration `20261208190000_web_push_subscriptions.sql` e Edge Function `web-push` estão versionadas na branch `feat/web-push-background-notifications`; não foram aplicadas/deployadas no projeto Supabase/Vercel. Configurar `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` e `APP_ORIGINS` como secrets antes da ativação.
