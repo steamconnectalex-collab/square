@@ -492,6 +492,7 @@ declare
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
   perform private.assert_aal2();
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_server::text, 0));
   if not public.has_server_permission(p_server, 'manage_roles') then
     raise exception 'missing_permission:manage_roles';
   end if;
