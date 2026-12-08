@@ -13,6 +13,8 @@ assert.match(handler, /crypto\.getRandomValues/, 'state deve usar entropia cript
 assert.match(handler, /await sha\(state\)/, 'somente o hash do state deve ser persistido');
 assert.match(handler, /claim_external_oauth_state/, 'callback deve consumir o state atomicamente e uma única vez');
 assert.match(handler, /AES-GCM/, 'tokens e PKCE verifier devem ser cifrados em repouso');
+assert.match(handler, /EXTERNAL_OAUTH_ACTIVE_KEY_VERSION/, 'chaves de criptografia devem suportar versões para rotação');
+assert.match(handler, /return "v" \+ version \+ ":"/, 'ciphertext deve identificar a versão da chave usada');
 assert.match(handler, /code_challenge_method", "S256"/, 'provedores OAuth com suporte devem usar PKCE S256');
 assert.match(handler, /check_authentication/, 'Steam OpenID deve ser verificado no endpoint oficial');
 assert.match(handler, /openid\.claimed_id/, 'SteamID deve vir da asserção OpenID, nunca do cliente');
