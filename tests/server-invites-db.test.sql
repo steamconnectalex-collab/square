@@ -801,6 +801,10 @@ begin
   end if;
 end $do$;
 
+reset role;
+insert into public.server_members(server_id,user_id,role)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','member')
+on conflict (server_id,user_id) do nothing;
 set local role authenticated;
 
 -- Storage requires both manage_server and AAL2, including on direct SQL/API operations.
