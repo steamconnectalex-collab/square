@@ -678,8 +678,8 @@ begin
   if not already_member then
     select count(*) into n from public.server_members where user_id = uid;
     if n >= 20 then raise exception 'too_many_servers'; end if;
-    insert into public.server_members(server_id, user_id, role)
-    values (inv.server_id, uid, 'member')
+    insert into public.server_members(server_id, user_id, role, temporary_membership)
+    values (inv.server_id, uid, 'member', coalesce(inv.temporary_membership, false))
     on conflict do nothing;
     update public.server_invites set uses = uses + 1 where code = inv.code;
   end if;
