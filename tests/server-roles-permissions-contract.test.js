@@ -20,6 +20,7 @@ ok(migration.includes("required_permission text := case when coalesce(p_ban, fal
 ok(migration.includes("has_server_permission(p_server, 'manage_channels')"), 'criação de canais e categorias deve respeitar permissões');
 ok(migration.includes("has_server_permission(p_server, 'manage_events')"), 'criação e exclusão de eventos deve respeitar permissões');
 ok(migration.includes("has_server_permission(p_server, 'ban_members')"), 'consulta e remoção de banimentos deve respeitar permissões');
+ok(migration.includes('where b.server_id = inv.server_id and b.user_id = uid') && migration.includes("raise exception 'banned'"), 'um membro banido não pode voltar com um convite antigo');
 ok(migration.includes('revoke all on public.server_roles, public.server_member_roles from anon, authenticated'), 'cliente não deve gravar diretamente as tabelas de cargos');
 ok(migration.includes('grant select on public.server_roles, public.server_member_roles to authenticated'), 'cliente autenticado pode apenas ler cargos e atribuições');
 ok(migration.includes('revoke all on function public.create_server_role') && migration.includes('grant execute on function public.create_server_role'), 'RPC de cargos deve ter grants explícitos');
@@ -40,6 +41,8 @@ ok(db.includes('20261208090000_server_roles_permissions.sql'), 'teste PostgreSQL
 ok(db.includes('assigned_role_permissions_not_effective'), 'teste PostgreSQL deve verificar permissões atribuídas');
 ok(db.includes('role_permission_escalation_should_fail'), 'teste PostgreSQL deve verificar bloqueio de escalada de permissões');
 ok(db.includes('higher_role_assignment_should_fail'), 'teste PostgreSQL deve verificar hierarquia de atribuição');
+ok(db.includes('higher_holder_role_edit_should_fail') && db.includes('higher_holder_role_delete_should_fail'), 'teste PostgreSQL deve impedir editar/excluir cargo atribuído a membro de nível superior');
+ok(db.includes('banned_member_should_not_join_with_existing_invite'), 'teste PostgreSQL deve bloquear retorno de membro banido por convite');
 ok(db.includes('moderator_permission_set_incorrect'), 'teste PostgreSQL deve confirmar permissões limitadas de moderador');
 
 console.log('Server roles and permissions contract: OK');
