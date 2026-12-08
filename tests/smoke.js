@@ -513,6 +513,43 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('RPC create_server chamada com o nome e servidor marcado como público', calls.some((c) => c[1] === '/rest/v1/rpc/create_server' && c[2].p_name === 'Clube do Teste') && world.publicCalls.length === 1 && world.publicCalls[0].p_public === true);
   ok('servidor novo tem as 6 dicas, Geral e Sala principal', (await page.locator('.wlc .wc').count()) === 6 && /Geral/.test(await page.textContent('.x-col')) && /Sala principal/.test(await page.textContent('.x-col')));
   ok('o servidor entra no trilho', (await page.locator('.x-rail .rt[data-act="srv-open"]').count()) === 1);
+  // roda do mouse: trilho, canais e histórico são regiões isoladas.
+  await page.evaluate(() => {
+    for (const selector of ['.x-rail','.x-cs','.x-chat .msgs']) {
+      const container=document.querySelector(selector);
+      const probe=document.createElement('div');
+      probe.dataset.smokeScrollProbe='true';
+      probe.style.cssText='display:block;flex:none;width:100%;height:1200px;min-height:1200px;opacity:.01;pointer-events:none';
+      container.append(probe);
+      container.scrollTop=0;
+    }
+  });
+  const appWheelTest = async (selector, others, name) => {
+    const box=await page.locator(selector).boundingBox();
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await page.mouse.wheel(0,420);
+    await page.waitForTimeout(90);
+    const values=await page.evaluate((selectors)=>selectors.map((s)=>document.querySelector(s).scrollTop),[selector,...others]);
+    ok(name,values[0]>0&&values.slice(1).every((v)=>v===0));
+  };
+  await appWheelTest('.x-rail',['.x-cs','.x-chat .msgs'],'roda do mouse rola somente o trilho lateral de servidores');
+  await appWheelTest('.x-cs',['.x-rail','.x-chat .msgs'],'roda do mouse rola somente a navegação de canais');
+  await appWheelTest('.x-chat .msgs',['.x-rail','.x-cs'],'roda do mouse rola somente o histórico da conversa');
+  await page.evaluate(()=>document.querySelectorAll('[data-smoke-scroll-probe]').forEach((el)=>el.remove()));
+  await page.click('[data-act="srvmenu"]');
+  await page.waitForSelector('.pop.smenu');
+  await page.evaluate(() => {
+    const pop=document.querySelector('.pop.smenu');
+    for(let i=0;i<24;i++){const row=document.createElement('div');row.textContent='Opção adicional '+i;row.style.cssText='height:38px;flex:none;padding:8px';pop.append(row);}
+    pop.scrollTop=0;
+  });
+  const popBox=await page.locator('.pop.smenu').boundingBox();
+  await page.mouse.move(popBox.x+popBox.width/2,popBox.y+popBox.height/2);
+  const channelTopBeforePop=await page.locator('.x-cs').evaluate((x)=>x.scrollTop);
+  await page.mouse.wheel(0,420);
+  await page.waitForTimeout(90);
+  ok('menu suspenso usa rolagem interna sem movimentar a navegação', await page.locator('.pop.smenu').evaluate((x)=>x.scrollTop>0) && await page.locator('.x-cs').evaluate((x)=>x.scrollTop===channelTopBeforePop));
+  await page.keyboard.press('Escape');
   // cargos e permissões do servidor
   const roleServerId = (world.servers.find((x) => x.name === 'Clube do Teste') || world.servers[0]).id;
   await page.click('[data-act="srvmenu"]');
