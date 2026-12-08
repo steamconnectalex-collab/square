@@ -909,3 +909,15 @@
  .server-audit-entry-heading{flex-direction:column;gap:2px}
  .server-audit-entry-heading time{font-size:10px}
 }
+
+/* Densidade da navegação lateral — controlada por Configurações > Acessibilidade. */
+html[data-side="compact"] .x-cs .cn { height: 36px; font-size: 14px; gap: 9px; }
+html[data-side="compact"] .x-cs .dmr { min-height: 36px; padding-block: 2px; gap: 8px; }
+html[data-side="compact"] .x-cs .chn { height: 29px; font-size: 14px; }
+html[data-side="compact"] .x-cs .xvu { padding-block: 1px; font-size: 12px; }
+html[data-side="compact"] .x-cs .sech .sect { padding-block: 1px; }
+html[data-side="roomy"] .x-cs .cn { height: 50px; font-size: 15px; gap: 13px; }
+html[data-side="roomy"] .x-cs .dmr { min-height: 52px; padding-block: 7px; gap: 13px; }
+html[data-side="roomy"] .x-cs .chn { height: 42px; font-size: 15px; }
+html[data-side="roomy"] .x-cs .xvu { padding-block: 6px; font-size: 13.5px; }
+html[data-side="roomy"] .x-cs .sech .sect { padding-block: 6px; }

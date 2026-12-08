@@ -2460,7 +2460,7 @@ function serverMsgsHTML() {
     const reactions = SPV('msg_react', true) ? ['❤️', '👍', '💯'].map((emoji) =>
       `<button type="button" data-act="rx" data-id="${id}" data-e="${emoji}" aria-label="Reagir com ${emoji}">${emoji}</button>`).join('') +
       button('rx-pick', 'Adicionar reação', ic(D.smile, 16, 'currentColor')) : '';
-    return `<div class="msg-quick" role="group" aria-label="Atalhos da mensagem">${reactions}${button('thread-open', 'Responder em tópico', ic(D.dm, 15, 'currentColor'))}${own ? button('msg-edit', 'Editar mensagem', ic(D.edit, 15, 'currentColor')) : ''}<button type="button" class="msg-menu-trigger" data-act="message-menu" aria-label="Ações da mensagem" aria-haspopup="true">…</button></div>`;
+    return `<div class="msg-quick" role="group" aria-label="Atalhos da mensagem">${reactions}${button('msg-speak', 'Ler mensagem em voz alta', ic(D.volume, 16, 'currentColor'))}${button('thread-open', 'Responder em tópico', ic(D.dm, 15, 'currentColor'))}${own ? button('msg-edit', 'Editar mensagem', ic(D.edit, 15, 'currentColor')) : ''}<button type="button" class="msg-menu-trigger" data-act="message-menu" aria-label="Ações da mensagem" aria-haspopup="true">…</button></div>`;
   };
   const tcb = (m) => { const n = A.tc[m.id]; return n ? `<button type="button" class="tcb" data-act="thread-open" data-id="${m.id}">${n} ${n === 1 ? 'resposta' : 'respostas'} em tópico</button>` : ''; };
   let previous = null, groupStart = null;
@@ -4102,6 +4102,7 @@ function appAction(act, el, ev) {
   if (modalAct(act, el, ev)) return;
   // ações que só mexem no que já está na tela (assim as animações rodam sem recarregar tudo)
   switch (act) {
+    case 'msg-speak': speakMessage(el.dataset.id); return;
     case 'message-menu': {
       const bounds = el.getBoundingClientRect();
       openChatMenu(el, bounds.right, bounds.bottom);
@@ -4410,6 +4411,23 @@ document.addEventListener('wheel', (e) => {
   imageZoom(e.deltaY < 0 ? 0.15 : -0.15);
 }, { passive: false });
 
+function speakMessage(messageId) {
+  if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') { toast('Este navegador não oferece leitura de mensagens em voz alta.'); return false; }
+  const message = (A && A.threads && A.threads[curKey()] || []).find((item) => String(item.id) === String(messageId));
+  if (!message) { toast('Esta mensagem não está mais disponível.'); return false; }
+  let text = String(message.text || '').trim();
+  if (/^::sticker::/.test(text)) text = 'Figurinha ' + text.slice(11);
+  else if (/^::server-invite::/.test(text)) text = 'Convite para um servidor da Shiqi.';
+  else if (!text && message.img) text = message.alt || 'Imagem anexada.';
+  else if (text === '📷 Imagem' && message.img) text = message.alt || 'Imagem anexada.';
+  text = text.replace(/\|\|/g, '').replace(/https?:\/\/\S+/gi, 'link').trim();
+  if (!text) { toast('Esta mensagem não contém texto para ler.'); return false; }
+  const utterance = new window.SpeechSynthesisUtterance(text);
+  utterance.lang = 'pt-BR';
+  utterance.rate = Math.min(3, Math.max(0.5, Number(window.SQ_SET && window.SQ_SET.P('tts_rate')) || 1));
+  window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
+  return true;
+}
 function openChatMenu(target, x, y) {
   if (S.view !== 'app' || !A || A.world !== 'ready' || IMAGE_VIEWER) return false;
   const personTarget = target.closest('.dmr[data-id], .fmain[data-id], .an[data-id], [data-dm-peer]');
@@ -4438,6 +4456,7 @@ function openChatMenu(target, x, y) {
         `<button type="button" data-act="rx" data-id="${esc(messageId)}" data-e="${emoji}" aria-label="Reagir com ${emoji}">${emoji}</button>`).join('') + '</div>' +
         action('rx-pick', messageId, 'Adicionar reação')
       : '';
+    content += action('msg-speak', messageId, 'Ler mensagem em voz alta');
     content += action('thread-open', messageId, 'Responder em tópico');
     if (own) content += action('msg-edit', messageId, 'Editar mensagem');
     if (own || (A.view === 'server' && curServer()?.owner === myId())) content += action('msg-del', messageId, 'Excluir mensagem', true);

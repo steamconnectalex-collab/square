@@ -74,6 +74,8 @@ jobs:
         run: node tests/chat-layout-accessibility-contract.test.js
       - name: Run appearance and theme synchronization contract tests
         run: node tests/appearance-settings-contract.test.js
+      - name: Run accessibility preferences contract tests
+        run: node tests/accessibility-preferences-contract.test.js
 
   family-db:
     runs-on: ubuntu-latest
