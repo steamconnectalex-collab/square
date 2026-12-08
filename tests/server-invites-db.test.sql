@@ -56,7 +56,8 @@ create table public.server_invites (
 create table public.voice_members (
   channel_id uuid not null references public.channels(id),
   user_id uuid not null,
-  session_id uuid not null
+  session_id uuid not null,
+  seen_at timestamptz not null default now()
 );
 
 insert into auth.users(id) values
