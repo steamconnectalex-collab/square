@@ -31,7 +31,7 @@ Configurar somente após revisão e aprovação da arquitetura. Os valores são 
 - `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`
 - `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`
 - `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`
-- `STEAM_OPENID_REALM` (domínio oficial do Shiqi)
+- `STEAM_OPENID_REALM` (origem HTTPS do callback Supabase: `https://vjkqyqdabypdylhoupha.supabase.co`; o realm precisa ser prefixo do `return_to`)
 - `EXTERNAL_OAUTH_ENCRYPTION_KEY` (32 bytes aleatórios, base64)
 
 A ausência de qualquer configuração deve deixar o provedor indisponível e falhar de forma fechada. Nunca criar valores fictícios nem habilitar conexões parcialmente.
@@ -40,7 +40,7 @@ A ausência de qualquer configuração deve deixar o provedor indisponível e fa
 
 Callback único: `https://vjkqyqdabypdylhoupha.supabase.co/functions/v1/external-oauth/callback`
 
-O mesmo callback é registrado nos painéis dos provedores quando as credenciais forem cadastradas. Para desenvolvimento local, usar somente redirect URI local explicitamente permitido no ambiente local; nunca aceitar redirect arbitrário vindo do navegador.
+O mesmo callback é registrado nos painéis dos provedores quando as credenciais forem cadastradas. Para Steam, o realm deve corresponder à origem do callback Supabase, pois o OpenID exige que o `return_to` esteja dentro do realm. Para desenvolvimento local, usar somente redirect URI local explicitamente permitido no ambiente local; nunca aceitar redirect arbitrário vindo do navegador.
 
 ## Regras operacionais
 
