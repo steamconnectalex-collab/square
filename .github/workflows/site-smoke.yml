@@ -1,4 +1,5 @@
 name: Site smoke tests
+# Server invite, category and temporary-membership integration coverage.
 
 on:
   push:
