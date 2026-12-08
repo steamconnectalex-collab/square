@@ -52,6 +52,40 @@ async function unseal(value: string) {
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.slice(0, 12) }, await encryptionKey(version), packed.slice(12));
   return new TextDecoder().decode(plain);
 }
+function cipherVersion(value: string) {
+  return /^v([1-9][0-9]{0,2}):/.exec(value)?.[1] || "1";
+}
+async function rewrapUserSecrets(userId: string) {
+  const active = activeKeyVersion();
+  const { data: rows, error } = await PRIVATE.from("external_connections")
+    .select("provider,access_token_ciphertext,refresh_token_ciphertext").eq("user_id", userId);
+  if (error) throw new Error("encryption_rotation_read_failed");
+  for (const row of rows || []) {
+    const update: Record<string, unknown> = {};
+    if (row.access_token_ciphertext && cipherVersion(row.access_token_ciphertext) !== active) {
+      update.access_token_ciphertext = await seal(await unseal(row.access_token_ciphertext));
+    }
+    if (row.refresh_token_ciphertext && cipherVersion(row.refresh_token_ciphertext) !== active) {
+      update.refresh_token_ciphertext = await seal(await unseal(row.refresh_token_ciphertext));
+    }
+    if (Object.keys(update).length) {
+      update.updated_at = new Date().toISOString();
+      const saved = await PRIVATE.from("external_connections").update(update).eq("user_id", userId).eq("provider", row.provider);
+      if (saved.error) throw new Error("encryption_rotation_save_failed");
+    }
+  }
+  const { data: states, error: stateError } = await PRIVATE.from("external_oauth_states")
+    .select("state_hash,verifier_ciphertext").eq("user_id", userId);
+  if (stateError) throw new Error("encryption_rotation_state_read_failed");
+  for (const state of states || []) {
+    if (state.verifier_ciphertext && cipherVersion(state.verifier_ciphertext) !== active) {
+      const saved = await PRIVATE.from("external_oauth_states")
+        .update({ verifier_ciphertext: await seal(await unseal(state.verifier_ciphertext)) })
+        .eq("state_hash", state.state_hash).eq("user_id", userId);
+      if (saved.error) throw new Error("encryption_rotation_state_save_failed");
+    }
+  }
+}
 function configured(p: Provider) {
   if (p === "twitch") return !!(Deno.env.get("TWITCH_CLIENT_ID") && Deno.env.get("TWITCH_CLIENT_SECRET"));
   if (p === "spotify") return !!(Deno.env.get("SPOTIFY_CLIENT_ID") && Deno.env.get("SPOTIFY_CLIENT_SECRET"));
@@ -295,6 +329,7 @@ Deno.serve(async (req) => {
       return await start(uid, p);
     }
     if (body.action === "list") {
+      await rewrapUserSecrets(uid);
       const { data, error } = await PRIVATE.from("external_connections")
         .select("provider,provider_user_id,display_name,avatar_url,profile_url,scopes,connected_at")
         .eq("user_id", uid).order("connected_at", { ascending: false });
