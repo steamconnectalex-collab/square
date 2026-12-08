@@ -19,7 +19,7 @@ Conexões de contas de usuário com Steam, Twitch, Spotify e YouTube. A conexão
 4. Para OAuth 2.0, gera PKCE S256 e mantém o verifier apenas no servidor, cifrado em repouso.
 5. O callback público não recebe JWT. Ele aceita somente uma transação pendente válida, consome o estado atomicamente e rejeita replay, expiração, provedor divergente ou callback inválido.
 6. A troca do código e as chamadas de perfil são server-to-server. Client secrets nunca são enviados ao navegador.
-7. Tokens de acesso e renovação são cifrados com AES-256-GCM usando chave exclusiva de ambiente. Banco guarda somente ciphertext; descriptografia fica restrita à Edge Function.
+7. Tokens de acesso, renovação e PKCE verifier são cifrados com AES-256-GCM usando chave exclusiva de ambiente. Banco guarda somente ciphertext com prefixo de versão; descriptografia fica restrita à Edge Function. A função aceita chaves versionadas para rotação: cadastrar a nova chave, mudar a versão ativa e manter as chaves antigas disponíveis até todos os dados antigos serem recriptografados ou desconectados.
 8. As tabelas ficam no schema `public` (necessário para o acesso PostgREST usado pela Edge Function), mas com RLS habilitada e todos os privilégios revogados de `anon` e `authenticated`. Somente `service_role` opera nelas; a função RPC de consumo do estado também tem execução revogada para os papéis públicos.
 9. A função oferece ações autenticadas de listar, renovar tokens e desconectar. Refresh tokens rotativos são substituídos de forma cifrada; a renovação nunca devolve tokens ao navegador. Desconectar apaga os dados locais e tenta revogar no Twitch/Google. Spotify não oferece endpoint de revogação de token para este fluxo; a interface orienta a revogação manual no painel do Spotify. Steam OpenID não cria token persistente.
 10. Logs nunca incluem authorization codes, state, access/refresh tokens, client secrets ou respostas integrais de token.
@@ -32,7 +32,9 @@ Configurar somente após revisão e aprovação da arquitetura. Os valores são 
 - `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`
 - `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`
 - `STEAM_OPENID_REALM` (origem HTTPS do callback Supabase: `https://vjkqyqdabypdylhoupha.supabase.co`; o realm precisa ser prefixo do `return_to`)
-- `EXTERNAL_OAUTH_ENCRYPTION_KEY` (32 bytes aleatórios, base64)
+- `EXTERNAL_OAUTH_ENCRYPTION_KEY` (chave inicial v1: 32 bytes aleatórios, base64)
+- `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION` (opcional; padrão `1`)
+- `EXTERNAL_OAUTH_ENCRYPTION_KEY_V2` e versões futuras (adicionar antes de mudar a versão ativa; manter as chaves antigas enquanto houver ciphertext daquela versão)
 
 A ausência de qualquer configuração deve deixar o provedor indisponível e falhar de forma fechada. Nunca criar valores fictícios nem habilitar conexões parcialmente.
 
