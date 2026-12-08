@@ -1230,6 +1230,7 @@ function serverSettingsPreviewHTML(modal) {
     '<span class="server-preview-kicker">PRÉ-VISUALIZAÇÃO · AO VIVO</span>' +
     '<div class="server-preview-card" style="--preview-accent:' + esc(d.accentColor) + '">' +
       '<div class="server-preview-banner" style="' + bannerStyle + '"></div>' +
+      '<div class="server-preview-gradient" aria-label="Prévia do gradiente" style="background:linear-gradient(120deg,' + esc(d.gradientStart) + ',' + esc(d.gradientEnd) + ')"></div>' +
       '<div class="server-preview-identity"><span class="server-preview-icon">' +
         (icon ? '<img src="' + esc(icon) + '" alt="Ícone do servidor">' : esc((d.name || '?').slice(0,1).toUpperCase())) +
       '</span><div><b>' + esc(d.name || 'Nome do servidor') + '</b><small>' + (d.isPublic ? 'Público' : 'Privado') + '</small></div></div>' +
@@ -2638,10 +2639,10 @@ function modalHTML() {
       serverCanManageRole(srv, r) ? movableById[order[movableIndex++]] : r
     ).concat(defaultRole ? [defaultRole] : []);
     title = 'Cargos e permissões';
-    body = `<div class="server-roles-list" data-scroll-key="server-roles-list">
+    body = `<div class="server-roles-list">
       <p class="mnote">Os cargos mais altos têm prioridade. Arraste os cargos que você pode gerenciar para reorganizar. O proprietário e cargos acima do seu nível não podem ser movidos.</p>
       <label class="server-roles-search"><span>Buscar cargo</span><input type="search" data-app-bind="m:roleQuery" value="${esc(m.roleQuery || '')}" placeholder="Nome ou permissão"></label>
-      <div class="server-roles-items">
+      <div class="server-roles-items" data-scroll-key="server-roles-items">
       ${displayRoles.length ? displayRoles.map((r) => {
         const editable = serverCanManageRole(srv, r);
         const summary = (r.permissions || []).map(serverRoleLabel).join(' · ');
@@ -2816,7 +2817,8 @@ function modalHTML() {
     body = `<div class="thp"><b>${esc(m.parent.from === myId() ? 'Você' : pp ? pp.name : 'Ex-membro')}</b><div>${msgBody(m.parent)}</div></div><div id="thlist" class="thlist" aria-live="polite">${threadListHTML(m)}</div>` + mField('th-r', 'Sua resposta', 'reply', m.reply, { ph: 'Responder neste tópico', max: 2000 });
   } else if (m.type === 'vinvite') {
     title = 'Adicionar pessoas'; foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
-    body = '<p class="mnote">Avise o grupo que você está na chamada de voz ou convide quem ainda não está no servidor.</p><div class="vinvb"><button type="button" class="mbtn" data-act="v-notify">Avisar no canal de texto</button><button type="button" class="mbtn ghost" data-act="nav" data-k="invite">Criar convite do servidor</button></div>';
+    const inviteServer = curServer();
+    body = '<p class="mnote">Avise o grupo que você está na chamada de voz ou convide quem ainda não está no servidor.</p><div class="vinvb"><button type="button" class="mbtn" data-act="v-notify">Avisar no canal de texto</button>' + (inviteServer && serverCan('manage_invites', inviteServer) ? '<button type="button" class="mbtn ghost" data-act="nav" data-k="invite">Criar convite do servidor</button>' : '') + '</div>';
   } else if (m.type === 'block') {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
@@ -2950,12 +2952,22 @@ function closeModal() {
 
 async function openInvite(channelId) {
   const s = curServer(); if (!s) return;
+  if (!serverCan('manage_invites', s)) {
+    toast('Você não tem permissão para criar convites neste servidor.');
+    return;
+  }
   const voiceChannel = channelId || (A.voice && s.voice.some((v) => v.id === A.voice) ? A.voice : null);
   A.modal = { type: 'invite', mode: 'main', serverId: s.id, voiceChannel, expiration: '1', maxUses: 'unlimited', temporary: false, code: '', err: '', busy: false, friendQuery: '', createdAt: Date.now(), expiresAt: Date.now() + 3600000 };
   render(); generateInvite();
 }
 async function generateInvite() {
   const m = A.modal; if (!m || !['invite', 'invite-settings'].includes(m.type) || m.busy) return;
+  const server = SERVERS.find((item) => item.id === m.serverId);
+  if (!server || !serverCan('manage_invites', server)) {
+    m.err = 'Você não tem permissão para criar convites neste servidor.';
+    render();
+    return;
+  }
   m.busy = true; m.err = ''; render();
   try {
     const code = await rpc('create_invite', {
@@ -3531,7 +3543,7 @@ function srvColHTML(s) {
     }).join('');
   };
   const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" data-scroll-key="server-menu" role="menu">
-    <button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor${ic(D.userPlus, 16)}</button>
+    ${serverCan('manage_invites', s) ? '<button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor' + ic(D.userPlus, 16) + '</button>' : ''}
     ${serverCan('manage_server', s) ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : ''}
     ${serverCan('manage_roles', s) ? `<button type="button" class="pi" data-act="server-roles">${ic(D.users, 16)}Cargos e permissões</button>` : ''}
     ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
@@ -3541,7 +3553,7 @@ function srvColHTML(s) {
     ${SPV('dev_mode', false) ? `<button type="button" class="pi" data-act="copy-id" data-id="${esc(s.id)}">Copiar ID do servidor${ic(D.hash || D.plus, 16)}</button>` : ''}
     ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
   </div>` : '';
-  return `<div class="srvh"><button type="button" class="srvn" data-act="srvmenu" aria-haspopup="true" aria-expanded="${!!menu}"><span>${esc(s.name)}</span>${ic(D.down, 14, '#33333A', 2.2)}</button><button type="button" class="hov sq" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 18, '#33333A', 1.7)}</button>${menu}</div>
+  return `<div class="srvh"><button type="button" class="srvn" data-act="srvmenu" aria-haspopup="true" aria-expanded="${!!menu}"><span>${esc(s.name)}</span>${ic(D.down, 14, '#33333A', 2.2)}</button>${serverCan('manage_invites', s) ? '<button type="button" class="hov sq" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">' + ic(D.userPlus, 18, '#33333A', 1.7) + '</button>' : ''}${menu}</div>
   <div class="cnav">${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
   <hr class="chr0">
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
