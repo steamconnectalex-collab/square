@@ -37,6 +37,10 @@
   ],
   "rewrites": [
     {
+      "source": "/:code([A-Za-z0-9]{9})",
+      "destination": "/"
+    },
+    {
       "source": "/download",
       "destination": "/baixar"
     },
