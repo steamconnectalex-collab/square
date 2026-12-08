@@ -68,7 +68,7 @@ begin
   if coalesce(p_remove_temporary, false) and sid is not null then
     delete from public.server_members
     where server_id = sid and user_id = uid
-      and temporary_membership = true and role <> 'owner';
+      and temporary_membership = true and role = 'member';
   end if;
 end;
 $function$;
