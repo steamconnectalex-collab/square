@@ -243,7 +243,7 @@ async function refreshConnection(userId: string, p: Provider) {
   return true;
 }
 async function revokeProviderTokens(p: Provider, row: { access_token_ciphertext?: string | null; refresh_token_ciphertext?: string | null }) {
-  const encrypted = row.refresh_token_ciphertext || row.access_token_ciphertext;
+  const encrypted = p === "twitch" ? row.access_token_ciphertext : row.refresh_token_ciphertext || row.access_token_ciphertext;
   if (!encrypted) return "not_applicable";
   if (p === "steam") return "not_applicable";
   if (p === "spotify") return "not_supported";
