@@ -10,7 +10,7 @@
 - [x] **2. Acessibilidade:** concluída na PR #65, integrada à `main` pelo merge commit `2235e3d3e7ea86dd991eb15711961f8793fbabaa`; alto contraste, densidade lateral funcional, sincronização em tempo real de movimento reduzido, leitura de mensagens por voz e descrições corrigidas. CI, smoke browser, contratos e PostgreSQL aprovados. Teste manual com leitor de tela real permanece na validação geral.
 - [x] **3. Alinhamento e apresentação do chat:** base implementada e validada pela PR #49; reabrir somente para corrigir lacunas encontradas na auditoria.
 - [x] **4. Web Push:** PR #66 integrada à `main` pelo merge commit `8c0f72de6210f8cc5360cf68b3aed17e149f1612`; CI, smoke, Edge Function type-check e PostgreSQL aprovados. Ativação ainda depende dos secrets VAPID, aplicação da migration e publicação da Edge Function/site, sem execução nesta etapa.
-- [~] **5. Filtros de conteúdo:** classificação manual de anexos no envio, preferências mostrar/borrar/bloquear por categoria e contexto, proteção etária fail-closed e filtro local de spam sem serviço pago; validar migration, contratos e navegador.
+- [~] **5. Filtros de conteúdo:** classificação manual de anexos no envio, preferências mostrar/borrar/bloquear por categoria e contexto, proteção etária fail-closed e filtro local de spam sem serviço pago; contratos e PostgreSQL adicionados, validar smoke/browser.
 - [ ] **6. Presentes e GIFs:** completar inventário, envio/recebimento e seletor de GIFs com integração aprovada.
 - [ ] **7. Integrações externas:** implementar conexões OAuth e estados reais para Steam, Twitch, Spotify e YouTube, conforme credenciais disponíveis.
 - [ ] **8. Validação geral:** executar testes integrados e funcionais de ponta a ponta, registrando o que exige contas reais.
