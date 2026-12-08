@@ -29,6 +29,7 @@ create table public.dm_members(
   state text not null default 'active'
 );
 create table public.server_members(server_id uuid not null, user_id uuid not null references auth.users(id));
+create table public.server_member_roles(server_id uuid not null, user_id uuid not null, role_id uuid not null);
 create table public.blocks(blocker uuid not null, blocked uuid not null);
 create table public.test_channel_visibility(channel_id uuid not null, user_id uuid not null, can_view boolean not null);
 
@@ -58,12 +59,14 @@ insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
  ('22222222-2222-4222-8222-222222222222'),
  ('33333333-3333-4333-8333-333333333333'),
- ('44444444-4444-4444-8444-444444444444');
+ ('44444444-4444-4444-8444-444444444444'),
+ ('55555555-5555-4555-8555-555555555555');
 insert into public.profiles(id,username,display_name,settings) values
  ('11111111-1111-4111-8111-111111111111','remetente','Remetente','{"n_desktop":true}'),
  ('22222222-2222-4222-8222-222222222222','amigo','Amigo','{"n_desktop":true}'),
  ('33333333-3333-4333-8333-333333333333','bloqueado','Bloqueado','{"n_desktop":true}'),
- ('44444444-4444-4444-8444-444444444444','membro','Membro','{"n_desktop":true}');
+ ('44444444-4444-4444-8444-444444444444','membro','Membro','{"n_desktop":true}'),
+ ('55555555-5555-4555-8555-555555555555','outro','Outro membro','{"n_desktop":true}');
 insert into public.channels(id,server_id,kind,name) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',null,'dm','dm'),
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc','text','geral');
@@ -75,12 +78,16 @@ insert into public.blocks(blocker,blocked) values
  ('11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333');
 insert into public.server_members(server_id,user_id) values
  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','11111111-1111-4111-8111-111111111111'),
- ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','44444444-4444-4444-8444-444444444444');
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','44444444-4444-4444-8444-444444444444'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','55555555-5555-4555-8555-555555555555');
 insert into public.test_channel_visibility(channel_id,user_id,can_view) values
- ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','44444444-4444-4444-8444-444444444444',true);
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','44444444-4444-4444-8444-444444444444',true),
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','55555555-5555-4555-8555-555555555555',true);
+insert into public.server_member_roles(server_id,user_id,role_id) values
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','44444444-4444-4444-8444-444444444444','dddddddd-dddd-4ddd-8ddd-dddddddddddd');
 insert into public.messages(channel_id,author_id,content) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','Olá, mensagem direta.'),
- ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','11111111-1111-4111-8111-111111111111','@membro confira @everyone');
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','11111111-1111-4111-8111-111111111111','@membro confira @everyone <@&dddddddd-dddd-4ddd-8ddd-dddddddddddd>');
 
 do $$ declare n integer;
 begin
@@ -96,6 +103,15 @@ begin
   if not has_table_privilege('service_role','public.web_push_subscriptions','SELECT,INSERT,UPDATE,DELETE') then
     raise exception 'service_role must manage push endpoints';
   end if;
+  if not (select relrowsecurity from pg_class where oid='public.web_push_deliveries'::regclass) then
+    raise exception 'delivery ledger must enable RLS';
+  end if;
+  if has_table_privilege('authenticated','public.web_push_deliveries','SELECT') then
+    raise exception 'authenticated users must not read delivery ledger';
+  end if;
+  if not has_table_privilege('service_role','public.web_push_deliveries','SELECT,INSERT,UPDATE,DELETE') then
+    raise exception 'service_role must manage delivery ledger';
+  end if;
   if has_function_privilege('authenticated','public.web_push_message_targets(bigint,uuid)','EXECUTE') then
     raise exception 'authenticated must not execute privileged target helper';
   end if;
@@ -105,11 +121,15 @@ begin
   select count(*) into n from public.web_push_message_targets(1,'11111111-1111-4111-8111-111111111111');
   if n <> 1 then raise exception 'DM recipient should be included, blocked user excluded; got %', n; end if;
   select count(*) into n from public.web_push_message_targets(2,'11111111-1111-4111-8111-111111111111');
-  if n <> 1 then raise exception 'only visible server members should receive a target; got %', n; end if;
+  if n <> 2 then raise exception 'both visible server members should receive a target; got %', n; end if;
   if not exists (
     select 1 from public.web_push_message_targets(2,'11111111-1111-4111-8111-111111111111') t
-    where t.mention and t.everyone
-  ) then raise exception 'username and @everyone mention metadata must be preserved'; end if;
+    where t.mention and t.everyone and t.role_mention and t.recipient_id='44444444-4444-4444-8444-444444444444'
+  ) then raise exception 'username, @everyone and role mention must target assigned member'; end if;
+  if exists (
+    select 1 from public.web_push_message_targets(2,'11111111-1111-4111-8111-111111111111') t
+    where t.role_mention and t.recipient_id='55555555-5555-4555-8555-555555555555'
+  ) then raise exception 'role mention must not target members without that role'; end if;
   select count(*) into n from public.web_push_message_targets(1,'22222222-2222-4222-8222-222222222222');
   if n <> 0 then raise exception 'caller cannot dispatch a message authored by someone else'; end if;
 end $$;
