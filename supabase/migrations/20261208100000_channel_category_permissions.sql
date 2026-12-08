@@ -383,6 +383,51 @@ create policy messages_delete_own_or_owner on public.messages
     or private.is_channel_owner(channel_id)
   );
 
+-- Attachment downloads must follow the same text-channel visibility rules.
+-- Keep the existing DM recipient privacy checks unchanged.
+create or replace function private.can_read_attachment(p_path text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select (select auth.uid()) is not null and exists (
+    select 1
+    from public.messages m
+    join public.channels c on c.id = m.channel_id
+    where m.attachment_path = p_path
+      and split_part(p_path, '/', 1) = m.author_id::text
+      and split_part(p_path, '/', 2) <> ''
+      and (
+        (
+          c.kind = 'text'
+          and private.has_channel_permission(c.id, 'view_channel', (select auth.uid()))
+        )
+        or (
+          c.kind = 'dm'
+          and exists (
+            select 1
+            from public.dm_members mine
+            where mine.channel_id = c.id
+              and mine.user_id = (select auth.uid())
+              and mine.state = 'active'
+              and exists (
+                select 1
+                from public.dm_members other_member
+                where other_member.channel_id = c.id
+                  and other_member.user_id <> (select auth.uid())
+                  and private.dm_allowed((select auth.uid()), other_member.user_id)
+                  and (m.author_id = (select auth.uid()) or other_member.state = 'active')
+              )
+          )
+        )
+      )
+  );
+$function$;
+revoke all on function private.can_read_attachment(text) from public, anon;
+grant execute on function private.can_read_attachment(text) to authenticated;
+
 -- Categories are visible when their own permission allows access or at least one
 -- child channel is explicitly visible through a channel-level allow.
 drop policy if exists server_categories_select_member on public.server_categories;
