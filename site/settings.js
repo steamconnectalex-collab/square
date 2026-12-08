@@ -43,7 +43,11 @@ const localThemeSyncSet = (enabled) => {
   try { localStorage.setItem(localThemeSyncKey(), enabled ? 'true' : 'false'); } catch (e) { /* sem armazenamento */ }
 };
 const themeSyncEnabled = () => localThemeSyncGet() !== false;
-const P = SET.P = (k) => k === 'sync_theme' ? themeSyncEnabled() : (prefs[k] !== undefined ? prefs[k] : SET.def[k]);
+const P = SET.P = (k) => {
+  if (k === 'sync_theme') return themeSyncEnabled();
+  if (k === 'theme' && !themeSyncEnabled()) return localThemeGet() || (prefs[k] !== undefined ? prefs[k] : SET.def[k]);
+  return prefs[k] !== undefined ? prefs[k] : SET.def[k];
+};
 
 function persist() {
   prefs._t = Date.now();
