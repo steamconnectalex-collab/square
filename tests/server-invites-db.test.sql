@@ -78,6 +78,16 @@ values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-1111111
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
 
+select public.update_server_name('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Servidor atualizado');
+create temporary table category_result(id uuid);
+insert into category_result select public.create_server_category('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Backups');
+select public.create_channel(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Canal agrupado',
+  'text',
+  (select id from category_result)
+);
+
 create temporary table generated_invite(code text);
 insert into generated_invite
 select public.create_invite(
@@ -93,7 +103,21 @@ insert into unlimited_invite
 select public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, null, null, false);
 
 reset role;
-do $$
+do $
+declare c text;
+begin
+  if (select name from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'Servidor atualizado' then
+    raise exception 'server_settings_not_saved';
+  end if;
+  if not exists (
+    select 1 from public.channels
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and name = 'Canal agrupado'
+      and category_id = (select id from category_result)
+  ) then raise exception 'channel_category_not_saved'; end if;
+end $;
+
+do $
 declare c text;
 begin
   select code into c from generated_invite;
