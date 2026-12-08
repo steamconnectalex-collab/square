@@ -551,7 +551,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   const channelTopBeforePop=await page.locator('.x-cs').evaluate((x)=>x.scrollTop);
   await page.mouse.wheel(0,420);
   await page.waitForTimeout(90);
-  ok('menu suspenso usa rolagem interna sem movimentar a navegação', await page.locator('.pop.smenu').evaluate((x)=>x.scrollTop>0) && await page.locator('.x-cs').evaluate((x)=>x.scrollTop===channelTopBeforePop));
+  const popScrolled = await page.locator('.pop.smenu').evaluate((x)=>x.scrollTop>0);
+  const channelUnchanged = await page.locator('.x-cs').evaluate((x)=>x.scrollTop) === channelTopBeforePop;
+  ok('menu suspenso usa rolagem interna sem movimentar a navegação', popScrolled && channelUnchanged);
   await page.keyboard.press('Escape');
   // cargos e permissões do servidor
   const roleServerId = (world.servers.find((x) => x.name === 'Clube do Teste') || world.servers[0]).id;
