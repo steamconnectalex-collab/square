@@ -814,6 +814,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Ícone enviado'));
   await page.locator('[data-server-asset="banner"]').setInputFiles({ name: 'server-banner.png', mimeType: 'image/png', buffer: serverPng });
   await page.waitForFunction(() => document.querySelector('.server-preview-banner')?.getAttribute('style').includes('blob:'));
+  ok('gradiente continua atualizado na prévia mesmo com banner selecionado', await page.locator('.server-preview-gradient').getAttribute('style').then((x) => x.includes('#d9cdf2') && x.includes('#7766dd')));
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Banner enviado'));
   ok('ícone e banner reais carregam imediatamente na prévia antes de salvar', storageCalls.filter((x) => x[1].includes('/server-assets/')).length === 2 && await page.locator('.server-preview-icon img').count() === 1);
   await page.click('[data-act="server-settings-tab"][data-section="community"]');
