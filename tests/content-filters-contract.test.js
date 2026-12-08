@@ -33,4 +33,6 @@ assert.match(app, /else if \(filter && filter\.mode === 'block'\)/, 'block prefe
 assert.match(migration, /attachment_sensitivity text not null default 'none'/, 'migration must preserve old messages with a safe default');
 assert.match(migration, /'none', 'sexual', 'graphic', 'sexual\+graphic'/, 'database must accept only supported classifications');
 assert.match(migration, /attachment_path is not null/, 'sensitivity labels must not exist without an attachment');
+assert.match(migration, /guard_message_attachment_sensitivity/, 'database must enforce the adult sender rule');
+assert.match(migration, /profile\.birth_date <= \(current_date - interval '18 years'\)::date/, 'only senders with server-confirmed adult age can label sexual content');
 console.log('Content filters contracts: OK');
