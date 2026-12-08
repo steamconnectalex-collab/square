@@ -8,7 +8,7 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SITE = (Deno.env.get("SITE_URL") ?? "https://shiqi.com.br").replace(/\/+$/, "");
 const CALLBACK = SUPABASE_URL + "/functions/v1/external-oauth/callback";
 const ADMIN = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
-const PRIVATE = ADMIN.schema("private");
+const PRIVATE = ADMIN.schema("public");
 const enc = new TextEncoder();
 const providers = ["steam", "twitch", "spotify", "youtube"] as const;
 type Provider = typeof providers[number];
@@ -111,7 +111,7 @@ async function exchange(p: Provider, code: string, verifier: string) {
   const secret = p === "twitch" ? Deno.env.get("TWITCH_CLIENT_SECRET")! :
     p === "spotify" ? Deno.env.get("SPOTIFY_CLIENT_SECRET")! : Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET")!;
   const fields: Record<string,string> = { client_id: id, client_secret: secret, code, grant_type: "authorization_code", redirect_uri: CALLBACK };\n  if (p !== "twitch") fields.code_verifier = verifier;\n  const body = new URLSearchParams(fields);
-  const response = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, signal: AbortSignal.timeout(8000) });
+  const response = await fetch(endpoint, { method: "POST", headers, body, signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error("provider_token_exchange_failed");
   return await response.json();
 }
@@ -152,7 +152,7 @@ async function callback(req: Request) {
   const state = url.searchParams.get("state") || "";
   const go = (result: string, prov = p || "unknown") => Response.redirect(SITE + "/?external_oauth=" + result + "&provider=" + encodeURIComponent(prov), 303);
   if (!p || state.length < 32 || url.searchParams.has("error")) return go("failed");
-  const { data, error } = await PRIVATE.rpc("claim_external_oauth_state", { p_state_hash: await sha(state) });
+  const { data, error } = await ADMIN.rpc("claim_external_oauth_state", { p_state_hash: await sha(state) });
   const row = Array.isArray(data) ? data[0] : data;
   if (error || !row || row.provider !== p) return go("failed", p);
   try {
