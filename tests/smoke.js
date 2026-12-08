@@ -140,7 +140,8 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         return send(200, d.id);
       }
       if (fn === 'playlist_move') { world.moves.push([body.p_track, body.p_dir]); const a = world.ptracks.findIndex((x) => x.id === body.p_track), b = a + body.p_dir; if (a >= 0 && world.ptracks[b]) [world.ptracks[a], world.ptracks[b]] = [world.ptracks[b], world.ptracks[a]]; return send(204, null); }
-      if (fn === 'create_invite') return send(200, 'abc123def0');
+      if (fn === 'create_invite') return send(200, 'aBc123DeF');
+      if (fn === 'join_server_with_invite') return send(200, { server_id: 's1', voice_channel_id: null, temporary_membership: false });
       if (fn === 'join_server') return send(400, { message: 'invalid_invite' });
       return send(404, {});
     }
@@ -582,8 +583,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('canal novo aparece na lista', world.channels.some((c) => c.name === 'Avisos' && c.kind === 'text'));
   // convite
   await page.click('[data-act="nav"][data-k="invite"] >> nth=0');
+  await page.click('[data-act="invite-generate"]');
   await page.waitForSelector('#mf-link');
-  ok('convite mostra o link com código', /#join\?c=abc123def0/.test(await page.inputValue('#mf-link')));
+  ok('convite mostra o link curto com código de nove caracteres', (await page.inputValue('#mf-link')) === 'https://shiqi.gg/aBc123DeF');
   await page.click('[data-act="modal-close"]');
   // editar o próprio perfil
   await page.click('.ub-me');
