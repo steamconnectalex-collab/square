@@ -78,6 +78,10 @@ select public.create_invite(
   true
 );
 
+create temporary table unlimited_invite(code text);
+insert into unlimited_invite
+select public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, null, null, false);
+
 reset role;
 do $$
 declare c text;
@@ -90,7 +94,12 @@ begin
       and expires_at > now() and expires_at <= now() + interval '7 hours'
       and voice_channel_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
   ) then raise exception 'invite_configuration_not_persisted'; end if;
-end $$;
+  if not exists (
+    select 1 from public.server_invites
+    where code = (select code from unlimited_invite)
+      and expires_at is null and max_uses is null
+  ) then raise exception 'unlimited_invite_configuration_not_persisted'; end if;
+end $;
 
 reset role;
 set local role authenticated;
