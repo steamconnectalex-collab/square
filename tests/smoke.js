@@ -58,7 +58,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], serverRoles: [], serverMemberRoles: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
@@ -67,12 +67,15 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   const rest = (req, url, body, send) => {
     const path = url.pathname.replace('/rest/v1/', ''), q = url.searchParams, m = req.method();
     if (path === 'server_categories') return send(200, world.categories.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
+    if (path === 'server_roles') return send(200, world.serverRoles.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
+    if (path === 'server_member_roles') return send(200, world.serverMemberRoles.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
       if (fn === 'profiles_full') return send(200, world.profiles.filter((x) => (body.p_ids || []).includes(x.id)).map((x) => ({ id: x.id, bio: x.bio || '', status_text: x.status_text || '', accent: x.accent || '#9D8CCF', created_at: x.created_at || null, profile_updated_at: null })));
       if (fn === 'create_server') {
         const id = 'srv' + world.nextId++;
         world.servers.push({ id, name: body.p_name, description: '', owner_id: 'u1', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_public: false });
+        world.serverRoles.push({ id: id + '-everyone', server_id: id, name: '@everyone', color: '#99AAB5', position: 0, permissions: [], is_default: true });
         world.members.push({ server_id: id, user_id: 'u1', role: 'owner' }, { server_id: id, user_id: 'u2', role: 'member' });
         world.channels.push({ id: id + 'c1', server_id: id, name: 'Geral', kind: 'text', position: 0 }, { id: id + 'c2', server_id: id, name: 'Sala principal', kind: 'voice', position: 1 });
         return send(200, id);
@@ -98,6 +101,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       if (fn === 'join_public_server') {
         if (!world.servers.some((x) => x.id === 'pub1')) {
           world.servers.push({ id: 'pub1', name: 'Servidor Aberto', owner_id: 'u2', created_at: new Date().toISOString(), is_public: true });
+          world.serverRoles.push({ id: 'pub1-everyone', server_id: 'pub1', name: '@everyone', color: '#99AAB5', position: 0, permissions: [], is_default: true });
           world.members.push({ server_id: 'pub1', user_id: 'u1', role: 'member' }, { server_id: 'pub1', user_id: 'u2', role: 'owner' });
           world.channels.push({ id: 'pub1c1', server_id: 'pub1', name: 'Geral', kind: 'text', position: 0 });
         }
@@ -108,6 +112,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         world.channels.push({ id, server_id: body.p_server, name: body.p_name, kind: body.p_kind, category_id: body.p_category || null, position: world.channels.length });
         return send(200, id);
       }
+      if (fn === 'create_server_role') { const id = 'role' + world.nextId++; const position = Math.max(0, ...world.serverRoles.filter((r) => r.server_id === body.p_server).map((r) => r.position)) + 100; world.serverRoles.push({ id, server_id: body.p_server, name: body.p_name, color: body.p_color, position, permissions: body.p_permissions || [], is_default: false }); return send(200, id); }
+      if (fn === 'update_server_role') { const role = world.serverRoles.find((r) => r.id === body.p_role); if (role) Object.assign(role, { name: body.p_name, color: body.p_color, position: body.p_position, permissions: body.p_permissions || [] }); return send(204, null); }
+      if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
+      if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
       if (fn === 'create_server_category') {
         const id = 'cat' + world.nextId++;
         world.categories.push({ id, server_id: body.p_server, name: body.p_name, position: world.categories.length });
@@ -445,6 +453,29 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('RPC create_server chamada com o nome e servidor marcado como público', calls.some((c) => c[1] === '/rest/v1/rpc/create_server' && c[2].p_name === 'Clube do Teste') && world.publicCalls.length === 1 && world.publicCalls[0].p_public === true);
   ok('servidor novo tem as 6 dicas, Geral e Sala principal', (await page.locator('.wlc .wc').count()) === 6 && /Geral/.test(await page.textContent('.x-col')) && /Sala principal/.test(await page.textContent('.x-col')));
   ok('o servidor entra no trilho', (await page.locator('.x-rail .rt[data-act="srv-open"]').count()) === 1);
+  // cargos e permissões do servidor
+  const roleServerId = (world.servers.find((x) => x.name === 'Clube do Teste') || world.servers[0]).id;
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-roles"]');
+  await page.waitForSelector('.server-roles-modal .server-roles-list');
+  await page.click('[data-act="server-role-new"]');
+  await page.fill('#mf-role-name', 'Moderador');
+  await page.click('[data-act="server-role-permission"][data-permission="manage_channels"]');
+  await page.click('.server-roles-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.server-roles-modal .server-roles-list');
+  const role = world.serverRoles.find((r) => r.server_id === roleServerId && r.name === 'Moderador');
+  ok('proprietário cria cargo personalizado com permissão de gerenciar canais', !!role && role.permissions.includes('manage_channels'));
+  await page.click('.server-roles-modal [data-act="modal-close"]');
+  if (!(await page.locator('.mlist').count())) await page.click('.x-ph [data-act="nav"][data-k="members"]');
+  await page.waitForSelector('.mlist');
+  await page.click('.mlist [data-act="profile"][data-id="u2"]');
+  await page.waitForSelector('.modal [data-act="server-member-roles"]');
+  await page.click('.modal [data-act="server-member-roles"]');
+  await page.waitForSelector('.server-roles-modal .server-member-role');
+  await page.click('.server-member-role[data-role="' + role.id + '"]');
+  await page.waitForFunction(() => document.querySelector('.server-member-role[aria-pressed="true"]'));
+  ok('proprietário atribui cargo a um membro pela janela de perfil', world.serverMemberRoles.some((r) => r.server_id === roleServerId && r.user_id === 'u2' && r.role_id === role.id));
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: OUT + '/2d-servidor.png' });
   // explorar
   await page.click('[data-act="srv-explore"]');

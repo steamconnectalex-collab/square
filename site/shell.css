@@ -597,3 +597,56 @@
  .server-settings-tab{white-space:nowrap;width:auto}
  .server-settings-content{padding:20px 18px 24px}
 }
+
+
+/* Cargos e permissões do servidor */
+.modal.server-roles-modal{width:min(700px,calc(100vw - 24px));max-width:700px;max-height:min(760px,calc(100dvh - 24px));border-radius:16px;overflow:hidden}
+.server-roles-modal .mhead{padding:21px 24px 15px;border-bottom:1px solid rgba(29,29,34,.09)}
+.server-roles-modal .mhead h2{font-size:19px;font-weight:800}
+.server-roles-modal .mbody{padding:0;min-height:0;overflow:auto}
+.server-roles-modal .mfoot{padding:13px 20px;border-top:1px solid rgba(29,29,34,.09)}
+.server-roles-modal .mfoot .mbtn.danger{background:#C33B43;color:#fff}
+.server-roles-list{padding:18px 22px 22px}
+.server-roles-list>.mnote{margin:0 0 14px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.server-role-row{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 8px;border-bottom:1px solid rgba(29,29,34,.08)}
+.server-role-row:last-child{border-bottom:0}
+.server-role-swatch{display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;box-shadow:0 0 0 3px rgba(29,29,34,.06)}
+.server-role-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.server-role-info b{font-size:14px;font-weight:750}
+.server-role-info small{font-size:11px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.server-role-rank{font-size:11px;font-weight:700;color:var(--muted);padding:4px 7px;border-radius:6px;background:rgba(29,29,34,.05)}
+.server-role-row .mbtn,.server-role-row .blink{flex:none;font-size:11.5px}
+.server-role-editor{padding:20px 24px 24px}
+.server-role-editor .mf{margin:0 0 18px}
+.server-role-editor .mf label{display:block;margin-bottom:7px;font-size:13px;font-weight:700}
+.server-role-editor .mf input:not([type=color]){width:100%;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit}
+.server-role-editor .mf small{display:block;margin-top:7px;font-size:11px;line-height:1.4;color:var(--muted)}
+.server-role-color{display:flex;align-items:center;gap:10px}
+.server-role-color input{width:48px;height:38px;padding:3px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.server-role-color span{font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.server-role-permissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.server-role-permission{display:flex;align-items:center;gap:9px;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;text-align:left;font-size:12px;color:var(--ink2);background:transparent}
+.server-role-permission i{display:block;width:16px;height:16px;flex:none;border:1.5px solid #A7A7B0;border-radius:4px;background:#fff}
+.server-role-permission.selected{border-color:rgba(110,91,224,.42);background:rgba(110,91,224,.07);color:#5547C7}
+.server-role-permission.selected i{border-color:#6E5BE0;background:#6E5BE0;box-shadow:inset 0 0 0 3px #fff}
+.server-role-permission:disabled{opacity:.42;cursor:not-allowed}
+.server-member-role-list{display:flex;flex-direction:column;gap:8px;padding:18px 22px 22px}
+.server-member-role-list>.mnote{margin:0 0 8px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.server-member-role{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;text-align:left;background:transparent}
+.server-member-role.active{border-color:rgba(110,91,224,.38);background:rgba(110,91,224,.06)}
+.server-member-role>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.server-member-role b{font-size:13px}
+.server-member-role small{font-size:11px;line-height:1.3;color:var(--muted)}
+.server-member-role>i{display:flex;width:23px;height:23px;align-items:center;justify-content:center;border-radius:50%;font-size:13px;font-style:normal;font-weight:800;color:var(--muted);background:rgba(29,29,34,.06)}
+.server-member-role.active>i{color:#fff;background:#6E5BE0}
+.server-member-role:disabled{opacity:.48;cursor:not-allowed}
+.mrole-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.mrole-tags i{display:inline-flex;max-width:90px;padding:2px 6px;border-radius:5px;background:rgba(110,91,224,.10);color:#5547C7;font-size:9px;font-style:normal;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:560px){
+ .modal.server-roles-modal{width:calc(100vw - 12px);max-height:calc(100dvh - 12px)}
+ .server-roles-list{padding:14px 14px 18px}
+ .server-role-editor{padding:16px 16px 20px}
+ .server-role-permissions{grid-template-columns:1fr}
+ .server-member-role-list{padding:14px}
+ .server-role-rank{display:none}
+}

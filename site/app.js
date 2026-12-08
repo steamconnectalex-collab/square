@@ -929,6 +929,17 @@ const ERRS = {
   too_many_channels: 'Esse servidor já tem o máximo de canais.', not_owner: 'Só o dono do servidor pode fazer isso.',
   not_member: 'Você não faz parte deste servidor.', user_not_found: 'Não encontramos ninguém com esse @usuário.', requests_closed: 'Esta pessoa não está aceitando pedidos de amizade de você.', rate_limited: 'Calma! Você está enviando mensagens rápido demais. Espere alguns segundos.', banned: 'Você foi banido deste servidor.', cannot_remove_self: 'Você não pode fazer isso com você mesmo.', voice_full: 'A sala de voz está cheia (máximo de 10 pessoas).', not_member: 'Você não faz parte deste servidor.', you_blocked: 'Você bloqueou essa pessoa. Desbloqueie para adicioná-la.', cannot_add_self: 'Você não pode adicionar a si mesmo.',
   too_many_requests: 'Você já tem pedidos demais esperando resposta.', no_request: 'Esse pedido não existe mais.', not_friends: 'Vocês ainda não são amigos.', not_owner: 'Só o dono do servidor faz isso.', past_date: 'A data do evento precisa ser no futuro.', too_many_events: 'Este servidor já tem eventos demais marcados.', invalid_thread: 'Não dá para responder a essa mensagem.', dm_closed: 'Esta pessoa não está aceitando mensagens diretas de você.', invalid_invite: 'Convite inválido ou expirado.',
+  missing_permission: 'Você não tem a permissão necessária para esta ação.',
+  role_hierarchy_violation: 'Você não pode alterar cargos ou membros no mesmo nível ou acima do seu.',
+  role_permission_escalation: 'Você não pode conceder permissões que não possui.',
+  role_not_found_or_protected: 'Este cargo não existe ou é protegido.',
+  invalid_role_name: 'O nome do cargo precisa ter de 1 a 32 caracteres.',
+  invalid_role_color: 'Escolha uma cor válida para o cargo.',
+  invalid_role_permissions: 'Uma ou mais permissões selecionadas não são válidas.',
+  invalid_role_position: 'A prioridade do cargo precisa ser um número válido.',
+  not_server_member: 'Esta pessoa não faz mais parte do servidor.',
+  cannot_assign_owner: 'O proprietário do servidor não recebe cargos comuns.',
+  cannot_remove_owner: 'O proprietário não pode ser expulso ou banido.',
   profile_update_not_applied: 'Não foi possível atualizar o perfil. Confira sua conexão e tente novamente.',
   profile_refresh_failed: 'O perfil foi salvo, mas não foi possível atualizar a tela. Reabra o perfil.',
   'row-level security': 'Você não tem permissão para isso.', 'violates check constraint': 'Algum campo está fora do tamanho permitido.'
@@ -1124,6 +1135,30 @@ const favList = () => { try { return JSON.parse(localStorage.getItem('sq.favsrv.
 const favSrv = (id) => favList().includes(id);
 const railServers = () => (SPV('fav_servers', false) ? SERVERS.slice().sort((a, b) => Number(favSrv(b.id)) - Number(favSrv(a.id))) : SERVERS);
 const curServer = () => SERVERS.find((s) => s.id === A.server) || SERVERS[0] || null;
+const SERVER_ROLE_PERMISSION_OPTIONS = [
+  ['manage_roles', 'Gerenciar cargos'],
+  ['manage_channels', 'Gerenciar canais e categorias'],
+  ['kick_members', 'Expulsar membros'],
+  ['ban_members', 'Banir e desbanir membros'],
+  ['manage_events', 'Gerenciar eventos']
+];
+const serverCan = (permission, server = curServer()) => {
+  if (!server) return false;
+  if (server.mine) return true;
+  const me = server.byId && server.byId[myId()];
+  return !!(me && Array.isArray(me.permissions) && me.permissions.includes(permission));
+};
+const serverMemberRank = (server, userId) => {
+  if (!server || !userId) return 0;
+  if (server.owner === userId) return 1000000;
+  const p = server.byId && server.byId[userId];
+  return p && p.serverRoles && p.serverRoles.length ? Math.max(...p.serverRoles.map((r) => Number(r.position) || 0)) : 0;
+};
+const serverCanManageMember = (server, userId) => !!server && !!userId && serverCan('manage_roles', server) &&
+  (server.mine || serverMemberRank(server, userId) < serverMemberRank(server, myId()));
+const serverCanManageRole = (server, role) => !!role && !role.is_default && serverCan('manage_roles', server) &&
+  (server.mine || Number(role.position) < serverMemberRank(server, myId()));
+const serverRoleLabel = (permission) => (SERVER_ROLE_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
 const serverOfChan = (cid) => SERVERS.find((s) => s.text.some((c) => c.id === cid)) || null;
 const curKey = () => ((A.view === 'dm' || A.view === 'server') ? (A.channel || '') : '');
 const findPerson = (id) => { if (A.me && id === A.me.id) return A.me; for (const s of SERVERS) if (s.byId[id]) return s.byId[id]; return (A.known && A.known[id]) || null; };
@@ -1143,7 +1178,7 @@ const dmPeer = (key) => A.friends.find((f) => f.dm === key) || (A.dmUser[key] &&
 async function loadWorld(paint) {
   const w = A;
   try {
-    const [srv, chs, mem, cats, fr, dmc, dmm, blk] = await Promise.all([
+    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows] = await Promise.all([
       sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc').catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc')),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
@@ -1151,7 +1186,9 @@ async function loadWorld(paint) {
       sb('/rest/v1/friendships?select=user_a,user_b,requester,status,note,created_at'),
       sb('/rest/v1/channels?select=id&kind=eq.dm'),
       sb('/rest/v1/dm_members?select=channel_id,user_id,state'),
-      sb('/rest/v1/blocks?select=blocked')
+      sb('/rest/v1/blocks?select=blocked'),
+      sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => []),
+      sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => [])
     ]);
     const other = (f) => (f.user_a === myId() ? f.user_b : f.user_a);
     const ids = Array.from(new Set(mem.map((m) => m.user_id).concat(fr.map(other), blk.map((b) => b.blocked), dmm.map((m) => m.user_id), [myId()])));
@@ -1194,14 +1231,27 @@ async function loadWorld(paint) {
     w.incoming = fr.filter((f) => f.status === 'pending' && f.requester !== myId() && known[other(f)]).map((f) => Object.assign({}, known[other(f)], { note: f.note || '' }));
     w.outgoing = fr.filter((f) => f.status === 'pending' && f.requester === myId()).map((f) => known[other(f)]).filter(Boolean);
     SERVERS = srv.map((s) => {
-      const people = mem.filter((m) => m.server_id === s.id).map((m) => person(P[m.user_id], m.user_id, m.role));
+      const roles = roleRows.filter((r) => r.server_id === s.id).slice().sort((a, b) => b.position - a.position);
+      const assignments = memberRoleRows.filter((r) => r.server_id === s.id);
+      const people = mem.filter((m) => m.server_id === s.id).map((m) => {
+        const roleIds = assignments.filter((a) => a.user_id === m.user_id).map((a) => a.role_id);
+        const assignedRoles = roles.filter((r) => !r.is_default && roleIds.includes(r.id));
+        const inherited = roles.filter((r) => r.is_default);
+        const p = person(P[m.user_id], m.user_id, m.role);
+        return Object.assign(p, {
+          roleIds,
+          serverRoles: assignedRoles,
+          roleNames: assignedRoles.map((r) => r.name),
+          permissions: Array.from(new Set(inherited.concat(assignedRoles).flatMap((r) => r.permissions || [])))
+        });
+      });
       const byId = {}; people.forEach((p) => { byId[p.id] = p; });
       const by = (a, b) => a.name.localeCompare(b.name);
       const chan = (k) => chs.filter((c) => c.server_id === s.id && c.kind === k).map((c) => ({ id: c.id, name: c.name, category_id: c.category_id || null }));
       const categories = cats.filter((c) => c.server_id === s.id).map((c) => ({ id: c.id, name: c.name, position: c.position }));
       return {
         id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
-        text: chan('text'), voice: chan('voice'), categories, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
+        text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
     w.world = 'ready'; w.werr = '';
@@ -2192,7 +2242,8 @@ function membersListHTML() {
   const on = srv.online.filter(match), off = srv.offline.filter(match);
   const plural = (n) => (n === 1 ? ' membro' : ' membros');
   const row = (p, offline) => `<div class="mrow${offline ? ' off' : ''}"><button type="button" class="pf" data-act="profile" data-id="${p.id}" aria-label="Ver perfil de ${esc(p.name)}" style="background:${p.g}">${esc(p.ini)}</button>
-    <div class="tx" data-act="profile" data-id="${p.id}"><b>${esc(p.name)}${p.role === 'owner' ? ' 👑' : ''}</b><span>${esc(p.st)}</span></div>
+    <div class="tx" data-act="profile" data-id="${p.id}"><b>${esc(p.name)}${p.role === 'owner' ? ' 👑' : ''}</b><span>${esc(p.st)}</span>
+    ${p.roleNames && p.roleNames.length ? `<span class="mrole-tags">${p.roleNames.slice(0, 2).map((name) => `<i>${esc(name)}</i>`).join('')}${p.roleNames.length > 2 ? `<i>+${p.roleNames.length - 2}</i>` : ''}</span>` : ''}</div>
     ${p.me ? '' : `<button type="button" class="hov dm" data-act="dm" data-id="${p.id}" aria-label="Enviar mensagem para ${esc(p.name)}">${ic(D.dm, 19, '#55555F', 1.6)}</button>`}</div>`;
   const grp = (open, key, label) => `<button type="button" class="hov mg" data-act="${key}" aria-expanded="${open}"><span>${label}</span>${ic(open ? D.up : D.down, 18)}</button>`;
   return `${grp(A.onlineOpen, 'otoggle', 'Online (' + on.length + plural(on.length) + ')')}
@@ -2361,6 +2412,35 @@ function modalHTML() {
       </section>
     </div>`;
   }
+  else if (m.type === 'server-roles') {
+    const srv = curServer(), canManage = serverCan('manage_roles', srv);
+    const roles = (srv && srv.roles ? srv.roles : []).slice().sort((a, b) => Number(b.position) - Number(a.position));
+    title = 'Cargos e permissões';
+    body = `<div class="server-roles-list">
+      <p class="mnote">Os cargos definem quais ações cada membro pode executar. Cargos acima na lista têm maior prioridade; o proprietário sempre permanece no topo.</p>
+      ${roles.length ? roles.map((r) => `<article class="server-role-row"><span class="server-role-swatch" style="background:${esc(r.color || '#99AAB5')}"></span><div class="server-role-info"><b>${esc(r.name)}</b><small>${r.is_default ? 'Cargo base de todos os membros' : (r.permissions || []).length ? (r.permissions || []).map(serverRoleLabel).join(' · ') : 'Sem permissões administrativas'}</small></div><strong class="server-role-rank">${r.is_default ? 'Base' : '#'+r.position}</strong>${!r.is_default && serverCanManageRole(srv, r) ? `<button type="button" class="mbtn sm ghost" data-act="server-role-edit-open" data-role="${r.id}">Editar</button><button type="button" class="blink" data-act="server-role-delete-open" data-role="${r.id}">Excluir</button>` : ''}</article>`).join('') : '<p class="mnote">Nenhum cargo foi carregado. Atualize o servidor ou tente novamente.</p>'}
+    </div>`;
+    foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${canManage ? '<button type="button" class="mbtn" data-act="server-role-new">Criar cargo</button>' : ''}`;
+  } else if (m.type === 'server-role-edit') {
+    const srv = curServer();
+    title = m.roleId ? 'Editar cargo' : 'Criar cargo';
+    label = m.roleId ? 'Salvar cargo' : 'Criar cargo';
+    body = `<div class="server-role-editor">
+      ${mField('mf-role-name', 'Nome do cargo', 'name', m.name || '', { ph: 'Ex.: Moderador', max: 32 })}
+      <div class="mf"><label for="mf-role-color">Cor do cargo</label><div class="server-role-color"><input id="mf-role-color" type="color" data-app-bind="m:color" value="${esc(m.color || '#99AAB5')}"><span>${esc((m.color || '#99AAB5').toUpperCase())}</span></div></div>
+      <div class="mf"><label>Permissões administrativas</label><p class="mnote">Só é possível conceder permissões que você já possui. As operações também são verificadas no servidor.</p><div class="server-role-permissions">${SERVER_ROLE_PERMISSION_OPTIONS.map(([key, label]) => `<button type="button" class="server-role-permission${(m.permissions || []).includes(key) ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" aria-pressed="${(m.permissions || []).includes(key)}" ${!serverCan(key, srv) || m.busy ? 'disabled' : ''}><i></i><span>${label}</span></button>`).join('')}</div></div>
+      ${m.roleId ? `<div class="mf"><label for="mf-role-position">Prioridade na hierarquia</label><input id="mf-role-position" type="number" min="0" max="999999" data-app-bind="m:position" value="${esc(String(m.position ?? 1))}"><small>O proprietário fica sempre acima de todos os cargos. Gerentes só podem editar cargos abaixo do próprio nível.</small></div>` : ''}
+    </div>`;
+  } else if (m.type === 'server-member-roles') {
+    const srv = curServer(), p = srv && srv.byId[m.userId];
+    const roles = (srv && srv.roles ? srv.roles : []).filter((r) => !r.is_default).slice().sort((a, b) => Number(b.position) - Number(a.position));
+    title = 'Cargos de ' + (p ? p.name : (m.name || 'membro'));
+    body = `<div class="server-member-role-list"><p class="mnote">Selecione os cargos atribuídos a esta pessoa. A hierarquia impede alterações em membros de nível igual ou superior ao seu.</p>${roles.map((r) => { const on = (m.roleIds || []).includes(r.id); return `<button type="button" class="server-member-role${on ? ' active' : ''}" data-act="server-member-role-toggle" data-role="${r.id}" aria-pressed="${on}" ${m.busy || !serverCanManageRole(srv, r) ? 'disabled' : ''}><span class="server-role-swatch" style="background:${esc(r.color || '#99AAB5')}"></span><span><b>${esc(r.name)}</b><small>${(r.permissions || []).length ? (r.permissions || []).map(serverRoleLabel).join(' · ') : 'Sem permissões administrativas'}</small></span><i>${on ? '✓' : '+'}</i></button>`; }).join('') || '<p class="mnote">Este servidor ainda não tem cargos personalizados.</p>'}</div>`;
+    foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
+  } else if (m.type === 'server-role-delete') {
+    title = 'Excluir cargo'; label = 'Excluir cargo';
+    body = `<p class="mnote">Excluir o cargo <b>${esc(m.name)}</b>? Os membros deixarão de receber suas permissões. Essa ação não pode ser desfeita.</p>`;
+  }
   else if (m.type === 'invite') {
     const s = SERVERS.find((x) => x.id === m.serverId) || curServer();
     const destination = m.voiceChannel ? (s?.voice || []).find((x) => x.id === m.voiceChannel) : null;
@@ -2420,7 +2500,13 @@ function modalHTML() {
         : rel === 'outgoing' ? `<button type="button" class="mbtn ghost" data-act="fr-remove" data-id="${p.id}"${dis}>Cancelar pedido</button><button type="button" class="mbtn" data-act="dm" data-id="${p.id}"${dis}>Enviar mensagem</button>`
         : `<button type="button" class="mbtn ghost" data-act="dm" data-id="${p.id}"${dis}>Enviar mensagem</button><button type="button" class="mbtn" data-act="fr-add" data-user="${esc(p.user)}"${dis}>Adicionar amigo</button>`;
       const sv = A.view === 'server' ? curServer() : null;
-      if (sv && sv.mine && !p.me && sv.byId[p.id]) foot = `<button type="button" class="blink" data-act="mod" data-k="kick" data-id="${p.id}"${dis}>Expulsar</button><button type="button" class="blink" data-act="mod" data-k="ban" data-id="${p.id}"${dis}>Banir</button>` + foot;
+      if (sv && !p.me && sv.byId[p.id]) {
+        const adminActions = [];
+        if (serverCanManageMember(sv, p.id)) adminActions.push(`<button type="button" class="blink" data-act="server-member-roles" data-id="${p.id}"${dis}>Cargos</button>`);
+        if (serverCan('kick_members', sv) && (sv.mine || serverMemberRank(sv, p.id) < serverMemberRank(sv, myId()))) adminActions.push(`<button type="button" class="blink" data-act="mod" data-k="kick" data-id="${p.id}"${dis}>Expulsar</button>`);
+        if (serverCan('ban_members', sv) && (sv.mine || serverMemberRank(sv, p.id) < serverMemberRank(sv, myId()))) adminActions.push(`<button type="button" class="blink" data-act="mod" data-k="ban" data-id="${p.id}"${dis}>Banir</button>`);
+        if (adminActions.length) foot = adminActions.join('') + foot;
+      }
       if (rel !== 'me' && rel !== 'blocked') foot = `<button type="button" class="blink" data-act="fr-block" data-id="${p.id}"${dis}>Bloquear</button>` + foot;
     }
   } else if (m.type === 'mod') {
@@ -2438,8 +2524,8 @@ function modalHTML() {
     } else {
       title = 'Eventos do servidor';
       const fmt = (d) => new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-      body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small></div><div class="evb"><button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button>${srv && srv.mine ? `<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
-      foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${srv && srv.mine ? '<button type="button" class="mbtn" data-act="event-new">Criar evento</button>' : ''}`;
+      body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small></div><div class="evb"><button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button>${srv && serverCan('manage_events', srv) ? `<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
+      foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${srv && serverCan('manage_events', srv) ? '<button type="button" class="mbtn" data-act="event-new">Criar evento</button>' : ''}`;
     }
   } else if (m.type === 'thread') {
     title = 'Tópico'; label = 'Responder';
@@ -2452,11 +2538,11 @@ function modalHTML() {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || (m.type === 'srv' && m.mode === 'explore'));
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || (m.type === 'srv' && m.mode === 'explore'));
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
-    <footer class="mfoot">${showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot}</footer>
+    <footer class="mfoot">${showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot}</footer>
   </div></div>`;
 }
 async function loadEvents(m) {
@@ -2540,9 +2626,32 @@ async function modalSubmit() {
   }
   if (m.type === 'category') {
     const name = m.name.trim(), s = curServer();
-    if (!s || !s.mine) return modalErr('Só o dono do servidor pode criar categorias.');
+    if (!s || !serverCan('manage_channels', s)) return modalErr('Você não tem permissão para gerenciar categorias.');
     if (!name) return modalErr('Dê um nome à categoria.');
     return run(async () => { await rpc('create_server_category', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; A.pop = null; render(); toast('Categoria criada'); });
+  }
+  if (m.type === 'server-role-edit') {
+    const s = curServer(), name = String(m.name || '').trim(), color = String(m.color || '#99AAB5');
+    const permissions = Array.from(new Set(m.permissions || []));
+    if (!s || !serverCan('manage_roles', s)) return modalErr('Você não tem permissão para gerenciar cargos.');
+    if (name.length < 1 || name.length > 32) return modalErr('O nome do cargo precisa ter de 1 a 32 caracteres.');
+    if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return modalErr('Escolha uma cor válida para o cargo.');
+    if (permissions.some((key) => !serverCan(key, s))) return modalErr('Você não pode conceder uma permissão que não possui.');
+    return run(async () => {
+      if (m.roleId) {
+        const position = Number(m.position);
+        if (!Number.isInteger(position) || position < 0 || position > 999999) throw new Error('invalid_role_position');
+        await rpc('update_server_role', { p_server: s.id, p_role: m.roleId, p_name: name, p_color: color, p_position: position, p_permissions: permissions });
+      } else {
+        await rpc('create_server_role', { p_server: s.id, p_name: name, p_color: color, p_permissions: permissions });
+      }
+      await loadWorld(() => {}); A.modal = { type: 'server-roles' }; render(); toast(m.roleId ? 'Cargo atualizado' : 'Cargo criado');
+    });
+  }
+  if (m.type === 'server-role-delete') {
+    const s = curServer();
+    if (!s || !serverCan('manage_roles', s)) return modalErr('Você não tem permissão para excluir cargos.');
+    return run(async () => { await rpc('delete_server_role', { p_server: s.id, p_role: m.roleId }); await loadWorld(() => {}); A.modal = { type: 'server-roles' }; render(); toast('Cargo excluído'); });
   }
   if (m.type === 'server-settings') {
     const s = curServer();
@@ -2644,13 +2753,20 @@ function modalAct(act, el, ev) {
     case 'modal-close': closeModal(); return true;
     case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = el.dataset.section === 'danger' ? 'danger' : 'overview'; A.modal.err = ''; render(); focusModal(); } return true;
     case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.isPublic = !A.modal.isPublic; render(); } return true;
+    case 'server-roles': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) { toast('Você não tem permissão para gerenciar cargos.'); return true; } A.pop = null; A.modal = { type: 'server-roles' }; render(); return true; }
+    case 'server-role-new': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) return true; A.modal = { type: 'server-role-edit', roleId: null, name: '', color: '#99AAB5', position: 1, permissions: [], err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-role-edit-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-edit', roleId: role.id, name: role.name, color: role.color || '#99AAB5', position: role.position, permissions: (role.permissions || []).slice(), err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-role-delete-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode excluir este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-delete', roleId: role.id, name: role.name, err: '', busy: false }; render(); return true; }
+    case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s)) return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); render(); return true; }
+    case 'server-member-roles': { const s = curServer(), p = s && s.byId[el.dataset.id]; if (!p || !serverCanManageMember(s, p.id)) { toast('Você não pode gerenciar os cargos deste membro por causa da hierarquia.'); return true; } A.modal = { type: 'server-member-roles', userId: p.id, name: p.name, roleIds: (p.roleIds || []).slice(), busy: false, err: '' }; render(); return true; }
+    case 'server-member-role-toggle': { const m = A.modal, s = curServer(), roleId = el.dataset.role; if (!m || m.type !== 'server-member-roles' || m.busy) return true; const role = s && (s.roles || []).find((r) => r.id === roleId); if (!role || !serverCanManageMember(s, m.userId) || !serverCanManageRole(s, role)) return toast('Você não pode alterar este cargo.'); const assign = !(m.roleIds || []).includes(roleId); m.busy = true; render(); rpc('assign_server_role', { p_server: s.id, p_user: m.userId, p_role: roleId, p_assign: assign }).then(async () => { await loadWorld(() => {}); if (A.modal === m) { const current = curServer() && curServer().byId[m.userId]; m.roleIds = current ? (current.roleIds || []).slice() : []; m.busy = false; render(); toast(assign ? 'Cargo atribuído' : 'Cargo removido'); } }).catch((e) => { if (A.modal === m) { m.busy = false; m.err = errText(e); render(); } }); return true; }
     case 'modal-submit': modalSubmit(); return true;
     case 'modal-mode': if (A.modal) { if (A.modal.type === 'chan') A.modal.kind = el.dataset.mode; else A.modal.mode = el.dataset.mode; A.modal.err = ''; render(); focusModal(); if (A.modal.type === 'srv' && A.modal.mode === 'explore') loadExplore(); } return true;
     case 'modal-open': {
       const k = el.dataset.k;
       if (k === 'chan') {
         const s = curServer(); if (!s) return true;
-        if (!s.mine) { toast('Só o dono do servidor cria canais.'); return true; }
+        if (!serverCan('manage_channels', s)) { toast('Você não tem permissão para gerenciar canais.'); return true; }
         A.modal = { type: 'chan', kind: el.dataset.kind === 'voice' ? 'voice' : 'text', name: '', categoryId: '', err: '', busy: false };
       } else if (el.dataset.mode !== 'join' && el.dataset.mode !== 'explore') A.modal = { type: 'srvnew', step: 'start', tpl: '', kind: '', name: '', pub: false, err: '', busy: false };
       else A.modal = { type: 'srv', mode: el.dataset.mode === 'join' ? 'join' : 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false };
@@ -2884,7 +3000,12 @@ function srvColHTML(s) {
   };
   const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" role="menu">
     <button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor${ic(D.userPlus, 16)}</button>
-    ${s.mine ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button><div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button><button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button><button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de notificação do servidor estarão disponíveis em breve">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de privacidade do servidor estarão disponíveis em breve">${ic(D.shield, 16)}Config. de privacidade</button><button type="button" class="pi" data-act="bans">${ic(D.shield, 16)}Ver banidos</button>` : ''}
+    ${s.mine ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : ''}
+    ${serverCan('manage_roles', s) ? `<button type="button" class="pi" data-act="server-roles">${ic(D.users, 16)}Cargos e permissões</button>` : ''}
+    ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
+    ${serverCan('manage_events', s) ? `<button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button>` : ''}
+    ${s.mine ? `<button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de notificação do servidor estarão disponíveis em breve">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de privacidade do servidor estarão disponíveis em breve">${ic(D.shield, 16)}Config. de privacidade</button>` : ''}
+    ${serverCan('ban_members', s) ? `<button type="button" class="pi" data-act="bans">${ic(D.shield, 16)}Ver banidos</button>` : ''}
     ${SPV('dev_mode', false) ? `<button type="button" class="pi" data-act="copy-id" data-id="${esc(s.id)}">Copiar ID do servidor${ic(D.hash || D.plus, 16)}</button>` : ''}
     ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
   </div>` : '';
@@ -3237,7 +3358,7 @@ function shellAct(act, el, ev) {
     case 'csec': A.csec[el.dataset.k] = !A.csec[el.dataset.k]; render(); return true;
     case 'srvmenu': A.pop = A.pop && A.pop.k === 'srv' ? null : { k: 'srv', sub: '' }; render(); return true;
     case 'server-settings': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode alterar as configurações.'); return true; } A.pop = null; A.modal = { type: 'server-settings', name: server.name, description: server.description || '', isPublic: !!server.pub, confirmName: '', section: 'overview', err: '', busy: false }; render(); focusModal(); return true; }
-    case 'category-create': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode criar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
+    case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'pop': { const k = el.dataset.k; A.pop = A.pop && A.pop.k === k ? null : { k, sub: '' }; if (A.pop && (k === 'mic' || k === 'head')) loadDevs(); render(); return true; }
     case 'pop-sub': if (A.pop) { const x = el.dataset.sub; A.pop.sub = A.pop.sub === x ? '' : x; if (x === 'indev' || x === 'outdev') loadDevs(); render(); } return true;
     case 'pop-dev': {
