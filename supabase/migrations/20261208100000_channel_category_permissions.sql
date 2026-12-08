@@ -265,12 +265,58 @@ as $function$
       join public.server_members m on m.server_id = c.server_id
       where c.id = p_channel and c.kind = 'text'
         and m.user_id = (select auth.uid())
+        and private.has_channel_permission(c.id, 'view_channel', (select auth.uid()))
         and private.has_channel_permission(c.id, 'send_messages', (select auth.uid()))
     )
   end;
 $function$;
 
-revoke all on function private.validate_server_permission_override() from public, anon, authenticated;
+-- Keep the polymorphic override table free of stale scopes and targets.
+create or replace function private.cleanup_server_permission_overrides()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if tg_table_name = 'server_categories' then
+    delete from public.server_permission_overrides
+    where server_id = old.server_id and scope_type = 'category' and scope_id = old.id;
+  elsif tg_table_name = 'channels' then
+    delete from public.server_permission_overrides
+    where server_id = old.server_id and scope_type = 'channel' and scope_id = old.id;
+  elsif tg_table_name = 'server_roles' then
+    delete from public.server_permission_overrides
+    where server_id = old.server_id and target_type = 'role' and target_id = old.id;
+  elsif tg_table_name = 'server_members' then
+    delete from public.server_permission_overrides
+    where server_id = old.server_id and target_type = 'member' and target_id = old.user_id;
+  end if;
+  return old;
+end;
+$function$;
+
+drop trigger if exists server_permission_override_category_cleanup on public.server_categories;
+create trigger server_permission_override_category_cleanup
+after delete on public.server_categories
+for each row execute function private.cleanup_server_permission_overrides();
+
+drop trigger if exists server_permission_override_channel_cleanup on public.channels;
+create trigger server_permission_override_channel_cleanup
+after delete on public.channels
+for each row execute function private.cleanup_server_permission_overrides();
+
+drop trigger if exists server_permission_override_role_cleanup on public.server_roles;
+create trigger server_permission_override_role_cleanup
+after delete on public.server_roles
+for each row execute function private.cleanup_server_permission_overrides();
+
+drop trigger if exists server_permission_override_member_cleanup on public.server_members;
+create trigger server_permission_override_member_cleanup
+after delete on public.server_members
+for each row execute function private.cleanup_server_permission_overrides();
+
+revoke all on function private.validate_server_permission_override(), private.cleanup_server_permission_overrides() from public, anon, authenticated;
 revoke all on function private.apply_channel_permission_scope(uuid,text,uuid,uuid,text,boolean) from public, anon, authenticated;
 revoke all on function private.has_channel_permission(uuid,text,uuid) from public, anon, authenticated;
 revoke all on function private.has_category_permission(uuid,text,uuid) from public, anon, authenticated;
