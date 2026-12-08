@@ -2,12 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-08 (Aparência — isolamento e sincronização de tema em desenvolvimento)
+> Última atualização: 2026-12-08 (Acessibilidade — efeitos reais em desenvolvimento)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
-- [~] **1. Aparência:** isolar preferência local por conta e preservar a escolha atual ao ativar/desativar sincronização; validar persistência e comportamento nos dispositivos.
-- [ ] **2. Acessibilidade:** auditar efeitos reais, contraste, legibilidade, teclado, movimento reduzido e leitores de tela.
+- [x] **1. Aparência:** concluída na PR #64, integrada à `main` pelo merge commit `ad50008f5c053e81479ba39c0c378b1fc82ecc3f`; tema e sincronização isolados por conta/dispositivo, com preservação da escolha local e sincronização controlada entre dispositivos.
+- [~] **2. Acessibilidade:** alto contraste, densidade lateral, sincronização em tempo real de movimento reduzido e leitura de mensagens por voz; concluir testes e validação de navegação por teclado/leitor de tela.
 - [x] **3. Alinhamento e apresentação do chat:** base implementada e validada pela PR #49; reabrir somente para corrigir lacunas encontradas na auditoria.
 - [ ] **4. Web Push:** entrega em segundo plano, service worker, assinaturas e entrega server-side segura.
 - [ ] **5. Filtros de conteúdo:** revisar filtros existentes e implementar proteção de imagens sem introduzir custo recorrente não autorizado.
@@ -119,7 +119,8 @@
 ## Em andamento agora (2026-12-08)
 
 - [x] **Configurações de servidor — permissão `view_audit_log` no editor de cargos concluída:** PR #62 integrada à `main` (merge commit `bd0cb57063533d9b16ef6c372be6047f0dcde94b`). Editor libera a permissão conforme a autoridade do ator, remove o aviso obsoleto e explica sua finalidade. Shiqi CI e Site smoke tests aprovados, incluindo testes de navegador e integração PostgreSQL. Nenhuma migration, alteração no Supabase ou deploy manual foi executado.
-- [x] **Aparência — sincronização de tema:** PR #64 pronta para merge, CI `Shiqi CI` e `Site smoke tests` aprovados no commit `0477ed23117ddd2c7eee33959e81c3fa454687bc` (runs `48128326873` e `48128327162`). Contrato próprio e smoke browser passaram; testes PostgreSQL passaram. Status Vercel reportou `build-rate-limit` (limite de builds), sem relação com o código. Nenhuma migration, alteração no Supabase ou deploy foi executado.
+- [x] **Aparência — sincronização de tema:** PR #64 integrada à `main` pelo merge commit `ad50008f5c053e81479ba39c0c378b1fc82ecc3f`. CI `Shiqi CI` e `Site smoke tests` aprovados no commit `9cd8ce1b974442293ce23448be784eb71b1b3829` (runs `48128922348` e `48128922557`); nenhum deploy manual, migration ou alteração no Supabase.
+- [ ] **Acessibilidade:** implementação em andamento na branch `feat/accessibility-preferences-functional`; nenhuma migration, alteração no Supabase ou deploy manual.
 
 - [x] 2026-12-06 — **Confiabilidade de desativação/exclusão de conta:** PR #42 integrado à `main` (commit `34fed2f`), com revogação de sessões antes da desativação e limpeza recursiva/loteada do Storage antes da limpeza relacional. CI aprovado e deploy Vercel Production `READY`; nenhuma migration ou alteração no banco.
 
