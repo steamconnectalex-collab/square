@@ -55,9 +55,9 @@ function clientId(p: Provider) {
     p === "youtube" ? Deno.env.get("GOOGLE_OAUTH_CLIENT_ID")! : "";
 }
 function scopes(p: Provider) {
-  if (p === "twitch") return ["user:read:email"];
+  if (p === "twitch") return [];
   if (p === "spotify") return ["user-read-private", "user-read-email", "user-read-currently-playing", "user-read-playback-state"];
-  if (p === "youtube") return ["openid", "email", "profile", "https://www.googleapis.com/auth/youtube.readonly"];
+  if (p === "youtube") return ["https://www.googleapis.com/auth/youtube.readonly"];
   return [];
 }
 async function start(userId: string, p: Provider) {
