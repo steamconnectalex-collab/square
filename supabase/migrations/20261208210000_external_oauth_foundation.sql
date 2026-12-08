@@ -6,7 +6,6 @@ create table if not exists public.external_oauth_states (
   provider text not null check (provider in ('twitch','spotify','youtube','steam')),
   user_id uuid not null references auth.users(id) on delete cascade,
   verifier_ciphertext text,
-  nonce text,
   created_at timestamptz not null default now(),
   expires_at timestamptz not null,
   check (expires_at > created_at)
@@ -40,7 +39,7 @@ grant all on public.external_oauth_states to service_role;
 grant all on public.external_connections to service_role;
 
 create or replace function public.claim_external_oauth_state(p_state_hash text)
-returns table(provider text, user_id uuid, verifier_ciphertext text, nonce text)
+returns table(provider text, user_id uuid, verifier_ciphertext text)
 language sql
 security definer
 set search_path = ''
@@ -48,7 +47,7 @@ as $$
   delete from public.external_oauth_states s
    where s.state_hash = p_state_hash
      and s.expires_at > now()
-  returning s.provider, s.user_id, s.verifier_ciphertext, s.nonce;
+  returning s.provider, s.user_id, s.verifier_ciphertext;
 $$;
 
 revoke all on function public.claim_external_oauth_state(text) from public, anon, authenticated;
