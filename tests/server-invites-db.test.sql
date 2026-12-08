@@ -178,6 +178,8 @@ on conflict (id) do nothing;
 \ir ../supabase/migrations/20261208100000_channel_category_permissions.sql
 \ir ../supabase/migrations/20261208130000_complete_server_settings.sql
 \ir ../supabase/migrations/20261208160000_server_audit_log.sql
+-- The production profile API exposes these display fields to authenticated members.
+grant select (id, username, display_name) on public.profiles to authenticated;
 
 insert into public.servers(id,name,owner_id) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111'),
