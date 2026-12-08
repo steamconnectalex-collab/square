@@ -1260,7 +1260,7 @@ function updateServerSettingsPreview(modal) {
   const next = document.createElement('div');
   next.innerHTML = serverSettingsPreviewHTML(modal);
   const preview = next.firstElementChild;
-  if (preview) root.replaceWith(preview);
+  if (preview) root.innerHTML = preview.innerHTML;
 }
 function updateServerRolePreview(modal) {
   const root = $root.querySelector('.server-role-preview');
@@ -1268,7 +1268,7 @@ function updateServerRolePreview(modal) {
   const next = document.createElement('div');
   next.innerHTML = rolePreviewHTML(modal);
   const preview = next.firstElementChild;
-  if (preview) root.replaceWith(preview);
+  if (preview) root.innerHTML = preview.innerHTML;
 }
 
 const parseServerList = (value, maxItems, maxLength) => Array.from(new Set(
@@ -2645,7 +2645,7 @@ function modalHTML() {
         const editable = serverCanManageRole(srv, r);
         const summary = (r.permissions || []).map(serverRoleLabel).join(' · ');
         const searchable = (r.name + ' ' + summary + ' ' + (r.permissions || []).join(' ')).toLowerCase();
-        return `<article class="server-role-row${editable ? ' draggable' : ' locked'}" data-role-row="${esc(r.id)}" data-role-search="${esc(searchable)}" ${editable ? 'draggable="true" data-role-drag="' + esc(r.id) + '"' : ''}>
+        return `<article class="server-role-row${editable ? ' draggable' : ' locked'}" data-role-row="${esc(r.id)}" data-role-search="${esc(searchable)}" ${m.roleQuery && !searchable.includes(String(m.roleQuery).toLowerCase()) ? 'hidden' : ''} ${editable ? 'draggable="true" data-role-drag="' + esc(r.id) + '"' : ''}>
           ${editable ? '<span class="server-role-drag" aria-hidden="true">⠿</span>' : '<span class="server-role-drag locked" aria-hidden="true">⌑</span>'}
           <span class="server-role-swatch" style="${esc(serverRoleVisualStyle(r))}"></span>
           <div class="server-role-info"><b>${esc(r.name)}</b><small>${r.is_default ? 'Cargo base de todos os membros' : summary || 'Sem permissões administrativas'}</small></div>
@@ -2679,7 +2679,7 @@ function modalHTML() {
           const unavailable = key === 'view_audit_log';
           const canGrant = serverCan(key, srv) && !unavailable && (!administratorSelected || key === 'administrator');
           const searchable = (key + ' ' + label).toLowerCase();
-          return `<button type="button" class="server-role-permission${selected ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" data-permission-search="${esc(searchable)}" aria-pressed="${selected}" ${!canGrant || m.busy ? 'disabled' : ''}><i></i><span>${label}${unavailable ? ' · indisponível' : ''}</span></button>`;
+          return `<button type="button" class="server-role-permission${selected ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" data-permission-search="${esc(searchable)}" aria-pressed="${selected}" ${m.permissionQuery && !searchable.includes(String(m.permissionQuery).toLowerCase()) ? 'hidden' : ''} ${!canGrant || m.busy ? 'disabled' : ''}><i></i><span>${label}${unavailable ? ' · indisponível' : ''}</span></button>`;
         }).join('')}</div>
         <small class="server-role-permission-note">O registro de auditoria ainda não existe nesta versão e, por isso, essa permissão fica indisponível. Nenhuma operação é simulada.</small>
       </div>
