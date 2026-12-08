@@ -85,15 +85,6 @@ jobs:
           deno-version: v2.x
       - name: Check Web Push Edge Function types
         run: deno check supabase/functions/web-push/index.ts
-      - name: Validate browser Web Push scripts
-        run: node --check site/sw.js && node --check site/push.js
-      - name: Run Web Push contract tests
-        run: node tests/web-push-contract.test.js
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-      - name: Check Web Push Edge Function types
-        run: deno check supabase/functions/web-push/index.ts
 
   family-db:
     runs-on: ubuntu-latest
