@@ -1237,6 +1237,7 @@ function serverSettingsPreviewHTML(modal) {
       '<div class="server-preview-tags">' + (d.tags.length ? d.tags.map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Características do servidor</small>') + '</div>' +
       '<div class="server-preview-games"><b>Jogos</b><div>' + (d.games.length ? d.games.map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Nenhum jogo selecionado</small>') + '</div></div>' +
       '<div class="server-preview-accent" style="background:' + esc(d.accentColor) + '"></div>' +
+      '<div class="server-preview-gradient" style="background:linear-gradient(120deg,' + esc(d.gradientStart) + ',' + esc(d.gradientEnd) + ')"></div>' +
     '</div><p class="server-preview-note">Prévia local. As mudanças só são publicadas depois de salvar.</p></aside>';
 }
 function rolePreviewHTML(modal) {
