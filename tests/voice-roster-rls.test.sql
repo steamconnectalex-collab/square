@@ -40,6 +40,7 @@ insert into public.voice_members(channel_id,user_id) values
 
 \ir ../supabase/migrations/20261208000913_voice_roster_server_visibility.sql
 \ir ../supabase/migrations/20261207233000_voice_single_active_session.sql
+\ir ../supabase/migrations/20261208013000_voice_media_viewers.sql
 
 begin;
 set local role authenticated;
@@ -126,3 +127,64 @@ reset role;
 commit;
 
 select 'voice single active session integration: OK' as result;
+
+-- Viewers must be authenticated, active members of the same voice room.
+insert into public.server_members(server_id,user_id)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','99999999-9999-4999-8999-999999999999')
+on conflict do nothing;
+update public.voice_members
+   set video = true, screen = true
+ where channel_id='33333333-3333-4333-8333-333333333333'
+   and user_id='99999999-9999-4999-8999-999999999999';
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999999',true);
+select public.voice_join_session(
+ '33333333-3333-4333-8333-333333333333',
+ 'cccccccc-0000-4000-8000-000000000003'
+);
+select public.voice_set_state_session(
+ 'cccccccc-0000-4000-8000-000000000003', false, false, true, true
+);
+reset role;
+commit;
+
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select public.voice_join_session(
+ '33333333-3333-4333-8333-333333333333',
+ 'dddddddd-0000-4000-8000-000000000004'
+);
+select public.voice_media_viewer_start(
+ '33333333-3333-4333-8333-333333333333',
+ '99999999-9999-4999-8999-999999999999',
+ 'dddddddd-0000-4000-8000-000000000004',
+ 'screen'
+);
+do $$
+declare n integer;
+begin
+ select count(*) into n from public.voice_media_viewers
+  where target_user_id='99999999-9999-4999-8999-999999999999'
+    and media_kind='screen';
+ if n <> 1 then raise exception 'active in-room viewer must be counted exactly once, got %', n; end if;
+ perform public.voice_media_viewer_ping('dddddddd-0000-4000-8000-000000000004');
+ perform public.voice_media_viewer_end('dddddddd-0000-4000-8000-000000000004');
+ if exists (select 1 from public.voice_media_viewers where viewer_user_id='11111111-1111-4111-8111-111111111111') then
+   raise exception 'viewer leaving must remove its live view count';
+ end if;
+end $$;
+reset role;
+commit;
+
+do $$
+begin
+ if has_function_privilege('anon','public.voice_media_viewer_start(uuid,uuid,uuid,text)','EXECUTE')
+    or has_function_privilege('anon','public.voice_media_viewer_ping(uuid)','EXECUTE')
+    or has_function_privilege('anon','public.voice_media_viewer_end(uuid)','EXECUTE') then
+   raise exception 'anonymous users must not call live viewer RPCs';
+ end if;
+end $$;
+select 'voice live viewer count integration: OK' as result;

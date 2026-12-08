@@ -6,7 +6,8 @@ const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'site/app.js'), 'utf8');
 const shell = fs.readFileSync(path.join(root, 'site/shell.css'), 'utf8');
 const capacityMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261129214116_shiqi_aal2_wrappers_production.sql'), 'utf8');
-const rosterMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261207230000_voice_roster_server_visibility.sql'), 'utf8');
+const rosterMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261208000913_voice_roster_server_visibility.sql'), 'utf8');
+const viewerMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261208013000_voice_media_viewers.sql'), 'utf8');
 
 assert.match(app, /const voiceRoster = \(ch\) => \{[\s\S]*?return ids\.slice\(0, 10\);/, 'roster deve incluir até dez participantes');
 assert.match(app, /VC && VC\.ch === ch && myId\(\) && !ids\.includes\(myId\(\)\)/, 'usuário local deve ser incluído quando está na sala');
@@ -19,15 +20,28 @@ assert.match(app, /voiceAvatarHTML\(p, 'vav'\)/, 'grade da chamada renderiza ava
 assert.match(app, /const full = people\.length >= 10/, 'prévia deve bloquear somente quando as dez vagas estão ocupadas');
 assert.match(app, /Até 10 pessoas por sala/, 'modal de criação informa a capacidade correta');
 assert.match(app, /máximo de 10 pessoas/, 'mensagem de sala cheia informa o limite correto');
-assert.match(app, /class="xvu-media" title="Câmera ligada"/, 'lista do canal mostra câmera ligada');
-assert.match(app, /class="xvu-media" title="Compartilhando a tela"/, 'lista do canal mostra compartilhamento de tela');
-assert.match(app, /class="vmi" title="Câmera ligada"/, 'grade da chamada mostra câmera ligada');
-assert.match(app, /class="vmi" title="Compartilhando a tela"/, 'grade da chamada mostra compartilhamento de tela');
+assert.ok(app.includes('function liveBadgeHTML(count)'), 'indicador de transmissão usa selo AO VIVO e contador');
+assert.ok(app.includes('liveViewerCount(u, st)'), 'lista do servidor mostra espectadores ativos');
+assert.ok(app.includes('liveViewerCount(p.id, st)'), 'grade da chamada mostra espectadores ativos');
+assert.ok(app.includes('Parar de assistir'), 'participante consegue encerrar a visualização');
+assert.ok(app.includes('voice_media_viewer_start'), 'visualização só registra sessão autenticada no backend');
+assert.ok(app.includes('voice_media_viewer_ping'), 'heartbeat mantém a contagem de espectadores');
+assert.ok(app.includes('voice_media_viewer_end'), 'encerrar a visualização remove o espectador');
+assert.ok(app.includes("table: 'voice_media_viewers'"), 'Realtime atualiza contagem de espectadores');
+assert.ok(shell.includes('.voice-live-badge') && shell.includes('.voice-live-eye'), 'selo segue visual de AO VIVO e olho');
+assert.ok(viewerMigration.includes('viewer_session_id uuid'), 'contagem é vinculada à sessão do dispositivo');
+assert.ok(viewerMigration.includes('v.session_id = p_session'), 'somente sessão ativa na sala pode assistir');
+assert.ok(viewerMigration.includes('target.video = true'), 'só transmissões ativas podem receber espectadores');
+assert.ok(viewerMigration.includes('grant execute on function public.voice_media_viewer_start(uuid, uuid, uuid, text) to authenticated'), 'início de visualização exige usuário autenticado');
+assert.ok(viewerMigration.includes('revoke all on function public.voice_media_viewer_start(uuid, uuid, uuid, text) from public, anon'), 'usuário anônimo não pode registrar visualização');
 assert.match(app, /\.slice\(0, 10\)/, 'grade da chamada não ultrapassa dez participantes');
 assert.match(shell, /\.vgrid\.n10/, 'layout mobile possui regra para dez participantes');
 assert.match(shell, /\.xvu-media,\.vmi/, 'indicadores de mídia possuem estilo visível');
 assert.match(capacityMigration, /if n >= 10 then raise exception 'voice_full'; end if;/, 'backend de produção admite dez pessoas por sala');
 assert.doesNotMatch(capacityMigration, /if n >= 6 then raise exception 'voice_full'; end if;/, 'backend não pode limitar a sala a seis pessoas');
+
+assert.ok((app.match(/class="fly"/g) || []).length >= 3, 'submenus de entrada, perfil e saída usam flyout padrão');
+assert.doesNotMatch(app, /class="fly fl-l"/, 'submenus de áudio não devem abrir para a esquerda');
 
 console.log('Voice channel live participants contracts: OK');
 
