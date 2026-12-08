@@ -64,6 +64,10 @@ async function start(userId: string, p: Provider) {
   if (!configured(p)) return fail("Esta integração ainda não foi configurada.", 503);
   // Token encryption must be ready before any authorization transaction can be created.
   await encryptionKey();
+  const { data: recent } = await PRIVATE.from("external_oauth_states").select("state_hash")
+    .eq("user_id", userId).gte("created_at", new Date(Date.now() - 60_000).toISOString()).limit(5);
+  if ((recent || []).length >= 5) return fail("Muitas tentativas de conexão. Aguarde um minuto.", 429);
+  await PRIVATE.from("external_oauth_states").delete().lte("expires_at", new Date().toISOString());
   const state = random(32);
   const stateHash = await sha(state);
   const verifier = random(48);
