@@ -13,13 +13,16 @@ for (const key of [
   'server-rail','channel-navigation','main-content','page-content','message-history',
   'friends-list','member-list','side-panel','server-menu','user-menu',
   'server-settings-nav','server-settings-content','server-settings-preview',
-  'server-roles-list','server-role-editor'
+  'server-roles-items','server-role-editor'
 ]) {
   ok(app.includes('data-scroll-key="' + key + '"'), 'deve existir região de scroll estável: ' + key);
 }
 ok(app.includes("snap.scroll['key:' + key]") && app.includes("id.startsWith('key:')"), 'render deve preservar scrollTop/scrollLeft por chave estável');
 ok(css.includes('overscroll-behavior:contain') && css.includes('scrollbar-width:none'), 'scroll independente não deve propagar para o contêiner pai e mantém scrollbar discreto');
 ok(css.includes('.server-settings-nav{') && css.includes('.server-settings-content{') && css.includes('.server-settings-preview{'), 'menu, formulário e prévia devem ter scroll containers separados');
+ok(app.includes('class="server-roles-items" data-scroll-key="server-roles-items"'), 'a identidade de scroll deve ficar no elemento que realmente rola os cargos');
+ok(css.includes('.x-rail,.x-cs,.x-pm') && css.includes('.x-chat .msgs'), 'navegação lateral e histórico central precisam de áreas de scroll distintas');
+ok(app.includes('server-preview-gradient') && app.includes('d.gradientStart') && app.includes('d.gradientEnd'), 'gradiente deve permanecer representado na prévia com banner ativo');
 ok(css.includes('@media(max-width:620px)') && css.includes('@media(max-width:560px)'), 'layout deve adaptar as áreas internas a resoluções móveis');
 
 // B. Estado original, rascunho, persistência e prévia local antes de salvar.
@@ -50,11 +53,17 @@ ok(migration.includes('create or replace function public.reorder_server_roles') 
 ok(migration.includes('perform private.assert_aal2()'), 'alterações sensíveis exigem AAL2');
 ok(migration.includes('create or replace function private.can_manage_server_asset') && migration.includes("private.can_manage_server_asset(((storage.foldername(name))[1])::uuid)"), 'Storage deve delegar autorização de upload/exclusão à função privada do servidor');
 ok(migration.includes('perform private.assert_aal2()') && migration.includes("public.has_server_permission(p_server, 'manage_server')"), 'upload e exclusão exigem AAL2 e manage_server');
+ok(migration.includes('server_assets_insert_aal2') && migration.includes('server_assets_delete_aal2') && migration.includes('as restrictive') && migration.includes("auth.jwt() ->> 'aal'"), 'Storage deve aplicar AAL2 por políticas restritivas independentes');
+ok(migration.includes("public.has_server_permission(p_server, 'manage_invites')") && migration.includes("raise exception 'missing_permission:manage_invites'"), 'RPC de convites precisa validar manage_invites no backend');
+ok(app.includes("serverCan('manage_invites', s)") && app.includes('async function openInvite'), 'interface deve ocultar/bloquear criação de convites sem permissão');
 ok(migration.includes('grant select (icon_path, banner_path, accent_color, gradient_start, gradient_end, tags, games)'), 'novas colunas do servidor precisam de grants explícitos para o Data API');
 ok(migration.includes('grant select (style, icon, gradient_start, gradient_end)'), 'novas colunas de cargos precisam de grants explícitos para o Data API');
 ok(db.includes('20261208130000_complete_server_settings.sql') && db.includes('server_profile_metadata_not_persisted'), 'integração PostgreSQL precisa aplicar e testar a migration');
 ok(db.includes('administrator_escalation_should_fail') && db.includes('administrator_does_not_imply_all_server_permissions'), 'integração PostgreSQL precisa testar escalada e administrador');
 ok(db.includes('styled_role_metadata_not_persisted') && db.includes('reorder_server_roles'), 'integração PostgreSQL precisa testar estilos e reordenação');
+ok(db.includes('server_assets_aal1_upload_should_fail') && db.includes('server_assets_aal1_delete_should_fail'), 'integração precisa testar bloqueio de Storage em AAL1');
+ok(db.includes('invite_creation_without_permission_should_fail') && db.includes('invite_manager_could_not_create_invite'), 'integração precisa testar autorização real de manage_invites');
+ok(db.includes('role_reorder_did_not_change_persisted_order'), 'integração precisa comprovar mudança real da hierarquia persistida');
 
 // Audit log isn't silently represented as a working permission before its module exists.
 ok(app.includes('O registro de auditoria ainda não existe nesta versão') && app.includes('view_audit_log'), 'permissão sem módulo real deve permanecer explicitamente indisponível');
