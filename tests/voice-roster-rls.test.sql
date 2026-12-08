@@ -38,7 +38,7 @@ insert into public.voice_members(channel_id,user_id) values
  ('44444444-4444-4444-8444-444444444444','88888888-8888-4888-8888-888888888888'),
  ('55555555-5555-4555-8555-555555555555','77777777-7777-4777-8777-777777777777');
 
-\ir ../supabase/migrations/20261207230000_voice_roster_server_visibility.sql
+\ir ../supabase/migrations/20261208000913_voice_roster_server_visibility.sql
 \ir ../supabase/migrations/20261207233000_voice_single_active_session.sql
 
 begin;
