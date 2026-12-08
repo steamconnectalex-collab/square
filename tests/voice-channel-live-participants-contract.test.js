@@ -55,7 +55,7 @@ assert.ok(rosterMigration.includes('grant execute on function private.is_voice_c
 const sessionMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261207233000_voice_single_active_session.sql'), 'utf8');
 assert.ok(app.includes("rpc('voice_join_session', { p_channel: ch, p_session: sessionId })"), 'entrar cria uma sessão exclusiva por dispositivo');
 assert.ok(app.includes("rpc('voice_ping_session', { p_channel: ch, p_session: sessionId })"), 'heartbeat valida a sessão ativa');
-assert.ok(app.includes("rpc('voice_leave_session', { p_session: v.sessionId })"), 'saída antiga não remove a sessão mais nova');
+assert.ok(app.includes("rpc('voice_leave_session', { p_session: v.sessionId, p_remove_temporary: !preserveTemporary })"), 'saída remove apenas a sessão atual e preserva associação temporária quando necessário');
 assert.ok(app.includes('function voiceSessionReplaced()'), 'dispositivo antigo encerra a mídia quando a sessão é substituída');
 assert.ok(app.includes('row.session_id !== VC.sessionId'), 'Realtime detecta a substituição da sessão em outro dispositivo');
 assert.ok(sessionMigration.includes('add column if not exists session_id uuid'), 'cada presença armazena o identificador da sessão');

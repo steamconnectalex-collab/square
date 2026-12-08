@@ -238,6 +238,12 @@ function route() {
   stopTimers();
   const { name, q } = parseHash();
   const authed = !!S.session;
+  const pathInvite = !location.hash ? ((location.pathname || '').match(/^\/([A-Za-z0-9]{9})\/?$/) || [])[1] : null;
+  if (pathInvite) {
+    S.joinCode = pathInvite;
+    if (!authed) { S.after = 'app'; go('login'); return; }
+    S.view = 'app'; initApp(); openJoin(); render({ top: true }); return;
+  }
   const requestedPath = !location.hash ? pathRoute() : null;
   if (requestedPath) {
     if (!authed) { S.after = 'app'; S.afterAppPath = requestedPath; go('login'); return; }
@@ -1084,13 +1090,14 @@ function openJoin() {
 function startLive() {
   stopAppTimers();
   A.poll = setInterval(pollTick, 3000);
+  A.tempCleanupT = setInterval(() => { const server = curServer(); if (server) rpc('cleanup_stale_temporary_memberships', { p_server: server.id }).catch(() => {}); }, 60000);
   A.beat = setInterval(() => beat(false), 60000);
   A.tt = setInterval(updateTyping, 1500);
   A.rxT = setInterval(() => { if (!document.hidden) loadRx(curKey()); loadTc(curKey()); }, 4000);
   rtStart();
   beat(true);
 }
-function stopAppTimers() { voiceLeave(true); if (A) { clearInterval(A.poll); clearInterval(A.beat); clearInterval(A.tt); clearInterval(A.rxT); A.poll = A.beat = A.tt = A.rxT = null; } rtStop(false); }
+function stopAppTimers() { voiceLeave(true); if (A) { clearInterval(A.poll); clearInterval(A.beat); clearInterval(A.tt); clearInterval(A.rxT); clearInterval(A.tempCleanupT); A.poll = A.beat = A.tt = A.rxT = A.tempCleanupT = null; } rtStop(false); }
 
 const srvIni = (n) => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return (w.length ? w.map((x) => Array.from(x)[0]).slice(0, 3).join('') : '?'); };
 const favList = () => { try { return JSON.parse(localStorage.getItem('sq.favsrv.' + myId()) || '[]') || []; } catch (e) { return []; } };
@@ -1116,10 +1123,11 @@ const dmPeer = (key) => A.friends.find((f) => f.dm === key) || (A.dmUser[key] &&
 async function loadWorld(paint) {
   const w = A;
   try {
-    const [srv, chs, mem, fr, dmc, dmm, blk] = await Promise.all([
+    const [srv, chs, mem, cats, fr, dmc, dmm, blk] = await Promise.all([
       sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'),
-      sb('/rest/v1/channels?select=id,server_id,name,kind,position&server_id=not.is.null&order=position.asc'),
+      sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
+      sb('/rest/v1/server_categories?select=id,server_id,name,position&order=position.asc'),
       sb('/rest/v1/friendships?select=user_a,user_b,requester,status,note,created_at'),
       sb('/rest/v1/channels?select=id&kind=eq.dm'),
       sb('/rest/v1/dm_members?select=channel_id,user_id,state'),
@@ -1169,10 +1177,11 @@ async function loadWorld(paint) {
       const people = mem.filter((m) => m.server_id === s.id).map((m) => person(P[m.user_id], m.user_id, m.role));
       const byId = {}; people.forEach((p) => { byId[p.id] = p; });
       const by = (a, b) => a.name.localeCompare(b.name);
-      const chan = (k) => chs.filter((c) => c.server_id === s.id && c.kind === k).map((c) => ({ id: c.id, name: c.name }));
+      const chan = (k) => chs.filter((c) => c.server_id === s.id && c.kind === k).map((c) => ({ id: c.id, name: c.name, category_id: c.category_id || null }));
+      const categories = cats.filter((c) => c.server_id === s.id).map((c) => ({ id: c.id, name: c.name, position: c.position }));
       return {
         id: s.id, name: s.name, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
-        text: chan('text'), voice: chan('voice'), byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
+        text: chan('text'), voice: chan('voice'), categories, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
     w.world = 'ready'; w.werr = '';
@@ -1207,7 +1216,7 @@ function fixSelection() {
 }
 function selectServer(id) {
   const s = SERVERS.find((x) => x.id === id); if (!s) return;
-  A.server = s.id; A.channel = s.text[0] ? s.text[0].id : null; A.view = 'server'; A.panel = null; A.search = ''; A.vpage = null;
+  A.server = s.id; A.channel = s.text[0] ? s.text[0].id : null; A.view = 'server'; A.panel = null; A.search = ''; A.vpage = null; rpc('cleanup_stale_temporary_memberships', { p_server: s.id }).catch(() => {});
 }
 function friendNotes(prev) {
   if (!A || !A.friends || (A.me && A.me.presence === 'dnd')) return;
@@ -1779,11 +1788,16 @@ function vadTick() {
   VCG.gate.gain.value = now <= VCG.hold ? 1 : 0;
 }
 function voiceSessionId() { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20); }
-function voiceSessionReplaced() { if (!VC) return; voiceLeave(true); loadVoice(); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
+function voiceSessionReplaced() { if (!VC) return; voiceLeave(true, true); loadVoice(); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
 async function voiceJoin(ch) {
   if (VC && VC.ch === ch) return;
+  const voiceServer = SERVERS.find((server) => server.voice.some((channel) => channel.id === ch));
+  if (voiceServer) await rpc('cleanup_stale_temporary_memberships', { p_server: voiceServer.id }).catch(() => {});
   if (VC && SPV('warn_switch', true) && !window.confirm('Você já está em um canal de voz. Sair dele e entrar neste?')) return;
-  if (VC) voiceLeave(true);
+  if (VC) {
+    const currentVoiceServer = SERVERS.find((server) => server.voice.some((channel) => channel.id === VC.ch));
+    voiceLeave(true, !!(voiceServer && currentVoiceServer && voiceServer.id === currentVoiceServer.id));
+  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof RTCPeerConnection === 'undefined') return toast('Este navegador não permite chamadas de voz.');
   let stream;
   const wantAudio = window.SQ_SET ? window.SQ_SET.audioConstraints() : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
@@ -1990,7 +2004,7 @@ function voiceSfx(id) {
   VC.sfxAt = Date.now(); A.vfxOpen = false;
   sfxPlay(id); vsend('sfx', { id }); showFx(myId(), id); render();
 }
-function voiceLeave(quiet) {
+function voiceLeave(quiet, preserveTemporary) {
   if (!VC) return;
   if (window.SQ_SET && !quiet) window.SQ_SET.fx('leave');
   const v = VC; if (v.viewerKind) { clearInterval(v.watchPing); rpc('voice_media_viewer_end', { p_session: v.sessionId }).catch(() => {}); A.vwatch = null; } vsend('bye', {});
@@ -2008,7 +2022,7 @@ function voiceLeave(quiet) {
   if (v.ctx) { try { v.ctx.close(); } catch (e) { /* ok */ } }
   rtSend(VTOP(v.ch), 'phx_leave', {});
   if (A) A.voice = null;
-  if (v.sessionId) rpc('voice_leave_session', { p_session: v.sessionId }).catch(() => {});
+  if (v.sessionId) rpc('voice_leave_session', { p_session: v.sessionId, p_remove_temporary: !preserveTemporary }).catch(() => {});
   if (A && A.vrost) { A.vrost[v.ch] = (A.vrost[v.ch] || []).filter((u) => u !== myId()); }
   if (!quiet && S.view === 'app') render();
 }
@@ -2250,12 +2264,19 @@ function voiceBarHTML() {
   <div class="vbbs">${b('vcam', cam ? D.camera : D.camOff, cam ? 'Desligar câmera' : 'Ligar câmera', cam, `aria-pressed="${cam}"`)}${b('vscr', D.screen, scr ? 'Parar de compartilhar a tela' : 'Compartilhar tela', scr, `aria-pressed="${scr}"`)}${b('toast-soon', D.apps, 'Atividades', false, 'data-msg="As atividades chegam em breve"')}${b('vfx', D.party, 'Efeitos sonoros', !!A.vfxOpen, `aria-expanded="${!!A.vfxOpen}"`)}</div>${A.vfxOpen && !A.vpage ? fxMenuHTML('side') : ''}</div>`;
 }
 /* ------------------------------------------------------------- janelas */
-const inviteCode = (v) => { const s = String(v || '').trim(); const mm = s.match(/[?&]c=([0-9a-z]+)/i); return (mm ? mm[1] : s).toLowerCase().replace(/[^0-9a-z]/g, ''); };
-const inviteLink = (code) => location.origin + '/#join?c=' + encodeURIComponent(code);
+const inviteCode = (v) => { const s = String(v || '').trim(); const path = s.match(/(?:https?:\/\/)?(?:www\.)?shiqi\.gg\/([A-Za-z0-9]{9})\/?$/i); const query = s.match(/[?&]c=([A-Za-z0-9]{9})(?:&|$)/); const raw = path ? path[1] : query ? query[1] : s; return (/^[A-Za-z0-9]{9}$/.test(raw) || /^[0-9a-f]{10}$/.test(raw)) ? raw : ''; };
+const inviteLink = (code) => 'https://shiqi.gg/' + encodeURIComponent(code);
 const mField = (id, label, field, value, o = {}) => `<div class="mf"><label for="${id}">${label}</label>${o.area
   ? `<textarea id="${id}" data-mf data-app-bind="m:${field}" maxlength="${o.max || 190}" rows="3" placeholder="${esc(o.ph || '')}">${esc(value)}</textarea>`
   : `<input id="${id}" data-mf type="text" data-app-bind="m:${field}" maxlength="${o.max || 60}" value="${esc(value)}" placeholder="${esc(o.ph || '')}" autocomplete="off" spellcheck="false">`}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</div>`;
 
+function inviteFriendsHTML(m) {
+  if (!m.code) return '<p class="mnote">Gere o link primeiro para convidar amigos diretamente.</p>';
+  const q = String(m.friendQuery || '').trim().toLowerCase();
+  const friends = (A.friends || []).filter((f) => f.dm && (!q || f.name.toLowerCase().includes(q) || String(f.user || '').toLowerCase().includes(q))).slice(0, 12);
+  if (!friends.length) return '<p class="mnote">Nenhum amigo com conversa disponível foi encontrado.</p>';
+  return friends.map((f) => `<div class="exrow"><span class="tx"><b>${esc(f.name)}</b><small>@${esc(f.user || '')}</small></span><button type="button" class="mbtn sm" data-act="invite-friend" data-id="${esc(f.id)}">Convidar</button></div>`).join('');
+}
 function modalHTML() {
   const m = A.modal; if (!m) return '';
   if (m.type === 'qs') return qsHTML();
@@ -2279,13 +2300,25 @@ function modalHTML() {
     title = 'Criar canal'; label = 'Criar canal';
     body = tabs([{ act: 'modal-mode', mode: 'text', l: 'Texto', on: m.kind !== 'voice' }, { act: 'modal-mode', mode: 'voice', l: 'Voz', on: m.kind === 'voice' }])
       + mField('mf-name', 'Nome do canal', 'name', m.name, { ph: m.kind === 'voice' ? 'Ex.: Sala de jogos' : 'Ex.: Avisos', max: 30 })
+      + `<div class="mf"><label for="mf-category">Categoria</label><select id="mf-category" data-app-bind="m:categoryId"><option value="">Sem categoria</option>${(curServer()?.categories || []).map((c) => `<option value="${esc(c.id)}" ${m.categoryId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`
       + (m.kind === 'voice' ? '<p class="mnote">Até 10 pessoas por sala. O áudio vai direto entre os participantes.</p>' : '');
-  } else if (m.type === 'invite') {
-    title = 'Convidar para o servidor';
-    body = m.busy ? '<p class="mnote">Gerando convite…</p>' : (m.code
-      ? `<div class="mf"><label for="mf-link">Link do convite</label><input id="mf-link" type="text" readonly value="${esc(inviteLink(m.code))}"><small>Código: <b>${esc(m.code)}</b> · vale por 7 dias e até 50 usos.</small></div>`
-      : '');
-    foot = m.code ? '<button type="button" class="mbtn" data-act="modal-copy">Copiar link</button>' : '';
+  } else if (m.type === 'category') {
+    title = 'Criar categoria'; label = 'Criar categoria';
+    body = mField('mf-name', 'Nome da categoria', 'name', m.name, { ph: 'Ex.: Backups', max: 30 });
+  } else if (m.type === 'server-settings') {
+    title = 'Configurações do servidor'; label = 'Salvar alterações';
+    body = mField('mf-name', 'Nome do servidor', 'name', m.name, { ph: 'Nome do servidor', max: 40 })
+      + '<p class="mnote">As alterações serão aplicadas a todos os membros do servidor.</p>';
+  }
+  else if (m.type === 'invite') {
+    const voiceOptions = curServer() ? curServer().voice : [];
+    body = `<div class="mf"><label for="invite-exp">Expira após</label><select id="invite-exp" data-app-bind="m:expiration"><option value="6" ${m.expiration === '6' ? 'selected' : ''}>6 horas</option><option value="12" ${m.expiration === '12' ? 'selected' : ''}>12 horas</option><option value="24" ${m.expiration === '24' ? 'selected' : ''}>1 dia</option><option value="168" ${m.expiration === '168' ? 'selected' : ''}>7 dias</option><option value="never" ${m.expiration === 'never' ? 'selected' : ''}>Nunca</option></select></div>
+      <div class="mf"><label for="invite-uses">Número máximo de usos</label><select id="invite-uses" data-app-bind="m:maxUses"><option value="1" ${m.maxUses === '1' ? 'selected' : ''}>1 uso</option><option value="20" ${m.maxUses === '20' ? 'selected' : ''}>20 usos</option><option value="50" ${m.maxUses === '50' ? 'selected' : ''}>50 usos</option><option value="100" ${m.maxUses === '100' ? 'selected' : ''}>100 usos</option><option value="unlimited" ${m.maxUses === 'unlimited' ? 'selected' : ''}>Ilimitado</option></select></div>
+      <div class="mf"><label for="invite-voice">Ao entrar, abrir canal de voz</label><select id="invite-voice" data-app-bind="m:voiceChannel"><option value="">Não vincular a uma chamada</option>${voiceOptions.map((v) => `<option value="${esc(v.id)}" ${m.voiceChannel === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select><small>Quem usar este link será direcionado para a sala selecionada.</small></div>
+      <div class="mf"><button type="button" class="mtog${m.temporary ? ' on' : ''}" data-act="invite-temporary" aria-pressed="${!!m.temporary}"><i></i><span>Associação temporária</span></button><small>Membros temporários deverão ser removidos automaticamente quando desconectarem, conforme a regra de associação temporária.</small></div>
+      ${m.code ? `<div class="mf"><label for="mf-link">Link do convite</label><input id="mf-link" type="text" readonly value="${esc(inviteLink(m.code))}"><small>Código: <b>${esc(m.code)}</b> · ${m.expiration === 'never' ? 'sem expiração' : 'expiração configurada'} · ${m.maxUses === 'unlimited' ? 'usos ilimitados' : 'limite de usos configurado'}.</small></div>` : '<p class="mnote">Configure as opções e gere um link para compartilhar.</p>'}
+      <div class="mf"><label for="invite-friend-search">Convidar amigos</label><input id="invite-friend-search" type="search" placeholder="Buscar amigos" value="${esc(m.friendQuery || '')}" data-app-bind="m:friendQuery" autocomplete="off"><div id="invite-friends" class="mus-list">${inviteFriendsHTML(m)}</div></div>`;
+    foot = m.code ? '<button type="button" class="mbtn ghost" data-act="invite-regenerate">Gerar outro link</button><button type="button" class="mbtn" data-act="modal-copy">Copiar link</button>' : '<button type="button" class="mbtn" data-act="invite-generate"' + (m.busy ? ' disabled' : '') + '>' + (m.busy ? 'Gerando…' : 'Gerar um novo link') + '</button>';
   } else if (m.type === 'edit') {
     title = 'Editar mensagem'; label = 'Salvar';
     body = mField('mf-text', 'Mensagem', 'text', m.text, { max: 2000 });
@@ -2374,12 +2407,25 @@ async function storageCall(method, path, body, type, bucket) {
 }
 function closeModal() { const wasExplore = A.modal && A.modal.type === 'srv' && A.modal.mode === 'explore'; A.modal = null; if (wasExplore && location.pathname === '/explorar') setAppPath('friends'); render(); }
 
-async function openInvite() {
+async function openInvite(channelId) {
   const s = curServer(); if (!s) return;
-  const m = A.modal = { type: 'invite', code: '', err: '', busy: true };
-  render();
-  try { const code = await rpc('create_invite', { p_server: s.id }); if (A.modal === m) { m.code = code; m.busy = false; render(); } }
-  catch (e) { if (A.modal === m) { m.busy = false; m.err = errText(e); render(); } }
+  const voiceChannel = channelId || (A.voice && s.voice.some((v) => v.id === A.voice) ? A.voice : null);
+  A.modal = { type: 'invite', serverId: s.id, voiceChannel, expiration: '168', maxUses: '50', temporary: false, code: '', err: '', busy: false };
+  render(); focusModal();
+}
+async function generateInvite() {
+  const m = A.modal; if (!m || m.type !== 'invite' || m.busy) return;
+  m.busy = true; m.err = ''; render();
+  try {
+    const code = await rpc('create_invite', {
+      p_server: m.serverId,
+      p_voice_channel: m.voiceChannel || null,
+      p_expiration_hours: m.expiration === 'never' ? null : Number(m.expiration),
+      p_max_uses: m.maxUses === 'unlimited' ? null : Number(m.maxUses),
+      p_temporary: !!m.temporary
+    });
+    if (A.modal === m) { m.code = code; m.busy = false; render(); }
+  } catch (e) { if (A.modal === m) { m.busy = false; m.err = errText(e); render(); } }
 }
 function modalErr(msg) { A.modal.err = msg; render(); focusModal(); }
 async function modalSubmit() {
@@ -2413,12 +2459,24 @@ async function modalSubmit() {
   if (m.type === 'srv') {
     const code = inviteCode(m.code);
     if (code.length < 4) return modalErr('Cole o código ou o link do convite.');
-    return run(async () => { const id = await rpc('join_server', { p_code: code }); await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); });
+    return run(async () => { const result = await rpc('join_server_with_invite', { p_code: code }); const id = result && result.server_id; if (!id) throw new Error('invalid_invite'); await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); if (result.voice_channel_id) { const target = result.voice_channel_id; A.vpage = target; render(); await voiceJoin(target); } });
   }
   if (m.type === 'chan') {
     const name = m.name.trim(), s = curServer();
     if (!name) return modalErr('Dê um nome ao canal.');
-    return run(async () => { const id = await rpc('create_channel', { p_server: s.id, p_name: name, p_kind: m.kind === 'voice' ? 'voice' : 'text' }); await loadWorld(() => {}); if (m.kind !== 'voice') A.channel = id; A.modal = null; render({ scroll: true }); toast('Canal criado'); });
+    return run(async () => { const id = await rpc('create_channel', { p_server: s.id, p_name: name, p_kind: m.kind === 'voice' ? 'voice' : 'text', p_category: m.categoryId || null }); await loadWorld(() => {}); if (m.kind !== 'voice') A.channel = id; A.modal = null; render({ scroll: true }); toast('Canal criado'); });
+  }
+  if (m.type === 'category') {
+    const name = m.name.trim(), s = curServer();
+    if (!s || !s.mine) return modalErr('Só o dono do servidor pode criar categorias.');
+    if (!name) return modalErr('Dê um nome à categoria.');
+    return run(async () => { await rpc('create_server_category', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; A.pop = null; render(); toast('Categoria criada'); });
+  }
+  if (m.type === 'server-settings') {
+    const name = m.name.trim(), s = curServer();
+    if (!s || !s.mine) return modalErr('Só o dono do servidor pode alterar estas configurações.');
+    if (name.length < 2) return modalErr('O nome precisa ter pelo menos 2 caracteres.');
+    return run(async () => { await rpc('update_server_name', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; render(); toast('Servidor atualizado'); });
   }
   if (m.type === 'edit') {
     const text = m.text.trim();
@@ -2506,11 +2564,23 @@ function modalAct(act, el, ev) {
       if (k === 'chan') {
         const s = curServer(); if (!s) return true;
         if (!s.mine) { toast('Só o dono do servidor cria canais.'); return true; }
-        A.modal = { type: 'chan', kind: el.dataset.kind === 'voice' ? 'voice' : 'text', name: '', err: '', busy: false };
+        A.modal = { type: 'chan', kind: el.dataset.kind === 'voice' ? 'voice' : 'text', name: '', categoryId: '', err: '', busy: false };
       } else if (el.dataset.mode !== 'join' && el.dataset.mode !== 'explore') A.modal = { type: 'srvnew', step: 'start', tpl: '', kind: '', name: '', pub: false, err: '', busy: false };
       else A.modal = { type: 'srv', mode: el.dataset.mode === 'join' ? 'join' : 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false };
       render(); focusModal(); if (A.modal.type === 'srv' && A.modal.mode === 'explore') loadExplore(); return true;
     }
+    case 'invite-friend': {
+      const friend = (A.friends || []).find((f) => f.id === el.dataset.id);
+      if (!friend || !friend.dm || !A.modal || !A.modal.code) return toast('Não foi possível abrir a conversa deste amigo.');
+      const link = inviteLink(A.modal.code), server = curServer();
+      sendTo(friend.dm, 'Você foi convidado para o servidor ' + (server ? server.name : 'no Shiqi') + ': ' + link)
+        .then(() => toast('Convite enviado para ' + friend.name))
+        .catch((e) => toast(errText(e)));
+      return true;
+    }
+    case 'invite-generate': generateInvite(); return true;
+    case 'invite-regenerate': if (A.modal) { A.modal.code = ''; generateInvite(); } return true;
+    case 'invite-temporary': if (A.modal) { A.modal.temporary = !A.modal.temporary; render(); } return true;
     case 'modal-copy': {
       const link = inviteLink(A.modal ? A.modal.code : '');
       const fallback = () => { const i = document.getElementById('mf-link'); if (i) { i.focus(); i.select(); } toast('Selecione o link e copie'); };
@@ -2684,14 +2754,37 @@ function srvColHTML(s) {
   const plus = (label, kind) => (s.mine ? `<button type="button" class="hov sq" data-act="modal-open" data-k="chan" data-kind="${kind}" aria-label="${label}" title="${label}">${ic(D.plus, 16, '#55555F', 2)}</button>` : '');
   const sec = (key, label, kind, add) => `<div class="sech"><button type="button" class="sect" data-act="csec" data-k="${key}" aria-expanded="${!cs[key]}">${label}${ic(cs[key] ? D.chevR : D.down, 12, '#55555F', 2.4)}</button>${plus(add, kind)}</div>`;
   const nav = (act, icon, label, extra = '') => `<button type="button" class="cn" data-act="${act}" ${extra}>${ic(icon, 20, '#33333A', 1.6)}<span>${label}</span></button>`;
-  const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" role="menu"><button type="button" class="pi" data-act="nav" data-k="invite">Convidar pessoas${ic(D.userPlus, 16)}</button>${s.mine ? `<button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">Criar canal${ic(D.plus, 16)}</button><button type="button" class="pi" data-act="bans">Ver banidos${ic(D.shield, 16)}</button>` : ''}${SPV('dev_mode', false) ? `<button type="button" class="pi" data-act="copy-id" data-id="${esc(s.id)}">Copiar ID do servidor${ic(D.hash || D.plus, 16)}</button>` : ''}${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}</div>` : '';
+  const channelList = (kind) => {
+    const list = kind === 'text' ? s.text : s.voice;
+    const buckets = [{ id: null, name: 'Sem categoria' }].concat(s.categories || []);
+    return buckets.map((cat) => {
+      const channels = list.filter((c) => (c.category_id || null) === cat.id);
+      if (!channels.length && (cat.id === null || kind === 'voice')) return '';
+      const heading = cat.id ? `<div class="srv-category-label">${esc(cat.name)}</div>` : '';
+      const rows = channels.map((c) => {
+        if (kind === 'text') {
+          const on = A.channel === c.id;
+          return `<div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="chan" data-id="${c.id}" aria-current="${on}">${ic(D.hash, 18, '#55555F', 1.9)}<span>${esc(c.name)}</span></button><span class="chx"><button type="button" class="hov" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>`;
+        }
+        const on = A.voice === c.id;
+        return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${c.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(c.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(c.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span>` : ''}<span class="chx"><button type="button" class="hov" data-act="vinvite" data-id="${c.id}" aria-label="Convidar pessoas para ${esc(c.name)}" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>${voiceRoster(c.id).map((u) => { const p = voicePerson(s, u), st = A.vst[u] || {}; const media = `${st.v ? liveBadgeHTML(liveViewerCount(u, st)) : ''}`; const remoteSession = u === myId() && !(VC && VC.ch === c.id); return `<div class="xvu" data-voice-user="${esc(u)}">${voiceAvatarHTML(p, 'xav xs')}<span class="xvu-name">${esc(remoteSession ? 'Você · outro dispositivo' : p.name)}</span>${media}</div>`; }).join('')}</div>`;
+      }).join('');
+      return heading + rows;
+    }).join('');
+  };
+  const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" role="menu">
+    <button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor${ic(D.userPlus, 16)}</button>
+    ${s.mine ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button><div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button><button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button><button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de notificação do servidor estarão disponíveis em breve">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de privacidade do servidor estarão disponíveis em breve">${ic(D.shield, 16)}Config. de privacidade</button><button type="button" class="pi" data-act="bans">${ic(D.shield, 16)}Ver banidos</button>` : ''}
+    ${SPV('dev_mode', false) ? `<button type="button" class="pi" data-act="copy-id" data-id="${esc(s.id)}">Copiar ID do servidor${ic(D.hash || D.plus, 16)}</button>` : ''}
+    ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
+  </div>` : '';
   return `<div class="srvh"><button type="button" class="srvn" data-act="srvmenu" aria-haspopup="true" aria-expanded="${!!menu}"><span>${esc(s.name)}</span>${ic(D.down, 14, '#33333A', 2.2)}</button><button type="button" class="hov sq" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 18, '#33333A', 1.7)}</button>${menu}</div>
   <div class="cnav">${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
   <hr class="chr0">
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
-  ${cs.text ? '' : s.text.map((c) => { const on = A.channel === c.id; return `<div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="chan" data-id="${c.id}" aria-current="${on}">${ic(D.hash, 18, '#55555F', 1.9)}<span>${esc(c.name)}</span></button><span class="chx"><button type="button" class="hov" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>`; }).join('')}
+  ${cs.text ? '' : channelList('text')}
   ${sec('voice', 'Canais de Voz', 'voice', 'Adicionar canal de voz')}
-  ${cs.voice ? '' : s.voice.map((g) => { const on = A.voice === g.id; return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${g.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(g.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(g.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span><span class="chx"><button type="button" class="hov" data-act="vback" aria-label="Abrir o chat de texto" title="Chat de texto">${ic(D.bubble, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="vinvite" aria-label="Convidar pessoas" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span>` : ''}</div>${voiceRoster(g.id).map((u) => { const p = voicePerson(s, u), st = A.vst[u] || {}; const media = `${st.v ? liveBadgeHTML(liveViewerCount(u, st)) : ''}`; const remoteSession = u === myId() && !(VC && VC.ch === g.id); return `<div class="xvu" data-voice-user="${esc(u)}">${voiceAvatarHTML(p, 'xav xs')}<span class="xvu-name">${esc(remoteSession ? 'Você · outro dispositivo' : p.name)}</span>${media}</div>`; }).join('')}</div>`; }).join('')}`;
+  ${cs.voice ? '' : channelList('voice')}`;
 }
 function userPopHTML() {
   const me = A.me || {}, sub = A.pop.sub || '', pr = me.presence || 'online';
@@ -3033,6 +3126,8 @@ function shellAct(act, el, ev) {
     case 'drawer': A.drawer = !A.drawer; render(); return true;
     case 'csec': A.csec[el.dataset.k] = !A.csec[el.dataset.k]; render(); return true;
     case 'srvmenu': A.pop = A.pop && A.pop.k === 'srv' ? null : { k: 'srv', sub: '' }; render(); return true;
+    case 'server-settings': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode alterar as configurações.'); return true; } A.pop = null; A.modal = { type: 'server-settings', name: server.name, err: '', busy: false }; render(); focusModal(); return true; }
+    case 'category-create': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode criar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'pop': { const k = el.dataset.k; A.pop = A.pop && A.pop.k === k ? null : { k, sub: '' }; if (A.pop && (k === 'mic' || k === 'head')) loadDevs(); render(); return true; }
     case 'pop-sub': if (A.pop) { const x = el.dataset.sub; A.pop.sub = A.pop.sub === x ? '' : x; if (x === 'indev' || x === 'outdev') loadDevs(); render(); } return true;
     case 'pop-dev': {
@@ -3102,7 +3197,7 @@ function appAction(act, el, ev) {
      case 'vwatch': voiceStartWatching(el.dataset.id); return;
     case 'vfx': A.vfxOpen = !A.vfxOpen; break;
     case 'vsfx': voiceSfx(el.dataset.id); return;
-    case 'vinvite': A.modal = { type: 'vinvite', err: '', busy: false }; break;
+    case 'vinvite': openInvite(el.dataset.id || A.voice || A.vpage); return;
     case 'v-notify': { const vs = curServer(), vg = vs && vs.voice.find((x) => x.id === (A.voice || A.vpage)), tc = vs && (vs.text.find((c) => c.id === A.channel) || vs.text[0]); if (!vs || !vg || !tc) { toast('Não há um canal de texto para avisar.'); return; } sendTo(tc.id, '📞 ' + displayName() + ' está na chamada de voz «' + vg.name + '». Entre e converse com a gente!').then(() => { toast('Aviso enviado em #' + tc.name); }).catch((e) => toast(errText(e))); A.modal = null; break; }
     case 'vleave': voiceLeave(); return;
     case 'mute': A.muted = !A.muted; if (VC) voiceState(); voiceApply(); if (window.SQ_SET) window.SQ_SET.fx(A.muted ? 'mute' : 'unmute'); break;
@@ -3167,7 +3262,7 @@ $root.addEventListener('input', (e) => {
     if (t.dataset.appBind === 'sq') { A.sq = t.value; clearTimeout(sqTimer); sqTimer = setTimeout(() => { runSearch(); if (A.panel === 'search') render(); }, 350); return; }
     if (t.dataset.appBind === 'search') { A.search = t.value; const l = document.getElementById('mlist'); if (l) l.innerHTML = membersListHTML(); }
     else if (t.dataset.appBind === 'gq') { A.gq = t.value; A.search = t.value; refilter(); }
-    else if (t.dataset.appBind.startsWith('m:')) { if (A.modal) { A.modal[t.dataset.appBind.slice(2)] = t.value; if (A.modal.type === 'qs') { const r = document.getElementById('qsres'); if (r) r.innerHTML = qsResHTML(A.modal.q); } } }
+    else if (t.dataset.appBind.startsWith('m:')) { if (A.modal) { A.modal[t.dataset.appBind.slice(2)] = t.value; if (A.modal.type === 'qs') { const r = document.getElementById('qsres'); if (r) r.innerHTML = qsResHTML(A.modal.q); } else if (A.modal.type === 'invite' && t.dataset.appBind === 'm:friendQuery') { const r = document.getElementById('invite-friends'); if (r) r.innerHTML = inviteFriendsHTML(A.modal); } } }
     else { A.draft = t.value; const b = document.getElementById('send-btn'); if (b) b.hidden = !A.draft.trim(); if (t.value) sendTyping(); }
     return;
   }

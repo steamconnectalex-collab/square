@@ -1,0 +1,213 @@
+\set ON_ERROR_STOP on
+begin;
+
+create schema if not exists auth;
+create schema if not exists private;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
+-- The shared family-db job runs first and voice-roster tests may leave
+-- public fixtures behind; isolate this migration test in a clean public schema.
+drop table if exists public.server_categories cascade;
+drop table if exists public.voice_members cascade;
+drop table if exists public.server_invites cascade;
+drop table if exists public.server_members cascade;
+drop table if exists public.channels cascade;
+drop table if exists public.servers cascade;
+
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin; end if;
+end $$;
+
+create table if not exists auth.users (id uuid primary key);
+create or replace function auth.uid()
+returns uuid language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create or replace function private.assert_aal2()
+returns void language plpgsql as $$ begin return; end $$;
+create or replace function public.is_server_member(p_server uuid)
+returns boolean language sql stable as $$ select true $$;
+create or replace function public.create_channel(p_server uuid, p_name text, p_kind text)
+returns uuid language plpgsql as $$
+declare cid uuid;
+begin
+  insert into public.channels(server_id,name,kind) values (p_server,p_name,p_kind) returning id into cid;
+  return cid;
+end $$;
+
+create table public.servers (
+  id uuid primary key,
+  name text not null,
+  owner_id uuid not null
+);
+create table public.channels (
+  id uuid primary key default gen_random_uuid(),
+  server_id uuid not null references public.servers(id),
+  name text not null,
+  kind text not null
+);
+create table public.server_members (
+  server_id uuid not null references public.servers(id),
+  user_id uuid not null,
+  role text not null default 'member',
+  primary key (server_id, user_id)
+);
+create table public.server_invites (
+  code text primary key,
+  server_id uuid not null references public.servers(id),
+  created_by uuid not null,
+  expires_at timestamptz not null default now() + interval '7 days',
+  max_uses integer not null default 50,
+  uses integer not null default 0
+);
+create table public.voice_members (
+  channel_id uuid not null references public.channels(id),
+  user_id uuid not null,
+  session_id uuid not null,
+  seen_at timestamptz not null default now()
+);
+
+insert into auth.users(id) values
+ ('11111111-1111-4111-8111-111111111111'),
+ ('22222222-2222-4222-8222-222222222222')
+on conflict (id) do nothing;
+
+\ir ../supabase/migrations/20261208030000_configurable_server_invites.sql
+\ir ../supabase/migrations/20261208040000_temporary_server_membership_cleanup.sql
+\ir ../supabase/migrations/20261208050000_server_categories_and_settings.sql
+\ir ../supabase/migrations/20261208060000_cleanup_stale_temporary_memberships.sql
+
+insert into public.servers values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111');
+insert into public.channels(id,server_id,name,kind) values
+ ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Geral', 'voice'),
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'chat', 'text');
+insert into public.server_members (server_id, user_id, role)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111', 'owner');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+
+select public.update_server_name('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Servidor atualizado');
+create temporary table category_result(id uuid);
+insert into category_result select public.create_server_category('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Backups');
+select public.create_channel(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Canal agrupado',
+  'text',
+  (select id from category_result)
+);
+
+create temporary table generated_invite(code text);
+insert into generated_invite
+select public.create_invite(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  6,
+  1,
+  true
+);
+
+create temporary table unlimited_invite(code text);
+insert into unlimited_invite
+select public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, null, null, false);
+
+reset role;
+do $$
+declare c text;
+begin
+  if (select name from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'Servidor atualizado' then
+    raise exception 'server_settings_not_saved';
+  end if;
+  if not exists (
+    select 1 from public.channels
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and name = 'Canal agrupado'
+      and category_id = (select id from category_result)
+  ) then raise exception 'channel_category_not_saved'; end if;
+end $$;
+
+do $$
+declare c text;
+begin
+  select code into c from generated_invite;
+  if c !~ '^[A-Za-z0-9]{9}$' then raise exception 'generated_code_must_be_9_base62_chars'; end if;
+  if not exists (
+    select 1 from public.server_invites
+    where code = c and max_uses = 1 and temporary_membership
+      and expires_at > now() and expires_at <= now() + interval '7 hours'
+      and voice_channel_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  ) then raise exception 'invite_configuration_not_persisted'; end if;
+  if not exists (
+    select 1 from public.server_invites
+    where code = (select code from unlimited_invite)
+      and expires_at is null and max_uses is null
+  ) then raise exception 'unlimited_invite_configuration_not_persisted'; end if;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+
+create temporary table joined as
+select public.join_server_with_invite((select code from generated_invite)) as result;
+
+reset role;
+do $$
+declare j jsonb;
+begin
+  select result into j from joined;
+  if j->>'server_id' <> 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+     or j->>'voice_channel_id' <> 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+     or j->>'temporary_membership' <> 'true' then
+    raise exception 'invite_join_metadata_incorrect';
+  end if;
+  if not exists (
+    select 1 from public.server_members
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and user_id = '22222222-2222-4222-8222-222222222222'
+      and temporary_membership
+  ) then raise exception 'temporary_membership_not_recorded'; end if;
+end $$;
+
+insert into public.voice_members(channel_id,user_id,session_id)
+values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+
+set local role authenticated;
+select public.voice_leave_session('dddddddd-dddd-4ddd-8ddd-dddddddddddd', true);
+
+reset role;
+do $$
+begin
+  if exists (
+    select 1 from public.server_members
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and user_id = '22222222-2222-4222-8222-222222222222'
+  ) then raise exception 'temporary_membership_not_removed_on_voice_leave'; end if;
+end $$;
+
+-- Simulate an unexpected browser/network disconnect: heartbeat is stale,
+-- and a server member's cleanup call removes only that temporary membership.
+insert into public.server_members(server_id,user_id,role,temporary_membership)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','member',true)
+on conflict (server_id,user_id) do update set temporary_membership = true;
+insert into public.voice_members(channel_id,user_id,session_id,seen_at)
+values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',now() - interval '2 minutes');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select public.cleanup_stale_temporary_memberships('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+reset role;
+
+do $$
+begin
+  if exists (
+    select 1 from public.server_members
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and user_id = '22222222-2222-4222-8222-222222222222'
+  ) then raise exception 'stale_temporary_membership_not_removed'; end if;
+end $$;
+
+rollback;
