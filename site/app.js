@@ -238,6 +238,12 @@ function route() {
   stopTimers();
   const { name, q } = parseHash();
   const authed = !!S.session;
+  const pathInvite = !location.hash ? ((location.pathname || '').match(/^\\/([A-Za-z0-9]{9})\\/?$/) || [])[1] : null;
+  if (pathInvite) {
+    S.joinCode = pathInvite;
+    if (!authed) { S.after = 'app'; go('login'); return; }
+    S.view = 'app'; initApp(); openJoin(); render({ top: true }); return;
+  }
   const requestedPath = !location.hash ? pathRoute() : null;
   if (requestedPath) {
     if (!authed) { S.after = 'app'; S.afterAppPath = requestedPath; go('login'); return; }
@@ -2250,8 +2256,8 @@ function voiceBarHTML() {
   <div class="vbbs">${b('vcam', cam ? D.camera : D.camOff, cam ? 'Desligar câmera' : 'Ligar câmera', cam, `aria-pressed="${cam}"`)}${b('vscr', D.screen, scr ? 'Parar de compartilhar a tela' : 'Compartilhar tela', scr, `aria-pressed="${scr}"`)}${b('toast-soon', D.apps, 'Atividades', false, 'data-msg="As atividades chegam em breve"')}${b('vfx', D.party, 'Efeitos sonoros', !!A.vfxOpen, `aria-expanded="${!!A.vfxOpen}"`)}</div>${A.vfxOpen && !A.vpage ? fxMenuHTML('side') : ''}</div>`;
 }
 /* ------------------------------------------------------------- janelas */
-const inviteCode = (v) => { const s = String(v || '').trim(); const mm = s.match(/[?&]c=([0-9a-z]+)/i); return (mm ? mm[1] : s).toLowerCase().replace(/[^0-9a-z]/g, ''); };
-const inviteLink = (code) => location.origin + '/#join?c=' + encodeURIComponent(code);
+const inviteCode = (v) => { const s = String(v || '').trim(); const path = s.match(/(?:https?:\\/\\/)?(?:www\\.)?shiqi\\.gg\\/([A-Za-z0-9]{9})\\/?$/i); const query = s.match(/[?&]c=([A-Za-z0-9]{9})(?:&|$)/); const raw = path ? path[1] : query ? query[1] : s; return /^[A-Za-z0-9]{9}$/.test(raw) ? raw : ''; };
+const inviteLink = (code) => 'https://shiqi.gg/' + encodeURIComponent(code);
 const mField = (id, label, field, value, o = {}) => `<div class="mf"><label for="${id}">${label}</label>${o.area
   ? `<textarea id="${id}" data-mf data-app-bind="m:${field}" maxlength="${o.max || 190}" rows="3" placeholder="${esc(o.ph || '')}">${esc(value)}</textarea>`
   : `<input id="${id}" data-mf type="text" data-app-bind="m:${field}" maxlength="${o.max || 60}" value="${esc(value)}" placeholder="${esc(o.ph || '')}" autocomplete="off" spellcheck="false">`}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</div>`;
