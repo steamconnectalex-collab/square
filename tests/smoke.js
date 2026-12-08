@@ -58,7 +58,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], serverRoles: [], serverMemberRoles: [], overrides: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
@@ -82,7 +82,19 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         return send(200, id);
       }
       if (fn === 'set_server_public') { world.publicCalls.push(body); const sv = world.servers.find((x) => x.id === body.p_server); if (sv) sv.is_public = body.p_public; return send(204, null); }
-      if (fn === 'update_server_settings') { const sv = world.servers.find((x) => x.id === body.p_server); if (sv) Object.assign(sv, { name: body.p_name, description: body.p_description, is_public: body.p_is_public, updated_at: new Date().toISOString() }); world.serverSettingsCalls.push(body); return send(204, null); }
+      if (fn === 'update_server_profile') {
+        const sv = world.servers.find((x) => x.id === body.p_server);
+        if (!sv) return send(404, { message: 'server_not_found' });
+        Object.assign(sv, {
+          name: body.p_name, description: body.p_description, is_public: body.p_is_public,
+          icon_path: body.p_icon_path, banner_path: body.p_banner_path,
+          accent_color: body.p_accent_color, gradient_start: body.p_gradient_start,
+          gradient_end: body.p_gradient_end, tags: body.p_tags, games: body.p_games,
+          updated_at: new Date().toISOString()
+        });
+        world.serverSettingsCalls.push(body);
+        return send(204, null);
+      }
       if (fn === 'delete_server') { const sv = world.servers.find((x) => x.id === body.p_server); if (!sv || sv.name !== body.p_confirm_name) return send(400, { message: 'server_name_confirmation_mismatch' }); world.serverDeletes.push(body); world.servers = world.servers.filter((x) => x.id !== body.p_server); return send(204, null); }
       if (fn === 'pin_server') {
         if (!body.p_pin) { world.pins = world.pins.filter((x) => x !== body.p_server); return send(204, null); }
@@ -113,8 +125,33 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         world.channels.push({ id, server_id: body.p_server, name: body.p_name, kind: body.p_kind, category_id: body.p_category || null, position: world.channels.length });
         return send(200, id);
       }
-      if (fn === 'create_server_role') { const id = 'role' + world.nextId++; const position = Math.max(0, ...world.serverRoles.filter((r) => r.server_id === body.p_server).map((r) => r.position)) + 100; world.serverRoles.push({ id, server_id: body.p_server, name: body.p_name, color: body.p_color, position, permissions: body.p_permissions || [], is_default: false }); return send(200, id); }
-      if (fn === 'update_server_role') { const role = world.serverRoles.find((r) => r.id === body.p_role); if (role) Object.assign(role, { name: body.p_name, color: body.p_color, position: body.p_position, permissions: body.p_permissions || [] }); return send(204, null); }
+      if (fn === 'create_server_role_full') {
+        const id = 'role' + world.nextId++;
+        const position = Math.max(0, ...world.serverRoles.filter((r) => r.server_id === body.p_server).map((r) => r.position)) + 100;
+        world.serverRoles.push({
+          id, server_id: body.p_server, name: body.p_name, color: body.p_color, position,
+          permissions: body.p_permissions || [], is_default: false, style: body.p_style,
+          icon: body.p_icon, gradient_start: body.p_gradient_start, gradient_end: body.p_gradient_end
+        });
+        return send(200, id);
+      }
+      if (fn === 'update_server_role_full') {
+        const role = world.serverRoles.find((r) => r.id === body.p_role && r.server_id === body.p_server);
+        if (!role) return send(404, { message: 'role_not_found' });
+        Object.assign(role, {
+          name: body.p_name, color: body.p_color, position: body.p_position,
+          permissions: body.p_permissions || [], style: body.p_style, icon: body.p_icon,
+          gradient_start: body.p_gradient_start, gradient_end: body.p_gradient_end
+        });
+        return send(204, null);
+      }
+      if (fn === 'reorder_server_roles') {
+        world.reorderCalls.push(body);
+        const roles = world.serverRoles.filter((r) => r.server_id === body.p_server && body.p_role_ids.includes(r.id));
+        const slots = roles.map((r) => r.position).sort((a, b) => b - a);
+        body.p_role_ids.forEach((id, i) => { const role = world.serverRoles.find((r) => r.id === id && r.server_id === body.p_server); if (role) role.position = slots[i]; });
+        return send(204, null);
+      }
       if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
       if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
       if (fn === 'set_channel_permission_override') {
@@ -313,7 +350,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
             body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#5845bb"/></svg>'
           });
         }
-        if (/^\/storage\/v1\/object\/(avatars|attachments)\//.test(url.pathname)) { storageCalls.push([req.method(), url.pathname]); return send(200, { Key: 'ok' }); }
+        if (/^\/storage\/v1\/object\/(avatars|attachments|server-assets)\//.test(url.pathname)) { storageCalls.push([req.method(), url.pathname]); return send(200, { Key: 'ok' }); }
         if (url.pathname.startsWith('/rest/v1/')) return rest(req, url, body, send);
         if (url.pathname.startsWith('/auth/v1/logout')) return send(204, {});
         if (url.pathname === '/auth/v1/user' && req.method() === 'GET') return send(200, { id: 'u1', factors: [] });
