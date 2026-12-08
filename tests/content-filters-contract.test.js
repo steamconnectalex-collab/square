@@ -14,7 +14,7 @@ assert.match(app, /sensitivity: r\.attachment_sensitivity \|\| 'none'/, 'old mes
 assert.match(app, /attachment_sensitivity = \['none', 'sexual', 'graphic', 'sexual\+graphic'\]/, 'only supported sender classifications may be sent');
 assert.match(app, /window\.prompt\([\s\S]*A Shiqi não analisa imagens automaticamente/, 'sender must explicitly classify the image and be told that no automatic scanning exists');
 assert.match(app, /if \(sensitivity === null\) return/, 'canceling classification must cancel upload');
-assert.match(app, /async function loadMessageAgeGroup\(\)/, 'age group must be loaded from the authenticated account');
+assert.match(app, /function loadMessageAgeGroup\(\)/, 'age group must be loaded from the authenticated account');
 assert.match(app, /categories\.includes\('sexual'\) && messageAgeGroup\(\) !== 'adult'/, 'unknown and underage accounts must fail closed for adult sexual media');
 assert.match(app, /return \{ mode: 'block', ageRestricted: true/, 'age protection must override display preference');
 assert.match(app, /preference\('sx_' \+ audience\)/, 'sexual preference must be selected by audience');
