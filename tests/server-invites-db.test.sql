@@ -162,7 +162,7 @@ begin
   ) then raise exception 'temporary_membership_not_recorded'; end if;
 end $$;
 
-insert into public.voice_members
+insert into public.voice_members(channel_id,user_id,session_id)
 values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd');
 
 set local role authenticated;
