@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
     }
     const gifs = (Array.isArray(payload?.data) ? payload.data : []).map((item: any) => {
       const animated = safeGiphyUrl(item?.images?.fixed_height?.url || item?.images?.downsized_medium?.url);
-      const still = safeGiphyUrl(item?.images?.fixed_height_still?.url || item?.images?.480w_still?.url) || animated;
+      const still = safeGiphyUrl(item?.images?.fixed_height_still?.url || item?.images?.['480w_still']?.url) || animated;
       if (!animated) return null;
       return {
         id: String(item?.id || ""),
