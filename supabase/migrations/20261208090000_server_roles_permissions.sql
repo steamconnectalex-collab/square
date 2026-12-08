@@ -644,7 +644,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   uid uuid := auth.uid();
   inv public.server_invites%rowtype;
@@ -653,60 +653,8 @@ declare
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
   perform private.assert_aal2();
-  if p_code is null or p_code !~ '^[A-Za-z0-9]{9}
-  public.update_server_role(uuid, uuid, text, text, integer, text[]),
-  public.delete_server_role(uuid, uuid),
-  public.assign_server_role(uuid, uuid, uuid, boolean) from public, anon;
-grant execute on function public.create_server_role(uuid, text, text, text[]),
-  public.update_server_role(uuid, uuid, text, text, integer, text[]),
-  public.delete_server_role(uuid, uuid),
-  public.assign_server_role(uuid, uuid, uuid, boolean) to authenticated;
-
-revoke all on function public.create_channel(uuid, text, text),
-  public.create_channel(uuid, text, text, uuid),
-  public.create_server_category(uuid, text),
-  public.unban_member(uuid, uuid),
-  public.list_bans(uuid),
-  public.create_event(uuid, text, text, text, timestamptz),
-  public.delete_event(uuid),
-  private.remove_from_server(uuid, uuid, boolean) from public, anon;
-grant execute on function public.create_channel(uuid, text, text),
-  public.create_channel(uuid, text, text, uuid),
-  public.create_server_category(uuid, text),
-  public.unban_member(uuid, uuid),
-  public.list_bans(uuid),
-  public.create_event(uuid, text, text, text, timestamptz),
-  public.delete_event(uuid) to authenticated;
-revoke all on function public.kick_member(uuid, uuid), public.ban_member(uuid, uuid) from public, anon;
-grant execute on function public.kick_member(uuid, uuid), public.ban_member(uuid, uuid) to authenticated;
- then
-    if p_code is null or p_code !~ '^[0-9a-f]{10}
-  public.update_server_role(uuid, uuid, text, text, integer, text[]),
-  public.delete_server_role(uuid, uuid),
-  public.assign_server_role(uuid, uuid, uuid, boolean) from public, anon;
-grant execute on function public.create_server_role(uuid, text, text, text[]),
-  public.update_server_role(uuid, uuid, text, text, integer, text[]),
-  public.delete_server_role(uuid, uuid),
-  public.assign_server_role(uuid, uuid, uuid, boolean) to authenticated;
-
-revoke all on function public.create_channel(uuid, text, text),
-  public.create_channel(uuid, text, text, uuid),
-  public.create_server_category(uuid, text),
-  public.unban_member(uuid, uuid),
-  public.list_bans(uuid),
-  public.create_event(uuid, text, text, text, timestamptz),
-  public.delete_event(uuid),
-  private.remove_from_server(uuid, uuid, boolean) from public, anon;
-grant execute on function public.create_channel(uuid, text, text),
-  public.create_channel(uuid, text, text, uuid),
-  public.create_server_category(uuid, text),
-  public.unban_member(uuid, uuid),
-  public.list_bans(uuid),
-  public.create_event(uuid, text, text, text, timestamptz),
-  public.delete_event(uuid) to authenticated;
-revoke all on function public.kick_member(uuid, uuid), public.ban_member(uuid, uuid) from public, anon;
-grant execute on function public.kick_member(uuid, uuid), public.ban_member(uuid, uuid) to authenticated;
- then raise exception 'invalid_invite'; end if;
+  if p_code is null or p_code !~ '^[A-Za-z0-9]{9}$' then
+    if p_code is null or p_code !~ '^[0-9a-f]{10}$' then raise exception 'invalid_invite'; end if;
   end if;
 
   select * into inv from public.server_invites where code = p_code for update;
@@ -742,7 +690,7 @@ grant execute on function public.kick_member(uuid, uuid), public.ban_member(uuid
     'temporary_membership', inv.temporary_membership
   );
 end;
-$;
+$$;
 
 revoke all on function public.join_server_with_invite(text) from public, anon;
 grant execute on function public.join_server_with_invite(text) to authenticated;
