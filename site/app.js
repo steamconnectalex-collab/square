@@ -1427,7 +1427,7 @@ async function rtStart() {
   ws.onopen = async () => {
     const t = await freshToken().catch(() => null);
     if (RT.ws !== ws || !t) { try { ws.close(); } catch (e) { /* já fechado */ } return; }
-    rtSend('realtime:sq', 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [{ event: '*', schema: 'public', table: 'messages' }, { event: '*', schema: 'public', table: 'friendships' }, { event: '*', schema: 'public', table: 'voice_members' }], private: false }, access_token: t });
+    rtSend('realtime:sq', 'phx_join', { config: { broadcast: { self: false, ack: false }, presence: { key: '' }, postgres_changes: [{ event: '*', schema: 'public', table: 'messages' }, { event: '*', schema: 'public', table: 'friendships' }, { event: '*', schema: 'public', table: 'voice_members' }, { event: '*', schema: 'public', table: 'voice_media_viewers' }], private: false }, access_token: t });
     RT.hb = setInterval(async () => {
       rtSend('phoenix', 'heartbeat', {});
       const n = await freshToken().catch(() => null);
@@ -1717,7 +1717,7 @@ const voiceRoster = (ch) => {
 async function loadVoice() {
   const w = A; if (!w) return;
   try {
-    const rows = await sb('/rest/v1/voice_members?select=channel_id,user_id,seen_at,muted,deafened,video,screen');
+    const rows = await sb('/rest/v1/voice_members?select=channel_id,user_id,session_id,seen_at,muted,deafened,video,screen');
     if (A !== w) return;
     const lim = Date.now() - 45000, r = {}, st = {};
     rows.forEach((x) => {
@@ -1726,7 +1726,7 @@ async function loadVoice() {
         st[x.user_id] = { m: !!x.muted || !!x.deafened, d: !!x.deafened, v: !!x.video, s: !!x.screen };
       }
     });
-    A.vrost = r; A.vst = st;
+    let viewerRows = [];\n    try { viewerRows = await sb('/rest/v1/voice_media_viewers?select=channel_id,viewer_user_id,viewer_session_id,target_user_id,media_kind,seen_at&seen_at=gte.' + encodeURIComponent(new Date(lim).toISOString())); } catch (e) { viewerRows = []; }\n    const activeSessions = new Set(rows.filter((x) => x.session_id && new Date(x.seen_at).getTime() >= lim).map((x) => x.channel_id + ':' + x.user_id + ':' + x.session_id));\n    const counts = {};\n    viewerRows.forEach((x) => { const target = st[x.target_user_id], sessionKey = x.channel_id + ':' + x.viewer_user_id + ':' + x.viewer_session_id; if (!target || !target.v || (x.media_kind === 'screen' ? !target.s : target.s) || !activeSessions.has(sessionKey) || x.viewer_user_id === x.target_user_id) return; const key = x.target_user_id + ':' + x.media_kind; (counts[key] = counts[key] || new Set()).add(x.viewer_user_id); });\n    A.vwatchCounts = {}; Object.keys(counts).forEach((key) => { A.vwatchCounts[key] = counts[key].size; });\n    A.vrost = r; A.vst = st;
     // A lista de voz pode conter um membro cuja entrada de perfil ainda não foi carregada no cache do servidor.
     const missing = Array.from(new Set(Object.keys(r).flatMap((channelId) => r[channelId])))
       .filter((uid) => { const cached = findPerson(uid); return uid !== myId() && (!cached || !cached.avatar); });
@@ -1745,11 +1745,11 @@ async function loadVoice() {
       } catch (e) { /* a chamada ainda mostra o participante com avatar genérico */ }
     }
     if (VC && (r[VC.ch] || []).length >= 3) maybeStartVoiceSfu().catch(() => {});
-    if (A.vwatch && !(st[A.vwatch] && st[A.vwatch].v)) A.vwatch = null;
+    if (A.vwatch && !(st[A.vwatch] && st[A.vwatch].v)) voiceStopWatching(); else if (A.vwatch && VC && VC.viewerKind !== (st[A.vwatch].s ? 'screen' : 'camera')) voiceStartWatching(A.vwatch);
     if (S.view === 'app' && A.world === 'ready') render();
   } catch (e) { /* sem lista de voz */ }
 }
-function voiceApply() {
+function liveViewerCount(uid, st) { const state = st || A.vst[uid] || {}; return Number(A.vwatchCounts && A.vwatchCounts[uid + ':' + (state.s ? 'screen' : 'camera')]) || 0; }\nfunction liveBadgeHTML(count) { return '<span class="voice-live-badge" title="Ao vivo · ' + count + ' ' + (count === 1 ? 'pessoa assistindo' : 'pessoas assistindo') + '"><b>AO VIVO</b><span class="voice-live-eye" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></span><strong>' + count + '</strong></span>'; }\nasync function voiceStartWatching(uid) { if (!VC || !uid || uid === myId()) return; const st = A.vst[uid] || {}, kind = st.s ? 'screen' : 'camera'; if (!st.v) return; if (A.vwatch === uid && VC.viewerKind === kind) { voiceStopWatching(); return; } if (VC.viewerKind) await rpc('voice_media_viewer_end', { p_session: VC.sessionId }).catch(() => {}); clearInterval(VC.watchPing); A.vwatch = uid; VC.viewerKind = kind; try { await rpc('voice_media_viewer_start', { p_channel: VC.ch, p_target_user: uid, p_session: VC.sessionId, p_kind: kind }); } catch (e) { A.vwatch = null; VC.viewerKind = null; toast('Não foi possível iniciar a visualização.'); render(); return; } VC.watchPing = setInterval(() => { if (VC && VC.viewerKind) rpc('voice_media_viewer_ping', { p_session: VC.sessionId }).catch(() => {}); }, 12000); loadVoice(); render(); }\nfunction voiceStopWatching() { if (!VC) { A.vwatch = null; return; } const session = VC.sessionId; clearInterval(VC.watchPing); VC.watchPing = null; VC.viewerKind = null; A.vwatch = null; rpc('voice_media_viewer_end', { p_session: session }).catch(() => {}); loadVoice(); render(); }\nfunction voiceApply() {
   if (!VC) return;
   const off = A.muted || A.deafened;
   const ptt = !!(window.SQ_SET && window.SQ_SET.P('ptt'));
@@ -1983,7 +1983,7 @@ function voiceSfx(id) {
 function voiceLeave(quiet) {
   if (!VC) return;
   if (window.SQ_SET && !quiet) window.SQ_SET.fx('leave');
-  const v = VC; vsend('bye', {});
+  const v = VC; if (v.viewerKind) { clearInterval(v.watchPing); rpc('voice_media_viewer_end', { p_session: v.sessionId }).catch(() => {}); A.vwatch = null; } vsend('bye', {});
   VC = null;
   if (v.sfu) {
     v.sfu.channelId = v.ch;
@@ -2006,7 +2006,7 @@ let wrTimer = null;
 function reloadSoon() { clearTimeout(wrTimer); const w = A; wrTimer = setTimeout(() => { if (A === w && S.view === 'app') loadWorld(); }, 400); }
 function rtChange(d) {
   if (!d || !A) return;
-  if (d.table === 'voice_members') { const row = (d.type === 'DELETE' ? d.old_record : d.record) || {}; if (VC && row.user_id === myId() && row.channel_id === VC.ch && ((d.type === 'DELETE' && row.session_id === VC.sessionId) || (d.type !== 'DELETE' && row.session_id && row.session_id !== VC.sessionId))) voiceSessionReplaced(); loadVoice(); return; }
+  if (d.table === 'voice_media_viewers') { loadVoice(); return; }\n   if (d.table === 'voice_members') { const row = (d.type === 'DELETE' ? d.old_record : d.record) || {}; if (VC && row.user_id === myId() && row.channel_id === VC.ch && ((d.type === 'DELETE' && row.session_id === VC.sessionId) || (d.type !== 'DELETE' && row.session_id && row.session_id !== VC.sessionId))) voiceSessionReplaced(); loadVoice(); return; }
   const r = d.record || {}, old = d.old_record || {};
   if (d.table === 'friendships') {
     if (d.type === 'INSERT' && r.requester && r.requester !== myId()) toast('Novo pedido de amizade');
@@ -2680,7 +2680,7 @@ function srvColHTML(s) {
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
   ${cs.text ? '' : s.text.map((c) => { const on = A.channel === c.id; return `<div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="chan" data-id="${c.id}" aria-current="${on}">${ic(D.hash, 18, '#55555F', 1.9)}<span>${esc(c.name)}</span></button><span class="chx"><button type="button" class="hov" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>`; }).join('')}
   ${sec('voice', 'Canais de Voz', 'voice', 'Adicionar canal de voz')}
-  ${cs.voice ? '' : s.voice.map((g) => { const on = A.voice === g.id; return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${g.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(g.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(g.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span><span class="chx"><button type="button" class="hov" data-act="vback" aria-label="Abrir o chat de texto" title="Chat de texto">${ic(D.bubble, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="vinvite" aria-label="Convidar pessoas" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span>` : ''}</div>${voiceRoster(g.id).map((u) => { const p = voicePerson(s, u), st = A.vst[u] || {}; const media = `${st.v && !st.s ? `<span class="xvu-media" title="Câmera ligada">${ic(D.camera, 13, '#4B4BC8', 2)}</span>` : ''}${st.s ? `<span class="xvu-media" title="Compartilhando a tela">${ic(D.screen, 13, '#4B4BC8', 2)}</span>` : ''}`; const remoteSession = u === myId() && !(VC && VC.ch === g.id); return `<div class="xvu" data-voice-user="${esc(u)}">${voiceAvatarHTML(p, 'xav xs')}<span class="xvu-name">${esc(remoteSession ? 'Você · outro dispositivo' : p.name)}</span>${media}</div>`; }).join('')}</div>`; }).join('')}`;
+  ${cs.voice ? '' : s.voice.map((g) => { const on = A.voice === g.id; return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${g.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(g.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(g.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span><span class="chx"><button type="button" class="hov" data-act="vback" aria-label="Abrir o chat de texto" title="Chat de texto">${ic(D.bubble, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="vinvite" aria-label="Convidar pessoas" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span>` : ''}</div>${voiceRoster(g.id).map((u) => { const p = voicePerson(s, u), st = A.vst[u] || {}; const media = `${st.v ? liveBadgeHTML(liveViewerCount(u, st)) : ''}`; const remoteSession = u === myId() && !(VC && VC.ch === g.id); return `<div class="xvu" data-voice-user="${esc(u)}">${voiceAvatarHTML(p, 'xav xs')}<span class="xvu-name">${esc(remoteSession ? 'Você · outro dispositivo' : p.name)}</span>${media}</div>`; }).join('')}</div>`; }).join('')}`;
 }
 function userPopHTML() {
   const me = A.me || {}, sub = A.pop.sub || '', pr = me.presence || 'online';
@@ -2813,7 +2813,7 @@ function voicePageHTML(srv, g) {
     const badges = `${st.d ? `<span class="vbd" title="Sem áudio">${ic(D.volOff, 14, '#fff', 2)}</span>` : st.m ? `<span class="vbd" title="Microfone silenciado">${ic(D.micOff, 14, '#fff', 2)}</span>` : ''}`;
     const watching = mine || A.vwatch === p.id;
     const media = st.v ? (watching ? `<video class="vvid${st.s ? ' fit' : ''}" data-vs="${esc(p.id)}" autoplay playsinline muted></video>` : `<button type="button" class="vwatch" data-act="vwatch" data-id="${esc(p.id)}">${ic(st.s ? D.screen : D.camera, 20, '#fff', 1.8)}<b>Assistir transmissão</b></button>`) : '';
-    const mediaBadges = `${st.v && !st.s ? `<span class="vmi" title="Câmera ligada">${ic(D.camera, 13, '#4B4BC8', 2)}</span>` : ''}${st.s ? `<span class="vmi" title="Compartilhando a tela">${ic(D.screen, 13, '#4B4BC8', 2)}</span>` : ''}`;
+    const mediaBadges = st.v ? liveBadgeHTML(liveViewerCount(p.id, st)) : '';
     return `<div class="vt" data-vt="${esc(p.id)}">${voiceAvatarHTML(p, 'vav')}${media}<span class="vnm">${esc(mine ? 'Você' : p.name)}${badges}${mediaBadges}</span></div>`;
   };
   const cam = !!(VC && VC.cam), scr = !!(VC && VC.scr);
@@ -3088,7 +3088,7 @@ function appAction(act, el, ev) {
     case 'vhang': voiceLeave(true); A.vpage = null; A.vfxOpen = false; if (window.SQ_SET) window.SQ_SET.fx('leave'); break;
     case 'vcam': voiceCam(); return;
     case 'vscr': voiceScreen(); return;
-     case 'vwatch': A.vwatch = A.vwatch === el.dataset.id ? null : el.dataset.id; render(); return;
+     case 'vwatch': voiceStartWatching(el.dataset.id); return;
     case 'vfx': A.vfxOpen = !A.vfxOpen; break;
     case 'vsfx': voiceSfx(el.dataset.id); return;
     case 'vinvite': A.modal = { type: 'vinvite', err: '', busy: false }; break;
