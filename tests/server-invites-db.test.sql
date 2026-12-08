@@ -72,7 +72,8 @@ create table public.voice_members (
 
 insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
- ('22222222-2222-4222-8222-222222222222')
+ ('22222222-2222-4222-8222-222222222222'),
+ ('33333333-3333-4333-8333-333333333333')
 on conflict (id) do nothing;
 
 \ir ../supabase/migrations/20261208030000_configurable_server_invites.sql
@@ -80,6 +81,7 @@ on conflict (id) do nothing;
 \ir ../supabase/migrations/20261208050000_server_categories_and_settings.sql
 \ir ../supabase/migrations/20261208060000_cleanup_stale_temporary_memberships.sql
 \ir ../supabase/migrations/20261208080000_server_general_settings.sql
+\ir ../supabase/migrations/20261208090000_server_roles_permissions.sql
 
 insert into public.servers(id,name,owner_id) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111'),
@@ -246,5 +248,128 @@ begin
       and user_id = '22222222-2222-4222-8222-222222222222'
   ) then raise exception 'stale_temporary_membership_not_removed'; end if;
 end $$;
+
+-- Role hierarchy and permission enforcement.
+insert into public.server_members(server_id,user_id,role)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','member')
+on conflict do nothing;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+
+create temporary table admin_role(id uuid);
+insert into admin_role
+select public.create_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Administradores',
+  '#D6A84B',
+  array['manage_roles','manage_channels','kick_members','ban_members','manage_events']::text[]
+);
+select public.assign_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '22222222-2222-4222-8222-222222222222',
+  (select id from admin_role),
+  true
+);
+
+reset role;
+do $
+begin
+  if not exists (
+    select 1 from public.server_roles
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and is_default and name = '@everyone'
+  ) then raise exception 'everyone_role_missing'; end if;
+  if not exists (
+    select 1 from public.server_member_roles
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and user_id = '22222222-2222-4222-8222-222222222222'
+      and role_id = (select id from admin_role)
+  ) then raise exception 'admin_role_assignment_missing'; end if;
+end $;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+
+do $
+begin
+  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_roles')
+     or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_channels')
+     or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','ban_members') then
+    raise exception 'assigned_role_permissions_not_effective';
+  end if;
+  begin
+    perform public.create_server_role(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Escalada','#FFFFFF',array['manage_server']::text[]
+    );
+    raise exception 'role_permission_escalation_should_fail';
+  exception when others then
+    if sqlerrm <> 'role_permission_escalation' then raise; end if;
+  end;
+  begin
+    perform public.create_server_role(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Não permitido','#FFFFFF',array['manage_roles']::text[]
+    );
+    raise exception 'manager_without_manage_roles_should_fail';
+  exception when others then
+    if sqlerrm <> 'missing_permission:manage_roles' then raise; end if;
+  end;
+end $;
+
+create temporary table moderator_role(id uuid);
+insert into moderator_role
+select public.create_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Moderadores',
+  '#5D9BCB',
+  array['manage_channels']::text[]
+);
+
+select public.assign_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '33333333-3333-4333-8333-333333333333',
+  (select id from moderator_role),
+  true
+);
+
+do $
+begin
+  begin
+    perform public.assign_server_role(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      '33333333-3333-4333-8333-333333333333',
+      (select id from admin_role),
+      true
+    );
+    raise exception 'higher_role_assignment_should_fail';
+  exception when others then
+    if sqlerrm <> 'role_hierarchy_violation' then raise; end if;
+  end;
+end $;
+
+select public.create_server_category('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Categoria do Moderador');
+
+select public.ban_member(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '33333333-3333-4333-8333-333333333333'
+);
+select public.unban_member(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '33333333-3333-4333-8333-333333333333'
+);
+
+reset role;
+do $
+begin
+  if exists (
+    select 1 from public.server_members
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and user_id = '33333333-3333-4333-8333-333333333333'
+  ) then raise exception 'ban_member_did_not_remove_member'; end if;
+  if exists (
+    select 1 from public.server_bans
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and user_id = '33333333-3333-4333-8333-333333333333'
+  ) then raise exception 'unban_member_did_not_remove_ban'; end if;
+end $;
 
 rollback;
