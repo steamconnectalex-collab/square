@@ -55,10 +55,10 @@ end $$;
 create table if not exists auth.users (id uuid primary key);
 create or replace function auth.uid()
 returns uuid language sql stable
-as $ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+as $authuid$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $authuid$;
 create or replace function auth.jwt()
 returns jsonb language sql stable
-as $ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $;
+as $authjwt$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $authjwt$;
 create or replace function private.assert_aal2()
 returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.is_dm_member(p_channel uuid)
