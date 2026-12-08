@@ -79,7 +79,7 @@ select public.create_invite(
 );
 
 reset role;
-do $
+do $$
 declare c text;
 begin
   select code into c from generated_invite;
@@ -100,7 +100,7 @@ create temporary table joined as
 select public.join_server_with_invite((select code from generated_invite)) as result;
 
 reset role;
-do $
+do $$
 declare j jsonb;
 begin
   select result into j from joined;
@@ -124,7 +124,7 @@ set local role authenticated;
 select public.voice_leave_session('dddddddd-dddd-4ddd-8ddd-dddddddddddd', true);
 
 reset role;
-do $
+do $$
 begin
   if exists (
     select 1 from public.server_members
