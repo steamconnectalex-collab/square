@@ -144,6 +144,9 @@ select public.voice_join_session(
  '33333333-3333-4333-8333-333333333333',
  'cccccccc-0000-4000-8000-000000000003'
 );
+select public.voice_set_state_session(
+ 'cccccccc-0000-4000-8000-000000000003', false, false, true, true
+);
 reset role;
 commit;
 
