@@ -2256,7 +2256,7 @@ function voiceBarHTML() {
   <div class="vbbs">${b('vcam', cam ? D.camera : D.camOff, cam ? 'Desligar câmera' : 'Ligar câmera', cam, `aria-pressed="${cam}"`)}${b('vscr', D.screen, scr ? 'Parar de compartilhar a tela' : 'Compartilhar tela', scr, `aria-pressed="${scr}"`)}${b('toast-soon', D.apps, 'Atividades', false, 'data-msg="As atividades chegam em breve"')}${b('vfx', D.party, 'Efeitos sonoros', !!A.vfxOpen, `aria-expanded="${!!A.vfxOpen}"`)}</div>${A.vfxOpen && !A.vpage ? fxMenuHTML('side') : ''}</div>`;
 }
 /* ------------------------------------------------------------- janelas */
-const inviteCode = (v) => { const s = String(v || '').trim(); const path = s.match(/(?:https?:\\/\\/)?(?:www\\.)?shiqi\\.gg\\/([A-Za-z0-9]{9})\\/?$/i); const query = s.match(/[?&]c=([A-Za-z0-9]{9})(?:&|$)/); const raw = path ? path[1] : query ? query[1] : s; return /^[A-Za-z0-9]{9}$/.test(raw) ? raw : ''; };
+const inviteCode = (v) => { const s = String(v || '').trim(); const path = s.match(/(?:https?:\\/\\/)?(?:www\\.)?shiqi\\.gg\\/([A-Za-z0-9]{9})\\/?$/i); const query = s.match(/[?&]c=([A-Za-z0-9]{9})(?:&|$)/); const raw = path ? path[1] : query ? query[1] : s; return (/^[A-Za-z0-9]{9}$/.test(raw) || /^[0-9a-f]{10}$/.test(raw)) ? raw : ''; };
 const inviteLink = (code) => 'https://shiqi.gg/' + encodeURIComponent(code);
 const mField = (id, label, field, value, o = {}) => `<div class="mf"><label for="${id}">${label}</label>${o.area
   ? `<textarea id="${id}" data-mf data-app-bind="m:${field}" maxlength="${o.max || 190}" rows="3" placeholder="${esc(o.ph || '')}">${esc(value)}</textarea>`
