@@ -145,3 +145,18 @@ revoke all on function public.create_invite(uuid, uuid, integer, integer, boolea
 grant execute on function public.create_invite(uuid, uuid, integer, integer, boolean),
   public.create_invite(uuid), public.join_server_with_invite(text), public.join_server(text)
   to authenticated;
+
+-- Temporary membership is meaningful only for invitations that target a voice room.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'temporary_invite_requires_voice'
+      and conrelid = 'public.server_invites'::regclass
+  ) then
+    alter table public.server_invites
+      add constraint temporary_invite_requires_voice
+      check (not temporary_membership or voice_channel_id is not null);
+  end if;
+end;
+$$;
