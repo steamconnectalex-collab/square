@@ -284,7 +284,7 @@ select public.assign_server_role(
 );
 
 reset role;
-do $
+do $$
 begin
   if not exists (
     select 1 from public.server_roles
@@ -296,12 +296,12 @@ begin
       and user_id = '22222222-2222-4222-8222-222222222222'
       and role_id = (select id from admin_role)
   ) then raise exception 'admin_role_assignment_missing'; end if;
-end $;
+end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
 
-do $
+do $$
 begin
   if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_roles')
      or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_channels')
@@ -316,7 +316,7 @@ begin
   exception when others then
     if sqlerrm <> 'role_permission_escalation' then raise; end if;
   end;
-end $;
+end $$;
 
 create temporary table moderator_role(id uuid);
 insert into moderator_role
@@ -334,7 +334,7 @@ select public.assign_server_role(
   true
 );
 
-do $
+do $$
 begin
   begin
     perform public.assign_server_role(
@@ -347,13 +347,13 @@ begin
   exception when others then
     if sqlerrm <> 'role_hierarchy_violation' then raise; end if;
   end;
-end $;
+end $$;
 
 -- The moderator may manage channels, but cannot administer roles.
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
-do $
+do $$
 begin
   if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_channels')
      or public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_roles') then
@@ -367,7 +367,7 @@ begin
   exception when others then
     if sqlerrm <> 'missing_permission:manage_roles' then raise; end if;
   end;
-end $;
+end $$;
 
 reset role;
 set local role authenticated;
@@ -384,7 +384,7 @@ select public.unban_member(
 );
 
 reset role;
-do $
+do $$
 begin
   if exists (
     select 1 from public.server_members
@@ -396,6 +396,6 @@ begin
     where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
       and user_id = '33333333-3333-4333-8333-333333333333'
   ) then raise exception 'unban_member_did_not_remove_ban'; end if;
-end $;
+end $$;
 
 rollback;
