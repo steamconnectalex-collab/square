@@ -119,7 +119,7 @@
 ## Em andamento agora (2026-12-08)
 
 - [x] **Configurações de servidor — permissão `view_audit_log` no editor de cargos concluída:** PR #62 integrada à `main` (merge commit `bd0cb57063533d9b16ef6c372be6047f0dcde94b`). Editor libera a permissão conforme a autoridade do ator, remove o aviso obsoleto e explica sua finalidade. Shiqi CI e Site smoke tests aprovados, incluindo testes de navegador e integração PostgreSQL. Nenhuma migration, alteração no Supabase ou deploy manual foi executado.
-- [ ] **Aparência — sincronização de tema:** isolar tema e opção de sincronização por conta/dispositivo, impedir que a escolha local entre no JSONB compartilhado e preservar a escolha ao reativar a sincronização. Desenvolvimento na branch `fix/appearance-theme-sync-isolation`; nenhuma alteração no Supabase ou deploy foi executado.
+- [x] **Aparência — sincronização de tema:** PR #64 pronta para merge, CI `Shiqi CI` e `Site smoke tests` aprovados no commit `0477ed23117ddd2c7eee33959e81c3fa454687bc` (runs `48128326873` e `48128327162`). Contrato próprio e smoke browser passaram; testes PostgreSQL passaram. Status Vercel reportou `build-rate-limit` (limite de builds), sem relação com o código. Nenhuma migration, alteração no Supabase ou deploy foi executado.
 
 - [x] 2026-12-06 — **Confiabilidade de desativação/exclusão de conta:** PR #42 integrado à `main` (commit `34fed2f`), com revogação de sessões antes da desativação e limpeza recursiva/loteada do Storage antes da limpeza relacional. CI aprovado e deploy Vercel Production `READY`; nenhuma migration ou alteração no banco.
 
