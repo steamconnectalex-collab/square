@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-06 (PR #42 integrado; retomada da correção de privacidade das DMs)
+> Última atualização: 2026-12-08 (continuidade das configurações de servidor)
 
 ---
 
@@ -106,6 +106,8 @@
 - [ ] Validar o botão de assinatura ponta a ponta com comprador e uma sessão autenticada do Shiqi. A senha do comprador fica no painel do Mercado Pago Developers e não é armazenada no banco; nenhuma cobrança real deve ser iniciada.
 
 ## Em andamento agora (2026-12-05)
+
+- [ ] **Configurações de servidor — corrigir a permissão `view_audit_log` no editor de cargos:** a PR #61 já integrou o registro de auditoria, mas o editor ainda mantém essa permissão desabilitada e exibe um aviso obsoleto. Ajustar a UI e o contrato de regressão; não requer migration nem alteração no Supabase.
 
 - [x] 2026-12-06 — **Confiabilidade de desativação/exclusão de conta:** PR #42 integrado à `main` (commit `34fed2f`), com revogação de sessões antes da desativação e limpeza recursiva/loteada do Storage antes da limpeza relacional. CI aprovado e deploy Vercel Production `READY`; nenhuma migration ou alteração no banco.
 
