@@ -176,6 +176,28 @@ begin
     where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
       and user_id = '22222222-2222-4222-8222-222222222222'
   ) then raise exception 'temporary_membership_not_removed_on_voice_leave'; end if;
-end $$;
+end $;
+
+-- Simulate an unexpected browser/network disconnect: heartbeat is stale,
+-- and a server member's cleanup call removes only that temporary membership.
+insert into public.server_members(server_id,user_id,role,temporary_membership)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','member',true)
+on conflict (server_id,user_id) do update set temporary_membership = true;
+insert into public.voice_members(channel_id,user_id,session_id,seen_at)
+values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','22222222-2222-4222-8222-222222222222','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',now() - interval '2 minutes');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select public.cleanup_stale_temporary_memberships('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+reset role;
+
+do $
+begin
+  if exists (
+    select 1 from public.server_members
+    where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and user_id = '22222222-2222-4222-8222-222222222222'
+  ) then raise exception 'stale_temporary_membership_not_removed'; end if;
+end $;
 
 rollback;
