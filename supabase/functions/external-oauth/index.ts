@@ -143,8 +143,14 @@ async function profile(p: Provider, token: string) {
 async function steamCallback(url: URL) {
   const claimed = url.searchParams.get("openid.claimed_id") || "";
   const identity = url.searchParams.get("openid.identity") || "";
-  const match = /^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/.exec(claimed);
-  if (!match || identity !== claimed || url.searchParams.get("openid.mode") !== "id_res") throw new Error("steam_assertion_invalid");
+  const match = /^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/.exec(claimed);
+  const signed = (url.searchParams.get("openid.signed") || "").split(",");
+  if (!match || identity !== claimed || url.searchParams.get("openid.mode") !== "id_res" ||
+      url.searchParams.get("openid.op_endpoint") !== "https://steamcommunity.com/openid/login" ||
+      !url.searchParams.get("openid.sig") ||
+      !["claimed_id", "identity", "return_to", "op_endpoint", "response_nonce"].every((field) => signed.includes(field))) {
+    throw new Error("steam_assertion_invalid");
+  }
   const params = new URLSearchParams(url.searchParams); params.set("openid.mode", "check_authentication");
   const response = await fetch("https://steamcommunity.com/openid/login", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: params, signal: AbortSignal.timeout(8000) });
   const body = await response.text();
