@@ -165,6 +165,7 @@ function applyAll() {
   if (window.SQ_API && window.SQ_API.syncSend) window.SQ_API.syncSend();
   const reduce = !!P('reduce_motion') || (P('sync_motion') && mq && mq.matches);
   root.classList.toggle('pf-reduce', !!reduce);
+  root.classList.toggle('pf-high-contrast', !!P('high_contrast'));
   root.classList.toggle('pf-compact', P('chat_display') === 'compact');
   root.classList.toggle('pf-noav', !P('show_avatars') || P('chat_display') === 'compact');
   root.classList.toggle('pf-noatt', !P('msg_attach'));
@@ -184,6 +185,11 @@ function applyAll() {
   root.dataset.side = P('side_density');
   const fav = document.querySelector('link[rel="icon"]');
   if (fav) { const n = Number(P('app_icon')) || 0; fav.type = n ? 'image/svg+xml' : 'image/svg+xml'; fav.href = n ? 'data:image/svg+xml,' + encodeURIComponent(iconSvg(n)) : '/favicon.svg'; }
+}
+if (mq) {
+  const onMotionPreferenceChange = () => { if (P('sync_motion')) applyAll(); };
+  if (mq.addEventListener) mq.addEventListener('change', onMotionPreferenceChange);
+  else if (mq.addListener) mq.addListener(onMotionPreferenceChange);
 }
 
 /* hora das mensagens (Idioma e Horário) */
