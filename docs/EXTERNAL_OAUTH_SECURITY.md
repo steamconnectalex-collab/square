@@ -21,7 +21,7 @@ Conexões de contas de usuário com Steam, Twitch, Spotify e YouTube. A conexão
 6. A troca do código e as chamadas de perfil são server-to-server. Client secrets nunca são enviados ao navegador.
 7. Tokens de acesso e renovação são cifrados com AES-256-GCM usando chave exclusiva de ambiente. Banco guarda somente ciphertext; descriptografia fica restrita à Edge Function.
 8. As tabelas ficam no schema `public` (necessário para o acesso PostgREST usado pela Edge Function), mas com RLS habilitada e todos os privilégios revogados de `anon` e `authenticated`. Somente `service_role` opera nelas; a função RPC de consumo do estado também tem execução revogada para os papéis públicos.
-9. A função oferece ações autenticadas de listar e desconectar. Desconectar apaga tokens e metadados locais; revogação remota será tentada quando o provedor oferecer endpoint e credencial.
+9. A função oferece ações autenticadas de listar, renovar tokens e desconectar. Refresh tokens rotativos são substituídos de forma cifrada; a renovação nunca devolve tokens ao navegador. Desconectar apaga os dados locais e tenta revogar no Twitch/Google. Spotify não oferece endpoint de revogação de token para este fluxo; a interface orienta a revogação manual no painel do Spotify. Steam OpenID não cria token persistente.
 10. Logs nunca incluem authorization codes, state, access/refresh tokens, client secrets ou respostas integrais de token.
 
 ## Credenciais necessárias — NÃO CADASTRAR NESTA FASE
@@ -50,7 +50,7 @@ O mesmo callback é registrado nos painéis dos provedores quando as credenciais
 - Spotify deve começar com leitura mínima (perfil e reprodução atual, se aprovada pelo produto).
 - Twitch deve começar com identidade mínima; não solicitar e-mail se não for necessário.
 - Steam deve validar a assinatura OpenID no servidor; não confiar em SteamID informado pelo cliente.
-- A conexão não deve ser ativada em produção antes de testes de callback, replay, expiração, isolamento entre contas, desconexão e rotação de chaves.
+- A conexão não deve ser ativada em produção antes de testes de callback, replay, expiração, isolamento entre contas, renovação, desconexão, revogação e rotação de chaves.
 
 ## Estado
 
