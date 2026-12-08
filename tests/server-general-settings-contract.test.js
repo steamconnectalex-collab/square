@@ -12,7 +12,9 @@ ok(app.includes("description: s.description || ''"), 'modelo local deve preserva
 ok(app.includes("section: 'overview'") && app.includes('isPublic: !!server.pub'), 'modal deve abrir com o estado real de descrição e visibilidade');
 ok(app.includes('server-settings-layout') && app.includes('Visão geral') && app.includes('Zona de perigo'), 'painel deve separar dados gerais e zona de perigo');
 ok(app.includes('data-act="server-settings-public"') && app.includes('data-act="server-settings-tab"'), 'controles de visibilidade e navegação devem ser funcionais');
-ok(app.includes("rpc('update_server_settings'") && app.includes('p_description: description') && app.includes('p_is_public: !!m.isPublic'), 'salvamento deve enviar nome, descrição e visibilidade numa única RPC');
+ok(app.includes("rpc('update_server_profile'") && app.includes('p_description: d.description') && app.includes('p_is_public: !!d.isPublic'), 'salvamento deve persistir todo o perfil numa única RPC');
+ok(app.includes('m.original = cloneServerProfile(d)') && app.includes('m.persisted = cloneServerProfile(d)'), 'estado original e persistido só avançam após confirmação do backend');
+ok(app.includes('m.draft = serverSettingsDraftFrom(m.original)'), 'Redefinir deve restaurar o rascunho original sem alterar o banco');
 ok(app.includes("rpc('delete_server'") && app.includes('p_confirm_name: m.confirmName'), 'exclusão deve exigir confirmação com o nome exato');
 ok(app.includes('O nome digitado não corresponde ao nome do servidor.'), 'confirmação incorreta deve ser bloqueada no cliente');
 ok(css.includes('.server-settings-modal') && css.includes('.server-settings-layout') && css.includes('.server-settings-danger'), 'painel responsivo e zona de perigo devem ter estilos próprios');
