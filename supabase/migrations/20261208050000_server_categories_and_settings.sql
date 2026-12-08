@@ -33,6 +33,7 @@ declare
   pos integer;
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
+  perform private.assert_aal2();
   if char_length(nm) < 1 or char_length(nm) > 30 then raise exception 'invalid_name'; end if;
   if not exists (select 1 from public.servers where id = p_server and owner_id = uid) then
     raise exception 'not_owner';
@@ -54,6 +55,7 @@ declare
   nm text := btrim(coalesce(p_name, ''));
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
+  perform private.assert_aal2();
   if char_length(nm) < 2 or char_length(nm) > 40 then raise exception 'invalid_name'; end if;
   update public.servers set name = nm where id = p_server and owner_id = uid;
   if not found then raise exception 'not_owner'; end if;
