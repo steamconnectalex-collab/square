@@ -2287,11 +2287,15 @@ function modalHTML() {
       + mField('mf-name', 'Nome do canal', 'name', m.name, { ph: m.kind === 'voice' ? 'Ex.: Sala de jogos' : 'Ex.: Avisos', max: 30 })
       + (m.kind === 'voice' ? '<p class="mnote">Até 10 pessoas por sala. O áudio vai direto entre os participantes.</p>' : '');
   } else if (m.type === 'invite') {
-    title = 'Convidar para o servidor';
-    body = m.busy ? '<p class="mnote">Gerando convite…</p>' : (m.code
-      ? `<div class="mf"><label for="mf-link">Link do convite</label><input id="mf-link" type="text" readonly value="${esc(inviteLink(m.code))}"><small>Código: <b>${esc(m.code)}</b> · vale por 7 dias e até 50 usos.</small></div>`
-      : '');
-    foot = m.code ? '<button type="button" class="mbtn" data-act="modal-copy">Copiar link</button>' : '';
+    title = 'Convidar pessoas para ' + (curServer() ? curServer().name : 'o servidor');
+    const voiceOptions = curServer() ? curServer().voice : [];
+    body = `<div class="mf"><label for="invite-exp">Expira após</label><select id="invite-exp" data-app-bind="m:expiration"><option value="6" ${m.expiration === '6' ? 'selected' : ''}>6 horas</option><option value="12" ${m.expiration === '12' ? 'selected' : ''}>12 horas</option><option value="24" ${m.expiration === '24' ? 'selected' : ''}>1 dia</option><option value="168" ${m.expiration === '168' ? 'selected' : ''}>7 dias</option><option value="never" ${m.expiration === 'never' ? 'selected' : ''}>Nunca</option></select></div>
+      <div class="mf"><label for="invite-uses">Número máximo de usos</label><select id="invite-uses" data-app-bind="m:maxUses"><option value="1" ${m.maxUses === '1' ? 'selected' : ''}>1 uso</option><option value="20" ${m.maxUses === '20' ? 'selected' : ''}>20 usos</option><option value="50" ${m.maxUses === '50' ? 'selected' : ''}>50 usos</option><option value="100" ${m.maxUses === '100' ? 'selected' : ''}>100 usos</option><option value="unlimited" ${m.maxUses === 'unlimited' ? 'selected' : ''}>Ilimitado</option></select></div>
+      <div class="mf"><label for="invite-voice">Ao entrar, abrir canal de voz</label><select id="invite-voice" data-app-bind="m:voiceChannel"><option value="">Não vincular a uma chamada</option>${voiceOptions.map((v) => `<option value="${esc(v.id)}" ${m.voiceChannel === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select><small>Quem usar este link será direcionado para a sala selecionada.</small></div>
+      <div class="mf"><button type="button" class="mtog${m.temporary ? ' on' : ''}" data-act="invite-temporary" aria-pressed="${!!m.temporary}"><i></i><span>Associação temporária</span></button><small>Membros temporários deverão ser removidos automaticamente quando desconectarem, conforme a regra de associação temporária.</small></div>
+      ${m.code ? `<div class="mf"><label for="mf-link">Link do convite</label><input id="mf-link" type="text" readonly value="${esc(inviteLink(m.code))}"><small>Código: <b>${esc(m.code)}</b> · ${m.expiration === 'never' ? 'sem expiração' : 'expiração configurada'} · ${m.maxUses === 'unlimited' ? 'usos ilimitados' : 'limite de usos configurado'}.</small></div>` : '<p class="mnote">Configure as opções e gere um link para compartilhar.</p>'}
+      <div class="mf"><label for="invite-friend-search">Convidar amigos</label><input id="invite-friend-search" type="search" placeholder="Buscar amigos" disabled><small>O convite direto para amigos será conectado ao fluxo de amizades na próxima etapa; por enquanto compartilhe o link gerado.</small></div>`;
+    foot = m.code ? '<button type="button" class="mbtn ghost" data-act="invite-regenerate">Gerar outro link</button><button type="button" class="mbtn" data-act="modal-copy">Copiar link</button>' : '<button type="button" class="mbtn" data-act="invite-generate"' + (m.busy ? ' disabled' : '') + '>' + (m.busy ? 'Gerando…' : 'Gerar um novo link') + '</button>';
   } else if (m.type === 'edit') {
     title = 'Editar mensagem'; label = 'Salvar';
     body = mField('mf-text', 'Mensagem', 'text', m.text, { max: 2000 });
@@ -2353,7 +2357,7 @@ function modalHTML() {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || (m.type === 'srv' && m.mode === 'explore'));
   return `<div class="mback" data-act="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
@@ -2380,12 +2384,25 @@ async function storageCall(method, path, body, type, bucket) {
 }
 function closeModal() { const wasExplore = A.modal && A.modal.type === 'srv' && A.modal.mode === 'explore'; A.modal = null; if (wasExplore && location.pathname === '/explorar') setAppPath('friends'); render(); }
 
-async function openInvite() {
+async function openInvite(channelId) {
   const s = curServer(); if (!s) return;
-  const m = A.modal = { type: 'invite', code: '', err: '', busy: true };
-  render();
-  try { const code = await rpc('create_invite', { p_server: s.id }); if (A.modal === m) { m.code = code; m.busy = false; render(); } }
-  catch (e) { if (A.modal === m) { m.busy = false; m.err = errText(e); render(); } }
+  const voiceChannel = channelId || (A.voice && s.voice.some((v) => v.id === A.voice) ? A.voice : null);
+  A.modal = { type: 'invite', serverId: s.id, voiceChannel, expiration: '168', maxUses: '50', temporary: false, code: '', err: '', busy: false };
+  render(); focusModal();
+}
+async function generateInvite() {
+  const m = A.modal; if (!m || m.type !== 'invite' || m.busy) return;
+  m.busy = true; m.err = ''; render();
+  try {
+    const code = await rpc('create_invite', {
+      p_server: m.serverId,
+      p_voice_channel: m.voiceChannel || null,
+      p_expiration_hours: m.expiration === 'never' ? null : Number(m.expiration),
+      p_max_uses: m.maxUses === 'unlimited' ? null : Number(m.maxUses),
+      p_temporary: !!m.temporary
+    });
+    if (A.modal === m) { m.code = code; m.busy = false; render(); }
+  } catch (e) { if (A.modal === m) { m.busy = false; m.err = errText(e); render(); } }
 }
 function modalErr(msg) { A.modal.err = msg; render(); focusModal(); }
 async function modalSubmit() {
@@ -2419,7 +2436,7 @@ async function modalSubmit() {
   if (m.type === 'srv') {
     const code = inviteCode(m.code);
     if (code.length < 4) return modalErr('Cole o código ou o link do convite.');
-    return run(async () => { const id = await rpc('join_server', { p_code: code }); await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); });
+    return run(async () => { const result = await rpc('join_server_with_invite', { p_code: code }); const id = result && result.server_id; if (!id) throw new Error('invalid_invite'); await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); if (result.voice_channel_id) { const target = result.voice_channel_id; A.vpage = target; render(); if (isDesk()) await voiceJoin(target); else toast('Abra a chamada para conectar seu microfone.'); } });
   }
   if (m.type === 'chan') {
     const name = m.name.trim(), s = curServer();
@@ -2517,6 +2534,9 @@ function modalAct(act, el, ev) {
       else A.modal = { type: 'srv', mode: el.dataset.mode === 'join' ? 'join' : 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false };
       render(); focusModal(); if (A.modal.type === 'srv' && A.modal.mode === 'explore') loadExplore(); return true;
     }
+    case 'invite-generate': generateInvite(); return true;
+    case 'invite-regenerate': if (A.modal) { A.modal.code = ''; generateInvite(); } return true;
+    case 'invite-temporary': if (A.modal) { A.modal.temporary = !A.modal.temporary; render(); } return true;
     case 'modal-copy': {
       const link = inviteLink(A.modal ? A.modal.code : '');
       const fallback = () => { const i = document.getElementById('mf-link'); if (i) { i.focus(); i.select(); } toast('Selecione o link e copie'); };
@@ -3108,7 +3128,7 @@ function appAction(act, el, ev) {
      case 'vwatch': voiceStartWatching(el.dataset.id); return;
     case 'vfx': A.vfxOpen = !A.vfxOpen; break;
     case 'vsfx': voiceSfx(el.dataset.id); return;
-    case 'vinvite': A.modal = { type: 'vinvite', err: '', busy: false }; break;
+    case 'vinvite': openInvite(el.dataset.id || A.voice || A.vpage); return;
     case 'v-notify': { const vs = curServer(), vg = vs && vs.voice.find((x) => x.id === (A.voice || A.vpage)), tc = vs && (vs.text.find((c) => c.id === A.channel) || vs.text[0]); if (!vs || !vg || !tc) { toast('Não há um canal de texto para avisar.'); return; } sendTo(tc.id, '📞 ' + displayName() + ' está na chamada de voz «' + vg.name + '». Entre e converse com a gente!').then(() => { toast('Aviso enviado em #' + tc.name); }).catch((e) => toast(errText(e))); A.modal = null; break; }
     case 'vleave': voiceLeave(); return;
     case 'mute': A.muted = !A.muted; if (VC) voiceState(); voiceApply(); if (window.SQ_SET) window.SQ_SET.fx(A.muted ? 'mute' : 'unmute'); break;
