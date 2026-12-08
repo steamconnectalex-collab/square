@@ -24,22 +24,32 @@ function json(data: unknown, status = 200) {
 function fail(message: string, status = 400) { return json({ error: message }, status); }
 function random(bytes = 32) { const b = crypto.getRandomValues(new Uint8Array(bytes)); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, ""); }
 async function sha(value: string) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value)))].map(x => x.toString(16).padStart(2, "0")).join(""); }
-function encryptionKey() {
-  const raw = Deno.env.get("EXTERNAL_OAUTH_ENCRYPTION_KEY");
+function activeKeyVersion() {
+  const version = Deno.env.get("EXTERNAL_OAUTH_ACTIVE_KEY_VERSION") ?? "1";
+  if (!/^[1-9][0-9]{0,2}$/.test(version)) throw new Error("encryption_key_version_invalid");
+  return version;
+}
+function encryptionKey(version = activeKeyVersion()) {
+  const raw = Deno.env.get("EXTERNAL_OAUTH_ENCRYPTION_KEY_V" + version) ??
+    (version === "1" ? Deno.env.get("EXTERNAL_OAUTH_ENCRYPTION_KEY") : undefined);
   if (!raw) throw new Error("encryption_not_configured");
   const bytes = Uint8Array.from(atob(raw), c => c.charCodeAt(0));
   if (bytes.length !== 32) throw new Error("encryption_key_invalid");
   return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 async function seal(value: string) {
+  const version = activeKeyVersion();
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await encryptionKey(), enc.encode(value));
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await encryptionKey(version), enc.encode(value));
   const packed = new Uint8Array(iv.length + cipher.byteLength); packed.set(iv); packed.set(new Uint8Array(cipher), iv.length);
-  return btoa(String.fromCharCode(...packed));
+  return "v" + version + ":" + btoa(String.fromCharCode(...packed));
 }
 async function unseal(value: string) {
-  const packed = Uint8Array.from(atob(value), c => c.charCodeAt(0));
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.slice(0, 12) }, await encryptionKey(), packed.slice(12));
+  const match = /^v([1-9][0-9]{0,2}):(.+)$/.exec(value);
+  const version = match?.[1] || "1";
+  const payload = match?.[2] || value;
+  const packed = Uint8Array.from(atob(payload), c => c.charCodeAt(0));
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.slice(0, 12) }, await encryptionKey(version), packed.slice(12));
   return new TextDecoder().decode(plain);
 }
 function configured(p: Provider) {
