@@ -2818,6 +2818,43 @@ async function loadEvents(m) {
   } catch (e) { if (A.modal !== m) return; m.items = []; m.err = errText(e); }
   render();
 }
+async function uploadServerAsset(input) {
+  const m = A.modal, kind = input.dataset.serverAsset, file = input.files && input.files[0], s = curServer();
+  if (!m || m.type !== 'server-settings' || !file || !s) return;
+  const key = kind === 'icon' ? 'iconPath' : kind === 'banner' ? 'bannerPath' : '';
+  const previewKey = kind === 'icon' ? 'iconPreviewUrl' : kind === 'banner' ? 'bannerPreviewUrl' : '';
+  if (!key) return;
+  if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+    m.err = 'Use uma imagem JPG, PNG, WebP ou GIF de até 8 MB.';
+    render(); return;
+  }
+  if (m[previewKey] && m[previewKey].startsWith('blob:')) URL.revokeObjectURL(m[previewKey]);
+  m[previewKey] = URL.createObjectURL(file);
+  m.assetErrors = Object.assign({}, m.assetErrors, { [kind]: true });
+  m.err = '';
+  updateServerSettingsPreview(m);
+  const thumb = input.closest('.mf') && input.closest('.mf').querySelector('.server-asset-thumb');
+  if (thumb) thumb.innerHTML = '<img src="' + esc(m[previewKey]) + '" alt="Prévia local">';
+  const ext = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif' }[file.type];
+  const token = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2));
+  const objectPath = s.id + '/' + myId() + '/' + token + '-' + kind + '.' + ext;
+  try {
+    await storageCall('POST', objectPath, file, file.type, 'server-assets');
+    if (A.modal !== m) {
+      storageCall('DELETE', objectPath, undefined, undefined, 'server-assets').catch(() => {});
+      return;
+    }
+    m.draft[key] = objectPath;
+    m.assetErrors[kind] = false;
+    m.err = '';
+    updateServerSettingsPreview(m);
+    toast(kind === 'icon' ? 'Ícone enviado. Salve para aplicar.' : 'Banner enviado. Salve para aplicar.');
+  } catch (error) {
+    if (A.modal !== m) return;
+    m.err = 'Não foi possível enviar a imagem. Verifique a conexão e tente novamente.';
+    render();
+  }
+}
 function focusModal() { setTimeout(() => { const f = document.querySelector('.modal [data-mf]'); if (f) f.focus(); }, 0); }
 async function storageCall(method, path, body, type, bucket) {
   const t = await freshToken(); if (!t) throw { message: 'not_authenticated', status: 401 };
@@ -3857,7 +3894,32 @@ $root.addEventListener('input', (e) => {
     if (t.dataset.appBind === 'sq') { A.sq = t.value; clearTimeout(sqTimer); sqTimer = setTimeout(() => { runSearch(); if (A.panel === 'search') render(); }, 350); return; }
     if (t.dataset.appBind === 'search') { A.search = t.value; const l = document.getElementById('mlist'); if (l) l.innerHTML = membersListHTML(); }
     else if (t.dataset.appBind === 'gq') { A.gq = t.value; A.search = t.value; refilter(); }
-    else if (t.dataset.appBind.startsWith('m:')) { if (A.modal) { A.modal[t.dataset.appBind.slice(2)] = t.value; if (A.modal.type === 'qs') { const r = document.getElementById('qsres'); if (r) r.innerHTML = qsResHTML(A.modal.q); } else if (A.modal.type === 'invite' && t.dataset.appBind === 'm:friendQuery') { const r = document.getElementById('invite-friends'); if (r) r.innerHTML = inviteFriendsHTML(A.modal); } } }
+    else if (t.dataset.appBind.startsWith('m:')) {
+      if (A.modal) {
+        const m = A.modal, field = t.dataset.appBind.slice(2);
+        if (m.type === 'server-settings' && m.draft) {
+          m.draft[field] = t.value;
+          if (field === 'tagsText') m.draft.tags = parseServerList(t.value, 12, 32);
+          if (field === 'gamesText') m.draft.games = parseServerList(t.value, 20, 48);
+          updateServerSettingsPreview(m);
+          const colorText = t.id === 'mf-server-accent' ? t.parentElement.querySelector('span') : null;
+          if (colorText) colorText.textContent = t.value.toUpperCase();
+        } else {
+          m[field] = t.value;
+          if (m.type === 'server-role-edit' && ['name','color','style','icon','gradientStart','gradientEnd'].includes(field)) updateServerRolePreview(m);
+          if (m.type === 'server-roles' && field === 'roleQuery') {
+            const q = t.value.trim().toLowerCase();
+            $root.querySelectorAll('[data-role-search]').forEach((row) => { row.hidden = !!q && !row.dataset.roleSearch.includes(q); });
+          }
+          if (m.type === 'server-role-edit' && field === 'permissionQuery') {
+            const q = t.value.trim().toLowerCase();
+            $root.querySelectorAll('[data-permission-search]').forEach((row) => { row.hidden = !!q && !row.dataset.permissionSearch.includes(q); });
+          }
+          if (m.type === 'qs') { const r = document.getElementById('qsres'); if (r) r.innerHTML = qsResHTML(m.q); }
+          else if (m.type === 'invite' && field === 'friendQuery') { const r = document.getElementById('invite-friends'); if (r) r.innerHTML = inviteFriendsHTML(m); }
+        }
+      }
+    }
     else { A.draft = t.value; const b = document.getElementById('send-btn'); if (b) b.hidden = !A.draft.trim(); if (t.value) sendTyping(); }
     return;
   }
@@ -3874,6 +3936,22 @@ $root.addEventListener('wheel', (e) => {
 }, { passive: false });
 $root.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.dataset.serverAsset && A.modal && A.modal.type === 'server-settings') {
+    uploadServerAsset(t);
+    return;
+  }
+  if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'server-role-edit') {
+    const field = t.dataset.appBind.slice(2);
+    A.modal[field] = t.value;
+    updateServerRolePreview(A.modal);
+    return;
+  }
+  if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'server-settings') {
+    const field = t.dataset.appBind.slice(2);
+    A.modal.draft[field] = t.value;
+    updateServerSettingsPreview(A.modal);
+    return;
+  }
   if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'channel-permissions') {
     const field = t.dataset.appBind.slice(2), m = A.modal, srv = curServer();
     if (field === 'targetType') {
