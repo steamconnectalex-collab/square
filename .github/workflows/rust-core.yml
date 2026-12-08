@@ -56,6 +56,8 @@ jobs:
         run: deno check --no-lock supabase/functions/mercadopago/index.ts
       - name: Type-check authentication Edge Function
         run: deno check --no-lock supabase/functions/auth/index.ts
+      - name: Type-check external OAuth Edge Function
+        run: deno check --no-lock supabase/functions/external-oauth/index.ts
 
   frontend:
     name: Frontend JavaScript syntax
