@@ -34,9 +34,9 @@ returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.is_dm_member(p_channel uuid)
 returns boolean language sql stable as $$ select false $$;
 create or replace function private.is_channel_owner(p_channel uuid)
-returns boolean language sql stable as $ select false $;
+returns boolean language sql stable as $$ select false $$;
 create or replace function private.dm_allowed(p_user uuid, p_other uuid)
-returns boolean language sql stable as $ select false $;
+returns boolean language sql stable as $$ select false $$;
 create or replace function private.aal2_impl__voice_join_session(p_channel uuid, p_session uuid)
 returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.aal2_impl__voice_ping_session(p_channel uuid, p_session uuid)
