@@ -22,6 +22,7 @@ assert.match(handler, /openid\.claimed_id/, 'SteamID deve vir da asserção Open
 assert.match(handler, /access_token_ciphertext/, 'token de acesso deve ser persistido cifrado');
 assert.match(handler, /refresh_token_ciphertext/, 'token de renovação deve ser persistido cifrado');
 assert.match(handler, /async function refreshConnection/, 'o backend deve renovar tokens sem expô-los ao navegador');
+assert.match(handler, /refresh_lock_until/, 'a renovação deve ser serializada para evitar corrida na rotação de refresh tokens');
 assert.match(handler, /async function revokeProviderTokens/, 'a desconexão deve tentar revogação remota quando suportada');
 assert.match(handler, /body\.action === "refresh"/, 'a renovação deve ser acionável apenas pela Edge Function autenticada');
 assert.match(handler, /remote_revocation/, 'a interface deve receber somente o estado da revogação, nunca os tokens');
