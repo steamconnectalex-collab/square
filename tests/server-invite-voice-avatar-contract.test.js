@@ -37,6 +37,7 @@ assert.ok(temporaryMigration.includes('p_remove_temporary boolean'), 'saída da 
 assert.ok(temporaryMigration.includes('and temporary_membership = true and role = \'member\''), 'saída da chamada deve remover somente membro temporário, nunca o dono');
 assert.ok(source.includes('p_remove_temporary: !preserveTemporary'), 'cliente deve remover associação temporária ao sair e preservar ao trocar de dispositivo ou canal');
 assert.ok(source.includes('voiceLeave(true, true)'), 'troca de chamada ou dispositivo deve preservar associação temporária');
+assert.ok(source.includes('voiceLeave(true, !!(voiceServer && currentVoiceServer && voiceServer.id === currentVoiceServer.id))'), 'troca de canal no mesmo servidor preserva a associação temporária, mas trocar de servidor a encerra');
 assert.ok(source.includes('data-act="invite-generate"'), 'modal global deve permitir gerar link após configurar');
 assert.ok(source.includes('data-app-bind="m:expiration"') && source.includes('data-app-bind="m:maxUses"'), 'modal deve oferecer configuração de validade e usos');
 assert.ok(source.includes('data-act="srvmenu"'), 'menu do servidor deve abrir pela seta do cabeçalho');
