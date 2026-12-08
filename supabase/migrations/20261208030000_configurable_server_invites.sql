@@ -27,6 +27,7 @@ declare
   expiry timestamptz;
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
+  perform private.assert_aal2();
   if not exists (
     select 1 from public.server_members m
     where m.server_id = p_server and m.user_id = uid
@@ -90,6 +91,7 @@ declare
   already_member boolean;
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
+  perform private.assert_aal2();
   if p_code is null or p_code !~ '^[A-Za-z0-9]{9}$' then
     -- Existing 10-character lowercase hexadecimal invites remain usable until
     -- their own expiry, without weakening validation of newly generated codes.
