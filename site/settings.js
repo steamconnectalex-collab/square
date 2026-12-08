@@ -144,6 +144,7 @@ SET.boot = async (userId) => {
       if (changed) { delete prefs.sync_theme; lsSet(prefs); applyAll(); syncControls(); }
     }
   } catch (e) { /* sem conexão: usa as do navegador */ }
+  window.dispatchEvent(new Event('sq:settings-ready'));
 };
 SET.forget = () => { clearTimeout(saveT); saveT = null; notificationEpoch++; uid = ''; prefs = {}; applyAll(); };
 
