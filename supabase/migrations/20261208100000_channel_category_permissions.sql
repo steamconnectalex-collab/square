@@ -378,7 +378,10 @@ create policy messages_update_own on public.messages
 drop policy if exists messages_delete_own_or_owner on public.messages;
 create policy messages_delete_own_or_owner on public.messages
   for delete to authenticated
-  using (author_id = (select auth.uid()) or private.is_channel_owner(channel_id));
+  using (
+    (author_id = (select auth.uid()) and private.is_channel_member(channel_id))
+    or private.is_channel_owner(channel_id)
+  );
 
 -- Categories are visible when their own permission allows access or at least one
 -- child channel is explicitly visible through a channel-level allow.
@@ -420,6 +423,9 @@ as $function$
   );
 $function$;
 
+revoke all on function private.is_voice_channel_member(uuid) from public, anon;
+grant execute on function private.is_voice_channel_member(uuid) to authenticated, service_role;
+
 create or replace function private.can_voice_topic(p_topic text)
 returns boolean
 language plpgsql
@@ -441,6 +447,9 @@ begin
   );
 end;
 $function$;
+
+revoke all on function private.can_voice_topic(text) from public, anon;
+grant execute on function private.can_voice_topic(text) to authenticated, service_role;
 
 -- Require the effective connect permission for every session join/heartbeat.
 create or replace function public.voice_join_session(p_channel uuid, p_session uuid)
