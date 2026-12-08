@@ -36,3 +36,5 @@ assert.match(migration, /attachment_path is not null/, 'sensitivity labels must 
 assert.match(migration, /guard_message_attachment_sensitivity/, 'database must enforce the adult sender rule');
 assert.match(migration, /profile\.birth_date <= \(current_date - interval '18 years'\)::date/, 'only senders with server-confirmed adult age can label sexual content');
 console.log('Content filters contracts: OK');
+
+assert.match(page, /const filterDis = tab === 'sx' && !adult/, 'graphic-media filter options remain available to people under 18');
