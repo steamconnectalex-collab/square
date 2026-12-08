@@ -2334,7 +2334,7 @@ function modalHTML() {
       <div class="invite-link-footer">
         <p>Ou, envie um convite do servidor a um amigo</p>
         <div class="invite-link-copy"><input id="mf-link" type="text" readonly value="${m.code ? esc(inviteLink(m.code)) : 'Gerando link…'}"><button type="button" class="mbtn" data-act="modal-copy" ${m.busy || !m.code ? 'disabled' : ''}>Copiar</button></div>
-        <small>Seu link de convite expira em 1 hora. <button type="button" class="invite-edit-link" data-act="invite-edit">Editar link de convite.</button></small>
+        <small>Seu link de convite expira em ${m.expiration === 'never' ? 'nunca' : Number(m.expiration) === 720 ? '30 dias' : Number(m.expiration) === 168 ? '7 dias' : Number(m.expiration) === 24 ? '1 dia' : Number(m.expiration) === 12 ? '12 horas' : Number(m.expiration) === 6 ? '6 horas' : '1 hora'}. <button type="button" class="invite-edit-link" data-act="invite-edit">Editar link de convite.</button></small>
       </div>
     </div>`;
     foot = '';
