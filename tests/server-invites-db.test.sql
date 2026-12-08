@@ -21,14 +21,14 @@ create table if not exists storage.objects (
 );
 create or replace function storage.foldername(name text)
 returns text[] language plpgsql immutable
-as $
+as $storage$
 declare parts text[];
 begin
   parts := string_to_array(trim(both '/' from name), '/');
   if cardinality(parts) <= 1 then return '{}'::text[]; end if;
   return parts[1:cardinality(parts)-1];
 end;
-$;
+$storage$;
 
 -- The shared family-db job runs first and voice-roster tests may leave
 -- public fixtures behind; isolate this migration test in a clean public schema.
@@ -769,7 +769,7 @@ select public.update_server_profile(
   array['Minecraft','Valorant']::text[]
 );
 
-do $
+do $do$
 begin
   if not exists (
     select 1 from public.servers
@@ -790,7 +790,7 @@ begin
      or not has_column_privilege('authenticated','public.server_roles','style','select') then
     raise exception 'server_profile_metadata_columns_not_granted_to_authenticated';
   end if;
-end $;
+end $do$;
 
 create temporary table styled_role(id uuid);
 insert into styled_role
@@ -817,7 +817,7 @@ select public.update_server_role_full(
   '#A99BE8'
 );
 
-do $
+do $do$
 begin
   if not exists (
     select 1 from public.server_roles
@@ -825,7 +825,7 @@ begin
       and name='Criadores VIP' and style='outline' and icon='✨'
       and gradient_start='#E0D6FF' and gradient_end='#A99BE8'
   ) then raise exception 'styled_role_metadata_not_persisted'; end if;
-end $;
+end $do$;
 
 -- A role manager without the administrator permission cannot grant it.
 create temporary table scoped_role_manager(id uuid);
@@ -846,7 +846,7 @@ select public.assign_server_role(
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
-do $
+do $do$
 begin
   if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_roles') then
     raise exception 'scoped_role_manager_permission_missing';
@@ -860,7 +860,7 @@ begin
   exception when others then
     if sqlerrm <> 'role_permission_escalation' then raise; end if;
   end;
-end $;
+end $do$;
 
 -- Owner grants administrator, which must imply every present permission even through channel denies.
 reset role;
@@ -895,9 +895,18 @@ select public.set_channel_permission_override(
 );
 
 reset role;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $do$
+begin
+  if not ('administrator' = any(private.server_user_permissions(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '22222222-2222-4222-8222-222222222222'
+  ))) then raise exception 'administrator_missing_from_effective_permissions'; end if;
+end $do$;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
-do $
+do $do$
 begin
   if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','administrator')
      or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_server')
@@ -905,15 +914,10 @@ begin
      or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','view_audit_log') then
     raise exception 'administrator_does_not_imply_all_server_permissions';
   end if;
-  if not ('administrator' = any(private.server_user_permissions(
-    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    '22222222-2222-4222-8222-222222222222'
-  ))) then raise exception 'administrator_missing_from_effective_permissions'; end if;
-  if not private.has_channel_permission(
-    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','connect',
-    '22222222-2222-4222-8222-222222222222'
-  ) then raise exception 'administrator_must_bypass_channel_override'; end if;
-end $;
+  if not public.can_speak_in_channel('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then
+    raise exception 'administrator_must_bypass_channel_override';
+  end if;
+end $do$;
 
 reset role;
 set local role authenticated;
@@ -926,7 +930,7 @@ select public.reorder_server_roles(
     order by position desc, id
   )
 );
-do $
+do $do$
 begin
   if (select count(*) from public.server_roles
       where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and not is_default)
@@ -934,7 +938,7 @@ begin
          where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and not is_default) then
     raise exception 'role_reorder_changed_role_count';
   end if;
-end $;
+end $do$;
 
 reset role;
 
