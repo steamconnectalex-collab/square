@@ -6,9 +6,9 @@ Conexões de contas de usuário com Steam, Twitch, Spotify e YouTube. A conexão
 
 ## Protocolos por provedor
 
-- **Twitch:** OAuth 2.0 Authorization Code, troca de código exclusivamente no servidor e consulta de identidade em Helix.
+- **Twitch:** OAuth 2.0 Authorization Code, troca de código exclusivamente no servidor e consulta de identidade em Helix. O fluxo usa state de uso único; Twitch não recebe PKCE.
 - **Spotify:** OAuth 2.0 Authorization Code com PKCE S256, troca e renovação de tokens exclusivamente no servidor.
-- **YouTube:** Google OAuth 2.0 Authorization Code com PKCE S256 e escopos mínimos de identidade/YouTube definidos no momento da conexão.
+- **YouTube:** Google OAuth 2.0 Authorization Code com PKCE S256 e somente o escopo de leitura do YouTube.
 - **Steam:** Steam OpenID 2.0 (não OAuth 2.0). Validar a resposta com `check_authentication` no endpoint oficial e extrair o SteamID somente de uma URL de identidade validada.
 
 ## Arquitetura de segurança
@@ -20,13 +20,13 @@ Conexões de contas de usuário com Steam, Twitch, Spotify e YouTube. A conexão
 5. O callback público não recebe JWT. Ele aceita somente uma transação pendente válida, consome o estado atomicamente e rejeita replay, expiração, provedor divergente ou callback inválido.
 6. A troca do código e as chamadas de perfil são server-to-server. Client secrets nunca são enviados ao navegador.
 7. Tokens de acesso e renovação são cifrados com AES-256-GCM usando chave exclusiva de ambiente. Banco guarda somente ciphertext; descriptografia fica restrita à Edge Function.
-8. Tabelas ficam no schema não exposto `private`, com RLS habilitada e privilégios negados a `anon` e `authenticated`. Somente `service_role` opera nelas.
+8. As tabelas ficam no schema `public` (necessário para o acesso PostgREST usado pela Edge Function), mas com RLS habilitada e todos os privilégios revogados de `anon` e `authenticated`. Somente `service_role` opera nelas; a função RPC de consumo do estado também tem execução revogada para os papéis públicos.
 9. A função oferece ações autenticadas de listar e desconectar. Desconectar apaga tokens e metadados locais; revogação remota será tentada quando o provedor oferecer endpoint e credencial.
 10. Logs nunca incluem authorization codes, state, access/refresh tokens, client secrets ou respostas integrais de token.
 
 ## Credenciais necessárias — NÃO CADASTRAR NESTA FASE
 
-Configurar somente após revisão e aprovação da arquitetura:
+Configurar somente após revisão e aprovação da arquitetura. Os valores são cadastrados como secrets da Edge Function no Supabase, nunca em arquivos ou no frontend:
 
 - `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`
 - `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`
@@ -48,10 +48,10 @@ O mesmo callback é registrado nos painéis dos provedores quando as credenciais
 - Não habilitar sincronização/compartilhamento de atividade apenas porque a conta foi conectada. Isso exige consentimento separado e permissões específicas.
 - YouTube não deve pedir escopo de escrita ou gerenciamento de canal.
 - Spotify deve começar com leitura mínima (perfil e reprodução atual, se aprovada pelo produto).
-- Twitch deve começar com identidade mínima.
+- Twitch deve começar com identidade mínima; não solicitar e-mail se não for necessário.
 - Steam deve validar a assinatura OpenID no servidor; não confiar em SteamID informado pelo cliente.
 - A conexão não deve ser ativada em produção antes de testes de callback, replay, expiração, isolamento entre contas, desconexão e rotação de chaves.
 
 ## Estado
 
-Esta especificação e a migration são a base de arquitetura. Nenhuma credencial foi cadastrada, nenhuma conta foi conectada e nenhuma integração foi ativada.
+Esta especificação, a migration, a Edge Function e a interface inicial compõem a primeira implementação da arquitetura. A validação de CI e revisão de segurança ainda são necessárias. Nenhuma credencial foi cadastrada, nenhuma conta foi conectada e nenhuma integração foi ativada.
