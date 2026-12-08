@@ -2711,12 +2711,11 @@ function modalHTML() {
         <div class="server-role-permissions">${SERVER_ROLE_PERMISSION_OPTIONS.map(([key, label]) => {
           const administratorSelected = (m.permissions || []).includes('administrator');
           const selected = administratorSelected || (m.permissions || []).includes(key);
-          const unavailable = key === 'view_audit_log';
-          const canGrant = serverCan(key, srv) && !unavailable && (!administratorSelected || key === 'administrator');
+          const canGrant = serverCan(key, srv) && (!administratorSelected || key === 'administrator');
           const searchable = (key + ' ' + label).toLowerCase();
-          return `<button type="button" class="server-role-permission${selected ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" data-permission-search="${esc(searchable)}" aria-pressed="${selected}" ${m.permissionQuery && !searchable.includes(String(m.permissionQuery).toLowerCase()) ? 'hidden' : ''} ${!canGrant || m.busy ? 'disabled' : ''}><i></i><span>${label}${unavailable ? ' · indisponível' : ''}</span></button>`;
+          return `<button type="button" class="server-role-permission${selected ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" data-permission-search="${esc(searchable)}" aria-pressed="${selected}" ${m.permissionQuery && !searchable.includes(String(m.permissionQuery).toLowerCase()) ? 'hidden' : ''} ${!canGrant || m.busy ? 'disabled' : ''}><i></i><span>${label}</span></button>`;
         }).join('')}</div>
-        <small class="server-role-permission-note">O registro de auditoria ainda não existe nesta versão e, por isso, essa permissão fica indisponível. Nenhuma operação é simulada.</small>
+        <small class="server-role-permission-note">A permissão de auditoria libera a consulta do histórico do servidor. Ela só pode ser concedida por quem já possui essa permissão ou autoridade administrativa equivalente.</small>`;
       </div>
       ${m.roleId ? `<div class="mf"><label for="mf-role-position">Prioridade na hierarquia</label><input id="mf-role-position" type="number" min="0" max="999999" data-app-bind="m:position" value="${esc(String(m.position ?? 1))}"><small>O proprietário fica sempre acima. O backend impede mover cargos acima de quem está salvando.</small></div>` : ''}
     </div>`;
