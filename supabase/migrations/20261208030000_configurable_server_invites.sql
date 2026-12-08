@@ -7,10 +7,10 @@ alter table public.server_invites
 
 create or replace function public.create_invite(
   p_server uuid,
-  p_voice_channel uuid default null,
-  p_expiration_hours integer default 168,
-  p_max_uses integer default 50,
-  p_temporary boolean default false
+  p_voice_channel uuid,
+  p_expiration_hours integer,
+  p_max_uses integer,
+  p_temporary boolean
 )
 returns text
 language plpgsql
