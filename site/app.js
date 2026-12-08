@@ -2674,9 +2674,10 @@ function modalHTML() {
       <div class="mf"><label>Permissões</label><p class="mnote">As permissões são verificadas pelo banco em cada operação. Administrador concede o conjunto completo, inclusive futuras permissões, e só pode ser concedido por quem já é administrador ou proprietário.</p>
         <input class="server-permission-search" type="search" data-app-bind="m:permissionQuery" value="${esc(m.permissionQuery || '')}" placeholder="Buscar permissões">
         <div class="server-role-permissions">${SERVER_ROLE_PERMISSION_OPTIONS.map(([key, label]) => {
-          const selected = (m.permissions || []).includes(key);
+          const administratorSelected = (m.permissions || []).includes('administrator');
+          const selected = administratorSelected || (m.permissions || []).includes(key);
           const unavailable = key === 'view_audit_log';
-          const canGrant = serverCan(key, srv) && !unavailable;
+          const canGrant = serverCan(key, srv) && !unavailable && (!administratorSelected || key === 'administrator');
           const searchable = (key + ' ' + label).toLowerCase();
           return `<button type="button" class="server-role-permission${selected ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" data-permission-search="${esc(searchable)}" aria-pressed="${selected}" ${!canGrant || m.busy ? 'disabled' : ''}><i></i><span>${label}${unavailable ? ' · indisponível' : ''}</span></button>`;
         }).join('')}</div>
