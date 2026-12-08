@@ -683,3 +683,159 @@
  .channel-permission-editor{padding:16px}
  .channel-permission-option{min-height:48px}
 }
+
+
+/* Scroll independente: cada coluna consome sua própria rolagem sem encadear para os pais. */
+.x,.x-bd,.x-left,.x-lt,.x-col,.x-main,.x-pb,.x-pm,.x-chat{min-height:0}
+.x-main{overflow:hidden}
+.x-rail,.x-cs,.x-pm,.x-act,.x-chat .msgs,.x-mem .mlist,.flist2,
+.panel,.pop,.fly,.qsres,.server-settings-nav,.server-settings-content,
+.server-settings-preview,.server-roles-list,.server-roles-items,.server-role-editor,
+.server-member-role-list,.channel-permission-editor,.invite-friends-list{
+  overscroll-behavior:contain;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+.x-rail::-webkit-scrollbar,.x-cs::-webkit-scrollbar,.x-pm::-webkit-scrollbar,
+.x-act::-webkit-scrollbar,.x-chat .msgs::-webkit-scrollbar,.x-mem .mlist::-webkit-scrollbar,
+.flist2::-webkit-scrollbar,.panel::-webkit-scrollbar,.pop::-webkit-scrollbar,
+.fly::-webkit-scrollbar,.qsres::-webkit-scrollbar,.server-settings-nav::-webkit-scrollbar,
+.server-settings-content::-webkit-scrollbar,.server-settings-preview::-webkit-scrollbar,
+.server-roles-list::-webkit-scrollbar,.server-roles-items::-webkit-scrollbar,
+.server-role-editor::-webkit-scrollbar,.server-member-role-list::-webkit-scrollbar,
+.channel-permission-editor::-webkit-scrollbar,.invite-friends-list::-webkit-scrollbar{display:none}
+.x-rail,.x-cs,.x-pm,.x-act,.x-chat .msgs,.x-mem .mlist,.flist2{scroll-behavior:auto;touch-action:pan-y}
+.x-pm{overflow-y:auto;min-height:0}
+.x .panel{max-width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 60px);overflow:auto;overscroll-behavior:contain}
+.x .panel>.ph{position:sticky;top:0;z-index:2;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.x .pop{max-width:calc(100vw - 16px);max-height:min(560px,calc(100dvh - 20px));overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.x .fly{max-height:min(460px,calc(100dvh - 28px));overflow:auto;overscroll-behavior:contain}
+.smenu,.upop,.dpop,.fm{overscroll-behavior:contain}
+
+/* Configurações: cabeçalho e rodapé fixos, menu, formulário e prévia com scrolls separados. */
+.modal.server-settings-modal{
+  display:flex;flex-direction:column;
+  height:min(760px,calc(100dvh - 28px));
+  max-height:calc(100dvh - 28px);
+  min-height:0;
+}
+.server-settings-modal .mhead,.server-settings-modal .mfoot{flex:none}
+.server-settings-modal .mbody{
+  display:flex;flex:1 1 auto;min-height:0;height:0;overflow:hidden;
+}
+.server-settings-layout{
+  display:grid;grid-template-columns:174px minmax(0,1fr) 238px;
+  grid-template-rows:minmax(0,1fr);gap:0;
+  flex:1 1 auto;width:100%;height:100%;min-height:0;overflow:hidden;
+}
+.server-settings-nav{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden}
+.server-settings-content{min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain}
+.server-settings-preview{
+  min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;
+  padding:20px 15px;border-left:1px solid rgba(29,29,34,.09);
+  background:rgba(29,29,34,.018);
+}
+.server-settings-preview>.server-preview-kicker{display:block;margin-bottom:12px}
+.server-preview-kicker{font-size:9px;font-weight:850;letter-spacing:.09em;color:var(--muted)}
+.server-preview-card{overflow:hidden;border:1px solid rgba(29,29,34,.12);border-radius:13px;background:#fff;box-shadow:0 7px 22px rgba(29,29,34,.07)}
+.server-preview-banner{height:92px;background-size:cover;background-position:center}
+.server-preview-identity{display:flex;align-items:center;gap:10px;padding:0 12px;margin-top:-24px;position:relative}
+.server-preview-icon{display:flex;align-items:center;justify-content:center;flex:none;width:52px;height:52px;border:3px solid #fff;border-radius:15px;background:var(--preview-accent);color:#fff;font-size:23px;font-weight:850;overflow:hidden}
+.server-preview-icon img{width:100%;height:100%;object-fit:cover}
+.server-preview-identity>div{display:flex;flex-direction:column;gap:3px;min-width:0;padding-top:23px}
+.server-preview-identity b{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.server-preview-identity small{font-size:10px;color:var(--muted)}
+.server-preview-description{margin:11px 12px;font-size:11px;line-height:1.5;color:var(--ink2);overflow-wrap:anywhere}
+.server-preview-tags,.server-preview-games>div{display:flex;flex-wrap:wrap;gap:5px;padding:0 12px 11px}
+.server-preview-tags span,.server-preview-games span{max-width:100%;padding:3px 7px;border-radius:6px;background:rgba(110,91,224,.09);color:#5746B7;font-size:9px;font-weight:700;overflow-wrap:anywhere}
+.server-preview-tags small,.server-preview-games small{font-size:10px;color:var(--muted)}
+.server-preview-games{padding-top:9px;border-top:1px solid rgba(29,29,34,.08)}
+.server-preview-games>b{display:block;padding:0 12px 8px;font-size:10px}
+.server-preview-accent{height:4px;margin-top:2px}
+.server-preview-note{margin:10px 0 0;font-size:10px;line-height:1.4;color:var(--muted)}
+.server-settings-footer-spacer{flex:1}
+.server-settings-upload-grid,.server-settings-color-grid,.server-role-gradient-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.server-asset-control{display:flex;align-items:center;gap:10px;min-width:0}
+.server-asset-thumb{display:flex;align-items:center;justify-content:center;flex:none;width:58px;height:58px;border:1px dashed rgba(29,29,34,.24);border-radius:13px;background:rgba(29,29,34,.04);overflow:hidden;color:var(--muted);font-size:12px;font-weight:700}
+.server-asset-control.banner .server-asset-thumb{width:88px;height:58px;border-radius:9px}
+.server-asset-thumb img{width:100%;height:100%;object-fit:cover}
+.server-asset-control>div{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:5px}
+.server-asset-control input[type=file]{max-width:100%;font-size:10px}
+.server-asset-control small,.server-settings-content .mf small{font-size:10px;line-height:1.4;color:var(--muted)}
+.server-settings-content .mf input[type=color],.server-role-editor .mf input[type=color]{
+  display:block;width:48px;height:38px;min-height:38px;padding:3px;border:1px solid var(--line);border-radius:8px;background:#fff
+}
+.server-color-input,.server-role-color{display:flex;align-items:center;gap:10px}
+.server-color-input span{font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.server-settings-color-grid .mf,.server-role-gradient-grid .mf{min-width:0}
+.server-settings-color-grid .mf input,.server-role-gradient-grid .mf input{max-width:100%}
+.blink{font-size:11px;color:#5B4CD4;text-decoration:underline;text-underline-offset:2px}
+.server-settings-content .mf input[type=file]{min-height:0;padding:0;border:0;background:transparent}
+.server-settings-content .mf input[type=color]{width:48px;min-height:38px}
+@media(max-width:900px){
+  .server-settings-layout{grid-template-columns:150px minmax(0,1fr)}
+  .server-settings-preview{grid-column:1 / -1;max-height:220px;border-left:0;border-top:1px solid rgba(29,29,34,.09)}
+}
+@media(max-width:620px){
+  .modal.server-settings-modal{height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}
+  .server-settings-modal .mbody{overflow:hidden}
+  .server-settings-layout{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) minmax(150px,28%);height:100%;min-height:0}
+  .server-settings-nav{flex-direction:row;grid-row:1;overflow-x:auto;overflow-y:hidden;border:0;border-bottom:1px solid rgba(29,29,34,.09);padding:8px 10px}
+  .server-settings-nav-title{display:none}
+  .server-settings-tab{width:auto;flex:none;white-space:nowrap}
+  .server-settings-content{grid-row:2;padding:18px 16px 22px}
+  .server-settings-preview{grid-row:3;max-height:none;min-height:0;border-top:1px solid rgba(29,29,34,.09);padding:12px 14px}
+  .server-preview-card{max-width:360px}
+  .server-settings-upload-grid,.server-settings-color-grid,.server-role-gradient-grid{grid-template-columns:1fr}
+  .server-settings-footer-spacer{display:none}
+  .server-settings-modal .mfoot{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
+}
+
+/* Cargos: lista e editor rolam por dentro; cabeçalho e ações permanecem visíveis. */
+.modal.server-roles-modal{
+  display:flex;flex-direction:column;
+  height:min(760px,calc(100dvh - 24px));
+  max-height:calc(100dvh - 24px);min-height:0;
+}
+.server-roles-modal .mhead,.server-roles-modal .mfoot{flex:none}
+.server-roles-modal .mbody{display:flex;flex:1 1 auto;min-height:0;height:0;overflow:hidden}
+.server-roles-list{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden}
+.server-roles-search{display:flex;flex:none;flex-direction:column;gap:6px;margin-bottom:12px;font-size:12px;font-weight:700}
+.server-roles-search input,.server-permission-search{
+  width:100%;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:12px
+}
+.server-roles-items{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
+.server-role-row[hidden],.server-role-permission[hidden]{display:none!important}
+.server-role-row.draggable{cursor:grab}
+.server-role-row.dragging{opacity:.42}
+.server-role-row.drag-over{background:rgba(110,91,224,.09);outline:1px dashed #7869DF;outline-offset:-3px;border-radius:8px}
+.server-role-drag{flex:none;width:20px;text-align:center;color:var(--muted);font-size:18px;cursor:grab;touch-action:none}
+.server-role-drag.locked{opacity:.35;cursor:not-allowed}
+.server-role-order-controls{display:flex;flex:none;gap:3px}
+.server-role-order-controls button{display:grid;place-items:center;width:25px;height:25px;border:1px solid var(--line);border-radius:6px;font-size:14px;color:var(--muted)}
+.server-role-order-controls button:hover{background:rgba(110,91,224,.08);color:#5B4CD4}
+.server-role-order-status{flex:none;margin:9px 0 0;font-size:10px;color:var(--muted)}
+.server-role-editor{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.server-role-editor .mf select{width:100%;height:42px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit}
+.server-role-preview{padding:12px;border:1px solid rgba(29,29,34,.1);border-radius:10px;background:rgba(29,29,34,.025);margin:0 0 20px}
+.server-role-preview-message{display:flex;gap:9px;margin-top:10px}
+.server-role-preview-avatar{display:flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#D9CDF2,#9D8CCF);color:#fff;font-size:12px;font-weight:800}
+.server-role-preview-message>div{min-width:0;flex:1}
+.server-role-preview-user{margin-bottom:5px;font-size:12px;font-weight:800}
+.server-role-preview-user small{margin-left:4px;color:var(--muted);font-size:9px;font-weight:500}
+.mrole-badge{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;line-height:1.5;overflow-wrap:anywhere}
+.mrole-badge i{font-size:10px;font-style:normal}
+.server-role-preview-message p{margin:5px 0 0;font-size:11px;color:var(--ink2)}
+.server-role-permission-note{display:block;margin-top:9px;font-size:10px;line-height:1.5;color:var(--muted)}
+.server-roles-modal .mfoot{display:flex;justify-content:flex-end;gap:8px}
+@media(max-width:560px){
+  .modal.server-roles-modal{height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}
+  .server-roles-list{padding:14px}
+  .server-role-row{gap:7px;padding:9px 3px}
+  .server-role-row .mbtn{min-width:48px;padding:7px 8px}
+  .server-role-order-controls button{width:23px;height:23px}
+  .server-role-rank{display:none}
+  .server-role-editor{padding:16px}
+}
+.channel-permissions-modal .mbody{display:flex;flex:1 1 auto;min-height:0;height:0;overflow:hidden}
+.channel-permission-editor{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
