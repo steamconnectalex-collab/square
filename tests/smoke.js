@@ -26,7 +26,6 @@ const server = http.createServer((req, res) => {
 });
 
 const results = [];
-  const worldAuditSearchReady = () => false;
 const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', name, extra]); };
 
 (async () => {
@@ -655,7 +654,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('filtro de atividade restringe a consulta ao tipo selecionado', world.auditCalls.some((x) => x.p_action === 'role'));
   await page.fill('.server-audit-search-input', 'Tester Um');
   await page.click('[data-act="audit-apply"]');
-  await page.waitForFunction(() => worldAuditSearchReady());
+  await page.waitForFunction(() => document.querySelectorAll('.server-audit-entry').length === 11);
   ok('pesquisa textual envia o termo ao backend', world.auditCalls.some((x) => x.p_query === 'Tester Um'));
   await page.click('.server-audit-modal [data-act="modal-close"]');
 
