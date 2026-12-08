@@ -26,6 +26,6 @@ assert.match(settingsCss, /html\.pf-compact \.x-chat \.msg-start \.av40/, 'modo 
 
 assert.match(app, /imageOnly \? '' : reactions/, 'reações de imagens devem ficar fora da imagem');
 assert.match(app, /class="image-reactions"/, 'reações de imagens devem ser renderizadas abaixo da imagem');
-assert.match(theme, /\\.x-chat \\.image-reactions \\{[^}]*justify-content: flex-start;/, 'reações de imagens devem alinhar no canto inferior esquerdo');
+assert.match(theme, /\.x-chat \.image-reactions \{[^}]*justify-content: flex-start;/, 'reações de imagens devem alinhar no canto inferior esquerdo');
 
 console.log('Chat layout and accessibility preferences contracts: OK');
