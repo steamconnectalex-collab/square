@@ -34,7 +34,9 @@ returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.is_dm_member(p_channel uuid)
 returns boolean language sql stable as $$ select false $$;
 create or replace function private.is_channel_owner(p_channel uuid)
-returns boolean language sql stable as $$ select false $$;
+returns boolean language sql stable as $ select false $;
+create or replace function private.dm_allowed(p_user uuid, p_other uuid)
+returns boolean language sql stable as $ select false $;
 create or replace function private.aal2_impl__voice_join_session(p_channel uuid, p_session uuid)
 returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.aal2_impl__voice_ping_session(p_channel uuid, p_session uuid)
@@ -82,11 +84,17 @@ create table public.voice_members (
   session_id uuid not null,
   seen_at timestamptz not null default now()
 );
+create table public.dm_members (
+  channel_id uuid not null,
+  user_id uuid not null,
+  state text not null default 'active'
+);
 create table public.messages (
   id bigint generated always as identity primary key,
   channel_id uuid not null,
   author_id uuid not null default auth.uid(),
   content text not null,
+  attachment_path text,
   created_at timestamptz not null default now()
 );
 
