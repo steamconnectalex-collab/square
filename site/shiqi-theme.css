@@ -441,3 +441,7 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 }
 
 .x-chat .msg-content .bub.image-only { padding: 0; }
+
+/* Server menu section separators */
+.smenu .psep{height:1px;background:rgba(128,128,128,.22);margin:5px 8px;pointer-events:none}
+.smenu .pi{display:flex;align-items:center;gap:9px}
