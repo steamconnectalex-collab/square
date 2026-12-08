@@ -12,7 +12,7 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin; end if;
 end $$;
 
-create table auth.users (id uuid primary key);
+create table if not exists auth.users (id uuid primary key);
 create or replace function auth.uid()
 returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -59,9 +59,10 @@ create table public.voice_members (
   session_id uuid not null
 );
 
-insert into auth.users values
+insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
- ('22222222-2222-4222-8222-222222222222');
+ ('22222222-2222-4222-8222-222222222222')
+on conflict (id) do nothing;
 
 \ir ../supabase/migrations/20261208030000_configurable_server_invites.sql
 \ir ../supabase/migrations/20261208040000_temporary_server_membership_cleanup.sql
