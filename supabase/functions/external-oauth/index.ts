@@ -2,12 +2,12 @@
 // Public callback is protected by one-time high-entropy state; user actions require Supabase JWT.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const URL = Deno.env.get("SUPABASE_URL")!;
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SITE = (Deno.env.get("SITE_URL") ?? "https://shiqi.com.br").replace(/\/+$/, "");
-const CALLBACK = URL + "/functions/v1/external-oauth/callback";
-const ADMIN = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+const CALLBACK = SUPABASE_URL + "/functions/v1/external-oauth/callback";
+const ADMIN = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 const PRIVATE = ADMIN.schema("private");
 const enc = new TextEncoder();
 const providers = ["steam", "twitch", "spotify", "youtube"] as const;
@@ -110,7 +110,7 @@ async function exchange(p: Provider, code: string, verifier: string) {
   const id = clientId(p);
   const secret = p === "twitch" ? Deno.env.get("TWITCH_CLIENT_SECRET")! :
     p === "spotify" ? Deno.env.get("SPOTIFY_CLIENT_SECRET")! : Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET")!;
-  const body = new URLSearchParams({ client_id: id, client_secret: secret, code, grant_type: "authorization_code", redirect_uri: CALLBACK, code_verifier: verifier });
+  const fields: Record<string,string> = { client_id: id, client_secret: secret, code, grant_type: "authorization_code", redirect_uri: CALLBACK };\n  if (p !== "twitch") fields.code_verifier = verifier;\n  const body = new URLSearchParams(fields);
   const response = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error("provider_token_exchange_failed");
   return await response.json();
