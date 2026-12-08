@@ -44,7 +44,7 @@ assert.ok(source.includes('data-act="srvmenu"'), 'menu do servidor deve abrir pe
 assert.ok(source.includes('Criar categoria') && source.includes('Config. do servidor'), 'menu do servidor deve expor ações administrativas');
 assert.ok(source.includes('data-act="vinvite"') && source.includes('openInvite(el.dataset.id || A.voice || A.vpage)'), 'atalho de convite da sala de voz deve abrir o fluxo global');
 assert.ok(source.includes('function inviteFriendsHTML(m)'), 'modal global deve listar amigos para convite direto');
-assert.ok(source.includes('sendTo(friend.dm') && source.includes('Você foi convidado para o servidor'), 'convite direto deve enviar o link por mensagem privada');
+assert.ok(source.includes('sendTo(friend.dm, inviteMessage)') && source.includes("'::server-invite::' + JSON.stringify") && source.includes('serverName: server ? server.name'), 'convite direto deve enviar cartão estruturado com o código e dados do servidor por mensagem privada');
 
 assert.ok(source.includes("const voiceRoster = (ch) => {"), 'roster de voz deve ser calculado');
 assert.ok(source.includes("VC && VC.ch === ch && myId() && !ids.includes(myId())"), 'participante local deve permanecer no roster da própria chamada');
