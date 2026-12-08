@@ -417,7 +417,9 @@ page({ id: 'notif', label: 'Notificações', title: 'Notificações', kw: 'som a
       ? 'Este navegador ou esta conexão não oferece notificações em segundo plano.'
       : Notification.permission === 'denied'
         ? 'Permissão bloqueada no navegador.'
-        : 'Notificações em segundo plano exigem a configuração do serviço Push da Shiqi.';
+        : window.SQ_PUSH.isSubscribed()
+          ? 'Notificações em segundo plano ativadas neste dispositivo.'
+          : 'Notificações em segundo plano exigem a configuração do serviço Push da Shiqi.';
     return `${h2('nt-over', 'Visão geral')}
 ${tg('n_desktop', 'Ativar notificações na área de trabalho', 'Receba avisos mesmo quando a Shiqi estiver fechada. O navegador precisa permitir notificações e o serviço de notificações em segundo plano precisa estar configurado.')}
 <p class="snote" role="status">${esc(desktopPermission)}</p><p class="snote" role="status">${esc(pushStatus)}</p>${desktopTest}
@@ -460,7 +462,9 @@ SET.onToggle = (k, v) => {
       return;
     }
     if (Notification.permission === 'granted') {
-      if (window.SQ_PUSH) window.SQ_PUSH.enable().catch((error) => toast(error.message === 'web_push_not_configured' ? 'O envio em segundo plano ainda não está configurado neste ambiente.' : 'Não foi possível ativar as notificações em segundo plano.'));
+      if (window.SQ_PUSH) window.SQ_PUSH.enable()
+        .then(() => SET.redraw())
+        .catch((error) => toast(error.message === 'web_push_not_configured' ? 'O envio em segundo plano ainda não está configurado neste ambiente.' : 'Não foi possível ativar as notificações em segundo plano.'));
       return;
     }
     Notification.requestPermission().then((r) => {
@@ -470,8 +474,10 @@ SET.onToggle = (k, v) => {
       }
       if (r === 'granted' && P('n_desktop')) {
         toast('Notificações da área de trabalho ativadas.');
-        if (window.SQ_PUSH) window.SQ_PUSH.enable().catch((error) => toast(error.message === 'web_push_not_configured' ? 'O envio em segundo plano ainda não está configurado neste ambiente.' : 'Não foi possível ativar as notificações em segundo plano.'));
-        SET.redraw();
+        if (window.SQ_PUSH) window.SQ_PUSH.enable()
+          .then(() => SET.redraw())
+          .catch((error) => toast(error.message === 'web_push_not_configured' ? 'O envio em segundo plano ainda não está configurado neste ambiente.' : 'Não foi possível ativar as notificações em segundo plano.'));
+        else SET.redraw();
       }
     }).catch(() => {
       if (P('n_desktop')) SET.setP('n_desktop', false);
