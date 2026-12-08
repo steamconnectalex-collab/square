@@ -49,6 +49,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, permissions: ['microphone'] });
   const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    const nativePrompt = window.prompt.bind(window);
+    window.prompt = (message, fallback) => String(message).includes('Classifique esta imagem') ? '0' : nativePrompt(message, fallback);
+  });
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push('console: ' + m.text()); });
@@ -292,7 +296,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     }
     if (path === 'messages') {
       const ch = (q.get('channel_id') || '').replace('eq.', '');
-      if (m === 'POST') { const row = { id: world.nextMsg++, channel_id: body.channel_id, author_id: 'u1', content: body.content, created_at: new Date().toISOString(), edited_at: null, attachment_path: body.attachment_path || null, thread_of: body.thread_of || null }; world.messages.push(row); return send(201, [row]); }
+      if (m === 'POST') { const row = { id: world.nextMsg++, channel_id: body.channel_id, author_id: 'u1', content: body.content, created_at: new Date().toISOString(), edited_at: null, attachment_path: body.attachment_path || null, attachment_sensitivity: body.attachment_sensitivity || 'none', thread_of: body.thread_of || null }; world.messages.push(row); return send(201, [row]); }
       if (m === 'GET') {
         let rows = world.messages.filter((r) => !ch || r.channel_id === ch);
         const tof = q.get('thread_of') || '';
@@ -1120,7 +1124,25 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await close.click();
   await page.locator('.img-lightbox').waitFor({ state: 'detached' });
 
-  ok('imagem enviada ao Storage e aparece na mensagem', storageCalls.some((c) => c[0] === 'POST' && /\/attachments\/u1\/[0-9a-f-]+\.jpg$/.test(c[1])) && world.messages.some((x) => /^u1\//.test(x.attachment_path || '')));
+  ok('imagem enviada ao Storage e aparece na mensagem', storageCalls.some((c) => c[0] === 'POST' && /\/attachments\/u1\/[0-9a-f-]+\.jpg$/.test(c[1])) && world.messages.some((x) => /^u1\//.test(x.attachment_path || '') && x.attachment_sensitivity === 'none'));
+
+  // As preferências do destinatário borram conteúdo classificado; revelar é uma ação explícita.
+  const graphicMedia = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: '📷 Imagem', attachment_path: 'u2/graphic.jpg', attachment_sensitivity: 'graphic', created_at: new Date().toISOString(), edited_at: null };
+  world.messages.push(graphicMedia);
+  wsConn.send(JSON.stringify({ topic: 'realtime:sq', event: 'postgres_changes', payload: { data: { type: 'INSERT', record: graphicMedia } } }));
+  await page.waitForSelector('#msgs .sensitive-media-blur[data-id="' + graphicMedia.id + '"]', { timeout: 5000 });
+  ok('imagem gráfica recebe desfoque conforme a preferência do canal', await page.locator('#msgs .sensitive-media-blur[data-id="' + graphicMedia.id + '"] img').evaluate((image) => getComputedStyle(image).filter.includes('blur')));
+  await page.click('#msgs .sensitive-media-blur[data-id="' + graphicMedia.id + '"]');
+  await page.waitForFunction((id) => !document.querySelector('#msgs .sensitive-media-blur[data-id="' + id + '"]'), graphicMedia.id);
+  ok('pessoa pode revelar mídia borrada por decisão explícita', await page.locator('#msgs [data-att-path="u2/graphic.jpg"] img').count() === 1);
+
+  // Sem idade adulta confirmada, conteúdo sexual permanece oculto sem botão de revelação.
+  const sexualMedia = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: '📷 Imagem', attachment_path: 'u2/sexual.jpg', attachment_sensitivity: 'sexual', created_at: new Date().toISOString(), edited_at: null };
+  world.messages.push(sexualMedia);
+  wsConn.send(JSON.stringify({ topic: 'realtime:sq', event: 'postgres_changes', payload: { data: { type: 'INSERT', record: sexualMedia } } }));
+  await page.waitForSelector('#msgs .sensitive-media.blocked', { timeout: 5000 });
+  const protectedCard = page.locator('#msgs .sensitive-media.blocked').last();
+  ok('conteúdo sexual fica oculto quando a idade não foi confirmada como adulta', await protectedCard.innerText().then((value) => value.includes('proteção etária')) && await protectedCard.locator('[data-act="sensitive-show"]').count() === 0);
   await page.click('.xsearch');
   await page.fill('#sq', 'tudo bem');
   await page.waitForSelector('.panel .res', { timeout: 5000 });
