@@ -638,6 +638,115 @@ begin
 end;
 $$;
 
+-- A ban remains effective even when a former member still holds a valid invite link.
+create or replace function public.join_server_with_invite(p_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  uid uuid := auth.uid();
+  inv public.server_invites%rowtype;
+  n integer;
+  already_member boolean;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  perform private.assert_aal2();
+  if p_code is null or p_code !~ '^[A-Za-z0-9]{9}
+  public.update_server_role(uuid, uuid, text, text, integer, text[]),
+  public.delete_server_role(uuid, uuid),
+  public.assign_server_role(uuid, uuid, uuid, boolean) from public, anon;
+grant execute on function public.create_server_role(uuid, text, text, text[]),
+  public.update_server_role(uuid, uuid, text, text, integer, text[]),
+  public.delete_server_role(uuid, uuid),
+  public.assign_server_role(uuid, uuid, uuid, boolean) to authenticated;
+
+revoke all on function public.create_channel(uuid, text, text),
+  public.create_channel(uuid, text, text, uuid),
+  public.create_server_category(uuid, text),
+  public.unban_member(uuid, uuid),
+  public.list_bans(uuid),
+  public.create_event(uuid, text, text, text, timestamptz),
+  public.delete_event(uuid),
+  private.remove_from_server(uuid, uuid, boolean) from public, anon;
+grant execute on function public.create_channel(uuid, text, text),
+  public.create_channel(uuid, text, text, uuid),
+  public.create_server_category(uuid, text),
+  public.unban_member(uuid, uuid),
+  public.list_bans(uuid),
+  public.create_event(uuid, text, text, text, timestamptz),
+  public.delete_event(uuid) to authenticated;
+revoke all on function public.kick_member(uuid, uuid), public.ban_member(uuid, uuid) from public, anon;
+grant execute on function public.kick_member(uuid, uuid), public.ban_member(uuid, uuid) to authenticated;
+ then
+    if p_code is null or p_code !~ '^[0-9a-f]{10}
+  public.update_server_role(uuid, uuid, text, text, integer, text[]),
+  public.delete_server_role(uuid, uuid),
+  public.assign_server_role(uuid, uuid, uuid, boolean) from public, anon;
+grant execute on function public.create_server_role(uuid, text, text, text[]),
+  public.update_server_role(uuid, uuid, text, text, integer, text[]),
+  public.delete_server_role(uuid, uuid),
+  public.assign_server_role(uuid, uuid, uuid, boolean) to authenticated;
+
+revoke all on function public.create_channel(uuid, text, text),
+  public.create_channel(uuid, text, text, uuid),
+  public.create_server_category(uuid, text),
+  public.unban_member(uuid, uuid),
+  public.list_bans(uuid),
+  public.create_event(uuid, text, text, text, timestamptz),
+  public.delete_event(uuid),
+  private.remove_from_server(uuid, uuid, boolean) from public, anon;
+grant execute on function public.create_channel(uuid, text, text),
+  public.create_channel(uuid, text, text, uuid),
+  public.create_server_category(uuid, text),
+  public.unban_member(uuid, uuid),
+  public.list_bans(uuid),
+  public.create_event(uuid, text, text, text, timestamptz),
+  public.delete_event(uuid) to authenticated;
+revoke all on function public.kick_member(uuid, uuid), public.ban_member(uuid, uuid) from public, anon;
+grant execute on function public.kick_member(uuid, uuid), public.ban_member(uuid, uuid) to authenticated;
+ then raise exception 'invalid_invite'; end if;
+  end if;
+
+  select * into inv from public.server_invites where code = p_code for update;
+  if not found or (inv.expires_at is not null and inv.expires_at <= now())
+     or (inv.max_uses is not null and inv.uses >= inv.max_uses) then
+    raise exception 'invalid_invite';
+  end if;
+
+  if exists (
+    select 1 from public.server_bans b
+    where b.server_id = inv.server_id and b.user_id = uid
+  ) then
+    raise exception 'banned';
+  end if;
+
+  select exists (
+    select 1 from public.server_members m
+    where m.server_id = inv.server_id and m.user_id = uid
+  ) into already_member;
+
+  if not already_member then
+    select count(*) into n from public.server_members where user_id = uid;
+    if n >= 20 then raise exception 'too_many_servers'; end if;
+    insert into public.server_members(server_id, user_id, role)
+    values (inv.server_id, uid, 'member')
+    on conflict do nothing;
+    update public.server_invites set uses = uses + 1 where code = inv.code;
+  end if;
+
+  return jsonb_build_object(
+    'server_id', inv.server_id,
+    'voice_channel_id', inv.voice_channel_id,
+    'temporary_membership', inv.temporary_membership
+  );
+end;
+$;
+
+revoke all on function public.join_server_with_invite(text) from public, anon;
+grant execute on function public.join_server_with_invite(text) to authenticated;
+
 revoke all on function public.create_server_role(uuid, text, text, text[]),
   public.update_server_role(uuid, uuid, text, text, integer, text[]),
   public.delete_server_role(uuid, uuid),
