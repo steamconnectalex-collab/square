@@ -221,8 +221,32 @@ create temporary table unlimited_invite(code text);
 insert into unlimited_invite
 select public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, null, null, false);
 
+
 reset role;
-do $$
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+insert into public.server_events(server_id,creator_id,title,description,place,starts_at)
+values (
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '11111111-1111-4111-8111-111111111111',
+  'Evento de auditoria',
+  'Evento de teste',
+  'Canal Geral',
+  now() + interval '2 days'
+);
+set local role authenticated;
+do $audit_event_setup$
+begin
+  if not exists (
+    select 1 from public.server_audit_logs
+    where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and actor_id='11111111-1111-4111-8111-111111111111'
+      and action='event.created'
+  ) then raise exception 'audit_event_creation_not_recorded'; end if;
+end
+$audit_event_setup$;
+
+reset role;
+do $
 begin
   if (select description from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'Descrição da comunidade para o teste.'
      or not (select is_public from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') then
@@ -1174,6 +1198,15 @@ select public.assign_server_role(
   (select id from audit_reader_role),
   true
 );
+
+do $audit_role_capture$ begin
+  if not exists (select 1 from public.server_audit_logs where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and action='role.created' and target_label='Leitor de auditoria') then
+    raise exception 'audit_role_creation_not_recorded';
+  end if;
+  if not exists (select 1 from public.server_audit_logs where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and action='member.role_assigned' and target_id='33333333-3333-4333-8333-333333333333') then
+    raise exception 'audit_role_assignment_not_recorded';
+  end if;
+end $audit_role_capture$;
 
 reset role;
 set local role authenticated;
