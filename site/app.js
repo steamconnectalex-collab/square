@@ -4076,6 +4076,7 @@ $root.addEventListener('change', (e) => {
   if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'server-role-edit') {
     const field = t.dataset.appBind.slice(2);
     A.modal[field] = t.value;
+    if (A.modal.draft) A.modal.draft[field] = t.value;
     updateServerRolePreview(A.modal);
     return;
   }
