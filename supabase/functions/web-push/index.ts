@@ -102,7 +102,6 @@ async function removeSubscription(userId: string, endpointValue: unknown) {
   return { removed: true };
 }
 async function dispatchMessage(userId: string, messageIdValue: unknown) {
-  configureVapid();
   const messageId = Number(messageIdValue);
   if (!Number.isSafeInteger(messageId) || messageId <= 0) throw new HttpError(400, "invalid_message_id");
   const { data: targets, error: targetError } = await admin.rpc("web_push_message_targets", {
@@ -122,6 +121,8 @@ async function dispatchMessage(userId: string, messageIdValue: unknown) {
     .select("id,user_id,endpoint,p256dh,auth")
     .in("user_id", recipientIds);
   if (subscriptionError) throw new HttpError(500, "subscriptions_unavailable");
+  if (!Array.isArray(subscriptions) || !subscriptions.length) return { sent: 0, expired: 0, skipped: targets.length };
+  configureVapid();
 
   let sent = 0, expired = 0, skipped = 0;
   for (const target of targets as Record<string, unknown>[]) {
@@ -149,6 +150,28 @@ async function dispatchMessage(userId: string, messageIdValue: unknown) {
 
     const recipientSubscriptions = (subscriptions ?? []).filter((sub: Record<string, unknown>) => String(sub.user_id) === id);
     if (!recipientSubscriptions.length) { skipped++; continue; }
+
+    // Claim once per message/recipient. Duplicate dispatches cannot re-notify.
+    // Failed or abandoned claims can be retried after failure or a five-minute lease.
+    const claimedAt = new Date().toISOString();
+    const { error: claimError } = await admin.from("web_push_deliveries").insert({
+      message_id: messageId, recipient_id: id, status: "pending", claimed_at: claimedAt,
+    });
+    if (claimError?.code === "23505") {
+      const staleBefore = new Date(Date.now() - 5 * 60_000).toISOString();
+      const { data: reclaimed, error: reclaimError } = await admin.from("web_push_deliveries")
+        .update({ status: "pending", claimed_at: claimedAt, completed_at: null })
+        .eq("message_id", messageId)
+        .eq("recipient_id", id)
+        .or(`status.eq.failed,and(status.eq.pending,claimed_at.lt.${staleBefore})`)
+        .select("message_id")
+        .maybeSingle();
+      if (reclaimError) throw new HttpError(500, "delivery_claim_failed");
+      if (!reclaimed) { skipped++; continue; }
+    } else if (claimError) {
+      throw new HttpError(500, "delivery_claim_failed");
+    }
+
     const senderName = String(target.sender_name || "Alguém").slice(0, 80);
     const title = isRequest ? "Nova solicitação de mensagem" :
       isDm ? senderName :
@@ -167,9 +190,10 @@ async function dispatchMessage(userId: string, messageIdValue: unknown) {
         keys: { p256dh: String(sub.p256dh), auth: String(sub.auth) },
       }, payload, { TTL: 3600, urgency: "normal" })
     ));
+    let recipientSent = 0;
     for (let index = 0; index < results.length; index++) {
       const result = results[index];
-      if (result.status === "fulfilled") sent++;
+      if (result.status === "fulfilled") { sent++; recipientSent++; }
       else {
         const error = result.reason as { statusCode?: number };
         if (error?.statusCode === 404 || error?.statusCode === 410) {
@@ -179,6 +203,15 @@ async function dispatchMessage(userId: string, messageIdValue: unknown) {
         } else skipped++;
       }
     }
+    const { error: deliveryUpdateError } = await admin.from("web_push_deliveries")
+      .update({
+        status: recipientSent > 0 ? "sent" : "failed",
+        completed_at: new Date().toISOString(),
+      })
+      .eq("message_id", messageId)
+      .eq("recipient_id", id)
+      .eq("status", "pending");
+    if (deliveryUpdateError) throw new HttpError(500, "delivery_status_update_failed");
   }
   return { sent, expired, skipped };
 }
