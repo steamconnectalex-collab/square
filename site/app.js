@@ -1272,8 +1272,16 @@ const serverMemberRank = (server, userId) => {
 };
 const serverCanManageMember = (server, userId) => !!server && !!userId && serverCan('manage_roles', server) &&
   (server.mine || serverMemberRank(server, userId) < serverMemberRank(server, myId()));
-const serverCanManageRole = (server, role) => !!role && !role.is_default && serverCan('manage_roles', server) &&
-  (server.mine || Number(role.position) < serverMemberRank(server, myId()));
+const serverCanManageRole = (server, role) => {
+  if (!server || !role || role.is_default || !serverCan('manage_roles', server)) return false;
+  if (server.mine) return true;
+  const actorRank = serverMemberRank(server, myId());
+  if (Number(role.position) >= actorRank) return false;
+  const protectedHolder = Object.values(server.byId || {}).some((member) =>
+    (member.roleIds || []).includes(role.id) && serverMemberRank(server, member.id) >= actorRank
+  );
+  return !protectedHolder;
+};
 const serverRoleLabel = (permission) => (SERVER_ROLE_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
 const channelPermissionLabel = (permission) => (CHANNEL_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
 function hydrateChannelPermissionEditor(m, server = curServer()) {
@@ -2609,12 +2617,14 @@ function modalHTML() {
     const srv = curServer(), canManage = serverCan('manage_roles', srv);
     const roles = (srv && srv.roles ? srv.roles : []).slice().sort((a, b) => Number(b.position) - Number(a.position));
     const movable = roles.filter((r) => serverCanManageRole(srv, r));
-    const fixed = roles.filter((r) => !r.is_default && !serverCanManageRole(srv, r));
     const order = Array.isArray(m.roleOrder) ? m.roleOrder.filter((id) => movable.some((r) => r.id === id)) : movable.map((r) => r.id);
     movable.forEach((r) => { if (!order.includes(r.id)) order.push(r.id); });
     const movableById = Object.fromEntries(movable.map((r) => [r.id, r]));
     const defaultRole = roles.find((r) => r.is_default);
-    const displayRoles = fixed.concat(order.map((id) => movableById[id]).filter(Boolean), defaultRole ? [defaultRole] : []);
+    let movableIndex = 0;
+    const displayRoles = roles.filter((r) => !r.is_default).map((r) =>
+      serverCanManageRole(srv, r) ? movableById[order[movableIndex++]] : r
+    ).concat(defaultRole ? [defaultRole] : []);
     title = 'Cargos e permissões';
     body = `<div class="server-roles-list" data-scroll-key="server-roles-list">
       <p class="mnote">Os cargos mais altos têm prioridade. Arraste os cargos que você pode gerenciar para reorganizar. O proprietário e cargos acima do seu nível não podem ser movidos.</p>
