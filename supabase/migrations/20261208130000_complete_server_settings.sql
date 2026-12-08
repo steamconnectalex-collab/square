@@ -67,6 +67,7 @@ end;
 $do$;
 
 alter table public.server_roles
+  drop constraint if exists server_roles_permissions_check,
   add constraint server_roles_permissions_check
   check (
     cardinality(permissions) <= 9
@@ -387,6 +388,12 @@ begin
   if 'administrator' = any(coalesce(p_permissions, '{}'::text[]))
      and not public.has_server_permission(p_server, 'administrator') then
     raise exception 'role_permission_escalation';
+  end if;
+  if array_position(coalesce(p_permissions, '{}'::text[]), null) is not null then
+    raise exception 'invalid_role_permissions';
+  end if;
+  if array_position(coalesce(p_permissions, '{}'::text[]), null) is not null then
+    raise exception 'invalid_role_permissions';
   end if;
   if p_style not in ('solid','gradient','outline','soft') then raise exception 'invalid_role_style'; end if;
   if char_length(coalesce(p_icon, '')) > 12 then raise exception 'invalid_role_icon'; end if;
