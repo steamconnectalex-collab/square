@@ -250,8 +250,9 @@ begin
 end $$;
 
 -- Role hierarchy and permission enforcement.
-insert into public.server_members(server_id,user_id,role)
-values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','member')
+insert into public.server_members(server_id,user_id,role,temporary_membership)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','member',false),
+       ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','member',false)
 on conflict do nothing;
 
 set local role authenticated;
@@ -305,14 +306,6 @@ begin
   exception when others then
     if sqlerrm <> 'role_permission_escalation' then raise; end if;
   end;
-  begin
-    perform public.create_server_role(
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Não permitido','#FFFFFF',array['manage_roles']::text[]
-    );
-    raise exception 'manager_without_manage_roles_should_fail';
-  exception when others then
-    if sqlerrm <> 'missing_permission:manage_roles' then raise; end if;
-  end;
 end $;
 
 create temporary table moderator_role(id uuid);
@@ -346,6 +339,29 @@ begin
   end;
 end $;
 
+-- The moderator may manage channels, but cannot administer roles.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+do $
+begin
+  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_channels')
+     or public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_roles') then
+    raise exception 'moderator_permission_set_incorrect';
+  end if;
+  begin
+    perform public.create_server_role(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Não permitido','#FFFFFF',array[]::text[]
+    );
+    raise exception 'non_manager_role_creation_should_fail';
+  exception when others then
+    if sqlerrm <> 'missing_permission:manage_roles' then raise; end if;
+  end;
+end $;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
 select public.create_server_category('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Categoria do Moderador');
 
 select public.ban_member(
