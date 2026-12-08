@@ -58,7 +58,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
@@ -83,6 +83,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       }
       if (fn === 'set_server_public') { world.publicCalls.push(body); const sv = world.servers.find((x) => x.id === body.p_server); if (sv) sv.is_public = body.p_public; return send(204, null); }
       if (fn === 'update_server_profile') {
+        if (world.failProfileSave) return send(400, { message: 'profile_update_failed' });
         const sv = world.servers.find((x) => x.id === body.p_server);
         if (!sv) return send(404, { message: 'server_not_found' });
         Object.assign(sv, {
@@ -561,6 +562,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.server-member-role[data-role="' + role.id + '"]');
   await page.waitForFunction(() => document.querySelector('.server-member-role[aria-pressed="true"]'));
   ok('proprietário atribui cargo a um membro pela janela de perfil', world.serverMemberRoles.some((r) => r.server_id === roleServerId && r.user_id === 'u2' && r.role_id === role.id));
+  await page.click('.server-member-role[data-role="' + role.id + '"]');
+  await page.waitForTimeout(100);
+  ok('proprietário também remove cargo atribuído a um membro', !world.serverMemberRoles.some((r) => r.server_id === roleServerId && r.user_id === 'u2' && r.role_id === role.id));
   await page.keyboard.press('Escape');
   // Permissões por canal devem abrir pela engrenagem e persistir no RPC.
   await page.click('.x-col [data-act="channel-permissions"][data-scope="channel"]');
@@ -780,6 +784,13 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('[data-act="server-settings-tab"][data-section="community"]');
   ok('retornar às configurações recarrega os dados persistidos', await page.inputValue('#mf-server-tags') === 'Amizade, Competitivo' && await page.inputValue('#mf-server-games') === 'Minecraft, Valorant');
   await page.click('[data-act="server-settings-tab"][data-section="overview"]');
+  await page.fill('#mf-name', 'Rascunho preservado após erro');
+  world.failProfileSave = true;
+  await page.click('.server-settings-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.server-settings-modal .merr');
+  ok('falha do backend preserva rascunho e prévia local', await page.inputValue('#mf-name') === 'Rascunho preservado após erro' && await page.locator('.server-preview-identity b').innerText() === 'Rascunho preservado após erro' && world.servers.find((x) => x.id === srvId).name === 'Clube do Teste Atualizado');
+  world.failProfileSave = false;
+  await page.click('[data-act="server-settings-reset"]');
   await page.evaluate(() => {
     const nav = document.querySelector('.server-settings-nav');
     const content = document.querySelector('.server-settings-content');
