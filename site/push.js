@@ -91,6 +91,8 @@
         subscribed = true;
         return { enabled: true };
       }
+      // Permission was already granted earlier; finish registration after VAPID is configured.
+      return await subscribe();
     } catch (error) {
       console.warn("Shiqi background notifications are unavailable:", error?.message || error);
     }
