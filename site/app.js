@@ -2864,9 +2864,10 @@ async function uploadServerAsset(input) {
   const ext = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif' }[file.type];
   const token = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2));
   const objectPath = s.id + '/' + myId() + '/' + token + '-' + kind + '.' + ext;
+  m.assetUploadTokens = Object.assign({}, m.assetUploadTokens, { [kind]: token });
   try {
     await storageCall('POST', objectPath, file, file.type, 'server-assets');
-    if (A.modal !== m) {
+    if (A.modal !== m || !m.assetUploadTokens || m.assetUploadTokens[kind] !== token) {
       storageCall('DELETE', objectPath, undefined, undefined, 'server-assets').catch(() => {});
       return;
     }
@@ -2877,7 +2878,7 @@ async function uploadServerAsset(input) {
     updateServerSettingsPreview(m);
     toast(kind === 'icon' ? 'Ícone enviado. Salve para aplicar.' : 'Banner enviado. Salve para aplicar.');
   } catch (error) {
-    if (A.modal !== m) return;
+    if (A.modal !== m || !m.assetUploadTokens || m.assetUploadTokens[kind] !== token) return;
     m.err = 'Não foi possível enviar a imagem. Verifique a conexão e tente novamente.';
     render();
   }
@@ -3227,7 +3228,7 @@ function modalAct(act, el, ev) {
         const key = kind === 'icon' ? 'iconPath' : 'bannerPath';
         const previewKey = kind === 'icon' ? 'iconPreviewUrl' : 'bannerPreviewUrl';
         if (m[previewKey] && m[previewKey].startsWith('blob:')) URL.revokeObjectURL(m[previewKey]);
-        m[previewKey] = ''; m.draft[key] = ''; if (m.assetErrors) m.assetErrors[kind] = false;
+        m[previewKey] = ''; m.draft[key] = ''; if (m.assetErrors) m.assetErrors[kind] = false; if (m.assetUploadTokens) delete m.assetUploadTokens[kind];
         render();
       }
       return true;
@@ -3880,7 +3881,7 @@ function shellAct(act, el, ev) {
       if (!server || !serverCan('manage_server', server)) { toast('Você não tem permissão para gerenciar este servidor.'); return true; }
       const snapshot = serverProfileSnapshot(server);
       A.pop = null;
-      A.modal = { type: 'server-settings', original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '' };
+      A.modal = { type: 'server-settings', original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, assetUploadTokens: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '' };
       render(); return true;
     }
     case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
