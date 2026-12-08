@@ -2305,7 +2305,7 @@ function rtChange(d) {
     if (r.thread_of) { if (r.author_id !== myId()) { loadTc(ch); const tm = A.modal; if (tm && tm.type === 'thread' && String(tm.parent.id) === String(r.thread_of)) loadReplies(tm); } return; }
     if (r.author_id !== myId() && !serverOfChan(ch) && !A.dmUser[ch]) { reloadSoon(); return; }
     if (r.author_id !== myId() && A.dmUser[ch] && !A.blocked.has(r.author_id) && (curKey() !== ch || document.hidden) && !(A.me && A.me.presence === 'dnd')) { const f = dmPeer(ch); toast('Nova mensagem de ' + (f ? f.name : 'um amigo')); if (window.SQ_SET) window.SQ_SET.notify('message', 'Nova mensagem de ' + (f ? f.name : 'um amigo'), String(r.content || '').slice(0, 120)); A.unread[ch] = 1; if (!th) reloadSoon(); else render(); }
-    if (r.author_id !== myId() && serverOfChan(ch) && mentionsMe(r.content) && !A.blocked.has(r.author_id) && !(A.me && A.me.presence === 'dnd')) { const f = findPerson(r.author_id); toast((f ? f.name : 'Alguém') + ' mencionou você'); if (window.SQ_SET) window.SQ_SET.notify('message', (f ? f.name : 'Alguém') + ' mencionou você', String(r.content || '').slice(0, 120)); }
+    if (r.author_id !== myId() && serverOfChan(ch) && !A.blocked.has(r.author_id) && !(A.me && A.me.presence === 'dnd')) { const srv = serverOfChan(ch), f = findPerson(r.author_id), mention = mentionsMe(r.content), content = String(r.content || ''); if (mention) toast((f ? f.name : 'Alguém') + ' mencionou você'); if (window.SQ_SET) window.SQ_SET.notify('server_message', (f ? f.name : 'Alguém') + (mention ? ' mencionou você' : ' enviou uma mensagem'), content.slice(0, 120), { serverId: srv.id, mention, everyone: /@(everyone|here)\\b/i.test(content), role: /<@&[0-9a-f-]+>/i.test(content) }); }
     if (!th || th.some((x) => x.id === r.id)) return;
     th.push(mapMsg(r));
     if (A.typing) delete A.typing[ch + '|' + r.author_id];
@@ -2720,6 +2720,25 @@ function modalHTML() {
       </div>
       ${m.roleId ? `<div class="mf"><label for="mf-role-position">Prioridade na hierarquia</label><input id="mf-role-position" type="number" min="0" max="999999" data-app-bind="m:position" value="${esc(String(m.position ?? 1))}"><small>O proprietário fica sempre acima. O backend impede mover cargos acima de quem está salvando.</small></div>` : ''}
     </div>`;
+  } else if (m.type === 'server-notification-settings') {
+    const level = m.level || 'mentions';
+    title = 'Notificações do servidor';
+    foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
+    body = `<div class="server-quick-settings">
+      <p class="mnote">Estas preferências valem apenas para sua conta neste servidor e são sincronizadas com suas configurações.</p>
+      <h3>Receber notificações</h3>
+      <div class="server-setting-choice">${[['all','Todas as mensagens','Receba um aviso sempre que alguém enviar uma mensagem.'],['mentions','Somente menções','Receba avisos quando alguém mencionar você.'],['none','Nada','Não receba notificações deste servidor.']].map(([value,label,desc]) => `<button type="button" class="server-setting-option${level===value?' active':''}" data-act="server-notif-level" data-level="${value}" aria-pressed="${level===value}"><span><b>${label}</b><small>${desc}</small></span><i>${level===value?'●':'○'}</i></button>`).join('')}</div>
+      <h3>Ignorar notificações</h3>
+      ${[['suppressEveryone','@everyone e @here'],['suppressRoles','Menções a cargos']].map(([key,label]) => `<button type="button" class="server-setting-toggle" data-act="server-notif-toggle" data-key="${key}" aria-pressed="${!!m[key]}"><span>${label}</span><i class="mtog ${m[key]?'on':''}"><b></b></i></button>`).join('')}
+    </div>`;
+  } else if (m.type === 'server-privacy-settings') {
+    title = 'Privacidade neste servidor';
+    foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
+    body = `<div class="server-quick-settings">
+      <p class="mnote">Controles pessoais. Eles não alteram as preferências dos outros membros.</p>
+      ${[['allow','Permitir mensagens diretas','Membros deste servidor podem iniciar uma conversa direta com você.'],['req','Filtrar como solicitação','Mensagens de membros que você talvez não conheça chegam como solicitações.']].map(([key,label,desc]) => `<button type="button" class="server-setting-toggle" data-act="server-privacy-toggle" data-key="${key}" aria-pressed="${!!m[key]}"><span><b>${label}</b><small>${desc}</small></span><i class="mtog ${m[key]?'on':''}"><b></b></i></button>`).join('')}
+      <p class="mnote">A permissão de mensagens diretas também respeita suas configurações globais de privacidade.</p>
+    </div>`;
   } else if (m.type === 'server-member-roles') {
     const srv = curServer(), p = srv && srv.byId[m.userId];
     const roles = (srv && srv.roles ? srv.roles : []).filter((r) => !r.is_default).slice().sort((a, b) => Number(b.position) - Number(a.position));
@@ -2885,14 +2904,14 @@ function modalHTML() {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
   const roleEditorFooter = m.type === 'server-role-edit'
     ? `<button type="button" class="mbtn ghost" data-act="server-role-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar cargo'}</button>`
     : null;
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
@@ -3649,7 +3668,7 @@ function srvColHTML(s) {
     ${serverCan('view_audit_log', s) ? `<button type="button" class="pi" data-act="audit-log">${ic(D.shield, 16)}Registro de auditoria</button>` : ''}
     ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
     ${serverCan('manage_events', s) ? `<button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button>` : ''}
-    ${s.mine ? `<button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de notificação do servidor estarão disponíveis em breve">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de privacidade do servidor estarão disponíveis em breve">${ic(D.shield, 16)}Config. de privacidade</button>` : ''}
+    ${s.mine ? `<button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div>` : ''}<button type="button" class="pi" data-act="server-notifications">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="server-privacy">${ic(D.shield, 16)}Config. de privacidade</button>
     ${serverCan('ban_members', s) ? `<button type="button" class="pi" data-act="bans">${ic(D.shield, 16)}Ver banidos</button>` : ''}
     ${SPV('dev_mode', false) ? `<button type="button" class="pi" data-act="copy-id" data-id="${esc(s.id)}">Copiar ID do servidor${ic(D.hash || D.plus, 16)}</button>` : ''}
     ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
@@ -4002,6 +4021,50 @@ function shellAct(act, el, ev) {
     case 'drawer': A.drawer = !A.drawer; render(); return true;
     case 'csec': A.csec[el.dataset.k] = !A.csec[el.dataset.k]; render(); return true;
     case 'srvmenu': A.pop = A.pop && A.pop.k === 'srv' ? null : { k: 'srv', sub: '' }; render(); return true;
+    case 'server-notifications': {
+      const s = curServer(); if (!s) return true;
+      A.pop = null;
+      const saved = window.SQ_SET ? (window.SQ_SET.P('server_notifications') || {}) : {};
+      const pref = saved[s.id] || {};
+      A.modal = { type: 'server-notification-settings', serverId: s.id, level: pref.level || 'mentions', suppressEveryone: pref.suppressEveryone !== false, suppressRoles: !!pref.suppressRoles };
+      render(); return true;
+    }
+    case 'server-privacy': {
+      const s = curServer(); if (!s) return true;
+      A.pop = null;
+      const all = window.SQ_SET ? (window.SQ_SET.P('dm_over') || {}) : {};
+      const pref = all[s.id] || {};
+      const globalAllow = !window.SQ_SET || window.SQ_SET.P('dm_allow') !== false;
+      const globalReq = !window.SQ_SET || window.SQ_SET.P('dm_requests') !== false;
+      A.modal = { type: 'server-privacy-settings', serverId: s.id, allow: pref.allow === undefined ? globalAllow : !!pref.allow, req: pref.req === undefined ? globalReq : !!pref.req };
+      render(); return true;
+    }
+    case 'server-notif-level': {
+      const m = A.modal; if (!m || m.type !== 'server-notification-settings') return true;
+      m.level = ['all','mentions','none'].includes(el.dataset.level) ? el.dataset.level : 'mentions';
+      const all = window.SQ_SET ? Object.assign({}, window.SQ_SET.P('server_notifications') || {}) : {};
+      all[m.serverId] = Object.assign({}, all[m.serverId] || {}, { level: m.level, suppressEveryone: m.suppressEveryone, suppressRoles: m.suppressRoles });
+      if (window.SQ_SET) window.SQ_SET.setP('server_notifications', all);
+      render(); toast('Preferências de notificação salvas'); return true;
+    }
+    case 'server-notif-toggle': {
+      const m = A.modal; if (!m || m.type !== 'server-notification-settings') return true;
+      const key = el.dataset.key; if (!['suppressEveryone','suppressRoles'].includes(key)) return true;
+      m[key] = !m[key];
+      const all = window.SQ_SET ? Object.assign({}, window.SQ_SET.P('server_notifications') || {}) : {};
+      all[m.serverId] = Object.assign({}, all[m.serverId] || {}, { level: m.level, suppressEveryone: m.suppressEveryone, suppressRoles: m.suppressRoles });
+      if (window.SQ_SET) window.SQ_SET.setP('server_notifications', all);
+      render(); toast('Preferências de notificação salvas'); return true;
+    }
+    case 'server-privacy-toggle': {
+      const m = A.modal; if (!m || m.type !== 'server-privacy-settings') return true;
+      const key = el.dataset.key; if (!['allow','req'].includes(key)) return true;
+      m[key] = !m[key];
+      const all = window.SQ_SET ? Object.assign({}, window.SQ_SET.P('dm_over') || {}) : {};
+      all[m.serverId] = Object.assign({}, all[m.serverId] || {}, { allow: m.allow, req: m.req });
+      if (window.SQ_SET) window.SQ_SET.setP('dm_over', all);
+      render(); toast('Preferências de privacidade salvas'); return true;
+    }
     case 'server-settings': {
       const server = curServer();
       if (!server || !serverCan('manage_server', server)) { toast('Você não tem permissão para gerenciar este servidor.'); return true; }
