@@ -388,7 +388,7 @@ select public.assign_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','4444444
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
-do $
+do $$
 begin
   begin
     perform public.update_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select low_role from higher_holder_roles),'Cargo editado','#557799',80,array[]::text[]);
@@ -402,7 +402,7 @@ begin
   exception when others then
     if sqlerrm <> 'role_hierarchy_violation' then raise; end if;
   end;
-end $;
+end $$;
 
 select public.create_server_category('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Categoria do Moderador');
 
@@ -414,7 +414,7 @@ select public.ban_member(
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
-do $
+do $$
 begin
   begin
     perform public.join_server_with_invite((select code from unlimited_invite));
@@ -422,7 +422,7 @@ begin
   exception when others then
     if sqlerrm <> 'banned' then raise; end if;
   end;
-end $;
+end $$;
 
 reset role;
 set local role authenticated;
