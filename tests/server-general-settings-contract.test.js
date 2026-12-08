@@ -5,6 +5,7 @@ const root = path.resolve(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'site/app.js'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'site/shell.css'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261208080000_server_general_settings.sql'), 'utf8');
+const profileMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261208130000_complete_server_settings.sql'), 'utf8');
 const ok = (condition, message) => { if (!condition) throw new Error(message); };
 
 ok(app.includes('description,owner_id,created_at,updated_at,is_public'), 'loadWorld deve carregar metadados atuais do servidor');
@@ -21,7 +22,8 @@ ok(css.includes('.server-settings-modal') && css.includes('.server-settings-layo
 
 ok(migration.includes('add column if not exists description text not null default'), 'migration deve adicionar descrição sem quebrar servidores existentes');
 ok(migration.includes('servers_description_length') && migration.includes('char_length(description) <= 500'), 'descrição deve ter limite de 500 caracteres no banco');
-ok(migration.includes('create or replace function public.update_server_settings'), 'migration deve oferecer RPC de atualização');
+ok(migration.includes('create or replace function public.update_server_settings'), 'migration anterior deve manter a RPC geral legada para compatibilidade');
+ok(profileMigration.includes('create or replace function public.update_server_profile') && profileMigration.includes("public.has_server_permission(p_server, 'manage_server')") && profileMigration.includes('perform private.assert_aal2()'), 'migration ativa deve salvar perfil com autorização manage_server e AAL2');
 ok(migration.includes('perform private.assert_aal2()') && migration.includes('owner_id = uid'), 'atualização deve exigir MFA reforçado e propriedade do servidor');
 ok(migration.includes('create or replace function public.delete_server'), 'migration deve oferecer exclusão controlada');
 ok(migration.includes("coalesce(p_confirm_name, '') <> current_name"), 'exclusão deve verificar o nome exato no banco');
