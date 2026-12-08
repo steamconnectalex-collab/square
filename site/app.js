@@ -2628,7 +2628,7 @@ function modalHTML() {
           <span class="server-role-swatch" style="${esc(serverRoleVisualStyle(r))}"></span>
           <div class="server-role-info"><b>${esc(r.name)}</b><small>${r.is_default ? 'Cargo base de todos os membros' : summary || 'Sem permissões administrativas'}</small></div>
           <strong class="server-role-rank">${r.is_default ? 'Base' : '#'+r.position}</strong>
-          ${editable ? `<button type="button" class="mbtn sm ghost" data-act="server-role-edit-open" data-role="${r.id}">Editar</button><button type="button" class="blink" data-act="server-role-delete-open" data-role="${r.id}">Excluir</button>` : ''}
+          ${editable ? `<span class="server-role-order-controls"><button type="button" data-act="server-role-move" data-role="${esc(r.id)}" data-direction="up" aria-label="Mover cargo para cima">↑</button><button type="button" data-act="server-role-move" data-role="${esc(r.id)}" data-direction="down" aria-label="Mover cargo para baixo">↓</button></span><button type="button" class="mbtn sm ghost" data-act="server-role-edit-open" data-role="${r.id}">Editar</button><button type="button" class="blink" data-act="server-role-delete-open" data-role="${r.id}">Excluir</button>` : ''}
         </article>`;
       }).join('') : '<p class="mnote">Nenhum cargo foi carregado. Atualize o servidor ou tente novamente.</p>'}
       </div>
@@ -2862,6 +2862,37 @@ async function storageCall(method, path, body, type, bucket) {
   if (type) h['content-type'] = type;
   let r; try { r = await fetch(C.SUPABASE_URL + '/storage/v1/object/' + (bucket || 'avatars') + '/' + path, { method, headers: h, body }); } catch (e) { throw { message: 'network', status: 0 }; }
   if (!r.ok) throw { message: 'upload_failed', status: r.status };
+}
+async function persistServerRoleOrder(nextOrder) {
+  const m = A.modal, s = curServer();
+  if (!m || m.type !== 'server-roles' || m.reordering || !s || !serverCan('manage_roles', s)) return;
+  const valid = (s.roles || []).filter((r) => serverCanManageRole(s, r)).map((r) => r.id);
+  const order = Array.isArray(nextOrder) ? nextOrder.filter((id) => valid.includes(id)) : [];
+  valid.forEach((id) => { if (!order.includes(id)) order.push(id); });
+  if (order.length !== valid.length) return;
+  m.roleOrder = order.slice();
+  m.reordering = true;
+  m.err = '';
+  render();
+  try {
+    await rpc('reorder_server_roles', { p_server: s.id, p_role_ids: order });
+    await loadWorld(() => {});
+    if (A.modal === m) {
+      m.reordering = false;
+      m.roleOrder = null;
+      render();
+      toast('Hierarquia dos cargos atualizada');
+    }
+  } catch (error) {
+    if (A.modal === m) {
+      m.reordering = false;
+      m.roleOrder = null;
+      m.err = errText(error);
+      await loadWorld(() => {});
+      render();
+      toast('Não foi possível reordenar os cargos: ' + errText(error));
+    }
+  }
 }
 function closeModal() { const wasExplore = A.modal && A.modal.type === 'srv' && A.modal.mode === 'explore'; A.modal = null; if (wasExplore && location.pathname === '/explorar') setAppPath('friends'); render(); }
 
@@ -3151,7 +3182,18 @@ function modalAct(act, el, ev) {
     }
     case 'server-role-edit-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-edit', roleId: role.id, name: role.name, color: role.color || '#99AAB5', style: role.style || 'solid', icon: role.icon || '', gradientStart: role.gradient_start || '#D9CDF2', gradientEnd: role.gradient_end || '#9D8CCF', position: role.position, permissions: (role.permissions || []).slice(), permissionQuery: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'server-role-delete-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode excluir este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-delete', roleId: role.id, name: role.name, err: '', busy: false }; render(); return true; }
-    case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s)) return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); render(); return true; }
+    case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s) || key === 'view_audit_log') return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); render(); return true; }
+    case 'server-role-move': {
+      const m = A.modal, s = curServer(), id = el.dataset.role, direction = el.dataset.direction;
+      if (!m || m.type !== 'server-roles' || !s || m.reordering) return true;
+      const valid = (s.roles || []).filter((r) => serverCanManageRole(s, r)).map((r) => r.id);
+      const order = (m.roleOrder || valid).filter((x) => valid.includes(x));
+      const from = order.indexOf(id), to = from + (direction === 'up' ? -1 : 1);
+      if (from < 0 || to < 0 || to >= order.length) return true;
+      const [moved] = order.splice(from, 1); order.splice(to, 0, moved);
+      persistServerRoleOrder(order);
+      return true;
+    }
     case 'server-member-roles': { const s = curServer(), p = s && s.byId[el.dataset.id]; if (!p || !serverCanManageMember(s, p.id)) { toast('Você não pode gerenciar os cargos deste membro por causa da hierarquia.'); return true; } A.modal = { type: 'server-member-roles', userId: p.id, name: p.name, roleIds: (p.roleIds || []).slice(), busy: false, err: '' }; render(); return true; }
     case 'server-member-role-toggle': { const m = A.modal, s = curServer(), roleId = el.dataset.role; if (!m || m.type !== 'server-member-roles' || m.busy) return true; const role = s && (s.roles || []).find((r) => r.id === roleId); if (!role || !serverCanManageMember(s, m.userId) || !serverCanManageRole(s, role)) return toast('Você não pode alterar este cargo.'); const assign = !(m.roleIds || []).includes(roleId); m.busy = true; render(); rpc('assign_server_role', { p_server: s.id, p_user: m.userId, p_role: roleId, p_assign: assign }).then(async () => { await loadWorld(() => {}); if (A.modal === m) { const current = curServer() && curServer().byId[m.userId]; m.roleIds = current ? (current.roleIds || []).slice() : []; m.busy = false; render(); toast(assign ? 'Cargo atribuído' : 'Cargo removido'); } }).catch((e) => { if (A.modal === m) { m.busy = false; m.err = errText(e); render(); } }); return true; }
     case 'modal-submit': modalSubmit(); return true;
@@ -3926,6 +3968,42 @@ $root.addEventListener('input', (e) => {
   const b = t.dataset.bind;
   if (!b || t.type === 'checkbox' || t.tagName === 'SELECT') return;
   setPath(b, t.value); onBound(b, t);
+});
+$root.addEventListener('dragstart', (e) => {
+  const row = e.target && e.target.closest ? e.target.closest('[data-role-drag]') : null;
+  if (!row || !A.modal || A.modal.type !== 'server-roles' || A.modal.reordering) { e.preventDefault(); return; }
+  A.roleDragId = row.dataset.roleDrag;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', A.roleDragId);
+  }
+  row.classList.add('dragging');
+});
+$root.addEventListener('dragover', (e) => {
+  const row = e.target && e.target.closest ? e.target.closest('[data-role-drag]') : null;
+  if (!row || !A.roleDragId || !A.modal || A.modal.type !== 'server-roles') return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  $root.querySelectorAll('[data-role-drag]').forEach((el) => el.classList.toggle('drag-over', el === row));
+});
+$root.addEventListener('drop', (e) => {
+  const row = e.target && e.target.closest ? e.target.closest('[data-role-drag]') : null;
+  if (!row || !A.roleDragId || !A.modal || A.modal.type !== 'server-roles') return;
+  e.preventDefault();
+  const valid = (curServer() && curServer().roles || []).filter((r) => serverCanManageRole(curServer(), r)).map((r) => r.id);
+  const order = (A.modal.roleOrder || valid).slice();
+  const from = order.indexOf(A.roleDragId), to = order.indexOf(row.dataset.roleDrag);
+  const dragged = A.roleDragId;
+  A.roleDragId = null;
+  $root.querySelectorAll('[data-role-drag]').forEach((el) => el.classList.remove('dragging','drag-over'));
+  if (from < 0 || to < 0 || from === to) return;
+  order.splice(from, 1);
+  order.splice(to, 0, dragged);
+  persistServerRoleOrder(order);
+});
+$root.addEventListener('dragend', () => {
+  A.roleDragId = null;
+  $root.querySelectorAll('[data-role-drag]').forEach((el) => el.classList.remove('dragging','drag-over'));
 });
 $root.addEventListener('wheel', (e) => {
   const c = e.target && e.target.closest ? e.target.closest('#scar') : null;
