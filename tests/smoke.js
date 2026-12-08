@@ -63,6 +63,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
   const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], auditCalls: [], auditLogs: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+    giftInbox: [{ id: 'gift-1', item_id: 'neo-d0', item_type: 'decor', item_title: 'Sakura Néon', approved_at: '2026-12-08T12:00:00.000Z', sender_username: 'marina', sender_display_name: 'Marina Rocha' }],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
@@ -373,6 +374,11 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         : send(400, { ok: false, error: 'confirm_required', message: 'Digite EXCLUIR para confirmar.' });
       case '/qr/info': return send(200, { ok: true, device: 'Chrome no Windows' });
       case '/qr/approve': return send(200, { ok: true, status: 'approved' });
+      case '/functions/v1/mercadopago':
+        if (body.action === 'shop_gift_inbox') return send(200, { gifts: world.giftInbox });
+        return send(200, { items: [] });
+      case '/functions/v1/gif-search':
+        return send(200, { gifs: [{ id: 'gif-1', title: 'Raposa dançando', url: 'https://media.giphy.com/media/test/giphy.gif', still_url: 'https://media.giphy.com/media/test/200_s.gif' }] });
       default:
         if (url.pathname.startsWith('/storage/v1/object/sign/attachments/')) {
           if (req.method() === 'POST') return send(200, { signedURL: url.pathname.replace('/storage/v1', '') + '?token=mock' });
@@ -1045,6 +1051,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForSelector('#lj .jp-hero');
   ok('Turbo mostra três planos e comparação com Básico, Turbo Básico e Turbo', /ESCOLHA SEU PLANO/.test(await page.textContent('#lj')) && (await page.locator('#lj .jplan').count()) === 3 && (await page.locator('#lj .jtr').first().locator('span').count()) === 4 && /Básico/.test(await page.textContent('#lj .jtab')) && /R\$ 24,99\/mês/.test(await page.textContent('#lj .jtab')));
   await page.screenshot({ path: OUT + '/4e-plus.png', fullPage: false });
+  await page.evaluate(() => window.SQ_SET.open('gifts'));
+  await page.waitForSelector('.sgift-card', { timeout: 5000 });
+  ok('inventário de presentes mostra somente o presente confirmado e informa entrega automática', /Sakura Néon/.test(await page.textContent('.sgift-card')) && /Adicionado ao seu inventário/.test(await page.textContent('.sgift-card')) && /Marina Rocha/.test(await page.textContent('.sgift-card')));
+  await page.keyboard.press('Escape');
   // celular: nenhuma tela pode ter rolagem horizontal
   for (const [w, h] of [[360, 740], [768, 1024]]) {
     await page.setViewportSize({ width: w, height: h });
@@ -1202,6 +1212,11 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.stkp [data-act="sticker"][data-ch="🦊"]');
   await page.waitForSelector('#msgs .stk', { timeout: 5000 });
   ok('figurinha enviada aparece grande no chat', (await page.textContent('#msgs .stk')).includes('🦊') && world.messages.some((m) => m.content === '::sticker::🦊'));
+  await page.click('[data-act="gif-open"]');
+  await page.waitForSelector('.gif-result', { timeout: 5000 });
+  await page.click('.gif-result[data-act="gif-send"]');
+  await page.waitForSelector('#msgs .gif-message', { timeout: 5000 });
+  ok('GIF do catálogo é enviado e renderizado como mídia no chat', world.messages.some((m) => m.content.startsWith('::gif::')) && (await page.locator('#msgs .gif-message').count()) === 1);
   // etapa 7: voz
   const vch = world.channels.find((c) => c.kind === 'voice').id;
   // celular: clicar no canal abre o painel (folha de baixo)

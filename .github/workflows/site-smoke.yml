@@ -82,11 +82,15 @@ jobs:
         run: node tests/web-push-contract.test.js
       - name: Run content filters contract tests
         run: node tests/content-filters-contract.test.js
+      - name: Run gifts and GIF picker contract tests
+        run: node tests/gifts-gif-contract.test.js
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
       - name: Check Web Push Edge Function types
         run: deno check supabase/functions/web-push/index.ts
+      - name: Check GIF search Edge Function types
+        run: deno check supabase/functions/gif-search/index.ts
 
   family-db:
     runs-on: ubuntu-latest

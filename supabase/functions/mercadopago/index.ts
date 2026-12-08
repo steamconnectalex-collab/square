@@ -48,6 +48,49 @@ async function createShopInventory(req: Request) {
   return reply({ items: items || [] });
 }
 
+async function createShopGiftInbox(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return reply({ error: "unauthorized" }, 401);
+  const userClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false }, global: { headers: { Authorization: auth } },
+  });
+  const { data, error } = await userClient.auth.getUser(auth.slice(7));
+  const userId = data?.user?.id;
+  if (error || !userId) return reply({ error: "unauthorized" }, 401);
+
+  // Só pedidos aprovados aparecem na caixa de presentes: o webhook já concedeu o item
+  // ao destinatário e a função grant_shop_item mantém a entrega idempotente.
+  const { data: orders, error: ordersError } = await admin.from("shop_orders")
+    .select("id,item_id,item_type,item_title,user_id,approved_at,created_at")
+    .eq("recipient_user_id", userId).eq("status", "approved")
+    .order("approved_at", { ascending: false }).limit(100);
+  if (ordersError) throw ordersError;
+
+  const senderIds = [...new Set((orders || []).map((order) => order.user_id).filter(Boolean))];
+  let senders = new Map<string, { username: string; display_name: string }>();
+  if (senderIds.length) {
+    const { data: profiles, error: profilesError } = await admin.from("profiles")
+      .select("id,username,display_name").in("id", senderIds);
+    if (profilesError) throw profilesError;
+    senders = new Map((profiles || []).map((profile) => [profile.id, {
+      username: String(profile.username || ""),
+      display_name: String(profile.display_name || profile.username || "Usuário Shiqi"),
+    }]));
+  }
+
+  return reply({
+    gifts: (orders || []).map((order) => {
+      const sender = senders.get(order.user_id) || { username: "", display_name: "Usuário Shiqi" };
+      return {
+        id: order.id, item_id: order.item_id, item_type: order.item_type,
+        item_title: order.item_title, approved_at: order.approved_at,
+        created_at: order.created_at, sender_username: sender.username,
+        sender_display_name: sender.display_name,
+      };
+    }),
+  });
+}
+
 async function createShopPurchase(req: Request, giftMode = false) {
   const auth = req.headers.get("authorization") || "";
   if (!auth.startsWith("Bearer ")) return reply({ error: "unauthorized" }, 401);
@@ -741,8 +784,9 @@ Deno.serve(async (req: Request) => {
     if (body?.action === "admin_refund_decide") return await adminRefundDecide(req);
     if (body?.action === "admin_refund_process") return await adminRefundProcess(req);
     if (body?.action === "refund_request_create") return await createRefundRequest(req);
-    shopRequest = ["shop_purchase", "shop_gift_purchase", "shop_inventory"].includes(body?.action);
+    shopRequest = ["shop_purchase", "shop_gift_purchase", "shop_inventory", "shop_gift_inbox"].includes(body?.action);
     if (body?.action === "shop_inventory") return await createShopInventory(req);
+    if (body?.action === "shop_gift_inbox") return await createShopGiftInbox(req);
     if (body?.action === "shop_gift_purchase") return await createShopPurchase(req, true);
     if (body?.action === "shop_purchase") return await createShopPurchase(req);
     return await createSubscription(req);
