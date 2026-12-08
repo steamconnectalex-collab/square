@@ -772,6 +772,8 @@ select public.update_server_profile(
   array['Minecraft','Valorant']::text[]
 );
 
+-- Verify persisted server rows and column grants as the fixture owner, not through the client role.
+reset role;
 do $do$
 begin
   if not exists (
@@ -795,6 +797,7 @@ begin
   end if;
 end $do$;
 
+set local role authenticated;
 create temporary table styled_role(id uuid);
 insert into styled_role
 select public.create_server_role_full(
