@@ -1144,7 +1144,7 @@ async function loadWorld(paint) {
   const w = A;
   try {
     const [srv, chs, mem, cats, fr, dmc, dmm, blk] = await Promise.all([
-      sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc'),
+      sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc').catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc')),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
       sb('/rest/v1/server_categories?select=id,server_id,name,position&order=position.asc'),
