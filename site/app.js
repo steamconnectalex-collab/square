@@ -2262,6 +2262,13 @@ const mField = (id, label, field, value, o = {}) => `<div class="mf"><label for=
   ? `<textarea id="${id}" data-mf data-app-bind="m:${field}" maxlength="${o.max || 190}" rows="3" placeholder="${esc(o.ph || '')}">${esc(value)}</textarea>`
   : `<input id="${id}" data-mf type="text" data-app-bind="m:${field}" maxlength="${o.max || 60}" value="${esc(value)}" placeholder="${esc(o.ph || '')}" autocomplete="off" spellcheck="false">`}${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</div>`;
 
+function inviteFriendsHTML(m) {
+  if (!m.code) return '<p class="mnote">Gere o link primeiro para convidar amigos diretamente.</p>';
+  const q = String(m.friendQuery || '').trim().toLowerCase();
+  const friends = (A.friends || []).filter((f) => f.dm && (!q || f.name.toLowerCase().includes(q) || String(f.user || '').toLowerCase().includes(q))).slice(0, 12);
+  if (!friends.length) return '<p class="mnote">Nenhum amigo com conversa disponível foi encontrado.</p>';
+  return friends.map((f) => `<div class="exrow"><span class="tx"><b>${esc(f.name)}</b><small>@${esc(f.user || '')}</small></span><button type="button" class="mbtn sm" data-act="invite-friend" data-id="${esc(f.id)}">Convidar</button></div>`).join('');
+}
 function modalHTML() {
   const m = A.modal; if (!m) return '';
   if (m.type === 'qs') return qsHTML();
@@ -2294,7 +2301,7 @@ function modalHTML() {
       <div class="mf"><label for="invite-voice">Ao entrar, abrir canal de voz</label><select id="invite-voice" data-app-bind="m:voiceChannel"><option value="">Não vincular a uma chamada</option>${voiceOptions.map((v) => `<option value="${esc(v.id)}" ${m.voiceChannel === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select><small>Quem usar este link será direcionado para a sala selecionada.</small></div>
       <div class="mf"><button type="button" class="mtog${m.temporary ? ' on' : ''}" data-act="invite-temporary" aria-pressed="${!!m.temporary}"><i></i><span>Associação temporária</span></button><small>Membros temporários deverão ser removidos automaticamente quando desconectarem, conforme a regra de associação temporária.</small></div>
       ${m.code ? `<div class="mf"><label for="mf-link">Link do convite</label><input id="mf-link" type="text" readonly value="${esc(inviteLink(m.code))}"><small>Código: <b>${esc(m.code)}</b> · ${m.expiration === 'never' ? 'sem expiração' : 'expiração configurada'} · ${m.maxUses === 'unlimited' ? 'usos ilimitados' : 'limite de usos configurado'}.</small></div>` : '<p class="mnote">Configure as opções e gere um link para compartilhar.</p>'}
-      <div class="mf"><label for="invite-friend-search">Convidar amigos</label><input id="invite-friend-search" type="search" placeholder="Buscar amigos" disabled><small>O convite direto para amigos será conectado ao fluxo de amizades na próxima etapa; por enquanto compartilhe o link gerado.</small></div>`;
+      <div class="mf"><label for="invite-friend-search">Convidar amigos</label><input id="invite-friend-search" type="search" placeholder="Buscar amigos" value="${esc(m.friendQuery || '')}" data-app-bind="m:friendQuery" autocomplete="off"><div id="invite-friends" class="mus-list">${inviteFriendsHTML(m)}</div></div>`;
     foot = m.code ? '<button type="button" class="mbtn ghost" data-act="invite-regenerate">Gerar outro link</button><button type="button" class="mbtn" data-act="modal-copy">Copiar link</button>' : '<button type="button" class="mbtn" data-act="invite-generate"' + (m.busy ? ' disabled' : '') + '>' + (m.busy ? 'Gerando…' : 'Gerar um novo link') + '</button>';
   } else if (m.type === 'edit') {
     title = 'Editar mensagem'; label = 'Salvar';
@@ -2533,6 +2540,15 @@ function modalAct(act, el, ev) {
       } else if (el.dataset.mode !== 'join' && el.dataset.mode !== 'explore') A.modal = { type: 'srvnew', step: 'start', tpl: '', kind: '', name: '', pub: false, err: '', busy: false };
       else A.modal = { type: 'srv', mode: el.dataset.mode === 'join' ? 'join' : 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false };
       render(); focusModal(); if (A.modal.type === 'srv' && A.modal.mode === 'explore') loadExplore(); return true;
+    }
+    case 'invite-friend': {
+      const friend = (A.friends || []).find((f) => f.id === el.dataset.id);
+      if (!friend || !friend.dm || !A.modal || !A.modal.code) return toast('Não foi possível abrir a conversa deste amigo.');
+      const link = inviteLink(A.modal.code), server = curServer();
+      sendTo(friend.dm, 'Você foi convidado para o servidor ' + (server ? server.name : 'no Shiqi') + ': ' + link)
+        .then(() => toast('Convite enviado para ' + friend.name))
+        .catch((e) => toast(errText(e)));
+      return true;
     }
     case 'invite-generate': generateInvite(); return true;
     case 'invite-regenerate': if (A.modal) { A.modal.code = ''; generateInvite(); } return true;
@@ -3199,7 +3215,7 @@ $root.addEventListener('input', (e) => {
     if (t.dataset.appBind === 'sq') { A.sq = t.value; clearTimeout(sqTimer); sqTimer = setTimeout(() => { runSearch(); if (A.panel === 'search') render(); }, 350); return; }
     if (t.dataset.appBind === 'search') { A.search = t.value; const l = document.getElementById('mlist'); if (l) l.innerHTML = membersListHTML(); }
     else if (t.dataset.appBind === 'gq') { A.gq = t.value; A.search = t.value; refilter(); }
-    else if (t.dataset.appBind.startsWith('m:')) { if (A.modal) { A.modal[t.dataset.appBind.slice(2)] = t.value; if (A.modal.type === 'qs') { const r = document.getElementById('qsres'); if (r) r.innerHTML = qsResHTML(A.modal.q); } } }
+    else if (t.dataset.appBind.startsWith('m:')) { if (A.modal) { A.modal[t.dataset.appBind.slice(2)] = t.value; if (A.modal.type === 'qs') { const r = document.getElementById('qsres'); if (r) r.innerHTML = qsResHTML(A.modal.q); } else if (A.modal.type === 'invite' && t.dataset.appBind === 'm:friendQuery') { const r = document.getElementById('invite-friends'); if (r) r.innerHTML = inviteFriendsHTML(A.modal); } } }
     else { A.draft = t.value; const b = document.getElementById('send-btn'); if (b) b.hidden = !A.draft.trim(); if (t.value) sendTyping(); }
     return;
   }
