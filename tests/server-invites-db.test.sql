@@ -801,282 +801,7 @@ begin
   end if;
 end $do$;
 
-reset role;
-insert into public.server_members(server_id,user_id,role)
-values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','member')
-on conflict (server_id,user_id) do nothing;
 set local role authenticated;
-
--- Storage requires both manage_server and AAL2, including on direct SQL/API operations.
-create temporary table asset_manager_role(id uuid);
-insert into asset_manager_role
-select public.create_server_role(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Gerente de identidade',
-  '#4C8BC9',
-  array['manage_server']::text[]
-);
-select public.assign_server_role(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  '33333333-3333-4333-8333-333333333333',
-  (select id from asset_manager_role),
-  true
-);
-
-reset role;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
-select set_config('request.jwt.claims', '{"aal":"aal1"}', true);
-do $do$
-begin
-  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_server') then
-    raise exception 'asset_manager_permission_missing';
-  end if;
-  begin
-    insert into storage.objects(bucket_id, name)
-    values ('server-assets','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/aal1.png');
-    raise exception 'server_assets_aal1_upload_should_fail';
-  exception when insufficient_privilege then
-    null;
-  end;
-end $do$;
-
-select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
-insert into storage.objects(bucket_id, name)
-values ('server-assets','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/aal2.png');
-
-select set_config('request.jwt.claims', '{"aal":"aal1"}', true);
-do $do$
-declare affected integer;
-begin
-  delete from storage.objects
-  where bucket_id='server-assets'
-    and name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/aal2.png';
-  get diagnostics affected = row_count;
-  if affected <> 0 then raise exception 'server_assets_aal1_delete_should_fail'; end if;
-end $do$;
-
-select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
-delete from storage.objects
-where bucket_id='server-assets'
-  and name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/aal2.png';
-
--- Only a member with manage_invites may create server invitations.
-create temporary table invite_manager_role(id uuid);
-reset role;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
-insert into invite_manager_role
-select public.create_server_role(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Gerente de convites',
-  '#4C8BC9',
-  array['manage_invites']::text[]
-);
-select public.assign_server_role(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  '33333333-3333-4333-8333-333333333333',
-  (select id from invite_manager_role),
-  true
-);
-
-reset role;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
-select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
-do $do$
-begin
-  if public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_invites') then
-    raise exception 'ordinary_member_unexpectedly_has_manage_invites';
-  end if;
-  begin
-    perform public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, 24, 20, false);
-    raise exception 'invite_creation_without_permission_should_fail';
-  exception when others then
-    if sqlerrm <> 'missing_permission:manage_invites' then raise; end if;
-  end;
-end $do$;
-
-select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
-do $do$
-declare invite_code text;
-begin
-  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_invites') then
-    raise exception 'invite_manager_permission_missing';
-  end if;
-  invite_code := public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, 24, 20, false);
-  if invite_code !~ '^[A-Za-z0-9]{9}
-insert into styled_role
-select public.create_server_role_full(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Criadores',
-  '#6C55CC',
-  array['manage_channels']::text[],
-  'gradient',
-  '⭐',
-  '#D9CDF2',
-  '#7766DD'
-);
-select public.update_server_role_full(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  (select id from styled_role),
-  'Criadores VIP',
-  '#7755CC',
-  150,
-  array['manage_channels']::text[],
-  'outline',
-  '✨',
-  '#E0D6FF',
-  '#A99BE8'
-);
-
-do $do$
-begin
-  if not exists (
-    select 1 from public.server_roles
-    where id=(select id from styled_role)
-      and name='Criadores VIP' and style='outline' and icon='✨'
-      and gradient_start='#E0D6FF' and gradient_end='#A99BE8'
-  ) then raise exception 'styled_role_metadata_not_persisted'; end if;
-end $do$;
-
--- A role manager without the administrator permission cannot grant it.
-reset role;
-insert into public.server_members(server_id,user_id,role)
-values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','member')
-on conflict (server_id,user_id) do nothing;
-set local role authenticated;
-create temporary table scoped_role_manager(id uuid);
-insert into scoped_role_manager
-select public.create_server_role(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Gerente de cargos',
-  '#4C8BC9',
-  array['manage_roles']::text[]
-);
-select public.assign_server_role(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  '33333333-3333-4333-8333-333333333333',
-  (select id from scoped_role_manager),
-  true
-);
-
-reset role;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
-do $do$
-begin
-  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_roles') then
-    raise exception 'scoped_role_manager_permission_missing';
-  end if;
-  if public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_server') then
-    raise exception 'role_manager_must_not_gain_server_management';
-  end if;
-  begin
-    insert into storage.objects(bucket_id, name)
-    values ('server-assets','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/unauthorized.png');
-    raise exception 'role_manager_must_not_upload_server_assets';
-  exception when insufficient_privilege then
-    null;
-  end;
-  begin
-    perform public.create_server_role_full(
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Admin indevido','#FFFFFF',
-      array['administrator']::text[],'gradient','A','#FFFFFF','#000000'
-    );
-    raise exception 'administrator_escalation_should_fail';
-  exception when others then
-    if sqlerrm <> 'role_permission_escalation' then raise; end if;
-  end;
-end $do$;
-
--- Owner grants administrator, which must imply every present permission even through channel denies.
-reset role;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-create temporary table full_admin_role(id uuid);
-insert into full_admin_role
-select public.create_server_role_full(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'Administrador global',
-  '#C49A34',
-  array['administrator']::text[],
-  'gradient',
-  '👑',
-  '#F5D67B',
-  '#C49A34'
-);
-select public.assign_server_role(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  '22222222-2222-4222-8222-222222222222',
-  (select id from full_admin_role),
-  true
-);
-select public.set_channel_permission_override(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  'channel',
-  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-  'member',
-  '22222222-2222-4222-8222-222222222222',
-  array[]::text[],
-  array['connect','speak']::text[]
-);
-
-reset role;
-select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
-do $do$
-begin
-  if not ('administrator' = any(private.server_user_permissions(
-    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    '22222222-2222-4222-8222-222222222222'
-  ))) then raise exception 'administrator_missing_from_effective_permissions'; end if;
-end $do$;
-
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
-do $do$
-begin
-  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','administrator')
-     or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_server')
-     or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_invites')
-     or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','view_audit_log') then
-    raise exception 'administrator_does_not_imply_all_server_permissions';
-  end if;
-  if not public.can_speak_in_channel('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') then
-    raise exception 'administrator_must_bypass_channel_override';
-  end if;
-end $do$;
-
-reset role;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-select public.reorder_server_roles(
-  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-  array(
-    select id from public.server_roles
-    where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and not is_default
-    order by position desc, id
-  )
-);
-do $do$
-begin
-  if (select count(*) from public.server_roles
-      where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and not is_default)
-     <> (select count(distinct id) from public.server_roles
-         where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and not is_default) then
-    raise exception 'role_reorder_changed_role_count';
-  end if;
-end $do$;
-
-reset role;
-
-rollback;
- then
-    raise exception 'invite_manager_could_not_create_invite';
-  end if;
-end $do$;
-
 create temporary table styled_role(id uuid);
 insert into styled_role
 select public.create_server_role_full(
@@ -1247,6 +972,116 @@ begin
   end if;
   if before_ids = after_ids then
     raise exception 'role_reorder_did_not_change_persisted_order';
+  end if;
+end $do$;
+
+
+-- Storage requires both manage_server and AAL2, including on direct API operations.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+create temporary table asset_manager_role(id uuid);
+insert into asset_manager_role
+select public.create_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Gerente de identidade',
+  '#4C8BC9',
+  array['manage_server']::text[]
+);
+select public.assign_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '33333333-3333-4333-8333-333333333333',
+  (select id from asset_manager_role),
+  true
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+select set_config('request.jwt.claims', '{"aal":"aal1"}', true);
+do $do$
+begin
+  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_server') then
+    raise exception 'asset_manager_permission_missing';
+  end if;
+  begin
+    insert into storage.objects(bucket_id, name)
+    values ('server-assets','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/aal1.png');
+    raise exception 'server_assets_aal1_upload_should_fail';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $do$;
+
+select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+insert into storage.objects(bucket_id, name)
+values ('server-assets','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/aal2.png');
+
+select set_config('request.jwt.claims', '{"aal":"aal1"}', true);
+do $do$
+declare affected integer;
+begin
+  delete from storage.objects
+  where bucket_id='server-assets'
+    and name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/aal2.png';
+  get diagnostics affected = row_count;
+  if affected <> 0 then raise exception 'server_assets_aal1_delete_should_fail'; end if;
+end $do$;
+
+select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+delete from storage.objects
+where bucket_id='server-assets'
+  and name='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/aal2.png';
+
+-- Only a member with manage_invites may create server invitations.
+create temporary table invite_manager_role(id uuid);
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+insert into invite_manager_role
+select public.create_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Gerente de convites',
+  '#4C8BC9',
+  array['manage_invites']::text[]
+);
+select public.assign_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '33333333-3333-4333-8333-333333333333',
+  (select id from invite_manager_role),
+  true
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+select set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+do $do$
+begin
+  if public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_invites') then
+    raise exception 'ordinary_member_unexpectedly_has_manage_invites';
+  end if;
+  begin
+    perform public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, 24, 20, false);
+    raise exception 'invite_creation_without_permission_should_fail';
+  exception when others then
+    if sqlerrm <> 'missing_permission:manage_invites' then raise; end if;
+  end;
+end $do$;
+
+select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+do $do$
+declare invite_code text;
+begin
+  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_invites') then
+    raise exception 'invite_manager_permission_missing';
+  end if;
+  invite_code := public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, 24, 20, false);
+  if invite_code !~ '^[A-Za-z0-9]{9}
+ then
+    raise exception 'invite_manager_could_not_create_invite';
   end if;
 end $do$;
 
