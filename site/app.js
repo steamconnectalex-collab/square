@@ -1794,7 +1794,10 @@ async function voiceJoin(ch) {
   const voiceServer = SERVERS.find((server) => server.voice.some((channel) => channel.id === ch));
   if (voiceServer) await rpc('cleanup_stale_temporary_memberships', { p_server: voiceServer.id }).catch(() => {});
   if (VC && SPV('warn_switch', true) && !window.confirm('Você já está em um canal de voz. Sair dele e entrar neste?')) return;
-  if (VC) voiceLeave(true, true);
+  if (VC) {
+    const currentVoiceServer = SERVERS.find((server) => server.voice.some((channel) => channel.id === VC.ch));
+    voiceLeave(true, !!(voiceServer && currentVoiceServer && voiceServer.id === currentVoiceServer.id));
+  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof RTCPeerConnection === 'undefined') return toast('Este navegador não permite chamadas de voz.');
   let stream;
   const wantAudio = window.SQ_SET ? window.SQ_SET.audioConstraints() : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
