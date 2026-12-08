@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-08 (Web Push integrado; filtros de conteúdo em desenvolvimento)
+> Última atualização: 2026-12-08 (Filtros de conteúdo integrados e validados; migration ainda não aplicada)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -10,7 +10,7 @@
 - [x] **2. Acessibilidade:** concluída na PR #65, integrada à `main` pelo merge commit `2235e3d3e7ea86dd991eb15711961f8793fbabaa`; alto contraste, densidade lateral funcional, sincronização em tempo real de movimento reduzido, leitura de mensagens por voz e descrições corrigidas. CI, smoke browser, contratos e PostgreSQL aprovados. Teste manual com leitor de tela real permanece na validação geral.
 - [x] **3. Alinhamento e apresentação do chat:** base implementada e validada pela PR #49; reabrir somente para corrigir lacunas encontradas na auditoria.
 - [x] **4. Web Push:** PR #66 integrada à `main` pelo merge commit `8c0f72de6210f8cc5360cf68b3aed17e149f1612`; CI, smoke, Edge Function type-check e PostgreSQL aprovados. Ativação ainda depende dos secrets VAPID, aplicação da migration e publicação da Edge Function/site, sem execução nesta etapa.
-- [~] **5. Filtros de conteúdo:** classificação manual de anexos no envio, preferências mostrar/borrar/bloquear por categoria e contexto, proteção etária fail-closed e filtro local de spam sem serviço pago; contratos e PostgreSQL adicionados, validar smoke/browser.
+- [x] **5. Filtros de conteúdo:** PR #67 integrada à `main` pelo merge commit `5c41ab4d4ff025ed3cb0ccb0f4fd2abc6f451f94`; classificação manual de anexos, opções mostrar/borrar/bloquear por categoria e contexto, proteção etária no cliente e no banco, filtro local de spam sem serviço pago. CI, smoke/browser, contratos e PostgreSQL aprovados. A migration ainda não foi aplicada ao Supabase; sem publicação de produção.
 - [ ] **6. Presentes e GIFs:** completar inventário, envio/recebimento e seletor de GIFs com integração aprovada.
 - [ ] **7. Integrações externas:** implementar conexões OAuth e estados reais para Steam, Twitch, Spotify e YouTube, conforme credenciais disponíveis.
 - [ ] **8. Validação geral:** executar testes integrados e funcionais de ponta a ponta, registrando o que exige contas reais.
@@ -117,7 +117,7 @@
 - [ ] Validar o botão de assinatura ponta a ponta com comprador e uma sessão autenticada do Shiqi. A senha do comprador fica no painel do Mercado Pago Developers e não é armazenada no banco; nenhuma cobrança real deve ser iniciada.
 
 ## Em andamento agora (2026-12-08)
-- [ ] **Filtros de conteúdo:** implementação na branch `feat/content-filters-image-sensitivity`; migration versionada no repositório, sem aplicação no Supabase e sem deploy.
+- [x] **Filtros de conteúdo:** PR #67 integrada pelo merge commit `5c41ab4d4ff025ed3cb0ccb0f4fd2abc6f451f94`; CI `Shiqi CI` e `Site smoke tests` aprovados no commit `5afba2c5e35b7243f6bd75a314be51d8dbba2041`. O estado de Vercel do preview foi aprovado; nenhuma publicação manual em produção, aplicação de migration ou deploy Supabase foi feita.
 
 
 - [x] **Configurações de servidor — permissão `view_audit_log` no editor de cargos concluída:** PR #62 integrada à `main` (merge commit `bd0cb57063533d9b16ef6c372be6047f0dcde94b`). Editor libera a permissão conforme a autoridade do ator, remove o aviso obsoleto e explica sua finalidade. Shiqi CI e Site smoke tests aprovados, incluindo testes de navegador e integração PostgreSQL. Nenhuma migration, alteração no Supabase ou deploy manual foi executado.
