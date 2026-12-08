@@ -488,3 +488,11 @@
 /* Imagem real do perfil nos participantes de voz e na lista lateral. */
 .voice-avatar-img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit}
 .xav,.vav{position:relative;overflow:hidden}
+
+/* Indicador de transmissão ao vivo e espectadores. */
+.voice-live-badge{display:inline-flex;align-items:center;gap:5px;flex:none;margin-left:5px;padding:2px 6px;border:1px solid rgba(237,23,69,.2);border-radius:6px;background:#202630;color:#fff;vertical-align:middle;white-space:nowrap;line-height:1}
+.voice-live-badge b{display:inline-flex;align-items:center;justify-content:center;padding:3px 5px;border-radius:4px;background:#ed1745;color:#fff;font-size:9px;font-weight:850;letter-spacing:.25px}
+.voice-live-eye{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;color:#fff}
+.voice-live-eye svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.voice-live-badge strong{min-width:10px;color:#fff;font-size:11px;font-variant-numeric:tabular-nums;text-align:center}
+.xvu .voice-live-badge{margin-left:auto;padding:2px 4px;gap:3px}.xvu .voice-live-badge b{font-size:8px;padding:3px}.xvu .voice-live-eye,.xvu .voice-live-eye svg{width:13px;height:13px}.xvu .voice-live-badge strong{font-size:10px}
