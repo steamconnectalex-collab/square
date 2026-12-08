@@ -2443,7 +2443,7 @@ async function modalSubmit() {
   if (m.type === 'srv') {
     const code = inviteCode(m.code);
     if (code.length < 4) return modalErr('Cole o código ou o link do convite.');
-    return run(async () => { const result = await rpc('join_server_with_invite', { p_code: code }); const id = result && result.server_id; if (!id) throw new Error('invalid_invite'); await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); if (result.voice_channel_id) { const target = result.voice_channel_id; A.vpage = target; render(); if (isDesk()) await voiceJoin(target); else toast('Abra a chamada para conectar seu microfone.'); } });
+    return run(async () => { const result = await rpc('join_server_with_invite', { p_code: code }); const id = result && result.server_id; if (!id) throw new Error('invalid_invite'); await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); if (result.voice_channel_id) { const target = result.voice_channel_id; A.vpage = target; render(); await voiceJoin(target); } });
   }
   if (m.type === 'chan') {
     const name = m.name.trim(), s = curServer();
