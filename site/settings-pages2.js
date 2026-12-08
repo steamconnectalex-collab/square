@@ -116,14 +116,15 @@ ${rd('chat_display', 'Exibição das mensagens de bate-papo', 'Mude a aparência
 ${range('group_gap', 'Espaço entre grupos de mensagens', 'Ajuste o espaçamento entre grupos de mensagens.', { min: 0, max: 24, step: 4, fmt: 'px', ticks: [['0px', 0], ['4px', pct(0, 24, 4)], ['8px', pct(0, 24, 8)], ['16px', pct(0, 24, 16)], ['24px', 100]] })}
 ${hr()}
 ${h2('ac-color', 'Cor e contraste')}
-${range('saturation', 'Saturação', 'Reduza a saturação de cores dentro do app para pessoas com sensibilidade a cores. Isso não afeta a saturação de imagem, vídeo, cores dos cargos ou outros conteúdos de usuário.', { min: 0, max: 100, step: 10, fmt: 'pct', ticks: ['0%', '10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%'] })}
+${tg('high_contrast', 'Ativar alto contraste', 'Reforça bordas, textos, estados selecionados e indicadores de foco para facilitar a identificação dos elementos.')}
+${range('saturation', 'Saturação', 'Reduz a saturação da tela inteira. Imagens, vídeos e cores personalizadas exibidos também podem ser afetados.', { min: 0, max: 100, step: 10, fmt: 'pct', ticks: ['0%', '10%', '20%', '30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%'] })}
 <small class="sgd">Em formulários, menus e configurações, as opções de ligar/desligar terão ícones.</small>
 <p class="srel">Configurações relacionadas</p>
 ${link('Aparência', 'Alterar o tema do seu aplicativo', 'look', 'look')}
 ${hr()}
 ${h2('ac-motion', 'Movimento Reduzido')}
 ${tg('reduce_motion', 'Ativar movimento reduzido', 'Reduz a quantidade e a intensidade de animações, efeitos de cursor e outros efeitos de movimento. <a class="lnk" href="#" data-sa="soon">Saiba mais.</a>')}
-${tg('sync_motion', 'Sincronizar com computador', '')}
+${tg('sync_motion', 'Usar preferência de movimento do dispositivo', 'Quando ativado, acompanha a opção de movimento reduzido do sistema operacional ou navegador. A preferência manual continua disponível acima.')}
 ${range('notif_ms', 'Duração mínima da notificação', 'Mantenha notificações na tela por pelo menos, no mínimo, este intervalo. Notificações que permanecem por mais tempo não serão afetadas.', { min: 3, max: 20, step: 1, fmt: 's', ticks: [['3s', 0], ['5s', pct(3, 20, 5)], ['10s', pct(3, 20, 10)], ['15s', pct(3, 20, 15)], ['20s', 100]] })}
 ${tg('play_gifs', 'Reproduzir GIFs quando a Shiqi estiver em primeiro plano', '')}
 ${tg('play_emoji', 'Reproduzir emojis animados.', '')}
@@ -132,8 +133,8 @@ ${hr()}
 ${h2('ac-audio', 'Áudio e leitor de tela')}
 ${range('tts_rate', 'Taxa de texto-para-voz', 'Controle a velocidade em que o texto é lido em voz alta ao usar o Falar Mensagem ou outras funcionalidades de texto-para-voz.', { min: 0.5, max: 3, step: 0.25, fmt: 'x', marks: true, ends: ['Mais devagar', 'Mais rápido'] })}
 <button type="button" class="sbtn primary sm" data-sa="tts-prev">▶ Prévia</button>
-${tg('img_desc', 'Mostrar descrições de imagens', 'Descrições de imagens são usadas para descrever as imagens para leitores de tela.')}
-${tg('plain_input', 'Use entrada de chat padrão', 'Desativa a maioria dos recursos de chat, mas funciona melhor com leitores de tela.')}`;
+${tg('img_desc', 'Pedir descrições ao enviar imagens', 'Ao ativar, a Shiqi pergunta uma descrição opcional no envio e usa o texto informado como alternativa acessível para leitores de tela. Não gera descrições automaticamente.')}
+${tg('plain_input', 'Usar entrada de chat simplificada', 'Oculta os atalhos extras de presente, GIF, figurinha, emoji e aplicativos, mantendo o campo de mensagem padrão.')}`;
   }
 });
 SET.fmt.s = (v) => v + 's';
