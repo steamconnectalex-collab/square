@@ -594,10 +594,13 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('canal novo aparece na lista', world.channels.some((c) => c.name === 'Avisos' && c.kind === 'text'));
   // convite
   await page.click('[data-act="nav"][data-k="invite"] >> nth=0');
-  await page.click('[data-act="invite-generate"]');
-  await page.waitForSelector('#mf-link');
-  ok('convite mostra o link curto com código de nove caracteres', (await page.inputValue('#mf-link')) === 'https://shiqi.gg/aBc123DeF');
-  await page.click('[data-act="modal-close"]');
+  await page.waitForSelector('.invite-main-modal #mf-link');
+  ok('atalho gera automaticamente link curto de nove caracteres', (await page.inputValue('#mf-link')) === 'https://shiqi.gg/aBc123DeF');
+  ok('modal principal separa edição avançada do link', await page.locator('[data-act="invite-edit"]').count() === 1);
+  await page.click('[data-act="invite-edit"]');
+  ok('configurações avançadas só abrem após editar link', await page.locator('.invite-settings-modal').count() === 1);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.invite-settings-modal', { state: 'detached' });
   // editar o próprio perfil
   await page.click('.ub-me');
   await page.waitForSelector('.upop');

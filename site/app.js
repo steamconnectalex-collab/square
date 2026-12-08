@@ -1023,10 +1023,30 @@ function isSpam(m) {
   const links = t.match(/(?:https?:\/\/|www\.)[^\s<>"']+/gi) || [];
   return links.length >= 2 || SPAM_SHORTENER_RE.test(t) || (links.length === 1 && SPAM_BAIT_RE.test(t));
 }
+let inviteExpiryTimer = null, inviteExpiryAt = 0;
+function scheduleInviteExpiry(expiresAt) {
+  const at = Number(expiresAt);
+  if (!Number.isFinite(at) || at <= Date.now() || inviteExpiryAt === at) return;
+  clearTimeout(inviteExpiryTimer); inviteExpiryAt = at;
+  inviteExpiryTimer = setTimeout(() => {
+    inviteExpiryAt = 0;
+    if (S.view === 'app' && A && A.channel) paintMsgs('keep');
+  }, Math.min(2147483000, at - Date.now() + 100));
+}
 function msgBody(m) {
   if (/^::sticker::/.test(m.text || '')) { const st = SPV('stickers', 'always'); return `<span class="stk ${st === 'never' ? 'still' : st === 'hover' ? 'hv' : 'an'}" role="img" aria-label="Figurinha">${esc(m.text.slice(11))}</span>`; }
   if (isSpam(m)) return `<span class="spamn">Mensagem filtrada como possível spam. <button type="button" class="lnk" data-act="spam-show" data-id="${esc(String(m.id))}">Mostrar mesmo assim</button></span>`;
   const me = A && A.me && A.me.user ? A.me.user.toLowerCase() : '';
+  if (/^::server-invite::/.test(m.text || '')) {
+    let invite = null; try { invite = JSON.parse(String(m.text).slice(17)); } catch (e) { return '<span class="spamn">Convite inválido.</span>'; }
+    const expired = !!invite.expiresAt && Date.now() >= Number(invite.expiresAt);
+    if (invite.expiresAt && !expired) scheduleInviteExpiry(invite.expiresAt);
+    const server = SERVERS.find((x) => x.id === invite.serverId);
+    return `<div class="server-invite-card">
+      <a class="server-invite-url" href="${esc(inviteLink(invite.code))}" target="_blank" rel="noopener noreferrer">${esc(inviteLink(invite.code))}</a>
+      <div class="server-invite-preview"><div class="server-invite-banner"></div><div class="server-invite-avatar">${esc((invite.serverName || 'S').slice(0,1).toUpperCase())}</div><div class="server-invite-details"><b>${esc(invite.serverName || 'Servidor')}</b><small>Convite de servidor Shiqi</small><span>${expired ? 'Convite expirado' : 'Convite válido'}</span></div><button type="button" class="server-invite-join" data-act="invite-join" data-code="${esc(invite.code)}" ${expired ? 'disabled' : ''}>${expired ? 'Convite expirado' : 'Juntar-se'}</button></div>
+    </div>`;
+  }
   let t = m.img && m.text === '📷 Imagem' ? '' : esc(m.text);
   const SPV2 = (k) => (window.SQ_SET ? window.SQ_SET.P(k) : undefined);
   // links clicáveis (só http/https) e, se ligado, um selo com o endereço do site
@@ -2311,14 +2331,35 @@ function modalHTML() {
       + '<p class="mnote">As alterações serão aplicadas a todos os membros do servidor.</p>';
   }
   else if (m.type === 'invite') {
+    const s = SERVERS.find((x) => x.id === m.serverId) || curServer();
+    const destination = m.voiceChannel ? (s?.voice || []).find((x) => x.id === m.voiceChannel) : null;
+    const channel = m.voiceChannel ? (destination ? destination.name : 'sala de voz') : (s?.text || [])[0]?.name || 'geral';
+    const q = String(m.friendQuery || '').trim().toLowerCase();
+    const friends = (A.friends || []).filter((f) => f.dm && (!q || f.name.toLowerCase().includes(q) || String(f.user || '').toLowerCase().includes(q))).slice(0, 12);
+    title = `Convidar amigos para ${s ? s.name : 'servidor'}`;
+    body = `<div class="invite-main">
+      <p class="invite-destination">Os destinatários chegarão em ${m.voiceChannel ? '🔊' : '#'} <b>${esc(channel)}</b></p>
+      <label class="invite-search">${ic(D.search,18)}<input type="search" placeholder="Buscar amigos" value="${esc(m.friendQuery || '')}" data-app-bind="m:friendQuery" autocomplete="off"></label>
+      ${s && !m.voiceChannel ? '<div class="invite-private-note"><span>ⓘ</span> Este canal é privado, somente membros e cargos selecionados poderão visualizar esse canal.</div>' : ''}
+      <div class="invite-friends-list">${friends.length ? friends.map((f) => `<div class="invite-friend-row">${xAv(f,'sm')}<span class="invite-friend-name"><b>${esc(f.name)}</b><small>${esc(f.user || '')}</small></span><button type="button" class="mbtn sm" data-act="invite-friend" data-id="${esc(f.id)}" ${m.busy ? 'disabled' : ''}>Convidar</button></div>`).join('') : '<p class="mnote">Nenhum amigo encontrado.</p>'}</div>
+      <div class="invite-link-footer">
+        <p>Ou, envie um convite do servidor a um amigo</p>
+        <div class="invite-link-copy"><input id="mf-link" type="text" readonly value="${m.code ? esc(inviteLink(m.code)) : 'Gerando link…'}"><button type="button" class="mbtn" data-act="modal-copy" ${m.busy || !m.code ? 'disabled' : ''}>Copiar</button></div>
+        <small>Seu link de convite expira em ${m.expiration === 'never' ? 'nunca' : Number(m.expiration) === 720 ? '30 dias' : Number(m.expiration) === 168 ? '7 dias' : Number(m.expiration) === 24 ? '1 dia' : Number(m.expiration) === 12 ? '12 horas' : Number(m.expiration) === 6 ? '6 horas' : '1 hora'}. <button type="button" class="invite-edit-link" data-act="invite-edit">Editar link de convite.</button></small>
+      </div>
+    </div>`;
+    foot = '';
+  } else if (m.type === 'invite-settings') {
     const voiceOptions = curServer() ? curServer().voice : [];
-    body = `<div class="mf"><label for="invite-exp">Expira após</label><select id="invite-exp" data-app-bind="m:expiration"><option value="6" ${m.expiration === '6' ? 'selected' : ''}>6 horas</option><option value="12" ${m.expiration === '12' ? 'selected' : ''}>12 horas</option><option value="24" ${m.expiration === '24' ? 'selected' : ''}>1 dia</option><option value="168" ${m.expiration === '168' ? 'selected' : ''}>7 dias</option><option value="never" ${m.expiration === 'never' ? 'selected' : ''}>Nunca</option></select></div>
+    title = 'Configurações de convite do servidor';
+    body = `<div class="invite-settings">
+      <div class="mf"><label for="invite-exp">Expira após</label><select id="invite-exp" data-app-bind="m:expiration"><option value="6" ${m.expiration === '6' ? 'selected' : ''}>6 horas</option><option value="12" ${m.expiration === '12' ? 'selected' : ''}>12 horas</option><option value="24" ${m.expiration === '24' ? 'selected' : ''}>1 dia</option><option value="168" ${m.expiration === '168' ? 'selected' : ''}>7 dias</option><option value="720" ${m.expiration === '720' ? 'selected' : ''}>30 dias</option><option value="never" ${m.expiration === 'never' ? 'selected' : ''}>Nunca</option></select></div>
       <div class="mf"><label for="invite-uses">Número máximo de usos</label><select id="invite-uses" data-app-bind="m:maxUses"><option value="1" ${m.maxUses === '1' ? 'selected' : ''}>1 uso</option><option value="20" ${m.maxUses === '20' ? 'selected' : ''}>20 usos</option><option value="50" ${m.maxUses === '50' ? 'selected' : ''}>50 usos</option><option value="100" ${m.maxUses === '100' ? 'selected' : ''}>100 usos</option><option value="unlimited" ${m.maxUses === 'unlimited' ? 'selected' : ''}>Ilimitado</option></select></div>
-      <div class="mf"><label for="invite-voice">Ao entrar, abrir canal de voz</label><select id="invite-voice" data-app-bind="m:voiceChannel"><option value="">Não vincular a uma chamada</option>${voiceOptions.map((v) => `<option value="${esc(v.id)}" ${m.voiceChannel === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select><small>Quem usar este link será direcionado para a sala selecionada.</small></div>
-      <div class="mf"><button type="button" class="mtog${m.temporary ? ' on' : ''}" data-act="invite-temporary" aria-pressed="${!!m.temporary}"><i></i><span>Associação temporária</span></button><small>Membros temporários deverão ser removidos automaticamente quando desconectarem, conforme a regra de associação temporária.</small></div>
-      ${m.code ? `<div class="mf"><label for="mf-link">Link do convite</label><input id="mf-link" type="text" readonly value="${esc(inviteLink(m.code))}"><small>Código: <b>${esc(m.code)}</b> · ${m.expiration === 'never' ? 'sem expiração' : 'expiração configurada'} · ${m.maxUses === 'unlimited' ? 'usos ilimitados' : 'limite de usos configurado'}.</small></div>` : '<p class="mnote">Configure as opções e gere um link para compartilhar.</p>'}
-      <div class="mf"><label for="invite-friend-search">Convidar amigos</label><input id="invite-friend-search" type="search" placeholder="Buscar amigos" value="${esc(m.friendQuery || '')}" data-app-bind="m:friendQuery" autocomplete="off"><div id="invite-friends" class="mus-list">${inviteFriendsHTML(m)}</div></div>`;
-    foot = m.code ? '<button type="button" class="mbtn ghost" data-act="invite-regenerate">Gerar outro link</button><button type="button" class="mbtn" data-act="modal-copy">Copiar link</button>' : '<button type="button" class="mbtn" data-act="invite-generate"' + (m.busy ? ' disabled' : '') + '>' + (m.busy ? 'Gerando…' : 'Gerar um novo link') + '</button>';
+      <div class="mf"><button type="button" class="mtog${m.temporary ? ' on' : ''}" data-act="invite-temporary" aria-pressed="${!!m.temporary}"><i></i><span>Permitir associação temporária</span></button><small>Os membros temporários são expulsos automaticamente quando se desconectam, a menos que um cargo seja atribuído a eles.</small></div>
+      ${m.err ? `<div class="merr">${esc(m.err)}</div>` : ''}
+      <div class="invite-settings-actions"><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="invite-save-settings" ${m.busy ? 'disabled' : ''}>${m.busy ? 'Gerando…' : 'Gerar um novo link'}</button></div>
+    </div>`;
+    foot = '';
   } else if (m.type === 'edit') {
     title = 'Editar mensagem'; label = 'Salvar';
     body = mField('mf-text', 'Mensagem', 'text', m.text, { max: 2000 });
@@ -2380,8 +2421,8 @@ function modalHTML() {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || (m.type === 'srv' && m.mode === 'explore'));
-  return `<div class="mback" data-act="modal-bg"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || (m.type === 'srv' && m.mode === 'explore'));
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot}</footer>
@@ -2410,11 +2451,11 @@ function closeModal() { const wasExplore = A.modal && A.modal.type === 'srv' && 
 async function openInvite(channelId) {
   const s = curServer(); if (!s) return;
   const voiceChannel = channelId || (A.voice && s.voice.some((v) => v.id === A.voice) ? A.voice : null);
-  A.modal = { type: 'invite', serverId: s.id, voiceChannel, expiration: '168', maxUses: '50', temporary: false, code: '', err: '', busy: false };
-  render(); focusModal();
+  A.modal = { type: 'invite', mode: 'main', serverId: s.id, voiceChannel, expiration: '1', maxUses: 'unlimited', temporary: false, code: '', err: '', busy: false, friendQuery: '', createdAt: Date.now(), expiresAt: Date.now() + 3600000 };
+  render(); generateInvite();
 }
 async function generateInvite() {
-  const m = A.modal; if (!m || m.type !== 'invite' || m.busy) return;
+  const m = A.modal; if (!m || !['invite', 'invite-settings'].includes(m.type) || m.busy) return;
   m.busy = true; m.err = ''; render();
   try {
     const code = await rpc('create_invite', {
@@ -2572,10 +2613,33 @@ function modalAct(act, el, ev) {
     case 'invite-friend': {
       const friend = (A.friends || []).find((f) => f.id === el.dataset.id);
       if (!friend || !friend.dm || !A.modal || !A.modal.code) return toast('Não foi possível abrir a conversa deste amigo.');
-      const link = inviteLink(A.modal.code), server = curServer();
-      sendTo(friend.dm, 'Você foi convidado para o servidor ' + (server ? server.name : 'no Shiqi') + ': ' + link)
+      const link = inviteLink(A.modal.code), server = SERVERS.find((x) => x.id === A.modal.serverId) || curServer();
+      const expiry = A.modal.expiresAt || (Date.now() + 3600000);
+      const inviteMessage = '::server-invite::' + JSON.stringify({ code: A.modal.code, serverId: A.modal.serverId, serverName: server ? server.name : 'Servidor', expiresAt: expiry });
+      sendTo(friend.dm, inviteMessage)
         .then(() => toast('Convite enviado para ' + friend.name))
         .catch((e) => toast(errText(e)));
+      return true;
+    }
+    case 'invite-edit': {
+      const m = A.modal; if (!m || m.type !== 'invite') return true;
+      A.modal = Object.assign({}, m, { type: 'invite-settings', expiration: '720', maxUses: 'unlimited', temporary: false, busy: false, err: '' });
+      render(); return true;
+    }
+    case 'invite-save-settings': {
+      const m = A.modal; if (!m || m.type !== 'invite-settings') return true;
+      m.mode = 'settings'; m.type = 'invite'; m.busy = false; m.code = '';
+      generateInvite().then(() => { if (A.modal === m) { m.type = 'invite'; m.expiresAt = m.expiration === 'never' ? null : Date.now() + Number(m.expiration) * 3600000; render(); } });
+      return true;
+    }
+    case 'invite-join': {
+      const code = inviteCode(el.dataset.code || '');
+      if (!code) return toast('Este convite é inválido.');
+      rpc('join_server_with_invite', { p_code: code }).then(async (result) => {
+        if (!result || !result.server_id) throw new Error('invalid_invite');
+        await loadWorld(() => {}); afterJoin(result.server_id, 'Você entrou no servidor');
+        if (result.voice_channel_id) { const target = result.voice_channel_id; A.vpage = target; render(); await voiceJoin(target); }
+      }).catch((e) => toast(/invalid_invite/i.test(errText(e)) ? 'Este convite expirou ou não está mais disponível.' : errText(e)));
       return true;
     }
     case 'invite-generate': generateInvite(); return true;
