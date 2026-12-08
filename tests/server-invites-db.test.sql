@@ -19,6 +19,7 @@ create table if not exists storage.objects (
   bucket_id text not null references storage.buckets(id),
   name text not null
 );
+alter table storage.objects enable row level security;
 create or replace function storage.foldername(name text)
 returns text[] language plpgsql immutable
 as $storage$
