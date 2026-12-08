@@ -15,6 +15,7 @@ declare
   already_member boolean;
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
+  perform private.assert_aal2();
   if p_code is null or p_code !~ '^[A-Za-z0-9]{9}$' then
     if p_code is null or p_code !~ '^[0-9a-f]{10}$' then raise exception 'invalid_invite'; end if;
   end if;
