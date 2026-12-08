@@ -2832,6 +2832,35 @@ function modalHTML() {
     title = 'Pessoas banidas';
     body = m.items == null ? skWrap(skRows(3, 34), 'Carregando') : m.items.length ? `<div class="banlist">${m.items.map((b) => `<div class="banrow"><span><b>${esc(b.display_name || 'Pessoa')}</b>${b.username ? ' <small>@' + esc(b.username) + '</small>' : ''}</span><button type="button" class="mbtn sm ghost" data-act="unban" data-id="${b.user_id}"${m.busy ? ' disabled' : ''}>Desbanir</button></div>`).join('')}</div>` : '<p class="mnote">Ninguém foi banido deste servidor.</p>';
     foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
+  } else if (m.type === 'audit-log') {
+    title = 'Registro de auditoria';
+    const filters = [['','Todas as atividades'],['server','Servidor'],['channel','Canais'],['category','Categorias'],['role','Cargos'],['member','Membros'],['invite','Convites'],['event','Eventos'],['permissions','Permissões']];
+    const rows = Array.isArray(m.items) ? m.items : [];
+    body = '<div class="server-audit-log">' +
+      '<p class="mnote">Histórico de alterações e ações administrativas deste servidor. Somente pessoas autorizadas podem consultar estes registros.</p>' +
+      '<div class="server-audit-controls">' +
+        '<label><span>Tipo de atividade</span><select data-audit-filter ' + (m.loading ? 'disabled' : '') + '>' +
+          filters.map(([value, text]) => '<option value="' + esc(value) + '" ' + (m.auditAction === value ? 'selected' : '') + '>' + esc(text) + '</option>').join('') +
+        '</select></label>' +
+        '<label class="server-audit-search"><span>Pesquisar</span><input type="search" class="server-audit-search-input" data-app-bind="m:auditSearch" value="' + esc(m.auditSearch || '') + '" maxlength="80" placeholder="Pessoa, canal, cargo ou ação" ' + (m.loading ? 'disabled' : '') + '></label>' +
+        '<button type="button" class="mbtn" data-act="audit-apply" ' + (m.loading ? 'disabled' : '') + '>Filtrar</button>' +
+      '</div>' +
+      '<div class="server-audit-feed" data-scroll-key="server-audit-feed" aria-live="polite">' +
+        (m.items == null && m.loading ? skWrap(skRows(5, 48), 'Carregando registros') : rows.length ? rows.map((r) => {
+          const actor = r.actor_display_name || r.actor_username || 'Sistema';
+          const target = r.target_display_name || r.target_label || (r.target_id ? 'Registro do servidor' : 'Servidor');
+          const detail = serverAuditDetail(r);
+          const icon = r.action.startsWith('member.') ? ic(D.users,16) : r.action.startsWith('role.') ? ic(D.shield,16) : r.action.startsWith('event.') ? ic(D.calendar,16) : r.action.startsWith('invite.') ? ic(D.userPlus,16) : (r.action.startsWith('channel.') || r.action.startsWith('category.')) ? ic(D.hash,16) : ic(D.gear,16);
+          return '<article class="server-audit-entry"><span class="server-audit-mark" aria-hidden="true">' + icon + '</span>' +
+            '<div class="server-audit-entry-main"><div class="server-audit-entry-heading"><b>' + esc(serverAuditActionLabel(r.action)) + '</b><time datetime="' + esc(r.created_at) + '">' + esc(serverAuditDate(r.created_at)) + '</time></div>' +
+            '<p><strong>' + esc(actor) + '</strong> <span>·</span> ' + esc(target) + '</p>' +
+            (detail ? '<small>' + esc(detail) + '</small>' : '') + '</div></article>';
+        }).join('') : '<p class="server-audit-empty">Nenhuma atividade encontrada para este filtro.</p>') +
+        (m.loading && rows.length ? '<p class="server-audit-loading">Carregando mais registros…</p>' : '') +
+      '</div>' +
+      (m.hasMore ? '<button type="button" class="mbtn ghost server-audit-more" data-act="audit-more" ' + (m.loading ? 'disabled' : '') + '>' + (m.loading ? 'Carregando…' : 'Carregar registros anteriores') + '</button>' : '') +
+    '</div>';
+    foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
   } else if (m.type === 'events') {
     const srv = curServer();
     if (m.view === 'new') {
