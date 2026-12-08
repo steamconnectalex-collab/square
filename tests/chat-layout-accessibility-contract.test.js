@@ -24,8 +24,9 @@ assert.match(settingsCss, /html\[data-side="compact"\] \.x \.cn/, 'densidade com
 assert.match(settingsCss, /html\[data-side="roomy"\] \.x \.dmr/, 'densidade espaçosa deve alterar mensagens diretas');
 assert.match(settingsCss, /html\.pf-compact \.x-chat \.msg-start \.av40/, 'modo compacto deve remover avatar visualmente');
 
-assert.match(app, /imageOnly \? '' : reactions/, 'reações de imagens devem ficar fora da imagem');
+assert.match(app, /class="\$\{imageOnly \? 'image-reactions' : 'message-reactions'\}"/, 'reações devem ser renderizadas fora do balão da mensagem');
 assert.match(app, /class="image-reactions"/, 'reações de imagens devem ser renderizadas abaixo da imagem');
 assert.match(theme, /\.x-chat \.image-reactions \{[^}]*justify-content: flex-start;/, 'reações de imagens devem alinhar no canto inferior esquerdo');
+assert.match(theme, /\.x-chat \.message-reactions \{[^}]*justify-content: flex-start;/, 'reações de mensagens devem alinhar abaixo do balão à esquerda');
 
 console.log('Chat layout and accessibility preferences contracts: OK');
