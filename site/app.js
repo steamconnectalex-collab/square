@@ -3264,7 +3264,19 @@ function modalAct(act, el, ev) {
       render(); focusModal(); return true;
     }
     case 'server-role-delete-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode excluir este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-delete', roleId: role.id, name: role.name, err: '', busy: false }; render(); return true; }
-    case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s) || key === 'view_audit_log') return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); if (m.draft) m.draft.permissions = m.permissions.slice(); render(); return true; }
+    case 'server-role-permission': {
+      const m = A.modal, key = el.dataset.permission, s = curServer();
+      if (!m || m.type !== 'server-role-edit' || !serverCan(key, s) || key === 'view_audit_log') return true;
+      const set = new Set(m.permissions || []);
+      if (key === 'administrator') {
+        if (set.has('administrator')) set.clear();
+        else { set.clear(); set.add('administrator'); }
+      } else if (set.has(key)) set.delete(key);
+      else set.add(key);
+      m.permissions = Array.from(set);
+      if (m.draft) m.draft.permissions = m.permissions.slice();
+      render(); return true;
+    }
     case 'server-role-move': {
       const m = A.modal, s = curServer(), id = el.dataset.role, direction = el.dataset.direction;
       if (!m || m.type !== 'server-roles' || !s || m.reordering) return true;
