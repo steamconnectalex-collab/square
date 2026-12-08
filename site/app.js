@@ -305,11 +305,26 @@ function render(o = {}) {
     s: ae && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null,
     scroll: {}
   };
-  ['msgs', 'sscroll', 'mlist', 'flist', 'lj'].forEach((id) => { const el = document.getElementById(id); if (el) snap.scroll[id] = el.scrollTop; });
+  ['msgs', 'sscroll', 'mlist', 'flist', 'lj'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) snap.scroll[id] = { top: el.scrollTop, left: el.scrollLeft };
+  });
+  $root.querySelectorAll('[data-scroll-key]').forEach((el) => {
+    const key = el.getAttribute('data-scroll-key');
+    if (key) snap.scroll['key:' + key] = { top: el.scrollTop, left: el.scrollLeft };
+  });
   const views = { home: homeView, login: loginView, register: registerView, verify: verifyView, forgot: forgotView, forgotSent: forgotSentView, newPass: newPassView, passDone: passDoneView, approve: approveView, app: appView };
   $root.innerHTML = (views[S.view] || loginView)();
   if (o.top) window.scrollTo(0, 0);
-  Object.keys(snap.scroll).forEach((id) => { const el = document.getElementById(id); if (el) el.scrollTop = snap.scroll[id]; });
+  Object.keys(snap.scroll).forEach((id) => {
+    const el = id.startsWith('key:')
+      ? $root.querySelector('[data-scroll-key="' + CSS.escape(id.slice(4)) + '"]')
+      : document.getElementById(id);
+    if (el) {
+      el.scrollTop = snap.scroll[id].top;
+      el.scrollLeft = snap.scroll[id].left;
+    }
+  });
   const nextMsgs = document.getElementById('msgs');
   if (nextMsgs && (o.scroll || pinned)) nextMsgs.scrollTop = nextMsgs.scrollHeight;
   if (snap.id && !o.top) {
@@ -1136,11 +1151,15 @@ const favSrv = (id) => favList().includes(id);
 const railServers = () => (SPV('fav_servers', false) ? SERVERS.slice().sort((a, b) => Number(favSrv(b.id)) - Number(favSrv(a.id))) : SERVERS);
 const curServer = () => SERVERS.find((s) => s.id === A.server) || SERVERS[0] || null;
 const SERVER_ROLE_PERMISSION_OPTIONS = [
-  ['manage_roles', 'Gerenciar cargos'],
+  ['administrator', 'Administrador'],
+  ['manage_server', 'Gerenciar configurações do servidor'],
+  ['manage_roles', 'Gerenciar cargos e membros'],
   ['manage_channels', 'Gerenciar canais e categorias'],
+  ['manage_invites', 'Gerenciar convites'],
   ['kick_members', 'Expulsar membros'],
   ['ban_members', 'Banir e desbanir membros'],
-  ['manage_events', 'Gerenciar eventos']
+  ['manage_events', 'Gerenciar eventos'],
+  ['view_audit_log', 'Ver registro de auditoria']
 ];
 const CHANNEL_PERMISSION_OPTIONS = [
   ['view_channel', 'Ver canal'],
@@ -1153,8 +1172,38 @@ const serverCan = (permission, server = curServer()) => {
   if (!server) return false;
   if (server.mine) return true;
   const me = server.byId && server.byId[myId()];
-  return !!(me && Array.isArray(me.permissions) && me.permissions.includes(permission));
+  return !!(me && Array.isArray(me.permissions) &&
+    (me.permissions.includes(permission) || me.permissions.includes('administrator')));
 };
+const serverRoleVisualStyle = (role) => {
+  const style = role && role.style || 'solid';
+  const color = role && role.color || '#99AAB5';
+  const a = role && role.gradient_start || color;
+  const b = role && role.gradient_end || color;
+  if (style === 'gradient') return 'background:linear-gradient(120deg,' + a + ',' + b + ');color:#fff;border:1px solid transparent';
+  if (style === 'outline') return 'background:transparent;color:' + color + ';border:1px solid ' + color;
+  if (style === 'soft') return 'background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44';
+  return 'background:' + color + ';color:#fff;border:1px solid transparent';
+};
+const serverRoleBadgeHTML = (role) => '<span class="mrole-badge ' + esc(role.style || 'solid') + '" style="' + esc(serverRoleVisualStyle(role)) + '">' +
+  (role.icon ? '<i>' + esc(role.icon) + '</i>' : '') + esc(role.name) + '</span>';
+const serverProfileSnapshot = (server) => ({
+  name: server.name || '',
+  description: server.description || '',
+  isPublic: !!server.pub,
+  iconPath: server.iconPath || '',
+  bannerPath: server.bannerPath || '',
+  accentColor: server.accentColor || '#6E5BE0',
+  gradientStart: server.gradientStart || '#D9CDF2',
+  gradientEnd: server.gradientEnd || '#9D8CCF',
+  tags: (server.tags || []).slice(),
+  games: (server.games || []).slice()
+});
+const cloneServerProfile = (snapshot) => JSON.parse(JSON.stringify(snapshot));
+const parseServerList = (value, maxItems, maxLength) => Array.from(new Set(
+  String(value || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => x.slice(0, maxLength))
+)).slice(0, maxItems);
+const serverAssetUrl = (path) => path ? C.SUPABASE_URL + '/storage/v1/object/public/server-assets/' + path.split('/').map(encodeURIComponent).join('/') : '';
 const serverMemberRank = (server, userId) => {
   if (!server || !userId) return 0;
   if (server.owner === userId) return 1000000;
@@ -1225,7 +1274,9 @@ async function loadWorld(paint) {
   const w = A;
   try {
     const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows] = await Promise.all([
-      sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc').catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc')),
+      sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public,icon_path,banner_path,accent_color,gradient_start,gradient_end,tags,games&order=created_at.asc')
+        .catch(() => sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc')
+          .catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'))),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
       sb('/rest/v1/server_categories?select=id,server_id,name,position&order=position.asc'),
@@ -1233,7 +1284,8 @@ async function loadWorld(paint) {
       sb('/rest/v1/channels?select=id&kind=eq.dm'),
       sb('/rest/v1/dm_members?select=channel_id,user_id,state'),
       sb('/rest/v1/blocks?select=blocked'),
-      sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => []),
+      sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,style,icon,gradient_start,gradient_end,created_at&order=position.desc')
+        .catch(() => sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => [])),
       sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => []),
       sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => [])
     ]);
@@ -1278,7 +1330,8 @@ async function loadWorld(paint) {
     w.incoming = fr.filter((f) => f.status === 'pending' && f.requester !== myId() && known[other(f)]).map((f) => Object.assign({}, known[other(f)], { note: f.note || '' }));
     w.outgoing = fr.filter((f) => f.status === 'pending' && f.requester === myId()).map((f) => known[other(f)]).filter(Boolean);
     SERVERS = srv.map((s) => {
-      const roles = roleRows.filter((r) => r.server_id === s.id).slice().sort((a, b) => b.position - a.position);
+      const roles = roleRows.filter((r) => r.server_id === s.id).slice().sort((a, b) => b.position - a.position)
+        .map((r) => Object.assign({ style: 'solid', icon: '', gradient_start: r.color || '#99AAB5', gradient_end: r.color || '#99AAB5' }, r));
       const assignments = memberRoleRows.filter((r) => r.server_id === s.id);
       const overrides = overrideRows.filter((r) => r.server_id === s.id);
       const people = mem.filter((m) => m.server_id === s.id).map((m) => {
@@ -1298,7 +1351,12 @@ async function loadWorld(paint) {
       const chan = (k) => chs.filter((c) => c.server_id === s.id && c.kind === k).map((c) => ({ id: c.id, name: c.name, category_id: c.category_id || null }));
       const categories = cats.filter((c) => c.server_id === s.id).map((c) => ({ id: c.id, name: c.name, position: c.position }));
       return {
-        id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
+        id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null,
+        iconPath: s.icon_path || '', bannerPath: s.banner_path || '',
+        accentColor: s.accent_color || '#6E5BE0', gradientStart: s.gradient_start || '#D9CDF2', gradientEnd: s.gradient_end || '#9D8CCF',
+        tags: Array.isArray(s.tags) ? s.tags : [], games: Array.isArray(s.games) ? s.games : [],
+        owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length,
+        ini: srvIni(s.name), tile: s.icon_path ? 'url(' + JSON.stringify(serverAssetUrl(s.icon_path)) + ') center/cover no-repeat' : 'linear-gradient(135deg,' + (s.gradient_start || '#D9CDF2') + ',' + (s.gradient_end || '#9D8CCF') + ')',
         text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, overrides, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
