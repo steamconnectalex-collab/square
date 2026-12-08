@@ -1124,6 +1124,20 @@ const favList = () => { try { return JSON.parse(localStorage.getItem('sq.favsrv.
 const favSrv = (id) => favList().includes(id);
 const railServers = () => (SPV('fav_servers', false) ? SERVERS.slice().sort((a, b) => Number(favSrv(b.id)) - Number(favSrv(a.id))) : SERVERS);
 const curServer = () => SERVERS.find((s) => s.id === A.server) || SERVERS[0] || null;
+const SERVER_ROLE_PERMISSION_OPTIONS = [
+  ['manage_roles', 'Gerenciar cargos'],
+  ['manage_channels', 'Gerenciar canais e categorias'],
+  ['kick_members', 'Expulsar membros'],
+  ['ban_members', 'Banir e desbanir membros'],
+  ['manage_events', 'Gerenciar eventos']
+];
+const serverCan = (permission, server = curServer()) => {
+  if (!server) return false;
+  if (server.mine) return true;
+  const me = server.byId && server.byId[myId()];
+  return !!(me && Array.isArray(me.permissions) && me.permissions.includes(permission));
+};
+const serverRoleLabel = (permission) => (SERVER_ROLE_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
 const serverOfChan = (cid) => SERVERS.find((s) => s.text.some((c) => c.id === cid)) || null;
 const curKey = () => ((A.view === 'dm' || A.view === 'server') ? (A.channel || '') : '');
 const findPerson = (id) => { if (A.me && id === A.me.id) return A.me; for (const s of SERVERS) if (s.byId[id]) return s.byId[id]; return (A.known && A.known[id]) || null; };
@@ -1143,7 +1157,7 @@ const dmPeer = (key) => A.friends.find((f) => f.dm === key) || (A.dmUser[key] &&
 async function loadWorld(paint) {
   const w = A;
   try {
-    const [srv, chs, mem, cats, fr, dmc, dmm, blk] = await Promise.all([
+    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows] = await Promise.all([
       sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc').catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc')),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
@@ -1151,7 +1165,9 @@ async function loadWorld(paint) {
       sb('/rest/v1/friendships?select=user_a,user_b,requester,status,note,created_at'),
       sb('/rest/v1/channels?select=id&kind=eq.dm'),
       sb('/rest/v1/dm_members?select=channel_id,user_id,state'),
-      sb('/rest/v1/blocks?select=blocked')
+      sb('/rest/v1/blocks?select=blocked'),
+      sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => []),
+      sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => [])
     ]);
     const other = (f) => (f.user_a === myId() ? f.user_b : f.user_a);
     const ids = Array.from(new Set(mem.map((m) => m.user_id).concat(fr.map(other), blk.map((b) => b.blocked), dmm.map((m) => m.user_id), [myId()])));
@@ -1194,14 +1210,27 @@ async function loadWorld(paint) {
     w.incoming = fr.filter((f) => f.status === 'pending' && f.requester !== myId() && known[other(f)]).map((f) => Object.assign({}, known[other(f)], { note: f.note || '' }));
     w.outgoing = fr.filter((f) => f.status === 'pending' && f.requester === myId()).map((f) => known[other(f)]).filter(Boolean);
     SERVERS = srv.map((s) => {
-      const people = mem.filter((m) => m.server_id === s.id).map((m) => person(P[m.user_id], m.user_id, m.role));
+      const roles = roleRows.filter((r) => r.server_id === s.id).slice().sort((a, b) => b.position - a.position);
+      const assignments = memberRoleRows.filter((r) => r.server_id === s.id);
+      const people = mem.filter((m) => m.server_id === s.id).map((m) => {
+        const roleIds = assignments.filter((a) => a.user_id === m.user_id).map((a) => a.role_id);
+        const assignedRoles = roles.filter((r) => !r.is_default && roleIds.includes(r.id));
+        const inherited = roles.filter((r) => r.is_default);
+        const p = person(P[m.user_id], m.user_id, m.role);
+        return Object.assign(p, {
+          roleIds,
+          serverRoles: assignedRoles,
+          roleNames: assignedRoles.map((r) => r.name),
+          permissions: Array.from(new Set(inherited.concat(assignedRoles).flatMap((r) => r.permissions || [])))
+        });
+      });
       const byId = {}; people.forEach((p) => { byId[p.id] = p; });
       const by = (a, b) => a.name.localeCompare(b.name);
       const chan = (k) => chs.filter((c) => c.server_id === s.id && c.kind === k).map((c) => ({ id: c.id, name: c.name, category_id: c.category_id || null }));
       const categories = cats.filter((c) => c.server_id === s.id).map((c) => ({ id: c.id, name: c.name, position: c.position }));
       return {
         id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
-        text: chan('text'), voice: chan('voice'), categories, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
+        text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
     w.world = 'ready'; w.werr = '';
