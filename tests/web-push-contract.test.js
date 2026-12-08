@@ -18,6 +18,7 @@ assert.ok(client.includes('userVisibleOnly: true'), 'push subscription must be u
 assert.ok(client.includes('applicationServerKey: applicationKey(config.publicKey)'), 'browser subscription must use public VAPID key');
 assert.ok(client.includes('action: "subscribe"') && client.includes('action: "unsubscribe"'), 'device subscription must be managed on backend');
 assert.ok(client.includes('action: "dispatch"'), 'new messages must trigger backend delivery');
+assert.ok(!client.includes('if (!messageId || !subscribed)'), 'recipient delivery must not depend on sender device subscription');
 assert.ok(worker.includes('addEventListener("push"') && worker.includes('showNotification(title'), 'service worker must display background notifications');
 assert.ok(worker.includes('addEventListener("notificationclick"'), 'notification click must open or focus Shiqi');
 assert.ok(worker.includes('new URL(target, self.location.origin)'), 'notification navigation must remain same-origin');
@@ -26,7 +27,11 @@ assert.ok(fn.includes('web_push_message_targets'), 'Edge Function must ask SQL f
 assert.ok(fn.includes('VAPID_PRIVATE_KEY'), 'private VAPID key must be provided by server secrets');
 assert.ok(!/VAPID_PRIVATE_KEY\s*=\s*["'][^"']+["']/.test(fn), 'private VAPID key must not be hardcoded');
 assert.ok(fn.includes('statusCode === 404 || error?.statusCode === 410'), 'expired browser endpoints must be removed');
+assert.ok(fn.includes('from("web_push_deliveries").insert'), 'dispatch must claim each recipient/message pair to prevent replay spam');
+assert.ok(fn.includes('status.eq.failed,and(status.eq.pending'), 'failed or abandoned deliveries must be retryable');
 assert.ok(migration.includes('enable row level security'), 'push subscriptions must be protected by RLS');
+assert.ok(migration.includes('create table if not exists public.web_push_deliveries'), 'dispatch replay protection must be persisted');
+assert.ok(migration.includes('assigned_role.user_id = recipient.id'), 'role mention must target only assigned members');
 assert.ok(migration.includes('revoke all on public.web_push_subscriptions from public, anon, authenticated'), 'clients must not read device endpoints or keys');
 assert.ok(migration.includes('grant select, insert, update, delete on public.web_push_subscriptions to service_role'), 'trusted backend must manage subscriptions');
 assert.ok(migration.includes("private.has_channel_permission(v_channel.id, 'view_channel', member.user_id)"), 'push delivery must respect hidden server channels');
