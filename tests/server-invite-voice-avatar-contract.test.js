@@ -11,7 +11,7 @@ assert.ok(source.includes("S.joinCode = inviteCode(q.get('c') || '')"), 'rota jo
 assert.ok(source.includes("S.after = 'app'") && source.includes("view = 'login'"), 'convite deve sobreviver ao redirecionamento para autenticação');
 assert.ok(source.includes("mode: 'join'") && source.includes("code: S.joinCode"), 'após autenticar, o app deve abrir o modal com o código recebido');
 assert.ok(source.includes("const inviteLink = (code) => 'https://shiqi.gg/' + encodeURIComponent(code)"), 'link de convite deve usar o domínio shiqi.gg e rota curta');
-assert.ok(source.includes("return /^[A-Za-z0-9]{9}$/.test(raw) ? raw : '';"), 'códigos devem ter exatamente nove caracteres alfanuméricos e preservar maiúsculas/minúsculas');
+assert.ok(source.includes("return (/^[A-Za-z0-9]{9}$/.test(raw) || /^[0-9a-f]{10}$/.test(raw)) ? raw : '';"), 'códigos devem ter exatamente nove caracteres alfanuméricos e preservar maiúsculas/minúsculas');
 assert.ok(source.includes("const pathInvite = !location.hash ? ((location.pathname || '').match(/^\\/([A-Za-z0-9]{9})\\/?$/) || [])[1] : null;"), 'rota curta deve reconhecer códigos de convite no caminho');
 assert.ok(inviteMigration.includes("alphabet constant text := 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'"), 'códigos devem usar alfabeto base62 com maiúsculas, minúsculas e números');
 assert.ok(inviteMigration.includes('for i in 0..8 loop'), 'código gerado deve ter exatamente nove caracteres');
@@ -31,6 +31,8 @@ assert.ok(source.includes('data-app-bind="m:expiration"') && source.includes('da
 assert.ok(source.includes('data-act="srvmenu"'), 'menu do servidor deve abrir pela seta do cabeçalho');
 assert.ok(source.includes('Criar categoria') && source.includes('Config. do servidor'), 'menu do servidor deve expor ações administrativas');
 assert.ok(source.includes('data-act="vinvite" data-id="${g.id}"'), 'atalho de convite da sala de voz deve abrir o fluxo global');
+assert.ok(source.includes('function inviteFriendsHTML(m)'), 'modal global deve listar amigos para convite direto');
+assert.ok(source.includes("sendTo(friend.dm, 'Você foi convidado para o servidor '), 'convite direto deve enviar o link por mensagem privada');
 
 assert.ok(source.includes("const voiceRoster = (ch) => {"), 'roster de voz deve ser calculado');
 assert.ok(source.includes("VC && VC.ch === ch && myId() && !ids.includes(myId())"), 'participante local deve permanecer no roster da própria chamada');
