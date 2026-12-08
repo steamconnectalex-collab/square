@@ -932,7 +932,6 @@ const ERRS = {
   missing_permission: 'Você não tem a permissão necessária para esta ação.',
   role_hierarchy_violation: 'Você não pode alterar cargos ou membros no mesmo nível ou acima do seu.',
   role_permission_escalation: 'Você não pode conceder permissões que não possui.',
-  role_permission_escalation_should_fail: 'Você não pode conceder permissões que não possui.',
   role_not_found_or_protected: 'Este cargo não existe ou é protegido.',
   invalid_role_name: 'O nome do cargo precisa ter de 1 a 32 caracteres.',
   invalid_role_color: 'Escolha uma cor válida para o cargo.',
