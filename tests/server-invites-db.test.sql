@@ -493,6 +493,7 @@ values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','44444444-4444-4444-8444-44444444
 on conflict do nothing;
 
 create temporary table restricted_voice(id uuid);
+grant select on restricted_voice to authenticated;
 insert into restricted_voice
 select public.create_channel(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
