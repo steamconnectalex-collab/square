@@ -2495,8 +2495,8 @@ function modalHTML() {
     } else {
       title = 'Eventos do servidor';
       const fmt = (d) => new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-      body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small></div><div class="evb"><button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button>${srv && srv.mine ? `<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
-      foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${srv && srv.mine ? '<button type="button" class="mbtn" data-act="event-new">Criar evento</button>' : ''}`;
+      body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small></div><div class="evb"><button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button>${srv && serverCan('manage_events', srv) ? `<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
+      foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${srv && serverCan('manage_events', srv) ? '<button type="button" class="mbtn" data-act="event-new">Criar evento</button>' : ''}`;
     }
   } else if (m.type === 'thread') {
     title = 'Tópico'; label = 'Responder';
@@ -2597,7 +2597,7 @@ async function modalSubmit() {
   }
   if (m.type === 'category') {
     const name = m.name.trim(), s = curServer();
-    if (!s || !s.mine) return modalErr('Só o dono do servidor pode criar categorias.');
+    if (!s || !serverCan('manage_channels', s)) return modalErr('Você não tem permissão para gerenciar categorias.');
     if (!name) return modalErr('Dê um nome à categoria.');
     return run(async () => { await rpc('create_server_category', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; A.pop = null; render(); toast('Categoria criada'); });
   }
@@ -2707,7 +2707,7 @@ function modalAct(act, el, ev) {
       const k = el.dataset.k;
       if (k === 'chan') {
         const s = curServer(); if (!s) return true;
-        if (!s.mine) { toast('Só o dono do servidor cria canais.'); return true; }
+        if (!serverCan('manage_channels', s)) { toast('Você não tem permissão para gerenciar canais.'); return true; }
         A.modal = { type: 'chan', kind: el.dataset.kind === 'voice' ? 'voice' : 'text', name: '', categoryId: '', err: '', busy: false };
       } else if (el.dataset.mode !== 'join' && el.dataset.mode !== 'explore') A.modal = { type: 'srvnew', step: 'start', tpl: '', kind: '', name: '', pub: false, err: '', busy: false };
       else A.modal = { type: 'srv', mode: el.dataset.mode === 'join' ? 'join' : 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false };
@@ -3299,7 +3299,7 @@ function shellAct(act, el, ev) {
     case 'csec': A.csec[el.dataset.k] = !A.csec[el.dataset.k]; render(); return true;
     case 'srvmenu': A.pop = A.pop && A.pop.k === 'srv' ? null : { k: 'srv', sub: '' }; render(); return true;
     case 'server-settings': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode alterar as configurações.'); return true; } A.pop = null; A.modal = { type: 'server-settings', name: server.name, description: server.description || '', isPublic: !!server.pub, confirmName: '', section: 'overview', err: '', busy: false }; render(); focusModal(); return true; }
-    case 'category-create': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode criar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
+    case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'pop': { const k = el.dataset.k; A.pop = A.pop && A.pop.k === k ? null : { k, sub: '' }; if (A.pop && (k === 'mic' || k === 'head')) loadDevs(); render(); return true; }
     case 'pop-sub': if (A.pop) { const x = el.dataset.sub; A.pop.sub = A.pop.sub === x ? '' : x; if (x === 'indev' || x === 'outdev') loadDevs(); render(); } return true;
     case 'pop-dev': {
