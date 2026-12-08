@@ -20,10 +20,22 @@ BEGIN
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.external_connections'::regclass) THEN
     RAISE EXCEPTION 'RLS is disabled on external_connections';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'external_connections' AND column_name = 'refresh_lock_until'
+  ) THEN
+    RAISE EXCEPTION 'refresh lock column is missing';
+  END IF;
   IF has_table_privilege('anon', 'public.external_connections', 'SELECT') OR
      has_table_privilege('authenticated', 'public.external_connections', 'SELECT') OR
-     has_table_privilege('anon', 'public.external_oauth_states', 'ALL') OR
-     has_table_privilege('authenticated', 'public.external_oauth_states', 'ALL') THEN
+     has_table_privilege('anon', 'public.external_oauth_states', 'SELECT') OR
+     has_table_privilege('anon', 'public.external_oauth_states', 'INSERT') OR
+     has_table_privilege('anon', 'public.external_oauth_states', 'UPDATE') OR
+     has_table_privilege('anon', 'public.external_oauth_states', 'DELETE') OR
+     has_table_privilege('authenticated', 'public.external_oauth_states', 'SELECT') OR
+     has_table_privilege('authenticated', 'public.external_oauth_states', 'INSERT') OR
+     has_table_privilege('authenticated', 'public.external_oauth_states', 'UPDATE') OR
+     has_table_privilege('authenticated', 'public.external_oauth_states', 'DELETE') THEN
     RAISE EXCEPTION 'public roles unexpectedly have direct table privileges';
   END IF;
   IF has_function_privilege('anon', 'public.claim_external_oauth_state(text)', 'EXECUTE') OR
