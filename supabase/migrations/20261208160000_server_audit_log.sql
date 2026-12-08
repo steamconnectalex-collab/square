@@ -4,7 +4,7 @@ create table if not exists public.server_audit_logs (
   server_id uuid not null,
   actor_id uuid,
   action text not null check (action in (
-    'server.created','server.updated',
+    'server.created','server.updated','server.deleted',
     'channel.created','channel.updated','channel.deleted',
     'category.created','category.updated','category.deleted',
     'role.created','role.updated','role.deleted',
@@ -76,6 +76,8 @@ begin
       if v_changed = '[]'::jsonb then return new; end if;
       v_action := 'server.updated';
       v_details := pg_catalog.jsonb_build_object('changed_fields', v_changed);
+    elsif tg_op = 'DELETE' then
+      v_action := 'server.deleted';
     else
       return old;
     end if;
@@ -190,7 +192,7 @@ $fn$;
 revoke all on function private.capture_server_audit_log() from public, anon, authenticated;
 
 drop trigger if exists audit_servers_changes on public.servers;
-create trigger audit_servers_changes after insert or update on public.servers
+create trigger audit_servers_changes after insert or update or delete on public.servers
   for each row execute function private.capture_server_audit_log();
 drop trigger if exists audit_channels_changes on public.channels;
 create trigger audit_channels_changes after insert or update or delete on public.channels
