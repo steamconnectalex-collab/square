@@ -107,7 +107,7 @@
 
 ## Em andamento agora (2026-12-05)
 
-- [ ] **Configurações de servidor — corrigir a permissão `view_audit_log` no editor de cargos:** a PR #61 já integrou o registro de auditoria, mas o editor ainda mantém essa permissão desabilitada e exibe um aviso obsoleto. Ajustar a UI e o contrato de regressão; não requer migration nem alteração no Supabase.
+- [ ] **Configurações de servidor — corrigir a permissão `view_audit_log` no editor de cargos:** a PR #61 já integrou o registro de auditoria, mas o editor ainda mantinha essa permissão desabilitada e exibia um aviso obsoleto. UI e contrato ajustados na PR #62. A primeira execução de CI encontrou um fechamento incorreto no template JavaScript; corrigido no commit `09147d4`. Aguardar nova execução de CI antes do merge. Não requer migration nem alteração no Supabase.
 
 - [x] 2026-12-06 — **Confiabilidade de desativação/exclusão de conta:** PR #42 integrado à `main` (commit `34fed2f`), com revogação de sessões antes da desativação e limpeza recursiva/loteada do Storage antes da limpeza relacional. CI aprovado e deploy Vercel Production `READY`; nenhuma migration ou alteração no banco.
 
