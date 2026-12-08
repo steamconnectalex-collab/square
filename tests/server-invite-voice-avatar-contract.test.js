@@ -31,7 +31,7 @@ assert.ok(source.includes("join_server_with_invite"), 'entrada deve receber os m
 assert.ok(source.includes("if (result.voice_channel_id)"), 'convite de voz deve direcionar para a chamada vinculada');
 assert.ok(temporaryMigration.includes('add column if not exists temporary_membership boolean not null default false'), 'servidor deve registrar associação temporária');
 assert.ok(temporaryMigration.includes('p_remove_temporary boolean'), 'saída da voz deve controlar a remoção da associação temporária');
-assert.ok(temporaryMigration.includes('and temporary_membership = true and role <> \'owner\''), 'saída da chamada deve remover somente membro temporário, nunca o dono');
+assert.ok(temporaryMigration.includes('and temporary_membership = true and role = \'member\''), 'saída da chamada deve remover somente membro temporário, nunca o dono');
 assert.ok(source.includes('p_remove_temporary: !preserveTemporary'), 'cliente deve remover associação temporária ao sair e preservar ao trocar de dispositivo ou canal');
 assert.ok(source.includes('voiceLeave(true, true)'), 'troca de chamada ou dispositivo deve preservar associação temporária');
 assert.ok(source.includes('data-act="invite-generate"'), 'modal global deve permitir gerar link após configurar');
