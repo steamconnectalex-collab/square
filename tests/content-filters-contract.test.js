@@ -22,7 +22,7 @@ assert.match(app, /preference\('gr_' \+ audience\)/, 'graphic preference must be
 assert.match(app, /case 'sensitive-show'/, 'blurred media can be revealed by an explicit user action');
 assert.match(app, /filter\.ageRestricted/, 'age-restricted media must not receive a reveal action');
 assert.match(page, /não analisa imagens automaticamente nem envia anexos a um serviço externo/, 'settings must not claim automatic content recognition');
-assert.match(page, /row\('server', 'Mensagens em canais do servidor', dis\)/, 'adult users must be able to set server-channel filters');
+assert.match(page, /row\('server', 'Mensagens em canais do servidor', filterDis\)/, 'adult users must be able to set server-channel filters');
 assert.match(defaults, /sx_dm_friends: 'blur', sx_dm_others: 'block', sx_server: 'blur'/, 'sexual defaults must remain conservative');
 assert.match(defaults, /gr_dm_friends: 'blur', gr_dm_others: 'block', gr_server: 'blur'/, 'graphic defaults must remain conservative');
 assert.match(app, /function isSpam\(m\)/, 'existing no-cost local spam filtering must remain active');
