@@ -856,3 +856,17 @@
 
 .server-settings-nav{display:flex;flex-direction:column;gap:6px;padding:14px 10px;border-right:1px solid rgba(29,29,34,.09)}
 .server-settings-tab{display:block;width:100%;text-align:left;white-space:normal}
+
+
+/* Permission modal keeps header/footer outside the independently scrollable editor. */
+.modal.channel-permissions-modal{
+  display:flex;flex-direction:column;
+  height:min(760px,calc(100dvh - 28px));
+  max-height:calc(100dvh - 28px);min-height:0;
+}
+.channel-permissions-modal .mhead,.channel-permissions-modal .mfoot{flex:none}
+.channel-permissions-modal .mbody{display:flex;flex:1 1 auto;min-height:0;height:0;overflow:hidden}
+.channel-permission-editor{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:560px){
+  .modal.channel-permissions-modal{height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}
+}
