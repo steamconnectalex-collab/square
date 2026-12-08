@@ -209,6 +209,55 @@ async function callback(req: Request) {
     return go("failed", p);
   }
 }
+async function refreshConnection(userId: string, p: Provider) {
+  const { data: row, error } = await PRIVATE.from("external_connections")
+    .select("refresh_token_ciphertext,token_expires_at").eq("user_id", userId).eq("provider", p).maybeSingle();
+  if (error || !row?.refresh_token_ciphertext) throw new Error("refresh_token_unavailable");
+  if (row.token_expires_at && Date.parse(row.token_expires_at) > Date.now() + 60_000) return false;
+  const refresh = await unseal(row.refresh_token_ciphertext);
+  const endpoint = p === "twitch" ? "https://id.twitch.tv/oauth2/token" :
+    p === "spotify" ? "https://accounts.spotify.com/api/token" : "https://oauth2.googleapis.com/token";
+  const id = clientId(p);
+  const secret = p === "twitch" ? Deno.env.get("TWITCH_CLIENT_SECRET")! :
+    p === "spotify" ? Deno.env.get("SPOTIFY_CLIENT_SECRET")! : Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET")!;
+  const fields: Record<string,string> = p === "spotify"
+    ? { grant_type: "refresh_token", refresh_token: refresh }
+    : { client_id: id, client_secret: secret, grant_type: "refresh_token", refresh_token: refresh };
+  const headers: Record<string,string> = { "content-type": "application/x-www-form-urlencoded" };
+  if (p === "spotify") headers.authorization = "Basic " + btoa(id + ":" + secret);
+  const response = await fetch(endpoint, { method: "POST", headers, body: new URLSearchParams(fields), signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error("provider_token_refresh_failed");
+  const tokens = await response.json();
+  if (!tokens.access_token) throw new Error("provider_token_missing");
+  const update: Record<string, unknown> = {
+    access_token_ciphertext: await seal(String(tokens.access_token)),
+    token_expires_at: tokens.expires_in ? new Date(Date.now() + Number(tokens.expires_in) * 1000).toISOString() : null,
+    updated_at: new Date().toISOString(),
+  };
+  if (tokens.refresh_token) update.refresh_token_ciphertext = await seal(String(tokens.refresh_token));
+  const saved = await PRIVATE.from("external_connections").update(update).eq("user_id", userId).eq("provider", p);
+  if (saved.error) throw new Error("provider_token_refresh_save_failed");
+  return true;
+}
+async function revokeProviderTokens(p: Provider, row: { access_token_ciphertext?: string | null; refresh_token_ciphertext?: string | null }) {
+  const encrypted = row.refresh_token_ciphertext || row.access_token_ciphertext;
+  if (!encrypted) return "not_applicable";
+  if (p === "steam" || p === "spotify") return "not_supported";
+  try {
+    const token = await unseal(encrypted);
+    let response: Response;
+    if (p === "twitch") {
+      const body = new URLSearchParams({ client_id: Deno.env.get("TWITCH_CLIENT_ID")!, token });
+      response = await fetch("https://id.twitch.tv/oauth2/revoke", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, signal: AbortSignal.timeout(8000) });
+    } else {
+      const body = new URLSearchParams({ token });
+      response = await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, signal: AbortSignal.timeout(8000) });
+    }
+    return response.ok ? "revoked" : "failed";
+  } catch {
+    return "failed";
+  }
+}
 async function userId(req: Request) {
   const auth = req.headers.get("authorization") || "";
   const token = auth.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -238,11 +287,19 @@ Deno.serve(async (req) => {
       if (error) throw new Error("connection_list_failed");
       return json({ connections: data || [] });
     }
+    if (body.action === "refresh") {
+      const p = provider(body.provider); if (!p || p === "steam") return fail("Integração inválida.");
+      return json({ refreshed: await refreshConnection(uid, p) });
+    }
     if (body.action === "disconnect") {
       const p = provider(body.provider); if (!p) return fail("Integração inválida.");
+      const { data: row, error: readError } = await PRIVATE.from("external_connections")
+        .select("access_token_ciphertext,refresh_token_ciphertext").eq("user_id", uid).eq("provider", p).maybeSingle();
+      if (readError) throw new Error("connection_read_failed");
+      const remoteRevocation = row ? await revokeProviderTokens(p, row) : "not_applicable";
       const { error } = await PRIVATE.from("external_connections").delete().eq("user_id", uid).eq("provider", p);
       if (error) throw new Error("connection_delete_failed");
-      return json({ disconnected: true });
+      return json({ disconnected: true, remote_revocation: remoteRevocation });
     }
     return fail("Ação inválida.");
   } catch (e) {
