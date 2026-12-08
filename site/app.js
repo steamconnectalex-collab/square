@@ -2799,10 +2799,13 @@ function modalHTML() {
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
   const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || (m.type === 'srv' && m.mode === 'explore'));
+  const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
+    ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
+    : null;
   return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
-    <footer class="mfoot">${showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot}</footer>
+    <footer class="mfoot">${settingsFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
   </div></div>`;
 }
 async function loadEvents(m) {
@@ -2917,19 +2920,32 @@ async function modalSubmit() {
   if (m.type === 'server-role-edit') {
     const s = curServer(), name = String(m.name || '').trim(), color = String(m.color || '#99AAB5');
     const permissions = Array.from(new Set(m.permissions || []));
+    const style = m.style || 'solid', icon = String(m.icon || '').trim();
+    const gradientStart = m.gradientStart || '#D9CDF2', gradientEnd = m.gradientEnd || '#9D8CCF';
     if (!s || !serverCan('manage_roles', s)) return modalErr('Você não tem permissão para gerenciar cargos.');
     if (name.length < 1 || name.length > 32) return modalErr('O nome do cargo precisa ter de 1 a 32 caracteres.');
-    if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return modalErr('Escolha uma cor válida para o cargo.');
+    if (!/^#[0-9A-Fa-f]{6}$/.test(color) || !/^#[0-9A-Fa-f]{6}$/.test(gradientStart) || !/^#[0-9A-Fa-f]{6}$/.test(gradientEnd)) return modalErr('Escolha cores válidas para o cargo.');
+    if (!['solid','gradient','outline','soft'].includes(style) || icon.length > 12) return modalErr('Revise o estilo e o ícone do cargo.');
+    if (permissions.includes('view_audit_log')) return modalErr('O registro de auditoria ainda não está disponível.');
     if (permissions.some((key) => !serverCan(key, s))) return modalErr('Você não pode conceder uma permissão que não possui.');
     return run(async () => {
       if (m.roleId) {
         const position = Number(m.position);
         if (!Number.isInteger(position) || position < 0 || position > 999999) throw new Error('invalid_role_position');
-        await rpc('update_server_role', { p_server: s.id, p_role: m.roleId, p_name: name, p_color: color, p_position: position, p_permissions: permissions });
+        await rpc('update_server_role_full', {
+          p_server: s.id, p_role: m.roleId, p_name: name, p_color: color,
+          p_position: position, p_permissions: permissions, p_style: style,
+          p_icon: icon, p_gradient_start: gradientStart, p_gradient_end: gradientEnd
+        });
       } else {
-        await rpc('create_server_role', { p_server: s.id, p_name: name, p_color: color, p_permissions: permissions });
+        await rpc('create_server_role_full', {
+          p_server: s.id, p_name: name, p_color: color, p_permissions: permissions,
+          p_style: style, p_icon: icon, p_gradient_start: gradientStart, p_gradient_end: gradientEnd
+        });
       }
-      await loadWorld(() => {}); A.modal = { type: 'server-roles' }; render(); toast(m.roleId ? 'Cargo atualizado' : 'Cargo criado');
+      await loadWorld(() => {});
+      A.modal = { type: 'server-roles', roleOrder: null, roleQuery: '', reordering: false };
+      render(); toast(m.roleId ? 'Cargo atualizado' : 'Cargo criado');
     });
   }
   if (m.type === 'server-role-delete') {
