@@ -24,6 +24,7 @@ ok(migration.includes('create policy channels_select_member') && migration.inclu
 ok(migration.includes('create policy messages_select_member') && migration.includes('private.can_post(channel_id)'), 'leitura e envio de mensagens devem respeitar os overrides');
 ok(migration.includes('private.is_dm_member(p_channel)'), 'as regras de canal não podem quebrar a privacidade de mensagens diretas');
 ok(migration.includes('create policy server_categories_select_member'), 'RLS de categorias deve ocultar categorias inacessíveis');
+ok(migration.includes('create or replace function private.can_read_attachment') && migration.includes("private.has_channel_permission(c.id, 'view_channel'"), 'anexos de mensagens também devem respeitar a visibilidade do canal');
 ok(migration.includes('create or replace function private.is_voice_channel_member'), 'roster de voz deve respeitar view_channel');
 ok(migration.includes('create or replace function private.can_voice_topic'), 'Realtime de voz deve exigir acesso e conexão');
 ok(migration.includes("missing_channel_permission:view_channel") && migration.includes("missing_channel_permission:connect"), 'entrada em voz deve verificar visibilidade e conexão');
