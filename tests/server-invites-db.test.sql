@@ -30,7 +30,15 @@ create or replace function auth.uid()
 returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create or replace function private.assert_aal2()
-returns void language plpgsql as $$ begin return; end $$;
+returns void language plpgsql as $ begin return; end $;
+create or replace function private.is_dm_member(p_channel uuid)
+returns boolean language sql stable as $ select false $;
+create or replace function private.is_channel_owner(p_channel uuid)
+returns boolean language sql stable as $ select false $;
+create or replace function private.aal2_impl__voice_join_session(p_channel uuid, p_session uuid)
+returns void language plpgsql as $ begin return; end $;
+create or replace function private.aal2_impl__voice_ping_session(p_channel uuid, p_session uuid)
+returns void language plpgsql as $ begin return; end $;
 create or replace function public.is_server_member(p_server uuid)
 returns boolean language sql stable as $$ select true $$;
 create or replace function public.create_channel(p_server uuid, p_name text, p_kind text)
@@ -75,10 +83,15 @@ create table public.voice_members (
   seen_at timestamptz not null default now()
 );
 create table public.messages (
-  id bigserial primary key,
-  author_id uuid not null,
+  id bigint generated always as identity primary key,
+  channel_id uuid not null,
+  author_id uuid not null default auth.uid(),
+  content text not null,
   created_at timestamptz not null default now()
 );
+
+grant select on public.channels, public.messages to authenticated;
+grant insert (channel_id, content) on public.messages to authenticated;
 
 insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
@@ -94,6 +107,7 @@ on conflict (id) do nothing;
 \ir ../supabase/migrations/20261208060000_cleanup_stale_temporary_memberships.sql
 \ir ../supabase/migrations/20261208080000_server_general_settings.sql
 \ir ../supabase/migrations/20261208090000_server_roles_permissions.sql
+\ir ../supabase/migrations/20261208100000_channel_category_permissions.sql
 
 insert into public.servers(id,name,owner_id) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111'),
@@ -446,5 +460,186 @@ begin
       and user_id = '33333333-3333-4333-8333-333333333333'
   ) then raise exception 'unban_member_did_not_remove_ban'; end if;
 end $$;
+
+-- Per-category and per-channel overrides: RLS, inheritance and voice admission.
+insert into public.server_members(server_id,user_id,role)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','44444444-4444-4444-8444-444444444444','member')
+on conflict do nothing;
+
+create temporary table restricted_voice(id uuid);
+insert into restricted_voice
+select public.create_channel(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Voz restrita',
+  'voice',
+  (select id from category_result)
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+create temporary table permission_role(id uuid);
+insert into permission_role
+select public.create_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Leitores',
+  '#438BCE',
+  array[]::text[]
+);
+select public.assign_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '44444444-4444-4444-8444-444444444444',
+  (select id from permission_role),
+  true
+);
+select public.set_channel_permission_override(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'category',
+  (select id from category_result),
+  'everyone',
+  null,
+  array[]::text[],
+  array['view_channel','send_messages','connect']::text[]
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+do $
+begin
+  if exists (select 1 from public.channels where name = 'Canal agrupado') then
+    raise exception 'category_view_deny_should_hide_child_channel';
+  end if;
+  if exists (select 1 from public.server_categories where id = (select id from category_result)) then
+    raise exception 'category_view_deny_should_hide_empty_category';
+  end if;
+end $;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select public.set_channel_permission_override(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'category',
+  (select id from category_result),
+  'role',
+  (select id from permission_role),
+  array['view_channel']::text[],
+  array[]::text[]
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+do $
+begin
+  if not exists (select 1 from public.channels where name = 'Canal agrupado') then
+    raise exception 'role_allow_should_override_everyone_deny';
+  end if;
+  if not exists (select 1 from public.server_categories where id = (select id from category_result)) then
+    raise exception 'category_should_be_visible_when_child_channel_is_allowed';
+  end if;
+  begin
+    insert into public.messages(channel_id, content)
+    values ((select id from channels where name = 'Canal agrupado'), 'bloqueada');
+    raise exception 'category_send_deny_should_block_message';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select public.set_channel_permission_override(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'channel',
+  (select id from channels where name = 'Canal agrupado'),
+  'member',
+  '44444444-4444-4444-8444-444444444444',
+  array['send_messages']::text[],
+  array[]::text[]
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+insert into public.messages(channel_id, content)
+values ((select id from channels where name = 'Canal agrupado'), 'permitida');
+do $
+begin
+  if (select count(*) from public.messages where content = 'permitida') <> 1 then
+    raise exception 'channel_allow_should_restore_send_messages';
+  end if;
+end $;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select public.set_channel_permission_override(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'channel',
+  (select id from channels where name = 'Canal agrupado'),
+  'member',
+  '44444444-4444-4444-8444-444444444444',
+  array[]::text[],
+  array['view_channel']::text[]
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+do $
+begin
+  if exists (select 1 from public.channels where name = 'Canal agrupado') then
+    raise exception 'channel_member_deny_should_override_category_role_allow';
+  end if;
+  begin
+    perform public.voice_join_session(
+      (select id from restricted_voice),
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+    );
+    raise exception 'category_connect_deny_should_block_voice';
+  exception when others then
+    if sqlerrm not like 'missing_channel_permission:connect%' then raise; end if;
+  end;
+end $;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select public.set_channel_permission_override(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'channel',
+  (select id from channels where name = 'Canal agrupado'),
+  'member',
+  '44444444-4444-4444-8444-444444444444',
+  array['view_channel']::text[],
+  array[]::text[]
+);
+select public.set_channel_permission_override(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'channel',
+  (select id from restricted_voice),
+  'member',
+  '44444444-4444-4444-8444-444444444444',
+  array['view_channel','connect']::text[],
+  array[]::text[]
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+do $
+begin
+  if not exists (select 1 from public.channels where name = 'Canal agrupado') then
+    raise exception 'channel_member_allow_should_override_category_deny';
+  end if;
+  perform public.voice_join_session(
+    (select id from restricted_voice),
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+  );
+end $;
+
+reset role;
 
 rollback;
