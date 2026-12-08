@@ -280,7 +280,7 @@ begin
   ) then raise exception 'audit_server_deletion_not_recorded'; end if;
 end
 $audit_server_deleted$;
-do $
+do $$
 begin
   if exists(select 1 from public.servers where id = 'abababab-abab-4bab-8bab-abababababab') then
     raise exception 'server_delete_rpc_did_not_delete_confirmed_server';
