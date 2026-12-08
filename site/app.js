@@ -940,7 +940,6 @@ const ERRS = {
   not_server_member: 'Esta pessoa não faz mais parte do servidor.',
   cannot_assign_owner: 'O proprietário do servidor não recebe cargos comuns.',
   cannot_remove_owner: 'O proprietário não pode ser expulso ou banido.',
-  role_permission_escalation: 'Você não pode conceder permissões que não possui.',
   profile_update_not_applied: 'Não foi possível atualizar o perfil. Confira sua conexão e tente novamente.',
   profile_refresh_failed: 'O perfil foi salvo, mas não foi possível atualizar a tela. Reabra o perfil.',
   'row-level security': 'Você não tem permissão para isso.', 'violates check constraint': 'Algum campo está fora do tamanho permitido.'
