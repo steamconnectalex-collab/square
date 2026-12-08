@@ -1,4 +1,4 @@
--- Complete server settings, media, previews and the role hierarchy.
+-- Complete server settings, media, previews and role hierarchy.
 -- Additive only: existing server settings and role RPCs remain backwards compatible.
 
 alter table public.servers
@@ -32,7 +32,7 @@ alter table public.server_roles
   add column if not exists gradient_start text not null default '#D9CDF2',
   add column if not exists gradient_end text not null default '#9D8CCF';
 
--- The existing tables use column-level grants, so new columns need explicit exposure to the authenticated Data API.
+-- These tables use column-level grants, so new columns need explicit Data API access.
 grant select (icon_path, banner_path, accent_color, gradient_start, gradient_end, tags, games)
   on public.servers to authenticated;
 grant select (style, icon, gradient_start, gradient_end)
@@ -48,9 +48,10 @@ alter table public.server_roles
   drop constraint if exists server_roles_gradient_end_format,
   add constraint server_roles_gradient_end_format check (gradient_end ~ '^#[0-9A-Fa-f]{6}$');
 
--- Expand the existing role permission whitelist by a single elevated capability.
-do $$
-declare c record;
+-- Replace the former permission whitelist to add the special administrator permission.
+do $do$
+declare
+  c record;
 begin
   for c in
     select conname
@@ -63,7 +64,7 @@ begin
     execute format('alter table public.server_roles drop constraint %I', c.conname);
   end loop;
 end;
-$$;
+$do$;
 
 alter table public.server_roles
   add constraint server_roles_permissions_check
@@ -76,7 +77,7 @@ alter table public.server_roles
     ]::text[]
   );
 
--- Public media is readable by anyone, but uploads/deletes require server management.
+-- Public assets are readable, but uploads and removals require manage_server and AAL2.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'server-assets',
@@ -115,14 +116,14 @@ using (
   )
 );
 
--- An administrator role is a true backend super-permission inside its server.
+-- Administrator grants every permission in its server and ignores channel overrides.
 create or replace function public.has_server_permission(p_server uuid, p_permission text)
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
-as $$
+as $fn$
   select case
     when (select auth.uid()) is null then false
     when exists (
@@ -161,7 +162,7 @@ as $$
         )
     )
   end;
-$$;
+$fn$;
 
 create or replace function private.server_user_permissions(p_server uuid, p_user uuid)
 returns text[]
@@ -169,7 +170,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $$
+as $fn$
   select case
     when exists (select 1 from public.servers s where s.id = p_server and s.owner_id = p_user)
       then array[
@@ -210,7 +211,7 @@ as $$
       ) q
     ), '{}'::text[])
   end;
-$$;
+$fn$;
 
 create or replace function private.has_channel_permission(
   p_channel uuid,
@@ -221,7 +222,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $function$
+as $fn$
 declare
   v_server uuid;
   v_kind text;
@@ -245,7 +246,6 @@ begin
     where m.server_id = v_server and m.user_id = p_user
   ) then return false; end if;
 
-  -- Administrators and channel managers cannot be locked out by local overrides.
   if public.has_server_permission(v_server, 'administrator') then return true; end if;
   if p_permission = 'view_channel' and public.has_server_permission(v_server, 'manage_channels') then
     return true;
@@ -269,9 +269,9 @@ begin
   );
   return v_allowed;
 end;
-$function$;
+$fn$;
 
--- Persist server identity and discovery metadata in one owner/manager-authorized transaction.
+-- Save server identity and discovery metadata transactionally after backend authorization.
 create or replace function public.update_server_profile(
   p_server uuid,
   p_name text,
@@ -288,13 +288,13 @@ create or replace function public.update_server_profile(
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $fn$
 declare
   uid uuid := (select auth.uid());
   nm text := btrim(coalesce(p_name, ''));
   descr text := btrim(coalesce(p_description, ''));
-  v_tags text[] := coalesce(p_tags, '{}'::text[]);
-  v_games text[] := coalesce(p_games, '{}'::text[]);
+  v_tags text[];
+  v_games text[];
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
   perform private.assert_aal2();
@@ -304,19 +304,29 @@ begin
   if char_length(nm) < 2 or char_length(nm) > 40 then raise exception 'invalid_server_name'; end if;
   if char_length(descr) > 500 then raise exception 'description_too_long'; end if;
   if p_is_public is null then raise exception 'invalid_visibility'; end if;
-  if p_accent_color !~ '^#[0-9A-Fa-f]{6}$'
-     or p_gradient_start !~ '^#[0-9A-Fa-f]{6}$'
-     or p_gradient_end !~ '^#[0-9A-Fa-f]{6}$' then
+  if coalesce(p_accent_color, '') !~ '^#[0-9A-Fa-f]{6}$'
+     or coalesce(p_gradient_start, '') !~ '^#[0-9A-Fa-f]{6}$'
+     or coalesce(p_gradient_end, '') !~ '^#[0-9A-Fa-f]{6}$' then
     raise exception 'invalid_server_colors';
   end if;
-  if cardinality(v_tags) > 12 or exists (
-    select 1 from unnest(v_tags) item
-    where char_length(btrim(item)) < 1 or char_length(btrim(item)) > 32
-  ) then raise exception 'invalid_server_tags'; end if;
-  if cardinality(v_games) > 20 or exists (
-    select 1 from unnest(v_games) item
-    where char_length(btrim(item)) < 1 or char_length(btrim(item)) > 48
-  ) then raise exception 'invalid_server_games'; end if;
+
+  select coalesce(array_agg(btrim(value) order by ord), '{}'::text[])
+    into v_tags
+  from unnest(coalesce(p_tags, '{}'::text[])) with ordinality as t(value, ord);
+  select coalesce(array_agg(btrim(value) order by ord), '{}'::text[])
+    into v_games
+  from unnest(coalesce(p_games, '{}'::text[])) with ordinality as g(value, ord);
+
+  if cardinality(v_tags) > 12
+     or array_position(v_tags, null) is not null
+     or exists (select 1 from unnest(v_tags) item where char_length(item) < 1 or char_length(item) > 32) then
+    raise exception 'invalid_server_tags';
+  end if;
+  if cardinality(v_games) > 20
+     or array_position(v_games, null) is not null
+     or exists (select 1 from unnest(v_games) item where char_length(item) < 1 or char_length(item) > 48) then
+    raise exception 'invalid_server_games';
+  end if;
 
   if p_icon_path is not null and not exists (
     select 1 from storage.objects o
@@ -347,9 +357,9 @@ begin
      and (owner_id = uid or public.has_server_permission(id, 'manage_server'));
   if not found then raise exception 'not_server_manager'; end if;
 end;
-$$;
+$fn$;
 
--- Rich role editing keeps the existing authorization/hierarchy checks as the source of truth.
+-- Full role editor wraps the existing safe RPCs so hierarchy and permission ceilings stay in force.
 create or replace function public.create_server_role_full(
   p_server uuid,
   p_name text,
@@ -363,32 +373,45 @@ create or replace function public.create_server_role_full(
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $fn$
 declare
+  uid uuid := (select auth.uid());
   role_id uuid;
-  base_permissions text[] := array(
-    select x from unnest(coalesce(p_permissions, '{}'::text[])) x where x <> 'administrator'
-  );
+  base_permissions text[];
 begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  perform private.assert_aal2();
+  if not public.has_server_permission(p_server, 'manage_roles') then
+    raise exception 'missing_permission:manage_roles';
+  end if;
   if 'administrator' = any(coalesce(p_permissions, '{}'::text[]))
      and not public.has_server_permission(p_server, 'administrator') then
     raise exception 'role_permission_escalation';
   end if;
   if p_style not in ('solid','gradient','outline','soft') then raise exception 'invalid_role_style'; end if;
   if char_length(coalesce(p_icon, '')) > 12 then raise exception 'invalid_role_icon'; end if;
-  if p_gradient_start !~ '^#[0-9A-Fa-f]{6}$' or p_gradient_end !~ '^#[0-9A-Fa-f]{6}$' then
+  if coalesce(p_gradient_start, '') !~ '^#[0-9A-Fa-f]{6}$'
+     or coalesce(p_gradient_end, '') !~ '^#[0-9A-Fa-f]{6}$' then
     raise exception 'invalid_role_gradient';
   end if;
+
+  select coalesce(array_agg(permission), '{}'::text[])
+    into base_permissions
+  from unnest(coalesce(p_permissions, '{}'::text[])) permission
+  where permission <> 'administrator';
+
   role_id := public.create_server_role(p_server, p_name, p_color, base_permissions);
   update public.server_roles
      set permissions = coalesce(p_permissions, '{}'::text[]),
-         style = p_style, icon = coalesce(p_icon, ''),
-         gradient_start = p_gradient_start, gradient_end = p_gradient_end,
+         style = p_style,
+         icon = coalesce(p_icon, ''),
+         gradient_start = p_gradient_start,
+         gradient_end = p_gradient_end,
          updated_at = now()
    where server_id = p_server and id = role_id;
   return role_id;
 end;
-$$;
+$fn$;
 
 create or replace function public.update_server_role_full(
   p_server uuid,
@@ -405,201 +428,57 @@ create or replace function public.update_server_role_full(
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $fn$
 declare
-  base_permissions text[] := array(
-    select x from unnest(coalesce(p_permissions, '{}'::text[])) x where x <> 'administrator'
-  );
+  uid uuid := (select auth.uid());
+  base_permissions text[];
 begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  perform private.assert_aal2();
+  if not public.has_server_permission(p_server, 'manage_roles') then
+    raise exception 'missing_permission:manage_roles';
+  end if;
   if 'administrator' = any(coalesce(p_permissions, '{}'::text[]))
      and not public.has_server_permission(p_server, 'administrator') then
     raise exception 'role_permission_escalation';
   end if;
   if p_style not in ('solid','gradient','outline','soft') then raise exception 'invalid_role_style'; end if;
   if char_length(coalesce(p_icon, '')) > 12 then raise exception 'invalid_role_icon'; end if;
-  if p_gradient_start !~ '^#[0-9A-Fa-f]{6}
-         gradient_start = p_gradient_start, gradient_end = p_gradient_end,
-         updated_at = now()
-   where server_id = p_server and id = p_role and not is_default;
-  if not found then raise exception 'role_not_found_or_protected'; end if;
-end;
-$$;
-
--- Replace the complete editable order atomically; hierarchy boundaries are never crossed.
-create or replace function public.reorder_server_roles(p_server uuid, p_role_ids uuid[])
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  uid uuid := (select auth.uid());
-  is_owner boolean;
-  actor_position integer;
-  expected_count integer;
-  supplied_count integer;
-  i integer;
-begin
-  if uid is null then raise exception 'not_authenticated'; end if;
-  perform private.assert_aal2();
-  if not public.has_server_permission(p_server, 'manage_roles') then
-    raise exception 'missing_permission:manage_roles';
-  end if;
-  select s.owner_id = uid into is_owner from public.servers s where s.id = p_server;
-  if not found then raise exception 'server_not_found'; end if;
-  actor_position := private.server_role_position(p_server, uid);
-
-  select count(*) into expected_count
-  from public.server_roles r
-  where r.server_id = p_server and not r.is_default
-    and (coalesce(is_owner, false) or r.position < actor_position);
-
-  supplied_count := coalesce(cardinality(p_role_ids), 0);
-  if supplied_count <> expected_count
-     or (select count(distinct x) from unnest(coalesce(p_role_ids, '{}'::uuid[])) x) <> supplied_count then
-    raise exception 'invalid_role_order';
-  end if;
-  if exists (
-    select 1
-    from unnest(coalesce(p_role_ids, '{}'::uuid[])) x
-    left join public.server_roles r on r.id = x and r.server_id = p_server and not r.is_default
-    where r.id is null
-       or (not coalesce(is_owner, false) and r.position >= actor_position)
-  ) then raise exception 'role_hierarchy_violation'; end if;
-  if not coalesce(is_owner, false) and exists (
-    select 1
-    from unnest(coalesce(p_role_ids, '{}'::uuid[])) x
-    join public.server_member_roles mr on mr.server_id = p_server and mr.role_id = x
-    where private.server_role_position(p_server, mr.user_id) >= actor_position
-  ) then raise exception 'role_hierarchy_violation'; end if;
-
-  for i in 1..supplied_count loop
-    update public.server_roles
-       set position = case when coalesce(is_owner, false) then 999999 - i else actor_position - i end,
-           updated_at = now()
-     where server_id = p_server and id = p_role_ids[i] and not is_default;
-  end loop;
-end;
-$$;
-
-revoke all on function public.update_server_profile(uuid,text,text,boolean,text,text,text,text,text,text[],text[]) from public, anon;
-revoke all on function public.create_server_role_full(uuid,text,text,text[],text,text,text,text) from public, anon;
-revoke all on function public.update_server_role_full(uuid,uuid,text,text,integer,text[],text,text,text,text) from public, anon;
-revoke all on function public.reorder_server_roles(uuid,uuid[]) from public, anon;
-
-grant execute on function public.update_server_profile(uuid,text,text,boolean,text,text,text,text,text,text[],text[]) to authenticated;
-grant execute on function public.create_server_role_full(uuid,text,text,text[],text,text,text,text) to authenticated;
-grant execute on function public.update_server_role_full(uuid,uuid,text,text,integer,text[],text,text,text,text) to authenticated;
-grant execute on function public.reorder_server_roles(uuid,uuid[]) to authenticated;
-
-revoke all on function public.has_server_permission(uuid,text) from public, anon;
-grant execute on function public.has_server_permission(uuid,text) to authenticated;
-revoke all on function private.server_user_permissions(uuid,uuid) from public, anon, authenticated;
-revoke all on function private.has_channel_permission(uuid,text,uuid) from public, anon, authenticated;
- or p_gradient_end !~ '^#[0-9A-Fa-f]{6}
-         gradient_start = p_gradient_start, gradient_end = p_gradient_end,
-         updated_at = now()
-   where server_id = p_server and id = p_role and not is_default;
-  if not found then raise exception 'role_not_found_or_protected'; end if;
-end;
-$$;
-
--- Replace the complete editable order atomically; hierarchy boundaries are never crossed.
-create or replace function public.reorder_server_roles(p_server uuid, p_role_ids uuid[])
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  uid uuid := (select auth.uid());
-  is_owner boolean;
-  actor_position integer;
-  expected_count integer;
-  supplied_count integer;
-  i integer;
-begin
-  if uid is null then raise exception 'not_authenticated'; end if;
-  perform private.assert_aal2();
-  if not public.has_server_permission(p_server, 'manage_roles') then
-    raise exception 'missing_permission:manage_roles';
-  end if;
-  select s.owner_id = uid into is_owner from public.servers s where s.id = p_server;
-  if not found then raise exception 'server_not_found'; end if;
-  actor_position := private.server_role_position(p_server, uid);
-
-  select count(*) into expected_count
-  from public.server_roles r
-  where r.server_id = p_server and not r.is_default
-    and (coalesce(is_owner, false) or r.position < actor_position);
-
-  supplied_count := coalesce(cardinality(p_role_ids), 0);
-  if supplied_count <> expected_count
-     or (select count(distinct x) from unnest(coalesce(p_role_ids, '{}'::uuid[])) x) <> supplied_count then
-    raise exception 'invalid_role_order';
-  end if;
-  if exists (
-    select 1
-    from unnest(coalesce(p_role_ids, '{}'::uuid[])) x
-    left join public.server_roles r on r.id = x and r.server_id = p_server and not r.is_default
-    where r.id is null
-       or (not coalesce(is_owner, false) and r.position >= actor_position)
-  ) then raise exception 'role_hierarchy_violation'; end if;
-  if not coalesce(is_owner, false) and exists (
-    select 1
-    from unnest(coalesce(p_role_ids, '{}'::uuid[])) x
-    join public.server_member_roles mr on mr.server_id = p_server and mr.role_id = x
-    where private.server_role_position(p_server, mr.user_id) >= actor_position
-  ) then raise exception 'role_hierarchy_violation'; end if;
-
-  for i in 1..supplied_count loop
-    update public.server_roles
-       set position = case when coalesce(is_owner, false) then 999999 - i else actor_position - i end,
-           updated_at = now()
-     where server_id = p_server and id = p_role_ids[i] and not is_default;
-  end loop;
-end;
-$$;
-
-revoke all on function public.update_server_profile(uuid,text,text,boolean,text,text,text,text,text,text[],text[]) from public, anon;
-revoke all on function public.create_server_role_full(uuid,text,text,text[],text,text,text,text) from public, anon;
-revoke all on function public.update_server_role_full(uuid,uuid,text,text,integer,text[],text,text,text,text) from public, anon;
-revoke all on function public.reorder_server_roles(uuid,uuid[]) from public, anon;
-
-grant execute on function public.update_server_profile(uuid,text,text,boolean,text,text,text,text,text,text[],text[]) to authenticated;
-grant execute on function public.create_server_role_full(uuid,text,text,text[],text,text,text,text) to authenticated;
-grant execute on function public.update_server_role_full(uuid,uuid,text,text,integer,text[],text,text,text,text) to authenticated;
-grant execute on function public.reorder_server_roles(uuid,uuid[]) to authenticated;
-
-revoke all on function public.has_server_permission(uuid,text) from public, anon;
-grant execute on function public.has_server_permission(uuid,text) to authenticated;
-revoke all on function private.server_user_permissions(uuid,uuid) from public, anon, authenticated;
-revoke all on function private.has_channel_permission(uuid,text,uuid) from public, anon, authenticated;
- then
+  if coalesce(p_gradient_start, '') !~ '^#[0-9A-Fa-f]{6}$'
+     or coalesce(p_gradient_end, '') !~ '^#[0-9A-Fa-f]{6}$' then
     raise exception 'invalid_role_gradient';
   end if;
+
+  select coalesce(array_agg(permission), '{}'::text[])
+    into base_permissions
+  from unnest(coalesce(p_permissions, '{}'::text[])) permission
+  where permission <> 'administrator';
+
   perform public.update_server_role(p_server, p_role, p_name, p_color, p_position, base_permissions);
   update public.server_roles
      set permissions = coalesce(p_permissions, '{}'::text[]),
-         style = p_style, icon = coalesce(p_icon, ''),
-         gradient_start = p_gradient_start, gradient_end = p_gradient_end,
+         style = p_style,
+         icon = coalesce(p_icon, ''),
+         gradient_start = p_gradient_start,
+         gradient_end = p_gradient_end,
          updated_at = now()
    where server_id = p_server and id = p_role and not is_default;
   if not found then raise exception 'role_not_found_or_protected'; end if;
 end;
-$$;
+$fn$;
 
--- Replace the complete editable order atomically; hierarchy boundaries are never crossed.
+-- Reorder only roles the actor may manage. Existing locked roles keep their position slots.
 create or replace function public.reorder_server_roles(p_server uuid, p_role_ids uuid[])
 returns void
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $fn$
 declare
   uid uuid := (select auth.uid());
   is_owner boolean;
   actor_position integer;
+  positions integer[];
   expected_count integer;
   supplied_count integer;
   i integer;
@@ -613,38 +492,55 @@ begin
   if not found then raise exception 'server_not_found'; end if;
   actor_position := private.server_role_position(p_server, uid);
 
-  select count(*) into expected_count
+  select coalesce(array_agg(r.position order by r.position desc), '{}'::integer[])
+    into positions
   from public.server_roles r
   where r.server_id = p_server and not r.is_default
-    and (coalesce(is_owner, false) or r.position < actor_position);
+    and (
+      coalesce(is_owner, false)
+      or (
+        r.position < actor_position
+        and not exists (
+          select 1 from public.server_member_roles mr
+          where mr.server_id = p_server and mr.role_id = r.id
+            and private.server_role_position(p_server, mr.user_id) >= actor_position
+        )
+      )
+    );
 
+  expected_count := cardinality(positions);
   supplied_count := coalesce(cardinality(p_role_ids), 0);
   if supplied_count <> expected_count
      or (select count(distinct x) from unnest(coalesce(p_role_ids, '{}'::uuid[])) x) <> supplied_count then
     raise exception 'invalid_role_order';
   end if;
+
   if exists (
     select 1
     from unnest(coalesce(p_role_ids, '{}'::uuid[])) x
     left join public.server_roles r on r.id = x and r.server_id = p_server and not r.is_default
     where r.id is null
-       or (not coalesce(is_owner, false) and r.position >= actor_position)
-  ) then raise exception 'role_hierarchy_violation'; end if;
-  if not coalesce(is_owner, false) and exists (
-    select 1
-    from unnest(coalesce(p_role_ids, '{}'::uuid[])) x
-    join public.server_member_roles mr on mr.server_id = p_server and mr.role_id = x
-    where private.server_role_position(p_server, mr.user_id) >= actor_position
+       or (
+         not coalesce(is_owner, false)
+         and (
+           r.position >= actor_position
+           or exists (
+             select 1 from public.server_member_roles mr
+             where mr.server_id = p_server and mr.role_id = r.id
+               and private.server_role_position(p_server, mr.user_id) >= actor_position
+           )
+         )
+       )
   ) then raise exception 'role_hierarchy_violation'; end if;
 
   for i in 1..supplied_count loop
     update public.server_roles
-       set position = case when coalesce(is_owner, false) then 999999 - i else actor_position - i end,
+       set position = positions[i],
            updated_at = now()
      where server_id = p_server and id = p_role_ids[i] and not is_default;
   end loop;
 end;
-$$;
+$fn$;
 
 revoke all on function public.update_server_profile(uuid,text,text,boolean,text,text,text,text,text,text[],text[]) from public, anon;
 revoke all on function public.create_server_role_full(uuid,text,text,text[],text,text,text,text) from public, anon;
