@@ -28,6 +28,7 @@ ok(migration.includes('create or replace function private.can_read_attachment') 
 ok(migration.includes('create or replace function private.is_voice_channel_member'), 'roster de voz deve respeitar view_channel');
 ok(migration.includes('create or replace function private.can_voice_topic'), 'Realtime de voz deve exigir acesso e conexão');
 ok(migration.includes("missing_channel_permission:view_channel") && migration.includes("missing_channel_permission:connect"), 'entrada em voz deve verificar visibilidade e conexão');
+ok(migration.includes('create or replace function public.can_speak_in_channel') && migration.includes('create or replace function public.voice_set_state_session'), 'permissão Falar deve ser verificada e persistida pelo backend');
 ok(migration.includes("has_server_permission(p_server, 'manage_channels')"), 'somente gerentes de canais podem editar overrides');
 ok(migration.includes('create or replace function public.set_channel_permission_override'), 'escrita de overrides deve ocorrer por RPC');
 ok(migration.includes('perform private.assert_aal2()'), 'alterações administrativas devem exigir AAL2');
@@ -41,6 +42,7 @@ ok(app.includes("type: 'channel-permissions'"), 'frontend deve fornecer editor p
 ok(app.includes("rpc('set_channel_permission_override'"), 'editor deve salvar através da RPC protegida');
 ok(app.includes("data-act=\\"channel-permission-cycle\\""), 'permissões devem alternar entre herdar, permitir e negar');
 ok(app.includes('voicePermissionRevoked()') && app.includes('/missing_channel_permission/i'), 'cliente deve sair da chamada quando perde permissão de voz');
+ok(app.includes("rpc('can_speak_in_channel'") && app.includes('VC.canSpeak === false'), 'cliente deve silenciar o microfone quando Falar é negado e revalidar no heartbeat');
 ok(css.includes('.channel-permissions-modal') && css.includes('.channel-permission-option.allow') && css.includes('.channel-permission-option.deny'), 'editor deve distinguir visualmente permitir e negar');
 
 ok(db.includes('20261208100000_channel_category_permissions.sql'), 'integração PostgreSQL deve aplicar migration de overrides');
@@ -50,10 +52,12 @@ ok(db.includes('category_send_deny_should_block_message'), 'teste deve bloquear 
 ok(db.includes('channel_allow_should_restore_send_messages'), 'teste deve permitir exceção de envio no canal');
 ok(db.includes('channel_member_deny_should_override_category_role_allow'), 'teste deve validar exceção individual no canal');
 ok(db.includes('category_connect_deny_should_block_voice'), 'teste deve negar entrada na voz pela categoria');
+ok(db.includes('category_speak_deny_should_block_microphone') && db.includes('channel_speak_allow_should_override_category_deny'), 'teste deve cobrir negar e liberar Falar por override');
 ok(db.includes('channel_member_allow_should_override_category_deny'), 'teste deve permitir exceção individual de entrada na voz');
 
 ok(smoke.includes("path === 'server_permission_overrides'"), 'smoke browser deve simular leitura dos overrides');
 ok(smoke.includes("fn === 'set_channel_permission_override'"), 'smoke browser deve simular persistência dos overrides');
+ok(smoke.includes("fn === 'can_speak_in_channel'"), 'smoke browser deve simular leitura da permissão Falar');
 ok(smoke.includes('proprietário configura permissões por canal pela engrenagem'), 'smoke browser deve percorrer o editor visual');
 
 console.log('Server channel and category permissions contract: OK');
