@@ -2485,6 +2485,34 @@ function modalHTML() {
     title = 'Cargos de ' + (p ? p.name : (m.name || 'membro'));
     body = `<div class="server-member-role-list"><p class="mnote">Selecione os cargos atribuídos a esta pessoa. A hierarquia impede alterações em membros de nível igual ou superior ao seu.</p>${roles.map((r) => { const on = (m.roleIds || []).includes(r.id); return `<button type="button" class="server-member-role${on ? ' active' : ''}" data-act="server-member-role-toggle" data-role="${r.id}" aria-pressed="${on}" ${m.busy || !serverCanManageRole(srv, r) ? 'disabled' : ''}><span class="server-role-swatch" style="background:${esc(r.color || '#99AAB5')}"></span><span><b>${esc(r.name)}</b><small>${(r.permissions || []).length ? (r.permissions || []).map(serverRoleLabel).join(' · ') : 'Sem permissões administrativas'}</small></span><i>${on ? '✓' : '+'}</i></button>`; }).join('') || '<p class="mnote">Este servidor ainda não tem cargos personalizados.</p>'}</div>`;
     foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
+  } else if (m.type === 'channel-permissions') {
+    const srv = curServer();
+    const roles = (srv && srv.roles ? srv.roles : []).filter((r) => !r.is_default).slice().sort((a, b) => Number(b.position) - Number(a.position));
+    const members = srv && srv.byId ? Object.values(srv.byId).slice().sort((a, b) => a.name.localeCompare(b.name)) : [];
+    const isEveryone = m.targetType === 'everyone';
+    const choices = m.targetType === 'role' ? roles : members;
+    const targetOptions = m.targetType === 'role'
+      ? roles.map((r) => `<option value="${esc(r.id)}" ${m.targetId === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')
+      : members.map((p) => `<option value="${esc(p.id)}" ${m.targetId === p.id ? 'selected' : ''}>${esc(p.name)} · @${esc(p.user || p.id.slice(0, 8))}</option>`).join('');
+    title = 'Permissões · ' + (m.scopeType === 'category' ? 'Categoria' : 'Canal');
+    label = 'Salvar permissões';
+    body = `<div class="channel-permission-editor">
+      <p class="mnote"><b>${esc(m.scopeName)}</b> · ${m.scopeType === 'category' ? 'As regras serão herdadas pelos canais da categoria. Canais podem sobrescrever estas regras.' : 'Estas regras substituem as permissões herdadas da categoria.'}</p>
+      <div class="mf"><label for="mf-permission-target-type">Aplicar a</label><select id="mf-permission-target-type" data-app-bind="m:targetType">
+        <option value="everyone" ${isEveryone ? 'selected' : ''}>@everyone · todos os membros</option>
+        <option value="role" ${m.targetType === 'role' ? 'selected' : ''}>Cargo</option>
+        <option value="member" ${m.targetType === 'member' ? 'selected' : ''}>Membro específico</option>
+      </select></div>
+      ${!isEveryone ? `<div class="mf"><label for="mf-permission-target">${m.targetType === 'role' ? 'Cargo' : 'Membro'}</label><select id="mf-permission-target" data-app-bind="m:targetId" ${!choices.length ? 'disabled' : ''}>${targetOptions || '<option value="">Nenhuma opção disponível</option>'}</select></div>` : ''}
+      <div class="mf"><label>Permissões</label><p class="mnote">Cada opção alterna entre Herdar, Permitir e Negar. Em conflitos, as regras mais específicas prevalecem.</p>
+        <div class="channel-permission-options">${CHANNEL_PERMISSION_OPTIONS.map(([key, text]) => {
+          const state = (m.deny || []).includes(key) ? 'deny' : (m.allow || []).includes(key) ? 'allow' : 'inherit';
+          const stateLabel = state === 'allow' ? 'Permitir' : state === 'deny' ? 'Negar' : 'Herdar';
+          return `<button type="button" class="channel-permission-option ${state}" data-act="channel-permission-cycle" data-permission="${key}" data-state="${state}" aria-label="${text}: ${stateLabel}" aria-pressed="${state !== 'inherit'}" ${m.busy ? 'disabled' : ''}><span>${text}</span><b>${stateLabel}</b></button>`;
+        }).join('')}</div>
+      </div>
+      <p class="channel-permission-note">As permissões são verificadas novamente pelo banco. Ocultar um canal também bloqueia a leitura de mensagens e a entrada na sala de voz.</p>
+    </div>`;
   } else if (m.type === 'server-role-delete') {
     title = 'Excluir cargo'; label = 'Excluir cargo';
     body = `<p class="mnote">Excluir o cargo <b>${esc(m.name)}</b>? Os membros deixarão de receber suas permissões. Essa ação não pode ser desfeita.</p>`;
@@ -2587,7 +2615,7 @@ function modalHTML() {
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
   const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || (m.type === 'srv' && m.mode === 'explore'));
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot}</footer>
