@@ -2855,6 +2855,19 @@ function modalAct(act, el, ev) {
     case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.isPublic = !A.modal.isPublic; render(); } return true;
     case 'server-roles': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) { toast('Você não tem permissão para gerenciar cargos.'); return true; } A.pop = null; A.modal = { type: 'server-roles' }; render(); return true; }
     case 'server-role-new': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) return true; A.modal = { type: 'server-role-edit', roleId: null, name: '', color: '#99AAB5', position: 1, permissions: [], err: '', busy: false }; render(); focusModal(); return true; }
+    case 'channel-permissions': openChannelPermissionEditor(el.dataset.scope === 'category' ? 'category' : 'channel', el.dataset.id); return true;
+    case 'channel-permission-cycle': {
+      const m = A.modal, key = el.dataset.permission;
+      if (!m || m.type !== 'channel-permissions' || m.busy || !CHANNEL_PERMISSION_OPTIONS.some((x) => x[0] === key)) return true;
+      const current = (m.deny || []).includes(key) ? 'deny' : (m.allow || []).includes(key) ? 'allow' : 'inherit';
+      const next = current === 'inherit' ? 'allow' : current === 'allow' ? 'deny' : 'inherit';
+      m.allow = (m.allow || []).filter((x) => x !== key);
+      m.deny = (m.deny || []).filter((x) => x !== key);
+      if (next === 'allow') m.allow.push(key);
+      if (next === 'deny') m.deny.push(key);
+      render();
+      return true;
+    }
     case 'server-role-edit-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-edit', roleId: role.id, name: role.name, color: role.color || '#99AAB5', position: role.position, permissions: (role.permissions || []).slice(), err: '', busy: false }; render(); focusModal(); return true; }
     case 'server-role-delete-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode excluir este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-delete', roleId: role.id, name: role.name, err: '', busy: false }; render(); return true; }
     case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s)) return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); render(); return true; }
@@ -3609,7 +3622,25 @@ $root.addEventListener('wheel', (e) => {
   e.preventDefault(); c.scrollLeft += d;
 }, { passive: false });
 $root.addEventListener('change', (e) => {
-  const t = e.target, b = t.dataset.bind;
+  const t = e.target;
+  if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'channel-permissions') {
+    const field = t.dataset.appBind.slice(2), m = A.modal, srv = curServer();
+    if (field === 'targetType') {
+      m.targetType = t.value;
+      const choices = m.targetType === 'role'
+        ? (srv && srv.roles || []).filter((r) => !r.is_default)
+        : m.targetType === 'member' ? Object.values(srv && srv.byId || {}) : [];
+      m.targetId = m.targetType === 'everyone' ? '' : (choices[0] ? choices[0].id : '');
+      hydrateChannelPermissionEditor(m, srv);
+      render();
+    } else if (field === 'targetId') {
+      m.targetId = t.value;
+      hydrateChannelPermissionEditor(m, srv);
+      render();
+    }
+    return;
+  }
+  const b = t.dataset.bind;
   if (!b) return;
   if (t.type === 'checkbox') setPath(b, t.checked);
   else if (t.tagName === 'SELECT') { setPath(b, t.value); if (S.r.touched) render(); }
