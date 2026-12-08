@@ -2219,7 +2219,7 @@ function serverMsgsHTML() {
       return `${divider}<div class="${own ? 'mout' : 'min'} msg-row ${startsGroup ? 'msg-start' : 'msg-follow'}" data-message-id="${esc(String(m.id))}">${avatar}
         <div class="msg-content">
           ${startsGroup ? `<div class="msg-meta">${profile}${stamp}</div>` : stamp}
-          <div class="${bubble}">${own ? '<span class="sr">Você: </span>' : ''}${msgBody(m)}${edited}${imageOnly ? '' : reactions}${tcb(m)}</div>${imageOnly && reactions ? `<div class="image-reactions">${reactions}</div>` : ''}
+          <div class="${bubble}">${own ? '<span class="sr">Você: </span>' : ''}${msgBody(m)}${edited}${tcb(m)}</div>${reactions ? `<div class="${imageOnly ? 'image-reactions' : 'message-reactions'}">${reactions}</div>` : ''}
         </div>${quickActions(m, own)}</div>`;
     }).join('');
 }
