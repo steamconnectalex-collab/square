@@ -1109,7 +1109,22 @@ function sensitiveImageMode(message) {
     label: categories.includes('sexual') && categories.includes('graphic') ? 'Conteúdo sexual adulto e mídia gráfica' :
       categories.includes('sexual') ? 'Conteúdo sexual adulto' : 'Mídia gráfica' };
 }
+function safeGiphyUrl(value) {
+  try {
+    const url = new URL(String(value || ''));
+    return url.protocol === 'https:' && ['media.giphy.com', 'i.giphy.com'].includes(url.hostname) &&
+      !url.username && !url.password && !url.port && url.pathname.startsWith('/media/') ? url.toString() : '';
+  } catch (error) { return ''; }
+}
 function msgBody(m) {
+  if (/^::gif::/.test(m.text || '')) {
+    let gif = {};
+    try { gif = JSON.parse(String(m.text).slice(7)); } catch (error) { return '<span class="spamn">GIF inválido.</span>'; }
+    const animated = safeGiphyUrl(gif.url), still = safeGiphyUrl(gif.still_url) || animated;
+    if (!animated) return '<span class="spamn">GIF indisponível.</span>';
+    const src = SPV('play_gifs') === false ? still : animated;
+    return `<a class="gif-message-link" href="${esc(animated)}" target="_blank" rel="noopener noreferrer nofollow"><img class="gif-message" src="${esc(src)}" alt="GIF enviado" loading="lazy" decoding="async"></a>`;
+  }
   if (/^::sticker::/.test(m.text || '')) { const st = SPV('stickers', 'always'); return `<span class="stk ${st === 'never' ? 'still' : st === 'hover' ? 'hv' : 'an'}" role="img" aria-label="Figurinha">${esc(m.text.slice(11))}</span>`; }
   if (isSpam(m)) return `<span class="spamn">Mensagem filtrada como possível spam. <button type="button" class="lnk" data-act="spam-show" data-id="${esc(String(m.id))}">Mostrar mesmo assim</button></span>`;
   const me = A && A.me && A.me.user ? A.me.user.toLowerCase() : '';
@@ -1189,6 +1204,7 @@ function initApp() {
     owner: uid, world: 'loading', werr: '', me: null, server: null, channel: null, voice: null, vpage: null, vst: {}, vwatch: null, vfxOpen: false, muted: false, deafened: false,
     panel: null, showMembers: !window.matchMedia('(max-width:1100px)').matches, onlineOpen: true, offlineOpen: true, draft: '', search: '', emojiOpen: false, menu: false,
     view: 'friends', ftab: 'all', af: { user: '', note: '', busy: false }, pop: null, drawer: false, csec: { text: false, voice: false }, devs: null, plan: 'free', gq: '', entered: false,
+    stickerOpen: false, gifOpen: false, gifQuery: '', gifResults: [], gifLoading: false, gifError: '',
     threads: {}, rx: {}, tc: {}, rxPick: null, loaded: {}, loading: {}, more: {}, terr: {}, modal: null, poll: null, beat: null, tt: null, typing: {}, pollN: 0, friends: [], incoming: [], outgoing: [], known: {}, dmByUser: {}, dmUser: {}, blocked: new Set(), unread: {}, vrost: {}
   };
   startLive(); loadWorld(); openJoin();
@@ -2591,16 +2607,59 @@ function serverMsgsHTML() {
     }).join('');
 }
 
+function gifPickerHTML() {
+  const results = Array.isArray(A.gifResults) ? A.gifResults : [];
+  const cards = results.map((gif) => {
+    const url = safeGiphyUrl(gif.url), still = safeGiphyUrl(gif.still_url);
+    if (!url) return '';
+    return '<button type="button" class="gif-result" data-act="gif-send" data-url="' + esc(url) + '" data-still="' + esc(still || url) + '" aria-label="Enviar GIF: ' + esc(gif.title || 'GIF') + '"><img src="' + esc(still || url) + '" alt="" loading="lazy" decoding="async"></button>';
+  }).join('');
+  return '<section class="gif-picker" role="dialog" aria-label="Escolher GIF">' +
+    '<header class="gif-picker-head"><b>Escolher GIF</b><button type="button" class="hov sq" data-act="gif-close" aria-label="Fechar seletor de GIF">×</button></header>' +
+    '<form class="gif-search" data-gif-search><input id="gif-query" type="search" maxlength="80" value="' + esc(A.gifQuery || '') + '" placeholder="Buscar GIFs" aria-label="Buscar GIFs"><button type="button" class="mbtn sm" data-act="gif-search">Buscar</button></form>' +
+    (A.gifLoading ? '<p class="gif-picker-state" role="status">Buscando GIFs…</p>' : '') +
+    (A.gifError ? '<p class="gif-picker-state" role="alert">' + esc(A.gifError) + '</p>' : '') +
+    (!A.gifLoading && !A.gifError && !results.length ? '<p class="gif-picker-state">Nenhum GIF encontrado. Tente outra busca.</p>' : '') +
+    '<div class="gif-results">' + cards + '</div><small class="gif-attribution">GIFs fornecidos por GIPHY</small></section>';
+}
+async function loadGifSearch(query) {
+  if (!A || !A.channel || A.gifLoading) return;
+  const owner = A.owner, channel = A.channel;
+  A.gifQuery = String(query || '').trim().slice(0, 80);
+  A.gifLoading = true; A.gifError = ''; A.gifResults = [];
+  render();
+  try {
+    if (!window.SQ_API || !window.SQ_API.authFetch) throw new Error('Entre na sua conta para buscar GIFs.');
+    const response = await window.SQ_API.authFetch('/functions/v1/gif-search', {
+      method: 'POST', body: { query: A.gifQuery },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || (data.error === 'gif_provider_not_configured' ? 'O catálogo de GIFs ainda não foi configurado.' : 'Não foi possível buscar GIFs.'));
+    if (!Array.isArray(data.gifs)) throw new Error('Resposta inválida do catálogo de GIFs.');
+    if (!A || A.owner !== owner || A.channel !== channel) return;
+    A.gifResults = data.gifs.filter((gif) => safeGiphyUrl(gif.url)).slice(0, 24);
+  } catch (error) {
+    if (A && A.owner === owner && A.channel === channel) A.gifError = error.message || 'Não foi possível buscar GIFs.';
+  } finally {
+    if (A && A.owner === owner && A.channel === channel) {
+      A.gifLoading = false;
+      render();
+      const input = document.getElementById('gif-query');
+      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    }
+  }
+}
 function composerHTML(ok, ph) {
   return `      <div class="comp">
         ${A.stickerOpen ? `<div class="emoji stkp" role="group" aria-label="Escolher figurinha">${STICKERS.map((e) => `<button type="button" class="hov" data-act="sticker" data-ch="${e[0]}" aria-label="Enviar figurinha ${e[1]}">${e[0]}</button>`).join('')}</div>` : ''}
         ${A.emojiOpen ? `<div class="emoji" role="group" aria-label="Escolher emoji">${EMOJIS.map((e) => `<button type="button" class="hov" data-act="emoji" data-ch="${e[0]}" aria-label="Inserir emoji ${e[1]}">${e[0]}</button>`).join('')}</div>` : ''}
+        ${A.gifOpen ? gifPickerHTML() : ''}
         <div class="typing" id="typing" aria-live="polite"></div>
         <div class="cbar${SPV('plain_input', false) ? ' plain' : ''}">
           <button type="button" class="hov plus" data-act="attach" aria-label="Anexar imagem">${ic(D.plus, 19)}</button>
           <input id="msg" type="text" placeholder="${ph}" maxlength="2000" value="${esc(A.draft)}" data-app-bind="draft" autocomplete="off" aria-label="Escreva uma mensagem"${ok ? '' : ' disabled'}>
           <button type="button" class="hov ib" data-act="toast-gift" aria-label="Enviar presente">${ic(D.gift, 19, '#55555F', 1.6)}</button>
-          <button type="button" class="hov ib" data-act="toast-gif" aria-label="Escolher GIF"><span class="gif">GIF</span></button>
+          <button type="button" class="hov ib" data-act="gif-open" aria-label="Escolher GIF" aria-expanded="${!!A.gifOpen}"><span class="gif">GIF</span></button>
           <button type="button" class="hov ib" data-act="sticker-toggle" aria-label="Escolher figurinha" aria-expanded="${!!A.stickerOpen}">${ic(D.sticker, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="emoji-toggle" aria-label="Escolher emoji" aria-expanded="${A.emojiOpen}">${ic(D.smile, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="toast-soon" data-msg="Os apps chegam em breve" aria-label="Apps">${ic(D.apps, 19, '#55555F', 1.6)}</button>
@@ -4216,6 +4275,7 @@ function appAction(act, el, ev) {
   }
   if (act !== 'emoji-toggle' && act !== 'emoji') A.emojiOpen = false;
   if (act !== 'sticker-toggle' && act !== 'sticker') A.stickerOpen = false;
+  if (!['gif-open', 'gif-search', 'gif-send', 'gif-close'].includes(act)) A.gifOpen = false;
   switch (act) {
     case 'chan': A.channel = el.dataset.id; A.draft = ''; A.vpage = null; break;
     case 'vjoin': {
@@ -4247,6 +4307,22 @@ function appAction(act, el, ev) {
     case 'emoji-toggle': A.emojiOpen = !A.emojiOpen; A.stickerOpen = false; break;
     case 'sticker-toggle': A.stickerOpen = !A.stickerOpen; A.emojiOpen = false; break;
     case 'sticker': { A.stickerOpen = false; const key = A.channel; if (!key) return; render(); sendTo(key, '::sticker::' + el.dataset.ch).then(() => { if (curKey() === key) paintMsgs(true); }).catch((e) => toast(errText(e))); return; }
+    case 'gif-open': {
+      A.gifOpen = !A.gifOpen; A.stickerOpen = false; A.emojiOpen = false;
+      if (A.gifOpen) { A.gifQuery = ''; A.gifResults = []; loadGifSearch(''); return; }
+      break;
+    }
+    case 'gif-close': A.gifOpen = false; render(); return;
+    case 'gif-search': { const query = document.getElementById('gif-query')?.value || A.gifQuery || ''; loadGifSearch(query); return; }
+    case 'gif-send': {
+      const url = safeGiphyUrl(el.dataset.url), still = safeGiphyUrl(el.dataset.still) || url, key = A.channel;
+      if (!url || !key) { toast('Esse GIF não está disponível.'); return; }
+      A.gifOpen = false; render();
+      sendTo(key, '::gif::' + JSON.stringify({ url, still_url: still }))
+        .then(() => { if (curKey() === key) paintMsgs(true); })
+        .catch((error) => toast(errText(error)));
+      return;
+    }
     case 'emoji': A.draft += el.dataset.ch; A.emojiOpen = false; render(); { const m = document.getElementById('msg'); if (m) m.focus(); } return;
     case 'send': doSend(); return;
     case 'srv-open': { selectServer(el.dataset.id); render({ scroll: true }); return; }
@@ -4255,7 +4331,6 @@ function appAction(act, el, ev) {
     case 'toast-soon': toast(el.dataset.msg || 'Isso chega em breve'); return;
     case 'attach': pickImage(); return;
     case 'toast-gift': toast('Presentes chegam em breve'); return;
-    case 'toast-gif': toast('GIFs chegam em breve'); return;
     default: return;
   }
   render({ scroll: act === 'srv' || act === 'chan' });
@@ -4285,6 +4360,7 @@ function onBound(path, el) {
 
 $root.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.id === 'gif-query' && A) { A.gifQuery = t.value; return; }
   if (t.dataset.pv) {
     const v = Number(t.value); t.style.setProperty('--v', v + '%');
     if (window.SQ_SET) window.SQ_SET.setP(t.dataset.pv, v);
@@ -4422,6 +4498,7 @@ $root.addEventListener('change', (e) => {
 });
 $root.addEventListener('keydown', (e) => {
   if (e.target.id === 'msg' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); }
+  if (e.target.id === 'gif-query' && e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('[data-act="gif-search"]'); if (b) b.click(); }
   if (e.target.id === 'af-user' && e.key === 'Enter') { e.preventDefault(); afSend(); }
   if (e.target.id === 'qs-in' && e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('#qsres .qr'); if (b) b.click(); }
   if (e.target.matches && e.target.matches('.server-audit-search-input') && e.key === 'Enter') { e.preventDefault(); const m = A && A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); }
@@ -4508,6 +4585,7 @@ function speakMessage(messageId) {
   if (!message) { toast('Esta mensagem não está mais disponível.'); return false; }
   let text = String(message.text || '').trim();
   if (/^::sticker::/.test(text)) text = 'Figurinha ' + text.slice(11);
+  else if (/^::gif::/.test(text)) text = 'GIF enviado.';
   else if (/^::server-invite::/.test(text)) text = 'Convite para um servidor da Shiqi.';
   else if (!text && message.img) text = message.alt || 'Imagem anexada.';
   else if (text === '📷 Imagem' && message.img) text = message.alt || 'Imagem anexada.';
