@@ -124,17 +124,17 @@ insert into unlimited_invite
 select public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, null, null, false);
 
 reset role;
-do $
+do $$
 begin
   if (select description from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'Descrição da comunidade para o teste.'
      or not (select is_public from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') then
     raise exception 'server_general_settings_not_saved';
   end if;
-end $;
+end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-do $
+do $$
 begin
   begin
     perform public.delete_server('abababab-abab-4bab-8bab-abababababab', 'Nome incorreto');
@@ -142,17 +142,17 @@ begin
   exception when others then
     if sqlerrm <> 'server_name_confirmation_mismatch' then raise; end if;
   end;
-end $;
+end $$;
 select public.delete_server('abababab-abab-4bab-8bab-abababababab', 'Servidor descartável');
 reset role;
-do $
+do $$
 begin
   if exists(select 1 from public.servers where id = 'abababab-abab-4bab-8bab-abababababab') then
     raise exception 'server_delete_rpc_did_not_delete_confirmed_server';
   end if;
-end $;
+end $$;
 
-do $
+do $$
 declare c text;
 begin
   if (select name from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'Servidor atualizado' then
