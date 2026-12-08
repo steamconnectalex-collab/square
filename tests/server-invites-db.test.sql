@@ -22,8 +22,6 @@ create table if not exists storage.objects (
 alter table storage.objects enable row level security;
 grant usage on schema storage to authenticated;
 grant insert, select, delete on storage.objects to authenticated;
--- Storage policy reads only the server identity columns when checking ownership.
-grant select (id, owner_id) on public.servers to authenticated;
 create or replace function storage.foldername(name text)
 returns text[] language plpgsql immutable
 as $storage$
@@ -165,6 +163,8 @@ on conflict (id) do nothing;
 \ir ../supabase/migrations/20261208090000_server_roles_permissions.sql
 \ir ../supabase/migrations/20261208100000_channel_category_permissions.sql
 \ir ../supabase/migrations/20261208130000_complete_server_settings.sql
+-- Storage policy reads only the server identity columns when checking ownership.
+grant select (id, owner_id) on public.servers to authenticated;
 
 insert into public.servers(id,name,owner_id) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111'),
