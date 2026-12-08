@@ -20,6 +20,8 @@ ok(!app.includes("O registro de auditoria ainda não está disponível"), 'a per
 ok(css.includes('.server-audit-modal') && css.includes('.server-audit-feed') && css.includes('@media(max-width:620px)'), 'registro deve ter layout próprio e responsivo');
 
 ok(migration.includes('create table if not exists public.server_audit_logs'), 'migration deve criar tabela durável de auditoria');
+ok(migration.includes("'server.deleted'") && migration.includes('after insert or update or delete on public.servers'), 'exclusão do servidor deve permanecer registrada após o delete');
+ok(db.includes('audit_server_deletion_not_recorded'), 'teste PostgreSQL deve validar retenção do evento de exclusão do servidor');
 ok(migration.includes('alter table public.server_audit_logs enable row level security'), 'tabela deve aplicar RLS');
 ok(migration.includes("public.has_server_permission(server_id, 'view_audit_log')"), 'leitura de eventos deve exigir a permissão dedicada');
 ok(migration.includes('revoke all on public.server_audit_logs from public, anon, authenticated'), 'clientes não devem gravar ou alterar logs diretamente');
