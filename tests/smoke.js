@@ -454,6 +454,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('servidor novo tem as 6 dicas, Geral e Sala principal', (await page.locator('.wlc .wc').count()) === 6 && /Geral/.test(await page.textContent('.x-col')) && /Sala principal/.test(await page.textContent('.x-col')));
   ok('o servidor entra no trilho', (await page.locator('.x-rail .rt[data-act="srv-open"]').count()) === 1);
   // cargos e permissões do servidor
+  const roleServerId = (world.servers.find((x) => x.name === 'Clube do Teste') || world.servers[0]).id;
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-roles"]');
   await page.waitForSelector('.server-roles-modal .server-roles-list');
@@ -462,7 +463,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('[data-act="server-role-permission"][data-permission="manage_channels"]');
   await page.click('.server-roles-modal [data-act="modal-submit"]');
   await page.waitForSelector('.server-roles-modal .server-roles-list');
-  const role = world.serverRoles.find((r) => r.server_id === srvId && r.name === 'Moderador');
+  const role = world.serverRoles.find((r) => r.server_id === roleServerId && r.name === 'Moderador');
   ok('proprietário cria cargo personalizado com permissão de gerenciar canais', !!role && role.permissions.includes('manage_channels'));
   await page.click('.server-roles-modal [data-act="modal-close"]');
   if (!(await page.locator('.mlist').count())) await page.click('.x-ph [data-act="nav"][data-k="members"]');
@@ -473,7 +474,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForSelector('.server-roles-modal .server-member-role');
   await page.click('.server-member-role[data-role="' + role.id + '"]');
   await page.waitForFunction(() => document.querySelector('.server-member-role[aria-pressed="true"]'));
-  ok('proprietário atribui cargo a um membro pela janela de perfil', world.serverMemberRoles.some((r) => r.server_id === srvId && r.user_id === 'u2' && r.role_id === role.id));
+  ok('proprietário atribui cargo a um membro pela janela de perfil', world.serverMemberRoles.some((r) => r.server_id === roleServerId && r.user_id === 'u2' && r.role_id === role.id));
   await page.keyboard.press('Escape');
   await page.screenshot({ path: OUT + '/2d-servidor.png' });
   // explorar
