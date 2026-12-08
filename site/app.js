@@ -2932,6 +2932,7 @@ function cleanupServerSettingsUploads(modal, keepPaths) {
     if (!keep.has(path)) storageCall('DELETE', path, undefined, undefined, 'server-assets').catch(() => {});
   });
   modal.uploadedPaths = [];
+  modal.assetUploadTokens = {};
   modal.iconPreviewUrl = '';
   modal.bannerPreviewUrl = '';
 }
