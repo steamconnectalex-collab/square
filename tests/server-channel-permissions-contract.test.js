@@ -36,11 +36,11 @@ ok(migration.includes('revoke all on public.server_permission_overrides from ano
 ok(migration.includes('private.cleanup_server_permission_overrides'), 'remoção de escopos ou alvos deve limpar overrides órfãos');
 
 ok(app.includes("server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions"), 'frontend deve carregar os overrides do servidor');
-ok(app.includes("data-act=\\"channel-permissions\\" data-scope=\\"channel\\""), 'engrenagens dos canais devem abrir a tela de permissões');
-ok(app.includes("data-act=\\"channel-permissions\\" data-scope=\\"category\\""), 'engrenagens das categorias devem abrir a tela de permissões');
+ok(app.includes('data-act="channel-permissions" data-scope="channel"'), 'engrenagens dos canais devem abrir a tela de permissões');
+ok(app.includes('data-act="channel-permissions" data-scope="category"'), 'engrenagens das categorias devem abrir a tela de permissões');
 ok(app.includes("type: 'channel-permissions'"), 'frontend deve fornecer editor para canal e categoria');
 ok(app.includes("rpc('set_channel_permission_override'"), 'editor deve salvar através da RPC protegida');
-ok(app.includes("data-act=\\"channel-permission-cycle\\""), 'permissões devem alternar entre herdar, permitir e negar');
+ok(app.includes('data-act="channel-permission-cycle"'), 'permissões devem alternar entre herdar, permitir e negar');
 ok(app.includes('voicePermissionRevoked()') && app.includes('/missing_channel_permission/i'), 'cliente deve sair da chamada quando perde permissão de voz');
 ok(app.includes("rpc('can_speak_in_channel'") && app.includes('VC.canSpeak === false'), 'cliente deve silenciar o microfone quando Falar é negado e revalidar no heartbeat');
 ok(css.includes('.channel-permissions-modal') && css.includes('.channel-permission-option.allow') && css.includes('.channel-permission-option.deny'), 'editor deve distinguir visualmente permitir e negar');
