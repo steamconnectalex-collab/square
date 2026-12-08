@@ -71,7 +71,8 @@ async function start(userId: string, p: Provider) {
   await encryptionKey();
   const { data: recent, error: rateError } = await PRIVATE.from("external_oauth_states").select("state_hash")
     .eq("user_id", userId).gte("created_at", new Date(Date.now() - 60_000).toISOString()).limit(5);
-  if (rateError) throw new Error("state_rate_check_failed");\n  if ((recent || []).length >= 5) return fail("Muitas tentativas de conexão. Aguarde um minuto.", 429);
+  if (rateError) throw new Error("state_rate_check_failed");
+  if ((recent || []).length >= 5) return fail("Muitas tentativas de conexão. Aguarde um minuto.", 429);
   await PRIVATE.from("external_oauth_states").delete().lte("expires_at", new Date().toISOString());
   const state = random(32);
   const stateHash = await sha(state);
