@@ -17,7 +17,7 @@ const checks = [
   ["tela consulta a caixa pelo backend e não usa dados locais simulados", /action: 'shop_gift_inbox'/.test(settings) && /api\(\)\.authFetch/.test(settings)],
   ["tela só informa entrega depois de pagamento aprovado e item já no inventário", /Presentes recebidos/.test(settings) && /pagamento é confirmado/.test(settings) && /Adicionado ao seu inventário/.test(settings)],
   ["tela trata estados vazio, carregamento, erro e nova tentativa", /Carregando seus presentes/.test(settings) && /Você ainda não recebeu presentes/.test(settings) && /gift-inbox-retry/.test(settings)],
-  ["respostas antigas do inventário não contaminam outra conta", /giftInbox\.owner !== requestedOwner/.test(settings) && /giftInbox\.owner = owner/.test(settings)],
+  ["respostas antigas do inventário não contaminam outra conta", /giftInbox\.owner !== requestedOwner/.test(settings) && /giftInbox = \\{ owner, loading: false, loaded: false/.test(settings)],
   ["busca GIF usa chave de servidor e exige bearer token", /GIPHY_API_KEY = Deno\.env\.get\("GIPHY_API_KEY"\)/.test(gif) && /startsWith\("Bearer "\)/.test(gif)],
   ["busca GIPHY usa classificação PG-13 e limite de 24 resultados", /searchParams\.set\("rating", "pg-13"\)/.test(gif) && /searchParams\.set\("limit", "24"\)/.test(gif)],
   ["busca vazia usa tendências e busca com texto usa endpoint search", /const endpoint = query \? "search" : "trending"/.test(gif)],
