@@ -84,6 +84,8 @@ jobs:
         run: node tests/content-filters-contract.test.js
       - name: Run gifts and GIF picker contract tests
         run: node tests/gifts-gif-contract.test.js
+      - name: Run external OAuth security contract tests
+        run: node tests/external-oauth-contract.test.js
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -91,6 +93,8 @@ jobs:
         run: deno check supabase/functions/web-push/index.ts
       - name: Check GIF search Edge Function types
         run: deno check supabase/functions/gif-search/index.ts
+      - name: Check external OAuth Edge Function types
+        run: deno check supabase/functions/external-oauth/index.ts
 
   family-db:
     runs-on: ubuntu-latest
@@ -195,3 +199,32 @@ jobs:
           PGPASSWORD: postgres
           PGDATABASE: content_filters_test
         run: psql -v ON_ERROR_STOP=1 -f tests/content-filters-db.test.sql
+
+  external-oauth-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: external_oauth_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d external_oauth_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Run external OAuth PostgreSQL security tests
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: external_oauth_test
+        run: psql -v ON_ERROR_STOP=1 -f tests/external-oauth-db.test.sql
