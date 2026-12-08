@@ -584,6 +584,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('[data-act="server-role-reset"]');
   ok('Redefinir restaura o cargo originalmente carregado', await page.inputValue('#mf-role-name') === 'Moderador' && await page.locator('.server-role-preview .mrole-badge').innerText().then((x) => x.includes('Moderador')));
   await page.click('.server-roles-modal [data-act="modal-close"]');
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-roles"]');
+  await page.waitForSelector('.server-roles-modal .server-roles-list');
   await page.click('[data-act="server-role-new"]');
   await page.fill('#mf-role-name', 'Ajudante');
   await page.click('.server-roles-modal [data-act="modal-submit"]');
