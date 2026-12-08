@@ -49,6 +49,65 @@ const ageGroup = () => SET.getState('age') || 'unknown';
 const loadAge = () => { const a = api(); if (SET.getState('age') || !a.rpc) return; SET.setState('age', 'unknown'); a.rpc('my_age_group').then((g) => { SET.setState('age', String(g || 'unknown')); SET.redraw(); }).catch(() => {}); };
 const ageBanner = (text) => (ageGroup() === 'adult' ? '' : info(text, 'Confirmar idade', 'age'));
 
+let giftInbox = { owner: '', loading: false, loaded: false, gifts: [], error: '' };
+function ensureGiftInbox() {
+  const a = api(), me = a.me && a.me(), owner = me && me.id;
+  if (!owner) {
+    giftInbox = { owner: '', loading: false, loaded: true, gifts: [], error: 'Entre na sua conta para consultar os presentes recebidos.' };
+    return;
+  }
+  if (giftInbox.owner !== owner) giftInbox = { owner, loading: false, loaded: false, gifts: [], error: '' };
+  if (giftInbox.loaded || giftInbox.loading) return;
+  if (!a.authFetch) {
+    giftInbox.error = 'Não foi possível conectar ao inventário. Tente novamente.';
+    giftInbox.loaded = true;
+    return;
+  }
+  giftInbox.loading = true;
+  const requestedOwner = owner;
+  a.authFetch('/functions/v1/mercadopago', { method: 'POST', body: { action: 'shop_gift_inbox' } })
+    .then(async (response) => {
+      const data = await response.json().catch(() => ({}));
+      if (giftInbox.owner !== requestedOwner) return;
+      if (!response.ok || !Array.isArray(data.gifts)) throw new Error(data.message || 'Não foi possível carregar seus presentes.');
+      giftInbox.gifts = data.gifts;
+      giftInbox.error = '';
+    })
+    .catch((error) => {
+      if (giftInbox.owner === requestedOwner) giftInbox.error = error.message || 'Não foi possível carregar seus presentes.';
+    })
+    .finally(() => {
+      if (giftInbox.owner !== requestedOwner) return;
+      giftInbox.loading = false;
+      giftInbox.loaded = true;
+      SET.redraw();
+    });
+}
+function giftInboxHTML() {
+  const state = giftInbox;
+  if (state.loading) return '<div class="sgift-empty" role="status">Carregando seus presentes…</div>';
+  if (state.error) return `<div class="sgift-empty" role="alert"><p>${esc(state.error)}</p><button type="button" class="sbtn" data-sa="gift-inbox-retry">Tentar novamente</button></div>`;
+  if (!state.gifts.length) return '<div class="sgift-empty"><span aria-hidden="true">🎁</span><b>Você ainda não recebeu presentes.</b><small>Quando alguém enviar um item e o pagamento for confirmado, ele aparecerá aqui.</small></div>';
+  const shop = window.SQ_SHOP;
+  return `<div class="sgift-list">${state.gifts.map((gift) => {
+    const item = shop && shop.byId ? shop.byId(gift.item_id) : null;
+    const art = item && shop.art ? shop.art(item, true) : '<span class="sgift-fallback" aria-hidden="true">🎁</span>';
+    const date = gift.approved_at ? new Date(gift.approved_at) : gift.created_at ? new Date(gift.created_at) : null;
+    const dateLabel = date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('pt-BR') : 'Data não disponível';
+    const sender = gift.sender_username ? `@${esc(gift.sender_username)}` : 'Usuário Shiqi';
+    return `<article class="sgift-card"><span class="sgift-art">${art}</span><span class="sgift-info"><b>${esc(gift.item_title || (item && item.n) || 'Presente da Loja')}</b><small>Enviado por ${esc(gift.sender_display_name || 'Usuário Shiqi')} (${sender})</small><small>Pagamento confirmado em ${esc(dateLabel)}</small><span class="sgift-delivered">Adicionado ao seu inventário</span></span></article>`;
+  }).join('')}</div>`;
+}
+SET.acts['gift-inbox-retry'] = () => {
+  giftInbox.loaded = false; giftInbox.loading = false; giftInbox.error = '';
+  ensureGiftInbox(); SET.redraw();
+};
+SET.acts['gift-open-profile'] = () => {
+  SET.close();
+  const open = api().editProfile;
+  if (open) open();
+};
+
 SET.acts.age = () => SET.modal({ title: 'Confirmar idade', body: '<p>A Shiqi já guarda a data de nascimento que você informou ao criar a conta. A confirmação por documento ainda não existe, então os recursos só para adultos continuam bloqueados por enquanto.</p>', actions: [{ label: 'Entendi', act: 'modal-close', cls: 'primary' }] });
 SET.acts.soon = () => toast(SOON);
 
@@ -571,7 +630,10 @@ SET.acts['refund-request-send'] = async () => {
   }
 };
 page({ id: 'gifts', label: 'Inventário de presentes', title: 'Inventário de presentes', icon: 'gifts', kw: 'presente gift',
-  render() { return `${h2('gf', 'Inventário de presentes', 'Presentes que você recebeu aparecem aqui. Você poderá resgatá-los ou dá-los a um amigo.')}${box(`<span class="sdice">${dice}</span><b>Você não tem presentes para resgatar</b>`, 'row')}`; }
+  render() {
+    ensureGiftInbox();
+    return `${h2('gf', 'Presentes recebidos', 'Os itens enviados para você aparecem aqui depois que o pagamento é confirmado. A entrega é automática: o item já entra no seu inventário e pode ser equipado no perfil.')}${giftInboxHTML()}<div class="srow big sgift-profile"><div class="stx"><b>Ver todos os itens do seu inventário</b><small>Abra seu perfil para visualizar e equipar decorações, placas, efeitos e molduras recebidos ou adquiridos.</small></div><button type="button" class="sbtn" data-sa="gift-open-profile">Abrir perfil</button></div>`;
+  }
 });
 page({ id: 'billing', label: 'Cobrança', title: 'Cobrança', icon: 'billing', kw: 'pagamento cartão transações',
   subs: [{ id: 'bl-pay', label: 'Métodos de pagamento' }, { id: 'bl-hist', label: 'Histórico de transações' }],
