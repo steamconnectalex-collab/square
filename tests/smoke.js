@@ -807,7 +807,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForSelector('#msgs .rxc.on', { timeout: 5000 });
   ok('reação abaixo da mensagem não altera a altura do balão e fica alinhada à esquerda',
     await message.locator('.bub').evaluate((bubble, height) => {
-      const reactions = bubble.parentElement.querySelector('.message-reactions');
+      const reactions = bubble.parentElement.querySelector('.message-reactions, .image-reactions');
       return bubble.offsetHeight === height && !!reactions &&
         getComputedStyle(reactions).display === 'flex' &&
         getComputedStyle(reactions).justifyContent === 'flex-start';
