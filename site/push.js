@@ -100,7 +100,7 @@
   }
 
   async function dispatch(messageId) {
-    if (!messageId || !subscribed) return { sent: 0 };
+    if (!messageId) return { sent: 0 };
     return authFetch({ action: "dispatch", message_id: messageId });
   }
 
