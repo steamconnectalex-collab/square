@@ -32,6 +32,12 @@ alter table public.server_roles
   add column if not exists gradient_start text not null default '#D9CDF2',
   add column if not exists gradient_end text not null default '#9D8CCF';
 
+-- The existing tables use column-level grants, so new columns need explicit exposure to the authenticated Data API.
+grant select (icon_path, banner_path, accent_color, gradient_start, gradient_end, tags, games)
+  on public.servers to authenticated;
+grant select (style, icon, gradient_start, gradient_end)
+  on public.server_roles to authenticated;
+
 alter table public.server_roles
   drop constraint if exists server_roles_style_valid,
   add constraint server_roles_style_valid check (style in ('solid','gradient','outline','soft')),
