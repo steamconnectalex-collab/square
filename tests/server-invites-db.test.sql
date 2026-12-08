@@ -30,15 +30,15 @@ create or replace function auth.uid()
 returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create or replace function private.assert_aal2()
-returns void language plpgsql as $ begin return; end $;
+returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.is_dm_member(p_channel uuid)
-returns boolean language sql stable as $ select false $;
+returns boolean language sql stable as $$ select false $$;
 create or replace function private.is_channel_owner(p_channel uuid)
-returns boolean language sql stable as $ select false $;
+returns boolean language sql stable as $$ select false $$;
 create or replace function private.aal2_impl__voice_join_session(p_channel uuid, p_session uuid)
-returns void language plpgsql as $ begin return; end $;
+returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.aal2_impl__voice_ping_session(p_channel uuid, p_session uuid)
-returns void language plpgsql as $ begin return; end $;
+returns void language plpgsql as $$ begin return; end $$;
 create or replace function public.is_server_member(p_server uuid)
 returns boolean language sql stable as $$ select true $$;
 create or replace function public.create_channel(p_server uuid, p_name text, p_kind text)
@@ -504,7 +504,7 @@ select public.set_channel_permission_override(
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
-do $
+do $$
 begin
   if exists (select 1 from public.channels where name = 'Canal agrupado') then
     raise exception 'category_view_deny_should_hide_child_channel';
@@ -512,7 +512,7 @@ begin
   if exists (select 1 from public.server_categories where id = (select id from category_result)) then
     raise exception 'category_view_deny_should_hide_empty_category';
   end if;
-end $;
+end $$;
 
 reset role;
 set local role authenticated;
@@ -530,7 +530,7 @@ select public.set_channel_permission_override(
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
-do $
+do $$
 begin
   if not exists (select 1 from public.channels where name = 'Canal agrupado') then
     raise exception 'role_allow_should_override_everyone_deny';
@@ -545,7 +545,7 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 
 reset role;
 set local role authenticated;
@@ -565,12 +565,12 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
 insert into public.messages(channel_id, content)
 values ((select id from channels where name = 'Canal agrupado'), 'permitida');
-do $
+do $$
 begin
   if (select count(*) from public.messages where content = 'permitida') <> 1 then
     raise exception 'channel_allow_should_restore_send_messages';
   end if;
-end $;
+end $$;
 
 reset role;
 set local role authenticated;
@@ -588,7 +588,7 @@ select public.set_channel_permission_override(
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
-do $
+do $$
 begin
   if exists (select 1 from public.channels where name = 'Canal agrupado') then
     raise exception 'channel_member_deny_should_override_category_role_allow';
@@ -602,7 +602,7 @@ begin
   exception when others then
     if sqlerrm not like 'missing_channel_permission:connect%' then raise; end if;
   end;
-end $;
+end $$;
 
 reset role;
 set local role authenticated;
@@ -629,7 +629,7 @@ select public.set_channel_permission_override(
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
-do $
+do $$
 begin
   if not exists (select 1 from public.channels where name = 'Canal agrupado') then
     raise exception 'channel_member_allow_should_override_category_deny';
@@ -638,7 +638,7 @@ begin
     (select id from restricted_voice),
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
   );
-end $;
+end $$;
 
 reset role;
 
