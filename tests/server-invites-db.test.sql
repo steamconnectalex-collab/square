@@ -6,6 +6,15 @@ create schema if not exists private;
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
+-- The shared family-db job runs first and voice-roster tests may leave
+-- public fixtures behind; isolate this migration test in a clean public schema.
+drop table if exists public.server_categories cascade;
+drop table if exists public.voice_members cascade;
+drop table if exists public.server_invites cascade;
+drop table if exists public.server_members cascade;
+drop table if exists public.channels cascade;
+drop table if exists public.servers cascade;
+
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
