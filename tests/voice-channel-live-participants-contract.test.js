@@ -40,6 +40,9 @@ assert.match(shell, /\.xvu-media,\.vmi/, 'indicadores de mídia possuem estilo v
 assert.match(capacityMigration, /if n >= 10 then raise exception 'voice_full'; end if;/, 'backend de produção admite dez pessoas por sala');
 assert.doesNotMatch(capacityMigration, /if n >= 6 then raise exception 'voice_full'; end if;/, 'backend não pode limitar a sala a seis pessoas');
 
+assert.ok((app.match(/class="fly"/g) || []).length >= 3, 'submenus de entrada, perfil e saída usam flyout padrão');
+assert.doesNotMatch(app, /class="fly fl-l"/, 'submenus de áudio não devem abrir para a esquerda');
+
 console.log('Voice channel live participants contracts: OK');
 
 assert.ok(rosterMigration.includes('create or replace function private.is_voice_channel_member(p_channel uuid)'), 'função dedicada para leitura de participantes em canais de voz');
