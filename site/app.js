@@ -2540,6 +2540,39 @@ function inviteFriendsHTML(m) {
   if (!friends.length) return '<p class="mnote">Nenhum amigo com conversa disponível foi encontrado.</p>';
   return friends.map((f) => `<div class="exrow"><span class="tx"><b>${esc(f.name)}</b><small>@${esc(f.user || '')}</small></span><button type="button" class="mbtn sm" data-act="invite-friend" data-id="${esc(f.id)}">Convidar</button></div>`).join('');
 }
+function serverAuditActionLabel(action) {
+  const labels = {
+    'server.created':'Servidor criado','server.updated':'Configurações do servidor alteradas',
+    'server.deleted':'Servidor excluído',
+    'channel.created':'Canal criado','channel.updated':'Canal atualizado','channel.deleted':'Canal excluído',
+    'category.created':'Categoria criada','category.updated':'Categoria atualizada','category.deleted':'Categoria excluída',
+    'role.created':'Cargo criado','role.updated':'Cargo atualizado','role.deleted':'Cargo excluído',
+    'member.joined':'Membro entrou no servidor','member.removed':'Membro removido do servidor','member.banned':'Membro banido','member.unbanned':'Banimento removido',
+    'member.role_assigned':'Cargo atribuído a um membro','member.role_removed':'Cargo removido de um membro',
+    'invite.created':'Convite criado','invite.revoked':'Convite revogado','event.created':'Evento criado','event.updated':'Evento atualizado','event.deleted':'Evento excluído','permissions.updated':'Permissões de canal alteradas'
+  };
+  return labels[action] || 'Atividade do servidor';
+}
+function serverAuditDetail(row) {
+  const d = row && row.details || {}, action = row && row.action || '';
+  if (action === 'server.updated') {
+    const names = { name:'nome', description:'descrição', is_public:'visibilidade', icon_path:'ícone', banner_path:'banner', accent_color:'cor principal', gradient_start:'início do gradiente', gradient_end:'fim do gradiente', tags:'características', games:'jogos' };
+    const fields = Array.isArray(d.changed_fields) ? d.changed_fields.map((x) => names[x] || x) : [];
+    return fields.length ? 'Alterações: ' + fields.join(', ') : 'Dados do servidor atualizados';
+  }
+  if (action.startsWith('role.')) return Array.isArray(d.permissions) ? d.permissions.length + ' permissões' : 'Configuração de cargo';
+  if (action.startsWith('member.role_')) return d.role_name || 'Cargo atualizado';
+  if (action === 'channel.created' || action === 'channel.updated') return d.kind === 'voice' ? 'Canal de voz' : d.kind === 'text' ? 'Canal de texto' : 'Canal';
+  if (action === 'invite.created') return 'Convite configurado' + (d.max_uses ? ' · limite de ' + d.max_uses + ' usos' : ' · usos ilimitados');
+  if (action.startsWith('event.')) return d.place || 'Evento do servidor';
+  if (action === 'permissions.updated') return d.scope_type === 'category' ? 'Permissões da categoria' : 'Permissões do canal';
+  if (action === 'member.joined') return d.temporary ? 'Entrada temporária' : 'Entrada pelo servidor';
+  return '';
+}
+function serverAuditDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('pt-BR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
 function modalHTML() {
   const m = A.modal; if (!m) return '';
   if (m.type === 'qs') return qsHTML();
@@ -2800,6 +2833,35 @@ function modalHTML() {
     title = 'Pessoas banidas';
     body = m.items == null ? skWrap(skRows(3, 34), 'Carregando') : m.items.length ? `<div class="banlist">${m.items.map((b) => `<div class="banrow"><span><b>${esc(b.display_name || 'Pessoa')}</b>${b.username ? ' <small>@' + esc(b.username) + '</small>' : ''}</span><button type="button" class="mbtn sm ghost" data-act="unban" data-id="${b.user_id}"${m.busy ? ' disabled' : ''}>Desbanir</button></div>`).join('')}</div>` : '<p class="mnote">Ninguém foi banido deste servidor.</p>';
     foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
+  } else if (m.type === 'audit-log') {
+    title = 'Registro de auditoria';
+    const filters = [['','Todas as atividades'],['server','Servidor'],['channel','Canais'],['category','Categorias'],['role','Cargos'],['member','Membros'],['invite','Convites'],['event','Eventos'],['permissions','Permissões']];
+    const rows = Array.isArray(m.items) ? m.items : [];
+    body = '<div class="server-audit-log">' +
+      '<p class="mnote">Histórico de alterações e ações administrativas deste servidor. Somente pessoas autorizadas podem consultar estes registros.</p>' +
+      '<div class="server-audit-controls">' +
+        '<label><span>Tipo de atividade</span><select data-audit-filter ' + (m.loading ? 'disabled' : '') + '>' +
+          filters.map(([value, text]) => '<option value="' + esc(value) + '" ' + (m.auditAction === value ? 'selected' : '') + '>' + esc(text) + '</option>').join('') +
+        '</select></label>' +
+        '<label class="server-audit-search"><span>Pesquisar</span><input type="search" class="server-audit-search-input" data-app-bind="m:auditSearch" value="' + esc(m.auditSearch || '') + '" maxlength="80" placeholder="Pessoa, canal, cargo ou ação" ' + (m.loading ? 'disabled' : '') + '></label>' +
+        '<button type="button" class="mbtn" data-act="audit-apply" ' + (m.loading ? 'disabled' : '') + '>Filtrar</button>' +
+      '</div>' +
+      '<div class="server-audit-feed" data-scroll-key="server-audit-feed" aria-live="polite">' +
+        (m.items == null && m.loading ? skWrap(skRows(5, 48), 'Carregando registros') : rows.length ? rows.map((r) => {
+          const actor = r.actor_display_name || r.actor_username || 'Sistema';
+          const target = r.target_display_name || r.target_label || (r.target_id ? 'Registro do servidor' : 'Servidor');
+          const detail = serverAuditDetail(r);
+          const icon = r.action.startsWith('member.') ? ic(D.users,16) : r.action.startsWith('role.') ? ic(D.shield,16) : r.action.startsWith('event.') ? ic(D.calendar,16) : r.action.startsWith('invite.') ? ic(D.userPlus,16) : (r.action.startsWith('channel.') || r.action.startsWith('category.')) ? ic(D.hash,16) : ic(D.gear,16);
+          return '<article class="server-audit-entry"><span class="server-audit-mark" aria-hidden="true">' + icon + '</span>' +
+            '<div class="server-audit-entry-main"><div class="server-audit-entry-heading"><b>' + esc(serverAuditActionLabel(r.action)) + '</b><time datetime="' + esc(r.created_at) + '">' + esc(serverAuditDate(r.created_at)) + '</time></div>' +
+            '<p><strong>' + esc(actor) + '</strong> <span>·</span> ' + esc(target) + '</p>' +
+            (detail ? '<small>' + esc(detail) + '</small>' : '') + '</div></article>';
+        }).join('') : '<p class="server-audit-empty">Nenhuma atividade encontrada para este filtro.</p>') +
+        (m.loading && rows.length ? '<p class="server-audit-loading">Carregando mais registros…</p>' : '') +
+      '</div>' +
+      (m.hasMore ? '<button type="button" class="mbtn ghost server-audit-more" data-act="audit-more" ' + (m.loading ? 'disabled' : '') + '>' + (m.loading ? 'Carregando…' : 'Carregar registros anteriores') + '</button>' : '') +
+    '</div>';
+    foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
   } else if (m.type === 'events') {
     const srv = curServer();
     if (m.view === 'new') {
@@ -2823,18 +2885,47 @@ function modalHTML() {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
   const roleEditorFooter = m.type === 'server-role-edit'
     ? `<button type="button" class="mbtn ghost" data-act="server-role-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar cargo'}</button>`
     : null;
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
   </div></div>`;
+}
+async function loadServerAuditLog(m, reset) {
+  const s = curServer();
+  if (!s || !serverCan('view_audit_log', s)) {
+    if (A.modal === m) { m.loading = false; m.err = 'Você não tem permissão para consultar estes registros.'; render(); }
+    return;
+  }
+  const cursor = reset ? null : m.cursor;
+  m.loading = true; m.err = '';
+  if (reset) { m.items = null; m.cursor = null; m.hasMore = false; }
+  render();
+  try {
+    const page = await rpc('list_server_audit_log', {
+      p_server: s.id, p_action: m.auditAction || null, p_query: String(m.auditSearch || '').trim() || null,
+      p_before: cursor ? cursor.created_at : null, p_before_id: cursor ? cursor.id : null, p_limit: 51
+    });
+    if (A.modal !== m) return;
+    const rows = Array.isArray(page) ? page : [];
+    const visible = rows.slice(0, 50);
+    m.items = reset ? visible : (m.items || []).concat(visible);
+    m.hasMore = rows.length > 50;
+    m.cursor = visible.length ? visible[visible.length - 1] : cursor;
+    m.loading = false;
+  } catch (error) {
+    if (A.modal !== m) return;
+    m.loading = false; m.err = errText(error);
+    if (m.items == null) m.items = [];
+  }
+  render();
 }
 async function loadEvents(m) {
   const s = curServer(); if (!s) return;
@@ -3058,7 +3149,6 @@ async function modalSubmit() {
     if (name.length < 1 || name.length > 32) return modalErr('O nome do cargo precisa ter de 1 a 32 caracteres.');
     if (!/^#[0-9A-Fa-f]{6}$/.test(color) || !/^#[0-9A-Fa-f]{6}$/.test(gradientStart) || !/^#[0-9A-Fa-f]{6}$/.test(gradientEnd)) return modalErr('Escolha cores válidas para o cargo.');
     if (!['solid','gradient','outline','soft'].includes(style) || icon.length > 12) return modalErr('Revise o estilo e o ícone do cargo.');
-    if (permissions.includes('view_audit_log')) return modalErr('O registro de auditoria ainda não está disponível.');
     if (permissions.some((key) => !serverCan(key, s))) return modalErr('Você não pode conceder uma permissão que não possui.');
     return run(async () => {
       if (m.roleId) {
@@ -3214,6 +3304,16 @@ function modalAct(act, el, ev) {
   switch (act) {
     case 'modal-bg': if (ev && ev.target === el) closeModal(); return true;
     case 'modal-close': closeModal(); return true;
+    case 'audit-log': {
+      const s = curServer();
+      if (!s || !serverCan('view_audit_log', s)) { toast('Você não tem permissão para consultar o registro de auditoria.'); return true; }
+      A.pop = null;
+      A.modal = { type:'audit-log', items:null, auditAction:'', auditSearch:'', cursor:null, hasMore:false, loading:false, err:'' };
+      render(); loadServerAuditLog(A.modal, true); return true;
+    }
+    case 'audit-apply': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }
+    case 'audit-refresh': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }
+    case 'audit-more': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading && m.hasMore) loadServerAuditLog(m, false); return true; }
     case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = ['overview','appearance','community','danger'].includes(el.dataset.section) ? el.dataset.section : 'overview'; A.modal.err = ''; render(); } return true;
     case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.draft.isPublic = !A.modal.draft.isPublic; render(); } return true;
     case 'server-role-reset': {
@@ -3546,6 +3646,7 @@ function srvColHTML(s) {
     ${serverCan('manage_invites', s) ? '<button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor' + ic(D.userPlus, 16) + '</button>' : ''}
     ${serverCan('manage_server', s) ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : ''}
     ${serverCan('manage_roles', s) ? `<button type="button" class="pi" data-act="server-roles">${ic(D.users, 16)}Cargos e permissões</button>` : ''}
+    ${serverCan('view_audit_log', s) ? `<button type="button" class="pi" data-act="audit-log">${ic(D.shield, 16)}Registro de auditoria</button>` : ''}
     ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
     ${serverCan('manage_events', s) ? `<button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button>` : ''}
     ${s.mine ? `<button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de notificação do servidor estarão disponíveis em breve">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de privacidade do servidor estarão disponíveis em breve">${ic(D.shield, 16)}Config. de privacidade</button>` : ''}
@@ -4123,6 +4224,9 @@ $root.addEventListener('wheel', (e) => {
 }, { passive: false });
 $root.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.hasAttribute('data-audit-filter') && A.modal && A.modal.type === 'audit-log') {
+    const m = A.modal; m.auditAction = t.value; if (!m.loading) loadServerAuditLog(m, true); return;
+  }
   if (t.dataset.serverAsset && A.modal && A.modal.type === 'server-settings') {
     uploadServerAsset(t);
     return;
@@ -4166,6 +4270,7 @@ $root.addEventListener('keydown', (e) => {
   if (e.target.id === 'msg' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); }
   if (e.target.id === 'af-user' && e.key === 'Enter') { e.preventDefault(); afSend(); }
   if (e.target.id === 'qs-in' && e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('#qsres .qr'); if (b) b.click(); }
+  if (e.target.matches && e.target.matches('.server-audit-search-input') && e.key === 'Enter') { e.preventDefault(); const m = A && A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); }
   if (e.target.matches && e.target.matches('.modal input[data-mf]') && e.key === 'Enter') { e.preventDefault(); modalSubmit(); }
 });
 document.addEventListener('keydown', (e) => {

@@ -58,7 +58,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], auditCalls: [], auditLogs: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
@@ -72,6 +72,32 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     if (path === 'server_permission_overrides') return send(200, world.overrides.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
+      if (fn === 'list_server_audit_log') {
+        world.auditCalls.push(body);
+        if (!world.auditLogs.length) {
+          world.auditLogs = Array.from({ length: 55 }, (_, i) => ({
+            id: 'audit-' + String(i + 1).padStart(3, '0'),
+            server_id: body.p_server,
+            actor_id: 'u1',
+            actor_display_name: 'Tester Um',
+            actor_username: 'tester',
+            action: i % 5 === 0 ? 'role.updated' : i % 5 === 1 ? 'member.banned' : 'channel.created',
+            target_id: 'u2',
+            target_label: i % 5 === 0 ? 'Moderador' : i % 5 === 1 ? 'Membro' : 'Canal Geral ' + (i + 1),
+            target_display_name: i % 5 === 1 ? 'Marina Rocha' : null,
+            details: {},
+            created_at: new Date(Date.now() - i * 60000).toISOString()
+          }));
+        }
+        let rows = world.auditLogs.slice().sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+        if (body.p_action) rows = rows.filter((x) => x.action.split('.')[0] === body.p_action);
+        if (body.p_query) {
+          const q = String(body.p_query).toLowerCase();
+          rows = rows.filter((x) => [x.action,x.target_label,x.actor_display_name,x.actor_username,x.target_display_name].some((v) => String(v || '').toLowerCase().includes(q)));
+        }
+        if (body.p_before && body.p_before_id) rows = rows.filter((x) => x.created_at < body.p_before || (x.created_at === body.p_before && x.id < body.p_before_id));
+        return send(200, rows.slice(0, Number(body.p_limit || 50)));
+      }
       if (fn === 'profiles_full') return send(200, world.profiles.filter((x) => (body.p_ids || []).includes(x.id)).map((x) => ({ id: x.id, bio: x.bio || '', status_text: x.status_text || '', accent: x.accent || '#9D8CCF', created_at: x.created_at || null, profile_updated_at: null })));
       if (fn === 'create_server') {
         const id = 'srv' + world.nextId++;
@@ -613,6 +639,25 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForTimeout(100);
   ok('proprietário também remove cargo atribuído a um membro', !world.serverMemberRoles.some((r) => r.server_id === roleServerId && r.user_id === 'u2' && r.role_id === role.id));
   await page.keyboard.press('Escape');
+  // Registro de auditoria: consulta real pela interface, filtros e paginação.
+  await page.click('[data-act="srvmenu"]');
+  await page.waitForSelector('.pop.smenu');
+  await page.click('[data-act="audit-log"]');
+  await page.waitForSelector('.server-audit-modal .server-audit-feed');
+  await page.waitForFunction(() => document.querySelectorAll('.server-audit-entry').length === 50);
+  ok('proprietário abre o registro de auditoria pelo menu e recebe a primeira página', await page.locator('.server-audit-entry-heading b').first().innerText().then((x) => x.length > 0) && await page.locator('.server-audit-more').isVisible());
+  await page.click('[data-act="audit-more"]');
+  await page.waitForFunction(() => document.querySelectorAll('.server-audit-entry').length === 55);
+  ok('paginação do histórico carrega os registros anteriores sem duplicar itens', await page.locator('.server-audit-entry').count() === 55 && await page.locator('.server-audit-more').count() === 0);
+  await page.locator('[data-audit-filter]').selectOption('role');
+  await page.waitForFunction(() => document.querySelectorAll('.server-audit-entry').length === 11 && document.querySelector('.server-audit-entry').textContent.includes('Cargo atualizado'));
+  ok('filtro de atividade restringe a consulta ao tipo selecionado', world.auditCalls.some((x) => x.p_action === 'role'));
+  await page.fill('.server-audit-search-input', 'Tester Um');
+  await page.click('[data-act="audit-apply"]');
+  await page.waitForFunction(() => document.querySelectorAll('.server-audit-entry').length === 11);
+  ok('pesquisa textual envia o termo ao backend', world.auditCalls.some((x) => x.p_query === 'Tester Um'));
+  await page.click('.server-audit-modal [data-act="modal-close"]');
+
   // Permissões por canal devem abrir pela engrenagem e persistir no RPC.
   await page.click('.x-col [data-act="channel-permissions"][data-scope="channel"]');
   await page.waitForSelector('.channel-permissions-modal .channel-permission-option');
