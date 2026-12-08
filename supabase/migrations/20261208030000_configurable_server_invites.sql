@@ -130,7 +130,7 @@ $$;
 
 create or replace function public.join_server(p_code text)
 returns uuid
-language plpgsql
+language sql
 security definer
 set search_path = ''
 as $$
