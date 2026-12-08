@@ -62,6 +62,8 @@ jobs:
         run: node tests/server-settings-scroll-preview-roles-contract.test.js
       - name: Run server roles and permissions contract tests
         run: node tests/server-roles-permissions-contract.test.js
+      - name: Run server audit log contract tests
+        run: node tests/server-audit-log-contract.test.js
       - name: Run server channel and category permissions contract tests
         run: node tests/server-channel-permissions-contract.test.js
       - name: Run voice channel live participants contract tests
