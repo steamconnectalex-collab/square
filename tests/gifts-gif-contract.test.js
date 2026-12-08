@@ -28,6 +28,8 @@ const checks = [
   ["mensagem GIF respeita a preferência de reprodução animada", /SPV\('play_gifs'\) === false \? still : animated/.test(app)],
   ["smoke cobre caixa de presentes e envio de GIF", /inventário de presentes mostra somente o presente confirmado/.test(smoke) && /GIF do catálogo é enviado e renderizado/.test(smoke)],
   ["CI executa contrato e valida tipos da Edge Function GIF", /node tests\/gifts-gif-contract\.test\.js/.test(workflow) && /deno check supabase\/functions\/gif-search\/index\.ts/.test(workflow)],
+  ["CSP permite imagens somente do CDN GIPHY além dos hosts existentes", /img-src[^;]*https:\/\/\*\.giphy\.com/.test(fs.readFileSync("site/vercel.json", "utf8"))],
+  ["atalho de presente no chat leva à Loja, sem fingir concluir uma compra", /case 'toast-gift'[\s\S]*window\.SQ_API\.go\('shop'\)/.test(app)],
 ];
 
 let failed = 0;
