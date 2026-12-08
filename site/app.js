@@ -1023,6 +1023,16 @@ function isSpam(m) {
   const links = t.match(/(?:https?:\/\/|www\.)[^\s<>"']+/gi) || [];
   return links.length >= 2 || SPAM_SHORTENER_RE.test(t) || (links.length === 1 && SPAM_BAIT_RE.test(t));
 }
+let inviteExpiryTimer = null, inviteExpiryAt = 0;
+function scheduleInviteExpiry(expiresAt) {
+  const at = Number(expiresAt);
+  if (!Number.isFinite(at) || at <= Date.now() || inviteExpiryAt === at) return;
+  clearTimeout(inviteExpiryTimer); inviteExpiryAt = at;
+  inviteExpiryTimer = setTimeout(() => {
+    inviteExpiryAt = 0;
+    if (S.view === 'app' && A && A.channel) paintMsgs('keep');
+  }, Math.min(2147483000, at - Date.now() + 100));
+}
 function msgBody(m) {
   if (/^::sticker::/.test(m.text || '')) { const st = SPV('stickers', 'always'); return `<span class="stk ${st === 'never' ? 'still' : st === 'hover' ? 'hv' : 'an'}" role="img" aria-label="Figurinha">${esc(m.text.slice(11))}</span>`; }
   if (isSpam(m)) return `<span class="spamn">Mensagem filtrada como possível spam. <button type="button" class="lnk" data-act="spam-show" data-id="${esc(String(m.id))}">Mostrar mesmo assim</button></span>`;
@@ -1030,6 +1040,7 @@ function msgBody(m) {
   if (/^::server-invite::/.test(m.text || '')) {
     let invite = null; try { invite = JSON.parse(String(m.text).slice(17)); } catch (e) { return '<span class="spamn">Convite inválido.</span>'; }
     const expired = !!invite.expiresAt && Date.now() >= Number(invite.expiresAt);
+    if (invite.expiresAt && !expired) scheduleInviteExpiry(invite.expiresAt);
     const server = SERVERS.find((x) => x.id === invite.serverId);
     return `<div class="server-invite-card">
       <a class="server-invite-url" href="${esc(inviteLink(invite.code))}" target="_blank" rel="noopener noreferrer">${esc(inviteLink(invite.code))}</a>
