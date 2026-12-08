@@ -28,7 +28,8 @@ assert.match(defaults, /gr_dm_friends: 'blur', gr_dm_others: 'block', gr_server:
 assert.match(app, /function isSpam\(m\)/, 'existing no-cost local spam filtering must remain active');
 assert.match(app, /SPAM_SHORTENER_RE/, 'spam filter must identify known shortener domains locally');
 assert.match(app, /SPAM_BAIT_RE/, 'spam filter must identify suspicious promotional bait locally');
-assert.match(css, /\.sensitive-media-show/, 'sensitive-media reveal control must have a visible accessible style');
+assert.match(css, /\.sensitive-media-photo\s*\{[\s\S]*filter:\s*blur\(/, 'blur preference must actually blur the media before reveal');
+assert.match(app, /else if \(filter && filter\.mode === 'block'\)/, 'block preference must stay blocked even after a previous reveal');
 assert.match(migration, /attachment_sensitivity text not null default 'none'/, 'migration must preserve old messages with a safe default');
 assert.match(migration, /'none', 'sexual', 'graphic', 'sexual\+graphic'/, 'database must accept only supported classifications');
 assert.match(migration, /attachment_path is not null/, 'sensitivity labels must not exist without an attachment');
