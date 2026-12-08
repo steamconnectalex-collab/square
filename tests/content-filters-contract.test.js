@@ -1,0 +1,35 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+const app = read('site/app.js');
+const page = read('site/settings-pages.js');
+const defaults = read('site/settings-pages.js');
+const css = read('site/style.css');
+const migration = read('supabase/migrations/20261208200000_message_attachment_sensitivity.sql');
+
+assert.match(app, /attachment_sensitivity,thread_of/, 'message fetches must include sensitivity metadata');
+assert.match(app, /sensitivity: r\.attachment_sensitivity \|\| 'none'/, 'old messages must be treated as unclassified by default');
+assert.match(app, /attachment_sensitivity = \['none', 'sexual', 'graphic', 'sexual\+graphic'\]/, 'only supported sender classifications may be sent');
+assert.match(app, /window\.prompt\([\s\S]*A Shiqi não analisa imagens automaticamente/, 'sender must explicitly classify the image and be told that no automatic scanning exists');
+assert.match(app, /if \(sensitivity === null\) return/, 'canceling classification must cancel upload');
+assert.match(app, /async function loadMessageAgeGroup\(\)/, 'age group must be loaded from the authenticated account');
+assert.match(app, /categories\.includes\('sexual'\) && messageAgeGroup\(\) !== 'adult'/, 'unknown and underage accounts must fail closed for adult sexual media');
+assert.match(app, /return \{ mode: 'block', ageRestricted: true/, 'age protection must override display preference');
+assert.match(app, /preference\('sx_' \+ audience\)/, 'sexual preference must be selected by audience');
+assert.match(app, /preference\('gr_' \+ audience\)/, 'graphic preference must be selected by audience');
+assert.match(app, /case 'sensitive-show'/, 'blurred media can be revealed by an explicit user action');
+assert.match(app, /filter\.ageRestricted/, 'age-restricted media must not receive a reveal action');
+assert.match(page, /não analisa imagens automaticamente nem envia anexos a um serviço externo/, 'settings must not claim automatic content recognition');
+assert.match(page, /row\('server', 'Mensagens em canais do servidor', dis\)/, 'adult users must be able to set server-channel filters');
+assert.match(defaults, /sx_dm_friends: 'blur', sx_dm_others: 'block', sx_server: 'blur'/, 'sexual defaults must remain conservative');
+assert.match(defaults, /gr_dm_friends: 'blur', gr_dm_others: 'block', gr_server: 'blur'/, 'graphic defaults must remain conservative');
+assert.match(app, /function isSpam\(m\)/, 'existing no-cost local spam filtering must remain active');
+assert.match(app, /SPAM_SHORTENER_RE/, 'spam filter must identify known shortener domains locally');
+assert.match(app, /SPAM_BAIT_RE/, 'spam filter must identify suspicious promotional bait locally');
+assert.match(css, /\.sensitive-media-show/, 'sensitive-media reveal control must have a visible accessible style');
+assert.match(migration, /attachment_sensitivity text not null default 'none'/, 'migration must preserve old messages with a safe default');
+assert.match(migration, /'none', 'sexual', 'graphic', 'sexual\+graphic'/, 'database must accept only supported classifications');
+assert.match(migration, /attachment_path is not null/, 'sensitivity labels must not exist without an attachment');
+console.log('Content filters contracts: OK');
