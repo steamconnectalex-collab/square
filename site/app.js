@@ -1122,10 +1122,11 @@ const dmPeer = (key) => A.friends.find((f) => f.dm === key) || (A.dmUser[key] &&
 async function loadWorld(paint) {
   const w = A;
   try {
-    const [srv, chs, mem, fr, dmc, dmm, blk] = await Promise.all([
+    const [srv, chs, mem, cats, fr, dmc, dmm, blk] = await Promise.all([
       sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'),
-      sb('/rest/v1/channels?select=id,server_id,name,kind,position&server_id=not.is.null&order=position.asc'),
+      sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
+      sb('/rest/v1/server_categories?select=id,server_id,name,position&order=position.asc'),
       sb('/rest/v1/friendships?select=user_a,user_b,requester,status,note,created_at'),
       sb('/rest/v1/channels?select=id&kind=eq.dm'),
       sb('/rest/v1/dm_members?select=channel_id,user_id,state'),
@@ -1175,10 +1176,11 @@ async function loadWorld(paint) {
       const people = mem.filter((m) => m.server_id === s.id).map((m) => person(P[m.user_id], m.user_id, m.role));
       const byId = {}; people.forEach((p) => { byId[p.id] = p; });
       const by = (a, b) => a.name.localeCompare(b.name);
-      const chan = (k) => chs.filter((c) => c.server_id === s.id && c.kind === k).map((c) => ({ id: c.id, name: c.name }));
+      const chan = (k) => chs.filter((c) => c.server_id === s.id && c.kind === k).map((c) => ({ id: c.id, name: c.name, category_id: c.category_id || null }));
+      const categories = cats.filter((c) => c.server_id === s.id).map((c) => ({ id: c.id, name: c.name, position: c.position }));
       return {
         id: s.id, name: s.name, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
-        text: chan('text'), voice: chan('voice'), byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
+        text: chan('text'), voice: chan('voice'), categories, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
     w.world = 'ready'; w.werr = '';
@@ -2292,7 +2294,16 @@ function modalHTML() {
     title = 'Criar canal'; label = 'Criar canal';
     body = tabs([{ act: 'modal-mode', mode: 'text', l: 'Texto', on: m.kind !== 'voice' }, { act: 'modal-mode', mode: 'voice', l: 'Voz', on: m.kind === 'voice' }])
       + mField('mf-name', 'Nome do canal', 'name', m.name, { ph: m.kind === 'voice' ? 'Ex.: Sala de jogos' : 'Ex.: Avisos', max: 30 })
+      + `<div class="mf"><label for="mf-category">Categoria</label><select id="mf-category" data-app-bind="m:categoryId"><option value="">Sem categoria</option>${(curServer()?.categories || []).map((c) => `<option value="${esc(c.id)}" ${m.categoryId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`
       + (m.kind === 'voice' ? '<p class="mnote">Até 10 pessoas por sala. O áudio vai direto entre os participantes.</p>' : '');
+  } else if (m.type === 'category') {
+    title = 'Criar categoria'; label = 'Criar categoria';
+    body = mField('mf-name', 'Nome da categoria', 'name', m.name, { ph: 'Ex.: Backups', max: 30 });
+  } else if (m.type === 'server-settings') {
+    title = 'Configurações do servidor'; label = 'Salvar alterações';
+    body = mField('mf-name', 'Nome do servidor', 'name', m.name, { ph: 'Nome do servidor', max: 40 })
+      + '<p class="mnote">As alterações serão aplicadas a todos os membros do servidor.</p>';
+  }
   } else if (m.type === 'invite') {
     title = 'Convidar pessoas para ' + (curServer() ? curServer().name : 'o servidor');
     const voiceOptions = curServer() ? curServer().voice : [];
@@ -2448,7 +2459,19 @@ async function modalSubmit() {
   if (m.type === 'chan') {
     const name = m.name.trim(), s = curServer();
     if (!name) return modalErr('Dê um nome ao canal.');
-    return run(async () => { const id = await rpc('create_channel', { p_server: s.id, p_name: name, p_kind: m.kind === 'voice' ? 'voice' : 'text' }); await loadWorld(() => {}); if (m.kind !== 'voice') A.channel = id; A.modal = null; render({ scroll: true }); toast('Canal criado'); });
+    return run(async () => { const id = await rpc('create_channel', { p_server: s.id, p_name: name, p_kind: m.kind === 'voice' ? 'voice' : 'text', p_category: m.categoryId || null }); await loadWorld(() => {}); if (m.kind !== 'voice') A.channel = id; A.modal = null; render({ scroll: true }); toast('Canal criado'); });
+  }
+  if (m.type === 'category') {
+    const name = m.name.trim(), s = curServer();
+    if (!s || !s.mine) return modalErr('Só o dono do servidor pode criar categorias.');
+    if (!name) return modalErr('Dê um nome à categoria.');
+    return run(async () => { await rpc('create_server_category', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; A.pop = null; render(); toast('Categoria criada'); });
+  }
+  if (m.type === 'server-settings') {
+    const name = m.name.trim(), s = curServer();
+    if (!s || !s.mine) return modalErr('Só o dono do servidor pode alterar estas configurações.');
+    if (name.length < 2) return modalErr('O nome precisa ter pelo menos 2 caracteres.');
+    return run(async () => { await rpc('update_server_name', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; render(); toast('Servidor atualizado'); });
   }
   if (m.type === 'edit') {
     const text = m.text.trim();
@@ -2536,7 +2559,7 @@ function modalAct(act, el, ev) {
       if (k === 'chan') {
         const s = curServer(); if (!s) return true;
         if (!s.mine) { toast('Só o dono do servidor cria canais.'); return true; }
-        A.modal = { type: 'chan', kind: el.dataset.kind === 'voice' ? 'voice' : 'text', name: '', err: '', busy: false };
+        A.modal = { type: 'chan', kind: el.dataset.kind === 'voice' ? 'voice' : 'text', name: '', categoryId: '', err: '', busy: false };
       } else if (el.dataset.mode !== 'join' && el.dataset.mode !== 'explore') A.modal = { type: 'srvnew', step: 'start', tpl: '', kind: '', name: '', pub: false, err: '', busy: false };
       else A.modal = { type: 'srv', mode: el.dataset.mode === 'join' ? 'join' : 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false };
       render(); focusModal(); if (A.modal.type === 'srv' && A.modal.mode === 'explore') loadExplore(); return true;
@@ -2728,8 +2751,8 @@ function srvColHTML(s) {
   const nav = (act, icon, label, extra = '') => `<button type="button" class="cn" data-act="${act}" ${extra}>${ic(icon, 20, '#33333A', 1.6)}<span>${label}</span></button>`;
   const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" role="menu">
     <button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor${ic(D.userPlus, 16)}</button>
-    <button type="button" class="pi" data-act="toast-soon" data-msg="As configurações do servidor estarão disponíveis em breve">${ic(D.gear, 16)}Config. do servidor</button>
-    ${s.mine ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="toast-soon" data-msg="A criação de categorias estará disponível em breve">${ic(D.plus, 16)}Criar categoria</button><button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button><button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de notificação do servidor estarão disponíveis em breve">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de privacidade do servidor estarão disponíveis em breve">${ic(D.shield, 16)}Config. de privacidade</button><button type="button" class="pi" data-act="bans">${ic(D.shield, 16)}Ver banidos</button>` : ''}
+    <button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>
+    ${s.mine ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button><button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button><button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de notificação do servidor estarão disponíveis em breve">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de privacidade do servidor estarão disponíveis em breve">${ic(D.shield, 16)}Config. de privacidade</button><button type="button" class="pi" data-act="bans">${ic(D.shield, 16)}Ver banidos</button>` : ''}
     ${SPV('dev_mode', false) ? `<button type="button" class="pi" data-act="copy-id" data-id="${esc(s.id)}">Copiar ID do servidor${ic(D.hash || D.plus, 16)}</button>` : ''}
     ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
   </div>` : '';
@@ -3081,6 +3104,8 @@ function shellAct(act, el, ev) {
     case 'drawer': A.drawer = !A.drawer; render(); return true;
     case 'csec': A.csec[el.dataset.k] = !A.csec[el.dataset.k]; render(); return true;
     case 'srvmenu': A.pop = A.pop && A.pop.k === 'srv' ? null : { k: 'srv', sub: '' }; render(); return true;
+    case 'server-settings': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode alterar as configurações.'); return true; } A.pop = null; A.modal = { type: 'server-settings', name: server.name, err: '', busy: false }; render(); focusModal(); return true; }
+    case 'category-create': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode criar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'pop': { const k = el.dataset.k; A.pop = A.pop && A.pop.k === k ? null : { k, sub: '' }; if (A.pop && (k === 'mic' || k === 'head')) loadDevs(); render(); return true; }
     case 'pop-sub': if (A.pop) { const x = el.dataset.sub; A.pop.sub = A.pop.sub === x ? '' : x; if (x === 'indev' || x === 'outdev') loadDevs(); render(); } return true;
     case 'pop-dev': {
