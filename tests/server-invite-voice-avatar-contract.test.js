@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'site', 'app.js'), 'utf8');
 const inviteMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208030000_configurable_server_invites.sql'), 'utf8');
+const temporaryMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208040000_temporary_server_membership_cleanup.sql'), 'utf8');
 
 assert.ok(source.includes("case 'join': {"), 'rota join deve existir');
 assert.ok(source.includes("S.joinCode = inviteCode(q.get('c') || '')"), 'rota join deve capturar o código do convite');
@@ -26,6 +27,11 @@ assert.ok(source.includes("p_voice_channel: m.voiceChannel || null"), 'convite p
 assert.ok(source.includes("p_temporary: !!m.temporary"), 'opção de associação temporária deve ser enviada ao backend');
 assert.ok(source.includes("join_server_with_invite"), 'entrada deve receber os metadados do convite');
 assert.ok(source.includes("if (result.voice_channel_id)"), 'convite de voz deve direcionar para a chamada vinculada');
+assert.ok(temporaryMigration.includes('add column if not exists temporary_membership boolean not null default false'), 'servidor deve registrar associação temporária');
+assert.ok(temporaryMigration.includes('p_remove_temporary boolean'), 'saída da voz deve controlar a remoção da associação temporária');
+assert.ok(temporaryMigration.includes('and temporary_membership = true and role <> \'owner\''), 'saída da chamada deve remover somente membro temporário, nunca o dono');
+assert.ok(source.includes('p_remove_temporary: !preserveTemporary'), 'cliente deve remover associação temporária ao sair e preservar ao trocar de dispositivo ou canal');
+assert.ok(source.includes('voiceLeave(true, true)'), 'troca de chamada ou dispositivo deve preservar associação temporária');
 assert.ok(source.includes('data-act="invite-generate"'), 'modal global deve permitir gerar link após configurar');
 assert.ok(source.includes('data-app-bind="m:expiration"') && source.includes('data-app-bind="m:maxUses"'), 'modal deve oferecer configuração de validade e usos');
 assert.ok(source.includes('data-act="srvmenu"'), 'menu do servidor deve abrir pela seta do cabeçalho');
