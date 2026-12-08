@@ -2242,7 +2242,8 @@ function membersListHTML() {
   const on = srv.online.filter(match), off = srv.offline.filter(match);
   const plural = (n) => (n === 1 ? ' membro' : ' membros');
   const row = (p, offline) => `<div class="mrow${offline ? ' off' : ''}"><button type="button" class="pf" data-act="profile" data-id="${p.id}" aria-label="Ver perfil de ${esc(p.name)}" style="background:${p.g}">${esc(p.ini)}</button>
-    <div class="tx" data-act="profile" data-id="${p.id}"><b>${esc(p.name)}${p.role === 'owner' ? ' 👑' : ''}</b><span>${esc(p.st)}</span></div>
+    <div class="tx" data-act="profile" data-id="${p.id}"><b>${esc(p.name)}${p.role === 'owner' ? ' 👑' : ''}</b><span>${esc(p.st)}</span>
+    ${p.roleNames && p.roleNames.length ? `<span class="mrole-tags">${p.roleNames.slice(0, 2).map((name) => `<i>${esc(name)}</i>`).join('')}${p.roleNames.length > 2 ? `<i>+${p.roleNames.length - 2}</i>` : ''}</span>` : ''}</div>
     ${p.me ? '' : `<button type="button" class="hov dm" data-act="dm" data-id="${p.id}" aria-label="Enviar mensagem para ${esc(p.name)}">${ic(D.dm, 19, '#55555F', 1.6)}</button>`}</div>`;
   const grp = (open, key, label) => `<button type="button" class="hov mg" data-act="${key}" aria-expanded="${open}"><span>${label}</span>${ic(open ? D.up : D.down, 18)}</button>`;
   return `${grp(A.onlineOpen, 'otoggle', 'Online (' + on.length + plural(on.length) + ')')}
