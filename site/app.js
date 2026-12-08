@@ -1100,8 +1100,9 @@ function sensitiveImageMode(message) {
   const isServer = !!serverOfChan(curKey());
   const audience = isServer ? 'server' : relOf(message.from) === 'friend' ? 'dm_friends' : 'dm_others';
   const levels = [];
-  if (categories.includes('sexual')) levels.push(SPV('sx_' + audience) || 'block');
-  if (categories.includes('graphic')) levels.push(SPV('gr_' + audience) || 'block');
+  const preference = (key) => window.SQ_SET ? window.SQ_SET.P(key) : 'block';
+  if (categories.includes('sexual')) levels.push(preference('sx_' + audience) || 'block');
+  if (categories.includes('graphic')) levels.push(preference('gr_' + audience) || 'block');
   const rank = { show: 0, blur: 1, block: 2 };
   const mode = levels.sort((left, right) => (rank[right] ?? 2) - (rank[left] ?? 2))[0] || 'show';
   return { mode: ['show', 'blur', 'block'].includes(mode) ? mode : 'block', ageRestricted: false,
