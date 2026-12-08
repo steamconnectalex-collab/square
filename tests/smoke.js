@@ -721,17 +721,72 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('configurações avançadas só abrem após editar link', await page.locator('.invite-settings-modal').count() === 1);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.invite-settings-modal', { state: 'detached' });
-  // configurações gerais do servidor
+  // configurações gerais, identidade, prévia em tempo real e persistência
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-settings"]');
   await page.waitForSelector('.server-settings-modal');
   ok('configurações do servidor abrem em painel próprio', await page.locator('.server-settings-layout').count() === 1 && await page.locator('[data-section="overview"].active').count() === 1);
+  await page.fill('#mf-name', 'Nome temporário');
+  await page.fill('#mf-description', 'Descrição temporária');
+  ok('prévia do servidor acompanha nome e descrição antes de salvar', await page.locator('.server-preview-identity b').innerText() === 'Nome temporário' && await page.locator('.server-preview-description').innerText() === 'Descrição temporária');
+  await page.click('[data-act="server-settings-reset"]');
+  ok('Redefinir restaura o estado original sem chamar o backend', await page.inputValue('#mf-name') === 'Clube do Teste' && world.serverSettingsCalls.length === 0 && await page.locator('.server-preview-identity b').innerText() === 'Clube do Teste');
   await page.fill('#mf-name', 'Clube do Teste Atualizado');
   await page.fill('#mf-description', 'Uma comunidade para jogar e conversar.');
+  await page.click('[data-act="server-settings-tab"][data-section="appearance"]');
+  await page.locator('#mf-server-accent').fill('#6655cc');
+  await page.locator('#mf-server-gradient-start').fill('#d9cdf2');
+  await page.locator('#mf-server-gradient-end').fill('#7766dd');
+  const serverPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await page.locator('[data-server-asset="icon"]').setInputFiles({ name: 'server-icon.png', mimeType: 'image/png', buffer: serverPng });
+  await page.waitForFunction(() => document.querySelector('.server-preview-icon img') && document.querySelector('.server-preview-icon img').src.startsWith('blob:'));
+  await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Ícone enviado'));
+  await page.locator('[data-server-asset="banner"]').setInputFiles({ name: 'server-banner.png', mimeType: 'image/png', buffer: serverPng });
+  await page.waitForFunction(() => document.querySelector('.server-preview-banner')?.getAttribute('style').includes('blob:'));
+  await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Banner enviado'));
+  ok('ícone e banner reais carregam imediatamente na prévia antes de salvar', storageCalls.filter((x) => x[1].includes('/server-assets/')).length === 2 && await page.locator('.server-preview-icon img').count() === 1);
+  await page.click('[data-act="server-settings-tab"][data-section="community"]');
+  await page.fill('#mf-server-tags', 'Amizade, Competitivo');
+  await page.fill('#mf-server-games', 'Minecraft, Valorant');
+  ok('prévia dinâmica reflete características e jogos selecionados', await page.locator('.server-preview-tags span').count() === 2 && await page.locator('.server-preview-games span').count() === 2);
   await page.click('[data-act="server-settings-public"]');
   await page.click('.server-settings-modal [data-act="modal-submit"]');
   await page.waitForSelector('.server-settings-modal', { state: 'detached' });
-  ok('nome, descrição e visibilidade são salvos numa única RPC', world.serverSettingsCalls.length === 1 && world.serverSettingsCalls[0].p_name === 'Clube do Teste Atualizado' && world.serverSettingsCalls[0].p_description === 'Uma comunidade para jogar e conversar.' && world.serverSettingsCalls[0].p_is_public === false && world.servers.find((x) => x.id === srvId).description === 'Uma comunidade para jogar e conversar.');
+  const savedServer = world.servers.find((x) => x.id === srvId);
+  ok('perfil completo é salvo numa única RPC e persiste todos os campos', world.serverSettingsCalls.length === 1 && world.serverSettingsCalls[0].p_name === 'Clube do Teste Atualizado' && world.serverSettingsCalls[0].p_description === 'Uma comunidade para jogar e conversar.' && world.serverSettingsCalls[0].p_is_public === false && savedServer.description === 'Uma comunidade para jogar e conversar.' && savedServer.tags.join(',') === 'Amizade,Competitivo' && savedServer.games.join(',') === 'Minecraft,Valorant' && savedServer.accent_color === '#6655cc' && savedServer.icon_path && savedServer.banner_path);
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-settings"]');
+  await page.waitForSelector('.server-settings-modal');
+  await page.click('[data-act="server-settings-tab"][data-section="community"]');
+  ok('retornar às configurações recarrega os dados persistidos', await page.inputValue('#mf-server-tags') === 'Amizade, Competitivo' && await page.inputValue('#mf-server-games') === 'Minecraft, Valorant');
+  await page.click('[data-act="server-settings-tab"][data-section="overview"]');
+  await page.evaluate(() => {
+    const nav = document.querySelector('.server-settings-nav');
+    const content = document.querySelector('.server-settings-content');
+    const preview = document.querySelector('.server-settings-preview');
+    for (let i=0;i<24;i++) {
+      const button=document.createElement('button'); button.className='server-settings-tab'; button.textContent='Região '+i; nav.append(button);
+      const row=document.createElement('p'); row.textContent='Conteúdo de teste '+i; row.style.padding='16px'; content.append(row);
+      const card=document.createElement('p'); card.textContent='Prévia de teste '+i; card.style.padding='16px'; preview.append(card);
+    }
+    nav.scrollTop=0; content.scrollTop=0; preview.scrollTop=0;
+  });
+  const wheelTest = async (selector, otherSelectors, name) => {
+    const target = page.locator(selector);
+    const box = await target.boundingBox();
+    await page.mouse.move(box.x + box.width/2, box.y + box.height/2);
+    await page.mouse.wheel(0, 420);
+    await page.waitForTimeout(100);
+    const state = await page.evaluate((selectors) => selectors.map((s) => document.querySelector(s).scrollTop), [selector, ...otherSelectors]);
+    ok(name, state[0] > 0 && state.slice(1).every((n) => n === 0));
+  };
+  await wheelTest('.server-settings-nav', ['.server-settings-content','.server-settings-preview'], 'roda do mouse move somente a navegação lateral das configurações');
+  await wheelTest('.server-settings-content', ['.server-settings-nav','.server-settings-preview'], 'roda do mouse move somente o formulário central');
+  await wheelTest('.server-settings-preview', ['.server-settings-nav','.server-settings-content'], 'roda do mouse move somente a prévia');
+  await page.setViewportSize({ width: 390, height: 844 });
+  ok('configurações mantêm navegação e painéis separados em resolução móvel', await page.locator('.server-settings-nav').evaluate((x) => getComputedStyle(x).overflowX === 'auto') && await page.locator('.server-settings-content').evaluate((x) => getComputedStyle(x).overflowY === 'auto') && await page.locator('.server-settings-preview').evaluate((x) => getComputedStyle(x).overflowY === 'auto'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.keyboard.press('Escape');
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-settings"]');
   await page.click('[data-act="server-settings-tab"][data-section="danger"]');
