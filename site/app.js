@@ -305,11 +305,26 @@ function render(o = {}) {
     s: ae && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null,
     scroll: {}
   };
-  ['msgs', 'sscroll', 'mlist', 'flist', 'lj'].forEach((id) => { const el = document.getElementById(id); if (el) snap.scroll[id] = el.scrollTop; });
+  ['msgs', 'sscroll', 'mlist', 'flist', 'lj'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) snap.scroll[id] = { top: el.scrollTop, left: el.scrollLeft };
+  });
+  $root.querySelectorAll('[data-scroll-key]').forEach((el) => {
+    const key = el.getAttribute('data-scroll-key');
+    if (key) snap.scroll['key:' + key] = { top: el.scrollTop, left: el.scrollLeft };
+  });
   const views = { home: homeView, login: loginView, register: registerView, verify: verifyView, forgot: forgotView, forgotSent: forgotSentView, newPass: newPassView, passDone: passDoneView, approve: approveView, app: appView };
   $root.innerHTML = (views[S.view] || loginView)();
   if (o.top) window.scrollTo(0, 0);
-  Object.keys(snap.scroll).forEach((id) => { const el = document.getElementById(id); if (el) el.scrollTop = snap.scroll[id]; });
+  Object.keys(snap.scroll).forEach((id) => {
+    const el = id.startsWith('key:')
+      ? $root.querySelector('[data-scroll-key="' + CSS.escape(id.slice(4)) + '"]')
+      : document.getElementById(id);
+    if (el) {
+      el.scrollTop = snap.scroll[id].top;
+      el.scrollLeft = snap.scroll[id].left;
+    }
+  });
   const nextMsgs = document.getElementById('msgs');
   if (nextMsgs && (o.scroll || pinned)) nextMsgs.scrollTop = nextMsgs.scrollHeight;
   if (snap.id && !o.top) {
@@ -1136,11 +1151,15 @@ const favSrv = (id) => favList().includes(id);
 const railServers = () => (SPV('fav_servers', false) ? SERVERS.slice().sort((a, b) => Number(favSrv(b.id)) - Number(favSrv(a.id))) : SERVERS);
 const curServer = () => SERVERS.find((s) => s.id === A.server) || SERVERS[0] || null;
 const SERVER_ROLE_PERMISSION_OPTIONS = [
-  ['manage_roles', 'Gerenciar cargos'],
+  ['administrator', 'Administrador'],
+  ['manage_server', 'Gerenciar configurações do servidor'],
+  ['manage_roles', 'Gerenciar cargos e membros'],
   ['manage_channels', 'Gerenciar canais e categorias'],
+  ['manage_invites', 'Gerenciar convites'],
   ['kick_members', 'Expulsar membros'],
   ['ban_members', 'Banir e desbanir membros'],
-  ['manage_events', 'Gerenciar eventos']
+  ['manage_events', 'Gerenciar eventos'],
+  ['view_audit_log', 'Ver registro de auditoria']
 ];
 const CHANNEL_PERMISSION_OPTIONS = [
   ['view_channel', 'Ver canal'],
@@ -1153,8 +1172,111 @@ const serverCan = (permission, server = curServer()) => {
   if (!server) return false;
   if (server.mine) return true;
   const me = server.byId && server.byId[myId()];
-  return !!(me && Array.isArray(me.permissions) && me.permissions.includes(permission));
+  return !!(me && Array.isArray(me.permissions) &&
+    (me.permissions.includes(permission) || me.permissions.includes('administrator')));
 };
+const serverRoleVisualStyle = (role) => {
+  const style = role && role.style || 'solid';
+  const color = role && role.color || '#99AAB5';
+  const a = role && role.gradient_start || color;
+  const b = role && role.gradient_end || color;
+  if (style === 'gradient') return 'background:linear-gradient(120deg,' + a + ',' + b + ');color:#fff;border:1px solid transparent';
+  if (style === 'outline') return 'background:transparent;color:' + color + ';border:1px solid ' + color;
+  if (style === 'soft') return 'background:' + color + '22;color:' + color + ';border:1px solid ' + color + '44';
+  return 'background:' + color + ';color:#fff;border:1px solid transparent';
+};
+const serverRoleBadgeHTML = (role) => '<span class="mrole-badge ' + esc(role.style || 'solid') + '" style="' + esc(serverRoleVisualStyle(role)) + '">' +
+  (role.icon ? '<i>' + esc(role.icon) + '</i>' : '') + esc(role.name) + '</span>';
+const serverProfileSnapshot = (server) => ({
+  name: server.name || '',
+  description: server.description || '',
+  isPublic: !!server.pub,
+  iconPath: server.iconPath || '',
+  bannerPath: server.bannerPath || '',
+  accentColor: server.accentColor || '#6E5BE0',
+  gradientStart: server.gradientStart || '#D9CDF2',
+  gradientEnd: server.gradientEnd || '#9D8CCF',
+  tags: (server.tags || []).slice(),
+  games: (server.games || []).slice()
+});
+const cloneServerProfile = (snapshot) => JSON.parse(JSON.stringify(snapshot));
+const serverSettingsDraftFrom = (snapshot) => Object.assign(cloneServerProfile(snapshot), {
+  tagsText: (snapshot.tags || []).join(', '),
+  gamesText: (snapshot.games || []).join(', ')
+});
+const serverRoleSnapshot = (source) => ({
+  name: source.name || '',
+  color: source.color || '#99AAB5',
+  position: Number(source.position) || 1,
+  permissions: (source.permissions || []).slice(),
+  style: source.style || 'solid',
+  icon: source.icon || '',
+  gradientStart: source.gradientStart || source.gradient_start || '#D9CDF2',
+  gradientEnd: source.gradientEnd || source.gradient_end || '#9D8CCF'
+});
+const cloneServerRole = (snapshot) => JSON.parse(JSON.stringify(snapshot));
+const serverSettingsDraftValues = (modal) => Object.assign({}, modal.draft, {
+  tags: parseServerList(modal.draft.tagsText, 12, 32),
+  games: parseServerList(modal.draft.gamesText, 20, 48)
+});
+function serverSettingsPreviewHTML(modal) {
+  const d = serverSettingsDraftValues(modal);
+  const icon = modal.iconPreviewUrl || serverAssetUrl(d.iconPath);
+  const banner = modal.bannerPreviewUrl || serverAssetUrl(d.bannerPath);
+  const bannerStyle = banner
+    ? "background-image:linear-gradient(90deg,rgba(20,18,30,.22),rgba(20,18,30,.08)),url('" + esc(banner) + "')"
+    : "background-image:linear-gradient(120deg," + esc(d.gradientStart) + "," + esc(d.gradientEnd) + ")";
+  return '<aside class="server-settings-preview" data-scroll-key="server-settings-preview">' +
+    '<span class="server-preview-kicker">PRÉ-VISUALIZAÇÃO · AO VIVO</span>' +
+    '<div class="server-preview-card" style="--preview-accent:' + esc(d.accentColor) + '">' +
+      '<div class="server-preview-banner" style="' + bannerStyle + '"></div>' +
+      '<div class="server-profile-preview-gradient" aria-label="Prévia do gradiente" style="background:linear-gradient(120deg,' + esc(d.gradientStart) + ',' + esc(d.gradientEnd) + ')"></div>' +
+      '<div class="server-preview-identity"><span class="server-preview-icon">' +
+        (icon ? '<img src="' + esc(icon) + '" alt="Ícone do servidor">' : esc((d.name || '?').slice(0,1).toUpperCase())) +
+      '</span><div><b>' + esc(d.name || 'Nome do servidor') + '</b><small>' + (d.isPublic ? 'Público' : 'Privado') + '</small></div></div>' +
+      '<p class="server-preview-description">' + esc(d.description || 'A descrição do servidor aparecerá aqui.') + '</p>' +
+      '<div class="server-preview-tags">' + (d.tags.length ? d.tags.map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Características do servidor</small>') + '</div>' +
+      '<div class="server-preview-games"><b>Jogos</b><div>' + (d.games.length ? d.games.map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Nenhum jogo selecionado</small>') + '</div></div>' +
+      '<div class="server-preview-accent" style="background:' + esc(d.accentColor) + '"></div>' +
+      '<div class="server-preview-gradient" style="background:linear-gradient(120deg,' + esc(d.gradientStart) + ',' + esc(d.gradientEnd) + ')"></div>' +
+    '</div><p class="server-preview-note">Prévia local. As mudanças só são publicadas depois de salvar.</p></aside>';
+}
+function rolePreviewHTML(modal) {
+  const role = {
+    name: modal.name || 'Novo cargo',
+    color: modal.color || '#99AAB5',
+    style: modal.style || 'solid',
+    icon: modal.icon || '',
+    gradient_start: modal.gradientStart || '#D9CDF2',
+    gradient_end: modal.gradientEnd || '#9D8CCF'
+  };
+  return '<div class="server-role-preview" data-scroll-key="role-preview">' +
+    '<span class="server-preview-kicker">PRÉ-VISUALIZAÇÃO DO CARGO</span>' +
+    '<div class="server-role-preview-message"><span class="server-role-preview-avatar">S</span><div><div class="server-role-preview-user">Shiqi <small>agora</small></div>' +
+    serverRoleBadgeHTML(role) +
+    '<p>Olá, pessoal! Bem-vindos ao servidor. Vamos começar por aqui.</p></div></div></div>';
+}
+function updateServerSettingsPreview(modal) {
+  const root = $root.querySelector('.server-settings-preview');
+  if (!root) return;
+  const next = document.createElement('div');
+  next.innerHTML = serverSettingsPreviewHTML(modal);
+  const preview = next.firstElementChild;
+  if (preview) root.innerHTML = preview.innerHTML;
+}
+function updateServerRolePreview(modal) {
+  const root = $root.querySelector('.server-role-preview');
+  if (!root) return;
+  const next = document.createElement('div');
+  next.innerHTML = rolePreviewHTML(modal);
+  const preview = next.firstElementChild;
+  if (preview) root.innerHTML = preview.innerHTML;
+}
+
+const parseServerList = (value, maxItems, maxLength) => Array.from(new Set(
+  String(value || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => x.slice(0, maxLength))
+)).slice(0, maxItems);
+const serverAssetUrl = (path) => path ? C.SUPABASE_URL + '/storage/v1/object/public/server-assets/' + path.split('/').map(encodeURIComponent).join('/') : '';
 const serverMemberRank = (server, userId) => {
   if (!server || !userId) return 0;
   if (server.owner === userId) return 1000000;
@@ -1163,8 +1285,16 @@ const serverMemberRank = (server, userId) => {
 };
 const serverCanManageMember = (server, userId) => !!server && !!userId && serverCan('manage_roles', server) &&
   (server.mine || serverMemberRank(server, userId) < serverMemberRank(server, myId()));
-const serverCanManageRole = (server, role) => !!role && !role.is_default && serverCan('manage_roles', server) &&
-  (server.mine || Number(role.position) < serverMemberRank(server, myId()));
+const serverCanManageRole = (server, role) => {
+  if (!server || !role || role.is_default || !serverCan('manage_roles', server)) return false;
+  if (server.mine) return true;
+  const actorRank = serverMemberRank(server, myId());
+  if (Number(role.position) >= actorRank) return false;
+  const protectedHolder = Object.values(server.byId || {}).some((member) =>
+    (member.roleIds || []).includes(role.id) && serverMemberRank(server, member.id) >= actorRank
+  );
+  return !protectedHolder;
+};
 const serverRoleLabel = (permission) => (SERVER_ROLE_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
 const channelPermissionLabel = (permission) => (CHANNEL_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
 function hydrateChannelPermissionEditor(m, server = curServer()) {
@@ -1225,7 +1355,9 @@ async function loadWorld(paint) {
   const w = A;
   try {
     const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows] = await Promise.all([
-      sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc').catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc')),
+      sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public,icon_path,banner_path,accent_color,gradient_start,gradient_end,tags,games&order=created_at.asc')
+        .catch(() => sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc')
+          .catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'))),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
       sb('/rest/v1/server_categories?select=id,server_id,name,position&order=position.asc'),
@@ -1233,7 +1365,8 @@ async function loadWorld(paint) {
       sb('/rest/v1/channels?select=id&kind=eq.dm'),
       sb('/rest/v1/dm_members?select=channel_id,user_id,state'),
       sb('/rest/v1/blocks?select=blocked'),
-      sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => []),
+      sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,style,icon,gradient_start,gradient_end,created_at&order=position.desc')
+        .catch(() => sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => [])),
       sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => []),
       sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => [])
     ]);
@@ -1278,7 +1411,8 @@ async function loadWorld(paint) {
     w.incoming = fr.filter((f) => f.status === 'pending' && f.requester !== myId() && known[other(f)]).map((f) => Object.assign({}, known[other(f)], { note: f.note || '' }));
     w.outgoing = fr.filter((f) => f.status === 'pending' && f.requester === myId()).map((f) => known[other(f)]).filter(Boolean);
     SERVERS = srv.map((s) => {
-      const roles = roleRows.filter((r) => r.server_id === s.id).slice().sort((a, b) => b.position - a.position);
+      const roles = roleRows.filter((r) => r.server_id === s.id).slice().sort((a, b) => b.position - a.position)
+        .map((r) => Object.assign({ style: 'solid', icon: '', gradient_start: r.color || '#99AAB5', gradient_end: r.color || '#99AAB5' }, r));
       const assignments = memberRoleRows.filter((r) => r.server_id === s.id);
       const overrides = overrideRows.filter((r) => r.server_id === s.id);
       const people = mem.filter((m) => m.server_id === s.id).map((m) => {
@@ -1290,6 +1424,7 @@ async function loadWorld(paint) {
           roleIds,
           serverRoles: assignedRoles,
           roleNames: assignedRoles.map((r) => r.name),
+          roleBadges: assignedRoles.map((r) => ({ name: r.name, color: r.color, style: r.style, icon: r.icon, gradient_start: r.gradient_start, gradient_end: r.gradient_end })),
           permissions: Array.from(new Set(inherited.concat(assignedRoles).flatMap((r) => r.permissions || [])))
         });
       });
@@ -1298,7 +1433,12 @@ async function loadWorld(paint) {
       const chan = (k) => chs.filter((c) => c.server_id === s.id && c.kind === k).map((c) => ({ id: c.id, name: c.name, category_id: c.category_id || null }));
       const categories = cats.filter((c) => c.server_id === s.id).map((c) => ({ id: c.id, name: c.name, position: c.position }));
       return {
-        id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
+        id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null,
+        iconPath: s.icon_path || '', bannerPath: s.banner_path || '',
+        accentColor: s.accent_color || '#6E5BE0', gradientStart: s.gradient_start || '#D9CDF2', gradientEnd: s.gradient_end || '#9D8CCF',
+        tags: Array.isArray(s.tags) ? s.tags : [], games: Array.isArray(s.games) ? s.games : [],
+        owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length,
+        ini: srvIni(s.name), tile: s.icon_path ? 'url(' + JSON.stringify(serverAssetUrl(s.icon_path)) + ') center/cover no-repeat' : 'linear-gradient(135deg,' + (s.gradient_start || '#D9CDF2') + ',' + (s.gradient_end || '#9D8CCF') + ')',
         text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, overrides, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
@@ -2295,7 +2435,7 @@ function membersListHTML() {
   const plural = (n) => (n === 1 ? ' membro' : ' membros');
   const row = (p, offline) => `<div class="mrow${offline ? ' off' : ''}"><button type="button" class="pf" data-act="profile" data-id="${p.id}" aria-label="Ver perfil de ${esc(p.name)}" style="background:${p.g}">${esc(p.ini)}</button>
     <div class="tx" data-act="profile" data-id="${p.id}"><b>${esc(p.name)}${p.role === 'owner' ? ' 👑' : ''}</b><span>${esc(p.st)}</span>
-    ${p.roleNames && p.roleNames.length ? `<span class="mrole-tags">${p.roleNames.slice(0, 2).map((name) => `<i>${esc(name)}</i>`).join('')}${p.roleNames.length > 2 ? `<i>+${p.roleNames.length - 2}</i>` : ''}</span>` : ''}</div>
+    ${p.roleBadges && p.roleBadges.length ? `<span class="mrole-tags">${p.roleBadges.slice(0, 2).map((role) => serverRoleBadgeHTML(role)).join('')}${p.roleBadges.length > 2 ? `<i>+${p.roleBadges.length - 2}</i>` : ''}</span>` : ''}</div>
     ${p.me ? '' : `<button type="button" class="hov dm" data-act="dm" data-id="${p.id}" aria-label="Enviar mensagem para ${esc(p.name)}">${ic(D.dm, 19, '#55555F', 1.6)}</button>`}</div>`;
   const grp = (open, key, label) => `<button type="button" class="hov mg" data-act="${key}" aria-expanded="${open}"><span>${label}</span>${ic(open ? D.up : D.down, 18)}</button>`;
   return `${grp(A.onlineOpen, 'otoggle', 'Online (' + on.length + plural(on.length) + ')')}
@@ -2430,29 +2570,50 @@ function modalHTML() {
     body = mField('mf-name', 'Nome da categoria', 'name', m.name, { ph: 'Ex.: Backups', max: 30 });
   } else if (m.type === 'server-settings') {
     const s = curServer();
+    const d = m.draft || {};
     const section = m.section || 'overview';
     const nav = [
       ['overview', 'Visão geral'],
-      ['danger', 'Zona de perigo']
+      ['appearance', 'Aparência'],
+      ['community', 'Características'],
+      ...(s && s.mine ? [['danger', 'Zona de perigo']] : [])
     ];
     title = 'Configurações do servidor';
     label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
     body = `<div class="server-settings-layout">
-      <nav class="server-settings-nav" aria-label="Seções das configurações">
+      <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">SERVIDOR</span>
         ${nav.map(([id, text]) => `<button type="button" class="server-settings-tab${section === id ? ' active' : ''}" data-act="server-settings-tab" data-section="${id}" aria-current="${section === id ? 'page' : 'false'}">${text}</button>`).join('')}
       </nav>
-      <section class="server-settings-content">
+      <section class="server-settings-content" data-scroll-key="server-settings-content">
         ${section === 'overview' ? `
           <h3>Visão geral</h3>
-          <p class="mnote">Essas informações identificam seu servidor e controlam como ele aparece no Explorar.</p>
-          ${mField('mf-name', 'Nome do servidor', 'name', m.name, { ph: 'Nome do servidor', max: 40 })}
-          ${mField('mf-description', 'Descrição', 'description', m.description, { ph: 'Conte às pessoas sobre sua comunidade', max: 500, area: true })}
+          <p class="mnote">Defina a identidade e a descrição que os membros verão no servidor.</p>
+          ${mField('mf-name', 'Nome do servidor', 'name', d.name, { ph: 'Nome do servidor', max: 40 })}
+          ${mField('mf-description', 'Descrição', 'description', d.description, { ph: 'Conte às pessoas sobre sua comunidade', max: 500, area: true })}
           <div class="server-settings-visibility">
-            <div><b>Servidor público</b><small>${m.isPublic ? 'Seu servidor pode aparecer no Explorar.' : 'Seu servidor fica fora do Explorar. Convites continuam funcionando.'}</small></div>
-            <button type="button" class="mtog${m.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-pressed="${!!m.isPublic}"><i></i></button>
+            <div><b>Visibilidade do servidor</b><small>${d.isPublic ? 'Público: pode aparecer na área Explorar.' : 'Privado: não aparece em Explorar; convites continuam funcionando.'}</small></div>
+            <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
-          <p class="server-settings-footnote">As alterações são aplicadas a todos os membros. O ícone e o banner serão configurados na etapa de personalização.</p>
+        ` : section === 'appearance' ? `
+          <h3>Aparência</h3><p class="mnote">As imagens e cores são carregadas do formulário e aparecem na prévia antes de salvar.</p>
+          <div class="server-settings-upload-grid">
+            <div class="mf"><label>Ícone do servidor</label><div class="server-asset-control"><span class="server-asset-thumb">${(m.iconPreviewUrl || d.iconPath) ? '<img src="' + esc(m.iconPreviewUrl || serverAssetUrl(d.iconPath)) + '" alt="Prévia do ícone">' : esc((d.name || '?').slice(0,1).toUpperCase())}</span><div><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-server-asset="icon" aria-label="Enviar ícone do servidor"><small>PNG, JPG, WebP ou GIF · até 8 MB</small><button type="button" class="blink" data-act="server-asset-clear" data-kind="icon">Remover ícone</button></div></div></div>
+            <div class="mf"><label>Banner do servidor</label><div class="server-asset-control banner"><span class="server-asset-thumb">${(m.bannerPreviewUrl || d.bannerPath) ? '<img src="' + esc(m.bannerPreviewUrl || serverAssetUrl(d.bannerPath)) + '" alt="Prévia do banner">' : '<i>Banner</i>'}</span><div><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-server-asset="banner" aria-label="Enviar banner do servidor"><small>Imagem horizontal · até 8 MB</small><button type="button" class="blink" data-act="server-asset-clear" data-kind="banner">Remover banner</button></div></div></div>
+          </div>
+          <div class="mf"><label for="mf-server-accent">Cor de destaque</label><div class="server-color-input"><input id="mf-server-accent" type="color" data-app-bind="m:accentColor" value="${esc(d.accentColor)}"><span>${esc(d.accentColor.toUpperCase())}</span></div></div>
+          <div class="server-settings-color-grid">
+            <div class="mf"><label for="mf-server-gradient-start">Gradiente · início</label><input id="mf-server-gradient-start" type="color" data-app-bind="m:gradientStart" value="${esc(d.gradientStart)}"></div>
+            <div class="mf"><label for="mf-server-gradient-end">Gradiente · fim</label><input id="mf-server-gradient-end" type="color" data-app-bind="m:gradientEnd" value="${esc(d.gradientEnd)}"></div>
+          </div>
+        ` : section === 'community' ? `
+          <h3>Características e jogos</h3><p class="mnote">Adicione características para descrever sua comunidade e os jogos que vocês jogam.</p>
+          <div class="mf"><label for="mf-server-tags">Características (separadas por vírgula)</label><input id="mf-server-tags" data-app-bind="m:tagsText" value="${esc(d.tagsText || '')}" placeholder="Ex.: Amizade, Competitivo, Casual" maxlength="400"><small>Até 12 características, com no máximo 32 caracteres cada.</small></div>
+          <div class="mf"><label for="mf-server-games">Jogos (separados por vírgula)</label><input id="mf-server-games" data-app-bind="m:gamesText" value="${esc(d.gamesText || '')}" placeholder="Ex.: Minecraft, Valorant, Stardew Valley" maxlength="800"><small>Até 20 jogos, com no máximo 48 caracteres cada.</small></div>
+          <div class="server-settings-visibility">
+            <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
+            <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-pressed="${!!d.isPublic}"><i></i></button>
+          </div>
         ` : `
           <div class="server-settings-danger">
             <h3>Excluir servidor</h3>
@@ -2462,32 +2623,75 @@ function modalHTML() {
           </div>
         `}
       </section>
+      ${section === 'danger' ? '' : serverSettingsPreviewHTML(m)}
     </div>`;
   }
   else if (m.type === 'server-roles') {
     const srv = curServer(), canManage = serverCan('manage_roles', srv);
     const roles = (srv && srv.roles ? srv.roles : []).slice().sort((a, b) => Number(b.position) - Number(a.position));
+    const movable = roles.filter((r) => serverCanManageRole(srv, r));
+    const order = Array.isArray(m.roleOrder) ? m.roleOrder.filter((id) => movable.some((r) => r.id === id)) : movable.map((r) => r.id);
+    movable.forEach((r) => { if (!order.includes(r.id)) order.push(r.id); });
+    const movableById = Object.fromEntries(movable.map((r) => [r.id, r]));
+    const defaultRole = roles.find((r) => r.is_default);
+    let movableIndex = 0;
+    const displayRoles = roles.filter((r) => !r.is_default).map((r) =>
+      serverCanManageRole(srv, r) ? movableById[order[movableIndex++]] : r
+    ).concat(defaultRole ? [defaultRole] : []);
     title = 'Cargos e permissões';
     body = `<div class="server-roles-list">
-      <p class="mnote">Os cargos definem quais ações cada membro pode executar. Cargos acima na lista têm maior prioridade; o proprietário sempre permanece no topo.</p>
-      ${roles.length ? roles.map((r) => `<article class="server-role-row"><span class="server-role-swatch" style="background:${esc(r.color || '#99AAB5')}"></span><div class="server-role-info"><b>${esc(r.name)}</b><small>${r.is_default ? 'Cargo base de todos os membros' : (r.permissions || []).length ? (r.permissions || []).map(serverRoleLabel).join(' · ') : 'Sem permissões administrativas'}</small></div><strong class="server-role-rank">${r.is_default ? 'Base' : '#'+r.position}</strong>${!r.is_default && serverCanManageRole(srv, r) ? `<button type="button" class="mbtn sm ghost" data-act="server-role-edit-open" data-role="${r.id}">Editar</button><button type="button" class="blink" data-act="server-role-delete-open" data-role="${r.id}">Excluir</button>` : ''}</article>`).join('') : '<p class="mnote">Nenhum cargo foi carregado. Atualize o servidor ou tente novamente.</p>'}
+      <p class="mnote">Os cargos mais altos têm prioridade. Arraste os cargos que você pode gerenciar para reorganizar. O proprietário e cargos acima do seu nível não podem ser movidos.</p>
+      <label class="server-roles-search"><span>Buscar cargo</span><input type="search" data-app-bind="m:roleQuery" value="${esc(m.roleQuery || '')}" placeholder="Nome ou permissão"></label>
+      <div class="server-roles-items" data-scroll-key="server-roles-items">
+      ${displayRoles.length ? displayRoles.map((r) => {
+        const editable = serverCanManageRole(srv, r);
+        const summary = (r.permissions || []).map(serverRoleLabel).join(' · ');
+        const searchable = (r.name + ' ' + summary + ' ' + (r.permissions || []).join(' ')).toLowerCase();
+        return `<article class="server-role-row${editable ? ' draggable' : ' locked'}" data-role-row="${esc(r.id)}" data-role-search="${esc(searchable)}" ${m.roleQuery && !searchable.includes(String(m.roleQuery).toLowerCase()) ? 'hidden' : ''} ${editable ? 'draggable="true" data-role-drag="' + esc(r.id) + '"' : ''}>
+          ${editable ? '<span class="server-role-drag" aria-hidden="true">⠿</span>' : '<span class="server-role-drag locked" aria-hidden="true">⌑</span>'}
+          <span class="server-role-swatch" style="${esc(serverRoleVisualStyle(r))}"></span>
+          <div class="server-role-info"><b>${esc(r.name)}</b><small>${r.is_default ? 'Cargo base de todos os membros' : summary || 'Sem permissões administrativas'}</small></div>
+          <strong class="server-role-rank">${r.is_default ? 'Base' : '#'+r.position}</strong>
+          ${editable ? `<span class="server-role-order-controls"><button type="button" data-act="server-role-move" data-role="${esc(r.id)}" data-direction="up" aria-label="Mover cargo para cima">↑</button><button type="button" data-act="server-role-move" data-role="${esc(r.id)}" data-direction="down" aria-label="Mover cargo para baixo">↓</button></span><button type="button" class="mbtn sm ghost" data-act="server-role-edit-open" data-role="${r.id}">Editar</button><button type="button" class="blink" data-act="server-role-delete-open" data-role="${r.id}">Excluir</button>` : ''}
+        </article>`;
+      }).join('') : '<p class="mnote">Nenhum cargo foi carregado. Atualize o servidor ou tente novamente.</p>'}
+      </div>
+      <p class="server-role-order-status" aria-live="polite">${m.reordering ? 'Salvando nova hierarquia…' : 'As alterações na ordem são salvas automaticamente.'}</p>
     </div>`;
     foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${canManage ? '<button type="button" class="mbtn" data-act="server-role-new">Criar cargo</button>' : ''}`;
   } else if (m.type === 'server-role-edit') {
     const srv = curServer();
     title = m.roleId ? 'Editar cargo' : 'Criar cargo';
     label = m.roleId ? 'Salvar cargo' : 'Criar cargo';
-    body = `<div class="server-role-editor">
+    body = `<div class="server-role-editor" data-scroll-key="server-role-editor">
       ${mField('mf-role-name', 'Nome do cargo', 'name', m.name || '', { ph: 'Ex.: Moderador', max: 32 })}
-      <div class="mf"><label for="mf-role-color">Cor do cargo</label><div class="server-role-color"><input id="mf-role-color" type="color" data-app-bind="m:color" value="${esc(m.color || '#99AAB5')}"><span>${esc((m.color || '#99AAB5').toUpperCase())}</span></div></div>
-      <div class="mf"><label>Permissões administrativas</label><p class="mnote">Só é possível conceder permissões que você já possui. As operações também são verificadas no servidor.</p><div class="server-role-permissions">${SERVER_ROLE_PERMISSION_OPTIONS.map(([key, label]) => `<button type="button" class="server-role-permission${(m.permissions || []).includes(key) ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" aria-pressed="${(m.permissions || []).includes(key)}" ${!serverCan(key, srv) || m.busy ? 'disabled' : ''}><i></i><span>${label}</span></button>`).join('')}</div></div>
-      ${m.roleId ? `<div class="mf"><label for="mf-role-position">Prioridade na hierarquia</label><input id="mf-role-position" type="number" min="0" max="999999" data-app-bind="m:position" value="${esc(String(m.position ?? 1))}"><small>O proprietário fica sempre acima de todos os cargos. Gerentes só podem editar cargos abaixo do próprio nível.</small></div>` : ''}
+      <div class="mf"><label for="mf-role-color">Cor principal</label><div class="server-role-color"><input id="mf-role-color" type="color" data-app-bind="m:color" value="${esc(m.color || '#99AAB5')}"><span>${esc((m.color || '#99AAB5').toUpperCase())}</span></div></div>
+      <div class="mf"><label for="mf-role-style">Estilo</label><select id="mf-role-style" data-app-bind="m:style"><option value="solid" ${(m.style || 'solid') === 'solid' ? 'selected' : ''}>Sólido</option><option value="gradient" ${m.style === 'gradient' ? 'selected' : ''}>Gradiente</option><option value="outline" ${m.style === 'outline' ? 'selected' : ''}>Contorno</option><option value="soft" ${m.style === 'soft' ? 'selected' : ''}>Suave</option></select></div>
+      <div class="mf"><label for="mf-role-icon">Ícone / emoji</label><input id="mf-role-icon" data-app-bind="m:icon" value="${esc(m.icon || '')}" maxlength="12" placeholder="Ex.: ⭐"><small>Até 12 caracteres. O ícone aparece junto ao nome do cargo.</small></div>
+      <div class="server-role-gradient-grid">
+        <div class="mf"><label for="mf-role-gradient-start">Gradiente · início</label><input id="mf-role-gradient-start" type="color" data-app-bind="m:gradientStart" value="${esc(m.gradientStart || '#D9CDF2')}"></div>
+        <div class="mf"><label for="mf-role-gradient-end">Gradiente · fim</label><input id="mf-role-gradient-end" type="color" data-app-bind="m:gradientEnd" value="${esc(m.gradientEnd || '#9D8CCF')}"></div>
+      </div>
+      ${rolePreviewHTML(m)}
+      <div class="mf"><label>Permissões</label><p class="mnote">As permissões são verificadas pelo banco em cada operação. Administrador concede o conjunto completo, inclusive futuras permissões, e só pode ser concedido por quem já é administrador ou proprietário.</p>
+        <input class="server-permission-search" type="search" data-app-bind="m:permissionQuery" value="${esc(m.permissionQuery || '')}" placeholder="Buscar permissões">
+        <div class="server-role-permissions">${SERVER_ROLE_PERMISSION_OPTIONS.map(([key, label]) => {
+          const administratorSelected = (m.permissions || []).includes('administrator');
+          const selected = administratorSelected || (m.permissions || []).includes(key);
+          const unavailable = key === 'view_audit_log';
+          const canGrant = serverCan(key, srv) && !unavailable && (!administratorSelected || key === 'administrator');
+          const searchable = (key + ' ' + label).toLowerCase();
+          return `<button type="button" class="server-role-permission${selected ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" data-permission-search="${esc(searchable)}" aria-pressed="${selected}" ${m.permissionQuery && !searchable.includes(String(m.permissionQuery).toLowerCase()) ? 'hidden' : ''} ${!canGrant || m.busy ? 'disabled' : ''}><i></i><span>${label}${unavailable ? ' · indisponível' : ''}</span></button>`;
+        }).join('')}</div>
+        <small class="server-role-permission-note">O registro de auditoria ainda não existe nesta versão e, por isso, essa permissão fica indisponível. Nenhuma operação é simulada.</small>
+      </div>
+      ${m.roleId ? `<div class="mf"><label for="mf-role-position">Prioridade na hierarquia</label><input id="mf-role-position" type="number" min="0" max="999999" data-app-bind="m:position" value="${esc(String(m.position ?? 1))}"><small>O proprietário fica sempre acima. O backend impede mover cargos acima de quem está salvando.</small></div>` : ''}
     </div>`;
   } else if (m.type === 'server-member-roles') {
     const srv = curServer(), p = srv && srv.byId[m.userId];
     const roles = (srv && srv.roles ? srv.roles : []).filter((r) => !r.is_default).slice().sort((a, b) => Number(b.position) - Number(a.position));
     title = 'Cargos de ' + (p ? p.name : (m.name || 'membro'));
-    body = `<div class="server-member-role-list"><p class="mnote">Selecione os cargos atribuídos a esta pessoa. A hierarquia impede alterações em membros de nível igual ou superior ao seu.</p>${roles.map((r) => { const on = (m.roleIds || []).includes(r.id); return `<button type="button" class="server-member-role${on ? ' active' : ''}" data-act="server-member-role-toggle" data-role="${r.id}" aria-pressed="${on}" ${m.busy || !serverCanManageRole(srv, r) ? 'disabled' : ''}><span class="server-role-swatch" style="background:${esc(r.color || '#99AAB5')}"></span><span><b>${esc(r.name)}</b><small>${(r.permissions || []).length ? (r.permissions || []).map(serverRoleLabel).join(' · ') : 'Sem permissões administrativas'}</small></span><i>${on ? '✓' : '+'}</i></button>`; }).join('') || '<p class="mnote">Este servidor ainda não tem cargos personalizados.</p>'}</div>`;
+    body = `<div class="server-member-role-list"><p class="mnote">Selecione os cargos atribuídos a esta pessoa. A hierarquia impede alterações em membros de nível igual ou superior ao seu.</p>${roles.map((r) => { const on = (m.roleIds || []).includes(r.id); return `<button type="button" class="server-member-role${on ? ' active' : ''}" data-act="server-member-role-toggle" data-role="${r.id}" aria-pressed="${on}" ${m.busy || !serverCanManageRole(srv, r) ? 'disabled' : ''}><span class="server-role-swatch" style="${esc(serverRoleVisualStyle(r))}">${esc(r.icon || '')}</span><span><b>${esc(r.name)}</b><small>${(r.permissions || []).length ? (r.permissions || []).map(serverRoleLabel).join(' · ') : 'Sem permissões administrativas'}</small></span><i>${on ? '✓' : '+'}</i></button>`; }).join('') || '<p class="mnote">Este servidor ainda não tem cargos personalizados.</p>'}</div>`;
     foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
   } else if (m.type === 'channel-permissions') {
     const srv = curServer();
@@ -2500,7 +2704,7 @@ function modalHTML() {
       : members.map((p) => `<option value="${esc(p.id)}" ${m.targetId === p.id ? 'selected' : ''}>${esc(p.name)} · @${esc(p.user || p.id.slice(0, 8))}</option>`).join('');
     title = 'Permissões · ' + (m.scopeType === 'category' ? 'Categoria' : 'Canal');
     label = 'Salvar permissões';
-    body = `<div class="channel-permission-editor">
+    body = `<div class="channel-permission-editor" data-scroll-key="channel-permission-editor">
       <p class="mnote"><b>${esc(m.scopeName)}</b> · ${m.scopeType === 'category' ? 'As regras serão herdadas pelos canais da categoria. Canais podem sobrescrever estas regras.' : 'Estas regras substituem as permissões herdadas da categoria.'}</p>
       <div class="mf"><label for="mf-permission-target-type">Aplicar a</label><select id="mf-permission-target-type" data-app-bind="m:targetType">
         <option value="everyone" ${isEveryone ? 'selected' : ''}>@everyone · todos os membros</option>
@@ -2532,7 +2736,7 @@ function modalHTML() {
       <p class="invite-destination">Os destinatários chegarão em ${m.voiceChannel ? '🔊' : '#'} <b>${esc(channel)}</b></p>
       <label class="invite-search">${ic(D.search,18)}<input type="search" placeholder="Buscar amigos" value="${esc(m.friendQuery || '')}" data-app-bind="m:friendQuery" autocomplete="off"></label>
       ${s && !m.voiceChannel ? '<div class="invite-private-note"><span>ⓘ</span> Este canal é privado, somente membros e cargos selecionados poderão visualizar esse canal.</div>' : ''}
-      <div class="invite-friends-list">${friends.length ? friends.map((f) => `<div class="invite-friend-row">${xAv(f,'sm')}<span class="invite-friend-name"><b>${esc(f.name)}</b><small>${esc(f.user || '')}</small></span><button type="button" class="mbtn sm" data-act="invite-friend" data-id="${esc(f.id)}" ${m.busy ? 'disabled' : ''}>Convidar</button></div>`).join('') : '<p class="mnote">Nenhum amigo encontrado.</p>'}</div>
+      <div class="invite-friends-list" data-scroll-key="invite-friends-list">${friends.length ? friends.map((f) => `<div class="invite-friend-row">${xAv(f,'sm')}<span class="invite-friend-name"><b>${esc(f.name)}</b><small>${esc(f.user || '')}</small></span><button type="button" class="mbtn sm" data-act="invite-friend" data-id="${esc(f.id)}" ${m.busy ? 'disabled' : ''}>Convidar</button></div>`).join('') : '<p class="mnote">Nenhum amigo encontrado.</p>'}</div>
       <div class="invite-link-footer">
         <p>Ou, envie um convite do servidor a um amigo</p>
         <div class="invite-link-copy"><input id="mf-link" type="text" readonly value="${m.code ? esc(inviteLink(m.code)) : 'Gerando link…'}"><button type="button" class="mbtn" data-act="modal-copy" ${m.busy || !m.code ? 'disabled' : ''}>Copiar</button></div>
@@ -2613,16 +2817,23 @@ function modalHTML() {
     body = `<div class="thp"><b>${esc(m.parent.from === myId() ? 'Você' : pp ? pp.name : 'Ex-membro')}</b><div>${msgBody(m.parent)}</div></div><div id="thlist" class="thlist" aria-live="polite">${threadListHTML(m)}</div>` + mField('th-r', 'Sua resposta', 'reply', m.reply, { ph: 'Responder neste tópico', max: 2000 });
   } else if (m.type === 'vinvite') {
     title = 'Adicionar pessoas'; foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
-    body = '<p class="mnote">Avise o grupo que você está na chamada de voz ou convide quem ainda não está no servidor.</p><div class="vinvb"><button type="button" class="mbtn" data-act="v-notify">Avisar no canal de texto</button><button type="button" class="mbtn ghost" data-act="nav" data-k="invite">Criar convite do servidor</button></div>';
+    const inviteServer = curServer();
+    body = '<p class="mnote">Avise o grupo que você está na chamada de voz ou convide quem ainda não está no servidor.</p><div class="vinvb"><button type="button" class="mbtn" data-act="v-notify">Avisar no canal de texto</button>' + (inviteServer && serverCan('manage_invites', inviteServer) ? '<button type="button" class="mbtn ghost" data-act="nav" data-k="invite">Criar convite do servidor</button>' : '') + '</div>';
   } else if (m.type === 'block') {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
   const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || (m.type === 'srv' && m.mode === 'explore'));
+  const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
+    ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
+    : null;
+  const roleEditorFooter = m.type === 'server-role-edit'
+    ? `<button type="button" class="mbtn ghost" data-act="server-role-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar cargo'}</button>`
+    : null;
   return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
-    <div class="mbody">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
-    <footer class="mfoot">${showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot}</footer>
+    <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
+    <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
   </div></div>`;
 }
 async function loadEvents(m) {
@@ -2635,6 +2846,45 @@ async function loadEvents(m) {
   } catch (e) { if (A.modal !== m) return; m.items = []; m.err = errText(e); }
   render();
 }
+async function uploadServerAsset(input) {
+  const m = A.modal, kind = input.dataset.serverAsset, file = input.files && input.files[0], s = curServer();
+  if (!m || m.type !== 'server-settings' || !file || !s) return;
+  const key = kind === 'icon' ? 'iconPath' : kind === 'banner' ? 'bannerPath' : '';
+  const previewKey = kind === 'icon' ? 'iconPreviewUrl' : kind === 'banner' ? 'bannerPreviewUrl' : '';
+  if (!key) return;
+  if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+    m.err = 'Use uma imagem JPG, PNG, WebP ou GIF de até 8 MB.';
+    render(); return;
+  }
+  if (m[previewKey] && m[previewKey].startsWith('blob:')) URL.revokeObjectURL(m[previewKey]);
+  m[previewKey] = URL.createObjectURL(file);
+  m.assetErrors = Object.assign({}, m.assetErrors, { [kind]: true });
+  m.err = '';
+  updateServerSettingsPreview(m);
+  const thumb = input.closest('.mf') && input.closest('.mf').querySelector('.server-asset-thumb');
+  if (thumb) thumb.innerHTML = '<img src="' + esc(m[previewKey]) + '" alt="Prévia local">';
+  const ext = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif' }[file.type];
+  const token = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2));
+  const objectPath = s.id + '/' + myId() + '/' + token + '-' + kind + '.' + ext;
+  m.assetUploadTokens = Object.assign({}, m.assetUploadTokens, { [kind]: token });
+  try {
+    await storageCall('POST', objectPath, file, file.type, 'server-assets');
+    if (A.modal !== m || !m.assetUploadTokens || m.assetUploadTokens[kind] !== token) {
+      storageCall('DELETE', objectPath, undefined, undefined, 'server-assets').catch(() => {});
+      return;
+    }
+    m.draft[key] = objectPath;
+    m.uploadedPaths = Array.from(new Set([...(m.uploadedPaths || []), objectPath]));
+    m.assetErrors[kind] = false;
+    m.err = '';
+    updateServerSettingsPreview(m);
+    toast(kind === 'icon' ? 'Ícone enviado. Salve para aplicar.' : 'Banner enviado. Salve para aplicar.');
+  } catch (error) {
+    if (A.modal !== m || !m.assetUploadTokens || m.assetUploadTokens[kind] !== token) return;
+    m.err = 'Não foi possível enviar a imagem. Verifique a conexão e tente novamente.';
+    render();
+  }
+}
 function focusModal() { setTimeout(() => { const f = document.querySelector('.modal [data-mf]'); if (f) f.focus(); }, 0); }
 async function storageCall(method, path, body, type, bucket) {
   const t = await freshToken(); if (!t) throw { message: 'not_authenticated', status: 401 };
@@ -2643,16 +2893,81 @@ async function storageCall(method, path, body, type, bucket) {
   let r; try { r = await fetch(C.SUPABASE_URL + '/storage/v1/object/' + (bucket || 'avatars') + '/' + path, { method, headers: h, body }); } catch (e) { throw { message: 'network', status: 0 }; }
   if (!r.ok) throw { message: 'upload_failed', status: r.status };
 }
-function closeModal() { const wasExplore = A.modal && A.modal.type === 'srv' && A.modal.mode === 'explore'; A.modal = null; if (wasExplore && location.pathname === '/explorar') setAppPath('friends'); render(); }
+async function persistServerRoleOrder(nextOrder) {
+  const m = A.modal, s = curServer();
+  if (!m || m.type !== 'server-roles' || m.reordering || !s || !serverCan('manage_roles', s)) return;
+  const valid = (s.roles || []).filter((r) => serverCanManageRole(s, r)).map((r) => r.id);
+  const order = Array.isArray(nextOrder) ? nextOrder.filter((id) => valid.includes(id)) : [];
+  valid.forEach((id) => { if (!order.includes(id)) order.push(id); });
+  if (order.length !== valid.length) return;
+  m.roleOrder = order.slice();
+  m.reordering = true;
+  m.err = '';
+  render();
+  try {
+    await rpc('reorder_server_roles', { p_server: s.id, p_role_ids: order });
+    await loadWorld(() => {});
+    if (A.modal === m) {
+      m.reordering = false;
+      m.roleOrder = null;
+      render();
+      toast('Hierarquia dos cargos atualizada');
+    }
+  } catch (error) {
+    if (A.modal === m) {
+      m.reordering = false;
+      m.roleOrder = null;
+      m.err = errText(error);
+      await loadWorld(() => {});
+      render();
+      toast('Não foi possível reordenar os cargos: ' + errText(error));
+    }
+  }
+}
+function cleanupServerSettingsUploads(modal, keepPaths) {
+  if (!modal || modal.type !== 'server-settings') return;
+  const keep = new Set(keepPaths || []);
+  [modal.iconPreviewUrl, modal.bannerPreviewUrl].forEach((url) => {
+    if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+  });
+  (modal.uploadedPaths || []).forEach((path) => {
+    if (!keep.has(path)) storageCall('DELETE', path, undefined, undefined, 'server-assets').catch(() => {});
+  });
+  modal.uploadedPaths = [];
+  modal.assetUploadTokens = {};
+  modal.iconPreviewUrl = '';
+  modal.bannerPreviewUrl = '';
+}
+function closeModal() {
+  const modal = A.modal;
+  const wasExplore = modal && modal.type === 'srv' && modal.mode === 'explore';
+  if (modal && modal.type === 'server-settings') {
+    const saved = modal.persisted || modal.original || {};
+    cleanupServerSettingsUploads(modal, [saved.iconPath, saved.bannerPath]);
+  }
+  A.modal = null;
+  if (wasExplore && location.pathname === '/explorar') setAppPath('friends');
+  render();
+}
 
 async function openInvite(channelId) {
   const s = curServer(); if (!s) return;
+  if (!serverCan('manage_invites', s)) {
+    toast('Você não tem permissão para criar convites neste servidor.');
+    return;
+  }
   const voiceChannel = channelId || (A.voice && s.voice.some((v) => v.id === A.voice) ? A.voice : null);
   A.modal = { type: 'invite', mode: 'main', serverId: s.id, voiceChannel, expiration: '1', maxUses: 'unlimited', temporary: false, code: '', err: '', busy: false, friendQuery: '', createdAt: Date.now(), expiresAt: Date.now() + 3600000 };
   render(); generateInvite();
 }
 async function generateInvite() {
   const m = A.modal; if (!m || !['invite', 'invite-settings'].includes(m.type) || m.busy) return;
+  const server = SERVERS.find((item) => item.id === m.serverId);
+  if (!server || !serverCan('manage_invites', server)) {
+    m.err = 'Você não tem permissão para criar convites neste servidor.';
+    render();
+    return;
+  }
   m.busy = true; m.err = ''; render();
   try {
     const code = await rpc('create_invite', {
@@ -2737,19 +3052,38 @@ async function modalSubmit() {
   if (m.type === 'server-role-edit') {
     const s = curServer(), name = String(m.name || '').trim(), color = String(m.color || '#99AAB5');
     const permissions = Array.from(new Set(m.permissions || []));
+    const style = m.style || 'solid', icon = String(m.icon || '').trim();
+    const gradientStart = m.gradientStart || '#D9CDF2', gradientEnd = m.gradientEnd || '#9D8CCF';
     if (!s || !serverCan('manage_roles', s)) return modalErr('Você não tem permissão para gerenciar cargos.');
     if (name.length < 1 || name.length > 32) return modalErr('O nome do cargo precisa ter de 1 a 32 caracteres.');
-    if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return modalErr('Escolha uma cor válida para o cargo.');
+    if (!/^#[0-9A-Fa-f]{6}$/.test(color) || !/^#[0-9A-Fa-f]{6}$/.test(gradientStart) || !/^#[0-9A-Fa-f]{6}$/.test(gradientEnd)) return modalErr('Escolha cores válidas para o cargo.');
+    if (!['solid','gradient','outline','soft'].includes(style) || icon.length > 12) return modalErr('Revise o estilo e o ícone do cargo.');
+    if (permissions.includes('view_audit_log')) return modalErr('O registro de auditoria ainda não está disponível.');
     if (permissions.some((key) => !serverCan(key, s))) return modalErr('Você não pode conceder uma permissão que não possui.');
     return run(async () => {
       if (m.roleId) {
         const position = Number(m.position);
         if (!Number.isInteger(position) || position < 0 || position > 999999) throw new Error('invalid_role_position');
-        await rpc('update_server_role', { p_server: s.id, p_role: m.roleId, p_name: name, p_color: color, p_position: position, p_permissions: permissions });
+        await rpc('update_server_role_full', {
+          p_server: s.id, p_role: m.roleId, p_name: name, p_color: color,
+          p_position: position, p_permissions: permissions, p_style: style,
+          p_icon: icon, p_gradient_start: gradientStart, p_gradient_end: gradientEnd
+        });
       } else {
-        await rpc('create_server_role', { p_server: s.id, p_name: name, p_color: color, p_permissions: permissions });
+        m.savedRoleId = await rpc('create_server_role_full', {
+          p_server: s.id, p_name: name, p_color: color, p_permissions: permissions,
+          p_style: style, p_icon: icon, p_gradient_start: gradientStart, p_gradient_end: gradientEnd
+        });
       }
-      await loadWorld(() => {}); A.modal = { type: 'server-roles' }; render(); toast(m.roleId ? 'Cargo atualizado' : 'Cargo criado');
+      await loadWorld(() => {});
+      const persistedRow = (curServer() && curServer().roles || []).find((r) => r.id === (m.roleId || m.savedRoleId));
+      const savedRole = serverRoleSnapshot(persistedRow || { name, color, position: m.roleId ? Number(m.position) : 1,
+        permissions, style, icon, gradientStart, gradientEnd });
+      m.persisted = cloneServerRole(savedRole);
+      m.original = cloneServerRole(savedRole);
+      m.draft = cloneServerRole(savedRole);
+      A.modal = { type: 'server-roles', roleOrder: null, roleQuery: '', reordering: false };
+      render(); toast(m.roleId ? 'Cargo atualizado' : 'Cargo criado');
     });
   }
   if (m.type === 'server-role-delete') {
@@ -2759,8 +3093,9 @@ async function modalSubmit() {
   }
   if (m.type === 'server-settings') {
     const s = curServer();
-    if (!s || !s.mine) return modalErr('Só o dono do servidor pode alterar estas configurações.');
+    if (!s || !serverCan('manage_server', s)) return modalErr('Você não tem permissão para gerenciar este servidor.');
     if (m.section === 'danger') {
+      if (!s.mine) return modalErr('Somente o proprietário pode excluir o servidor.');
       if (m.confirmName !== s.name) return modalErr('O nome digitado não corresponde ao nome do servidor.');
       return run(async () => {
         await rpc('delete_server', { p_server: s.id, p_confirm_name: m.confirmName });
@@ -2768,12 +3103,36 @@ async function modalSubmit() {
         await loadWorld(() => {}); render(); toast('Servidor excluído');
       });
     }
-    const name = String(m.name || '').trim(), description = String(m.description || '').trim();
-    if (name.length < 2 || name.length > 40) return modalErr('O nome precisa ter de 2 a 40 caracteres.');
-    if (description.length > 500) return modalErr('A descrição pode ter no máximo 500 caracteres.');
+    if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Há uma imagem que ainda não foi enviada. Tente selecionar o arquivo novamente.');
+    const d = serverSettingsDraftValues(m);
+    d.name = String(d.name || '').trim();
+    d.description = String(d.description || '').trim();
+    if (d.name.length < 2 || d.name.length > 40) return modalErr('O nome precisa ter de 2 a 40 caracteres.');
+    if (d.description.length > 500) return modalErr('A descrição pode ter no máximo 500 caracteres.');
+    if (d.tags.length > 12 || d.games.length > 20) return modalErr('Revise o número de características e jogos.');
+    if (!/^#[0-9A-Fa-f]{6}$/.test(d.accentColor) || !/^#[0-9A-Fa-f]{6}$/.test(d.gradientStart) || !/^#[0-9A-Fa-f]{6}$/.test(d.gradientEnd)) return modalErr('Escolha cores válidas para o servidor.');
     return run(async () => {
-      await rpc('update_server_settings', { p_server: s.id, p_name: name, p_description: description, p_is_public: !!m.isPublic });
-      await loadWorld(() => {}); A.modal = null; render(); toast('Configurações do servidor salvas');
+      const original = cloneServerProfile(m.original || serverProfileSnapshot(s));
+      await rpc('update_server_profile', {
+        p_server: s.id, p_name: d.name, p_description: d.description, p_is_public: !!d.isPublic,
+        p_icon_path: d.iconPath || null, p_banner_path: d.bannerPath || null,
+        p_accent_color: d.accentColor, p_gradient_start: d.gradientStart, p_gradient_end: d.gradientEnd,
+        p_tags: d.tags, p_games: d.games
+      });
+      m.persisted = cloneServerProfile(d);
+      m.original = cloneServerProfile(d);
+      m.draft = serverSettingsDraftFrom(d);
+      cleanupServerSettingsUploads(m, [d.iconPath, d.bannerPath]);
+      Object.assign(s, {
+        name: d.name, description: d.description, pub: !!d.isPublic, iconPath: d.iconPath || '',
+        bannerPath: d.bannerPath || '', accentColor: d.accentColor, gradientStart: d.gradientStart,
+        gradientEnd: d.gradientEnd, tags: d.tags.slice(), games: d.games.slice()
+      });
+      await loadWorld(() => {});
+      if (original.iconPath && original.iconPath !== d.iconPath) storageCall('DELETE', original.iconPath, undefined, undefined, 'server-assets').catch(() => {});
+      if (original.bannerPath && original.bannerPath !== d.bannerPath && original.bannerPath !== original.iconPath) storageCall('DELETE', original.bannerPath, undefined, undefined, 'server-assets').catch(() => {});
+      if (A.modal === m) A.modal = null;
+      render(); toast('Configurações do servidor salvas');
     });
   }
   if (m.type === 'edit') {
@@ -2855,10 +3214,47 @@ function modalAct(act, el, ev) {
   switch (act) {
     case 'modal-bg': if (ev && ev.target === el) closeModal(); return true;
     case 'modal-close': closeModal(); return true;
-    case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = el.dataset.section === 'danger' ? 'danger' : 'overview'; A.modal.err = ''; render(); focusModal(); } return true;
-    case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.isPublic = !A.modal.isPublic; render(); } return true;
+    case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = ['overview','appearance','community','danger'].includes(el.dataset.section) ? el.dataset.section : 'overview'; A.modal.err = ''; render(); } return true;
+    case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.draft.isPublic = !A.modal.draft.isPublic; render(); } return true;
+    case 'server-role-reset': {
+      const m = A.modal;
+      if (m && m.type === 'server-role-edit' && !m.busy && m.original) {
+        const snapshot = cloneServerRole(m.original);
+        Object.assign(m, cloneServerRole(snapshot), { draft: cloneServerRole(snapshot), err: '' });
+        render();
+      }
+      return true;
+    }
+    case 'server-settings-reset': {
+      const m = A.modal;
+      if (m && m.type === 'server-settings' && !m.busy) {
+        m.draft = serverSettingsDraftFrom(m.original);
+        cleanupServerSettingsUploads(m, [m.original.iconPath, m.original.bannerPath]);
+        m.assetErrors = {}; m.err = '';
+        render();
+      }
+      return true;
+    }
+    case 'server-asset-clear': {
+      const m = A.modal, kind = el.dataset.kind;
+      if (m && m.type === 'server-settings' && m.draft && (kind === 'icon' || kind === 'banner')) {
+        const key = kind === 'icon' ? 'iconPath' : 'bannerPath';
+        const previewKey = kind === 'icon' ? 'iconPreviewUrl' : 'bannerPreviewUrl';
+        if (m[previewKey] && m[previewKey].startsWith('blob:')) URL.revokeObjectURL(m[previewKey]);
+        m[previewKey] = ''; m.draft[key] = ''; if (m.assetErrors) m.assetErrors[kind] = false; if (m.assetUploadTokens) delete m.assetUploadTokens[kind];
+        render();
+      }
+      return true;
+    }
     case 'server-roles': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) { toast('Você não tem permissão para gerenciar cargos.'); return true; } A.pop = null; A.modal = { type: 'server-roles' }; render(); return true; }
-    case 'server-role-new': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) return true; A.modal = { type: 'server-role-edit', roleId: null, name: '', color: '#99AAB5', position: 1, permissions: [], err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-role-new': {
+      const s = curServer(); if (!s || !serverCan('manage_roles', s)) return true;
+      const defaults = serverRoleSnapshot({ name: '', color: '#99AAB5', position: 1, permissions: [], style: 'solid', icon: '', gradientStart: '#D9CDF2', gradientEnd: '#9D8CCF' });
+      A.modal = Object.assign({ type: 'server-role-edit', roleId: null, permissionQuery: '', err: '', busy: false }, defaults, {
+        original: cloneServerRole(defaults), persisted: cloneServerRole(defaults), draft: cloneServerRole(defaults)
+      });
+      render(); focusModal(); return true;
+    }
     case 'channel-permissions': openChannelPermissionEditor(el.dataset.scope === 'category' ? 'category' : 'channel', el.dataset.id); return true;
     case 'channel-permission-cycle': {
       const m = A.modal, key = el.dataset.permission;
@@ -2872,9 +3268,40 @@ function modalAct(act, el, ev) {
       render();
       return true;
     }
-    case 'server-role-edit-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-edit', roleId: role.id, name: role.name, color: role.color || '#99AAB5', position: role.position, permissions: (role.permissions || []).slice(), err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-role-edit-open': {
+      const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role);
+      if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; }
+      const snapshot = serverRoleSnapshot(role);
+      A.modal = Object.assign({ type: 'server-role-edit', roleId: role.id, permissionQuery: '', err: '', busy: false }, cloneServerRole(snapshot), {
+        original: cloneServerRole(snapshot), persisted: cloneServerRole(snapshot), draft: cloneServerRole(snapshot)
+      });
+      render(); focusModal(); return true;
+    }
     case 'server-role-delete-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode excluir este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-delete', roleId: role.id, name: role.name, err: '', busy: false }; render(); return true; }
-    case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s)) return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); render(); return true; }
+    case 'server-role-permission': {
+      const m = A.modal, key = el.dataset.permission, s = curServer();
+      if (!m || m.type !== 'server-role-edit' || !serverCan(key, s) || key === 'view_audit_log') return true;
+      const set = new Set(m.permissions || []);
+      if (key === 'administrator') {
+        if (set.has('administrator')) set.clear();
+        else { set.clear(); set.add('administrator'); }
+      } else if (set.has(key)) set.delete(key);
+      else set.add(key);
+      m.permissions = Array.from(set);
+      if (m.draft) m.draft.permissions = m.permissions.slice();
+      render(); return true;
+    }
+    case 'server-role-move': {
+      const m = A.modal, s = curServer(), id = el.dataset.role, direction = el.dataset.direction;
+      if (!m || m.type !== 'server-roles' || !s || m.reordering) return true;
+      const valid = (s.roles || []).filter((r) => serverCanManageRole(s, r)).map((r) => r.id);
+      const order = (m.roleOrder || valid).filter((x) => valid.includes(x));
+      const from = order.indexOf(id), to = from + (direction === 'up' ? -1 : 1);
+      if (from < 0 || to < 0 || to >= order.length) return true;
+      const [moved] = order.splice(from, 1); order.splice(to, 0, moved);
+      persistServerRoleOrder(order);
+      return true;
+    }
     case 'server-member-roles': { const s = curServer(), p = s && s.byId[el.dataset.id]; if (!p || !serverCanManageMember(s, p.id)) { toast('Você não pode gerenciar os cargos deste membro por causa da hierarquia.'); return true; } A.modal = { type: 'server-member-roles', userId: p.id, name: p.name, roleIds: (p.roleIds || []).slice(), busy: false, err: '' }; render(); return true; }
     case 'server-member-role-toggle': { const m = A.modal, s = curServer(), roleId = el.dataset.role; if (!m || m.type !== 'server-member-roles' || m.busy) return true; const role = s && (s.roles || []).find((r) => r.id === roleId); if (!role || !serverCanManageMember(s, m.userId) || !serverCanManageRole(s, role)) return toast('Você não pode alterar este cargo.'); const assign = !(m.roleIds || []).includes(roleId); m.busy = true; render(); rpc('assign_server_role', { p_server: s.id, p_user: m.userId, p_role: roleId, p_assign: assign }).then(async () => { await loadWorld(() => {}); if (A.modal === m) { const current = curServer() && curServer().byId[m.userId]; m.roleIds = current ? (current.roleIds || []).slice() : []; m.busy = false; render(); toast(assign ? 'Cargo atribuído' : 'Cargo removido'); } }).catch((e) => { if (A.modal === m) { m.busy = false; m.err = errText(e); render(); } }); return true; }
     case 'modal-submit': modalSubmit(); return true;
@@ -3071,10 +3498,10 @@ const sliderHTML = (k, v) => `<input type="range" class="xr" min="0" max="100" s
 /* ---- peças da casca ---- */
 function railHTML() {
   const home = ['friends', 'dm', 'official', 'shop', 'quests', 'plus'].includes(A.view);
-  return `<nav class="x-rail" aria-label="Servidores">
+  return `<nav class="x-rail" data-scroll-key="server-rail" aria-label="Servidores">
   <button type="button" class="rt home${home ? ' on' : ''}" data-act="go-home" aria-label="Mensagens diretas" title="Mensagens diretas">${logoMark(22)}${anyUnread() ? '<i class="udot"></i>' : ''}</button>
   <i class="rsep" aria-hidden="true"></i>
-  ${railServers().map((s) => { const on = A.view === 'server' && A.server === s.id; return `<button type="button" class="rt${on ? ' on' : ''}${SPV('fav_servers', false) && favSrv(s.id) ? ' fav' : ''}" data-act="srv-open" data-id="${s.id}" aria-label="${esc(s.name)}" aria-pressed="${on}" title="${esc(s.name)}" style="background:${s.tile}">${esc(s.ini)}</button>`; }).join('')}
+  ${railServers().map((s) => { const on = A.view === 'server' && A.server === s.id; return `<button type="button" class="rt${on ? ' on' : ''}${SPV('fav_servers', false) && favSrv(s.id) ? ' fav' : ''}" data-act="srv-open" data-id="${s.id}" aria-label="${esc(s.name)}" aria-pressed="${on}" title="${esc(s.name)}" style="background:${s.tile}">${s.iconPath ? `<img src="${esc(serverAssetUrl(s.iconPath))}" alt="" loading="lazy" decoding="async">` : esc(s.ini)}</button>`; }).join('')}
   <button type="button" class="rt act" data-act="srv-new" aria-label="Criar ou entrar em um servidor" title="Adicionar um servidor">${ic(D.plus, 22, '#1B6B47', 2)}</button>
   <button type="button" class="rt act" data-act="srv-explore" aria-label="Explorar servidores públicos" title="Explorar servidores públicos">${ic(D.compass, 22, '#1B6B47', 1.8)}</button>
   ${window.squareDesktop ? '' : `<button type="button" class="rt act" data-act="get-app" aria-label="Baixar o app para computador" title="Baixar o app para computador">${ic(D.download, 22, '#1B6B47', 1.8)}</button>`}
@@ -3115,9 +3542,9 @@ function srvColHTML(s) {
       return heading + rows;
     }).join('');
   };
-  const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" role="menu">
-    <button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor${ic(D.userPlus, 16)}</button>
-    ${s.mine ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : ''}
+  const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" data-scroll-key="server-menu" role="menu">
+    ${serverCan('manage_invites', s) ? '<button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor' + ic(D.userPlus, 16) + '</button>' : ''}
+    ${serverCan('manage_server', s) ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : ''}
     ${serverCan('manage_roles', s) ? `<button type="button" class="pi" data-act="server-roles">${ic(D.users, 16)}Cargos e permissões</button>` : ''}
     ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
     ${serverCan('manage_events', s) ? `<button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button>` : ''}
@@ -3126,7 +3553,7 @@ function srvColHTML(s) {
     ${SPV('dev_mode', false) ? `<button type="button" class="pi" data-act="copy-id" data-id="${esc(s.id)}">Copiar ID do servidor${ic(D.hash || D.plus, 16)}</button>` : ''}
     ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
   </div>` : '';
-  return `<div class="srvh"><button type="button" class="srvn" data-act="srvmenu" aria-haspopup="true" aria-expanded="${!!menu}"><span>${esc(s.name)}</span>${ic(D.down, 14, '#33333A', 2.2)}</button><button type="button" class="hov sq" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 18, '#33333A', 1.7)}</button>${menu}</div>
+  return `<div class="srvh"><button type="button" class="srvn" data-act="srvmenu" aria-haspopup="true" aria-expanded="${!!menu}"><span>${esc(s.name)}</span>${ic(D.down, 14, '#33333A', 2.2)}</button>${serverCan('manage_invites', s) ? '<button type="button" class="hov sq" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">' + ic(D.userPlus, 18, '#33333A', 1.7) + '</button>' : ''}${menu}</div>
   <div class="cnav">${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
   <hr class="chr0">
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
@@ -3136,17 +3563,17 @@ function srvColHTML(s) {
 }
 function userPopHTML() {
   const me = A.me || {}, sub = A.pop.sub || '', pr = me.presence || 'online';
-  const durs = (s) => `<div class="fly fly2">${[['Por 15 minutos', 900000], ['Por 1 hora', 3600000], ['Por 3 horas', 10800000], ['Por 8 horas', 28800000], ['Por 24 horas', 86400000], ['Até eu mudar', 0]].map((d) => `<button type="button" class="pi" data-act="status-set" data-s="${s}" data-ms="${d[1]}">${d[0]}</button>`).join('')}</div>`;
+  const durs = (s) => `<div class="fly fly2" data-scroll-key="user-status-duration-${s}">${[['Por 15 minutos', 900000], ['Por 1 hora', 3600000], ['Por 3 horas', 10800000], ['Por 8 horas', 28800000], ['Por 24 horas', 86400000], ['Até eu mudar', 0]].map((d) => `<button type="button" class="pi" data-act="status-set" data-s="${s}" data-ms="${d[1]}">${d[0]}</button>`).join('')}</div>`;
   const sti = (s, label, desc, dot) => `<div class="pi-w"><button type="button" class="pi st${pr === s ? ' cur' : ''}" data-act="status-set" data-s="${s}" data-ms="0"><i class="sd ${dot} stat"></i><span class="tx"><b>${label}</b>${desc ? `<small>${desc}</small>` : ''}</span>${s === 'online' ? '' : ic(D.chevR, 14, '#55555F', 2.2)}</button>${s === 'online' ? '' : durs(s)}</div>`;
-  const statusFly = `<div class="fly" role="menu">${sti('online', 'Disponível', '', 'on')}${sti('idle', 'Ausente', '', 'idle')}${sti('dnd', 'Não perturbe', 'Você não receberá notificação na área de trabalho', 'dnd')}${sti('invisible', 'Invisível', 'Você vai aparecer Off-line', 'off')}</div>`;
-  const ptsFly = `<div class="fly pts"><div class="ptsh">${ic(D.coin, 30, '#7B6BB5', 1.6)}<b>0</b></div><div class="ptst"><small>Desafios ativos</small><button type="button" class="tagx" data-act="toast-soon" data-msg="O Benefícios Turbo adicionais chegam em breve">Desbloquear 1.2x</button></div>
+  const statusFly = `<div class="fly" data-scroll-key="user-status-options" role="menu">${sti('online', 'Disponível', '', 'on')}${sti('idle', 'Ausente', '', 'idle')}${sti('dnd', 'Não perturbe', 'Você não receberá notificação na área de trabalho', 'dnd')}${sti('invisible', 'Invisível', 'Você vai aparecer Off-line', 'off')}</div>`;
+  const ptsFly = `<div class="fly pts" data-scroll-key="user-points-options"><div class="ptsh">${ic(D.coin, 30, '#7B6BB5', 1.6)}<b>0</b></div><div class="ptst"><small>Desafios ativos</small><button type="button" class="tagx" data-act="toast-soon" data-msg="O Benefícios Turbo adicionais chegam em breve">Desbloquear 1.2x</button></div>
     <button type="button" class="ch2" data-act="go-shop"><span class="ci">${ic(D.grid, 18, '#fff', 1.8)}</span><span class="tx"><b>Compre um item da loja</b><small>Ganhe 2000 Pontos</small></span>${ic(D.chevR, 14, '#55555F', 2.2)}</button>
     <button type="button" class="ch2" data-act="go-shop"><span class="ci">${ic(D.heart, 18, '#fff', 1.8)}</span><span class="tx"><b>Adicione um item à lista de desejos</b><small>Ganhe 150 Pontos</small></span>${ic(D.chevR, 14, '#55555F', 2.2)}</button>
     <div class="ptsb"><button type="button" class="mbtn ghost sm" data-act="go-quests">${ic(D.quest, 16, '#1D1D22', 1.8)}Missões</button><button type="button" class="mbtn ghost sm" data-act="go-shop">${ic(D.grid, 16, '#1D1D22', 1.8)}Loja</button></div>
     <small class="ptsf">Pontos resgatados no total • <a href="#" data-act="soon" data-msg="A central de ajuda abre pelo ? no topo">Precisa de ajuda?</a></small></div>`;
-  const acctFly = `<div class="fly" role="menu"><div class="pi cur2">${xAv(me, 'xs')}<span class="tx"><b>${esc(me.user || displayName())}</b></span>${ic(D.check, 16, '#4B4BC8', 2.6)}</div><button type="button" class="pi" data-act="open-settings" data-p="account"><span class="tx"><b>Gerenciar contas</b></span></button></div>`;
+  const acctFly = `<div class="fly" data-scroll-key="user-account-options" role="menu"><div class="pi cur2">${xAv(me, 'xs')}<span class="tx"><b>${esc(me.user || displayName())}</b></span>${ic(D.check, 16, '#4B4BC8', 2.6)}</div><button type="button" class="pi" data-act="open-settings" data-p="account"><span class="tx"><b>Gerenciar contas</b></span></button></div>`;
   const row = (key, icon, label, fly, lead) => `<div class="pi-w"><button type="button" class="pi" data-act="pop-sub" data-sub="${key}" aria-expanded="${sub === key}">${lead || ic(icon, 18, '#33333A', 1.7)}<span class="tx"><b>${label}</b></span>${ic(D.chevR, 14, '#55555F', 2.2)}</button>${sub === key ? fly : ''}</div>`;
-  return `<div class="pop upop" role="menu" aria-label="Seu perfil">
+  return `<div class="pop upop" data-scroll-key="user-menu" role="menu" aria-label="Seu perfil">
   <div class="ubanner" style="background:${esc(me.accent || '#9D8CCF')}"></div>
   <div class="uav">${xAv(me, 'xl')}<button type="button" class="think" data-act="edit-profile">${ic(D.plus, 14, '#33333A', 2)}<span>${me.status ? esc(me.status) : 'O que você tem lido?'}</span></button></div>
   <div class="uname"><b>${esc(displayName())}</b><small>${esc(me.user || '')}</small></div>
@@ -3159,9 +3586,9 @@ function userPopHTML() {
 function micPopHTML() {
   const sub = A.pop.sub || '', dev = SPV('in_device', 'default'), prof = SPV('input_profile', 'custom'), vol = SPV('in_vol', 100);
   const l = (A.devs && A.devs.in) || [];
-  const fly = sub === 'indev' ? `<div class="fly"><button type="button" class="pi${dev === 'default' ? ' cur' : ''}" data-act="pop-dev" data-k="in_device" data-id="default"><span class="tx"><b>Padrão</b></span></button>${l.map((d) => `<button type="button" class="pi${dev === d.id ? ' cur' : ''}" data-act="pop-dev" data-k="in_device" data-id="${esc(d.id)}"><span class="tx"><b>${esc(d.label)}</b></span></button>`).join('')}</div>`
-    : sub === 'inprof' ? `<div class="fly">${Object.keys(PROFS).map((k) => `<button type="button" class="pi${prof === k ? ' cur' : ''}" data-act="pop-dev" data-k="input_profile" data-id="${k}"><span class="tx"><b>${PROFS[k]}</b></span></button>`).join('')}</div>` : '';
-  return `<div class="pop dpop mic" role="menu" aria-label="Opções do microfone">
+  const fly = sub === 'indev' ? `<div class="fly" data-scroll-key="microphone-device-options"><button type="button" class="pi${dev === 'default' ? ' cur' : ''}" data-act="pop-dev" data-k="in_device" data-id="default"><span class="tx"><b>Padrão</b></span></button>${l.map((d) => `<button type="button" class="pi${dev === d.id ? ' cur' : ''}" data-act="pop-dev" data-k="in_device" data-id="${esc(d.id)}"><span class="tx"><b>${esc(d.label)}</b></span></button>`).join('')}</div>`
+    : sub === 'inprof' ? `<div class="fly" data-scroll-key="microphone-profile-options">${Object.keys(PROFS).map((k) => `<button type="button" class="pi${prof === k ? ' cur' : ''}" data-act="pop-dev" data-k="input_profile" data-id="${k}"><span class="tx"><b>${PROFS[k]}</b></span></button>`).join('')}</div>` : '';
+  return `<div class="pop dpop mic" data-scroll-key="microphone-menu" role="menu" aria-label="Opções do microfone">
   <div class="pi-w"><button type="button" class="pi two" data-act="pop-sub" data-sub="indev"><span class="tx"><b>Dispositivo de entrada</b><small>${esc(devLabel('in', dev))}</small></span>${ic(D.chevR, 14, '#55555F', 2.2)}</button>${sub === 'indev' ? fly : ''}</div>
   <div class="pi-w"><button type="button" class="pi two" data-act="pop-sub" data-sub="inprof"><span class="tx"><b>Perfil de entrada</b><small>${PROFS[prof] || 'Personalizado'}</small></span>${ic(D.chevR, 14, '#55555F', 2.2)}</button>${sub === 'inprof' ? fly : ''}</div>
   <hr class="chr0"><div class="vol"><b>Volume de entrada</b>${sliderHTML('in_vol', vol)}</div><hr class="chr0">
@@ -3170,8 +3597,8 @@ function micPopHTML() {
 function headPopHTML() {
   const sub = A.pop.sub || '', dev = SPV('out_device', 'default'), vol = SPV('out_vol', 100);
   const l = (A.devs && A.devs.out) || [];
-  const fly = sub === 'outdev' ? `<div class="fly"><button type="button" class="pi${dev === 'default' ? ' cur' : ''}" data-act="pop-dev" data-k="out_device" data-id="default"><span class="tx"><b>Padrão</b></span></button>${l.map((d) => `<button type="button" class="pi${dev === d.id ? ' cur' : ''}" data-act="pop-dev" data-k="out_device" data-id="${esc(d.id)}"><span class="tx"><b>${esc(d.label)}</b></span></button>`).join('')}</div>` : '';
-  return `<div class="pop dpop head" role="menu" aria-label="Opções do áudio">
+  const fly = sub === 'outdev' ? `<div class="fly" data-scroll-key="audio-device-options"><button type="button" class="pi${dev === 'default' ? ' cur' : ''}" data-act="pop-dev" data-k="out_device" data-id="default"><span class="tx"><b>Padrão</b></span></button>${l.map((d) => `<button type="button" class="pi${dev === d.id ? ' cur' : ''}" data-act="pop-dev" data-k="out_device" data-id="${esc(d.id)}"><span class="tx"><b>${esc(d.label)}</b></span></button>`).join('')}</div>` : '';
+  return `<div class="pop dpop head" data-scroll-key="audio-menu" role="menu" aria-label="Opções do áudio">
   <div class="pi-w"><button type="button" class="pi two" data-act="pop-sub" data-sub="outdev"><span class="tx"><b>Dispositivo de saída</b><small>${esc(devLabel('out', dev))}</small></span>${ic(D.chevR, 14, '#55555F', 2.2)}</button>${sub === 'outdev' ? fly : ''}</div>
   <hr class="chr0"><div class="vol"><b>Volume de saída</b>${sliderHTML('out_vol', vol)}</div><hr class="chr0">
   <button type="button" class="pi" data-act="open-settings" data-p="voice">${ic(D.gear, 18, '#33333A', 1.7)}<span class="tx"><b>Configurações de voz</b></span></button></div>`;
@@ -3189,7 +3616,7 @@ function ubarHTML() {
 function leftHTML() {
   const srv = A.view === 'server' ? curServer() : null;
   return `<div class="x-left${A.drawer ? ' open' : ''}">
-  <div class="x-lt">${railHTML()}<aside class="x-col" aria-label="${srv ? 'Canais do servidor' : 'Mensagens diretas'}"><div class="x-cs" id="sscroll">${A.world === 'loading' ? skWrap(`<div style="padding:12px 10px">${skRows(7, 32)}</div>`) : srv ? srvColHTML(srv) : dmColHTML()}</div></aside></div>
+  <div class="x-lt">${railHTML()}<aside class="x-col" aria-label="${srv ? 'Canais do servidor' : 'Mensagens diretas'}"><div class="x-cs" id="sscroll" data-scroll-key="channel-navigation">${A.world === 'loading' ? skWrap(`<div style="padding:12px 10px">${skRows(7, 32)}</div>`) : srv ? srvColHTML(srv) : dmColHTML()}</div></aside></div>
   <div class="x-ubw">${ubarHTML()}</div></div>${A.drawer ? '<button type="button" class="x-bk" data-act="drawer" aria-label="Fechar menu"></button>' : ''}`;
 }
 function titlebarHTML() {
@@ -3219,20 +3646,20 @@ function addFriendHTML() {
 }
 function friendsPageHTML() {
   const tab = A.ftab, t = (k, l) => `<button type="button" class="ftab${tab === k ? ' on' : ''}" data-act="ftab" data-k="${k}" aria-pressed="${tab === k}">${l}</button>`;
-  const body = tab === 'add' ? addFriendHTML() : `<label class="fsearch"><input id="gsearch" type="text" placeholder="Buscar" value="${esc(A.gq)}" data-app-bind="gq" autocomplete="off" aria-label="Buscar amigos">${ic(D.search, 18, '#55555F', 1.8)}</label><div class="flist2" id="flist">${flistHTML()}</div>`;
+  const body = tab === 'add' ? addFriendHTML() : `<label class="fsearch"><input id="gsearch" type="text" placeholder="Buscar" value="${esc(A.gq)}" data-app-bind="gq" autocomplete="off" aria-label="Buscar amigos">${ic(D.search, 18, '#55555F', 1.8)}</label><div class="flist2" id="flist" data-scroll-key="friends-list">${flistHTML()}</div>`;
   return `<header class="x-ph"><div class="pt fpt">${ic(D.users, 22, '#33333A', 1.6)}<h1>Amigos</h1></div><i class="dotsep" aria-hidden="true"></i>${t('online', 'Disponível')}${t('all', 'Todos')}<button type="button" class="ftab add${tab === 'add' ? ' on' : ''}" data-act="ftab" data-k="add" aria-pressed="${tab === 'add'}">Adicionar amigo</button><span class="tsp"></span><button type="button" class="hov sq" data-act="toast-soon" data-msg="Conversas em grupo chegam em breve" aria-label="Nova conversa em grupo" title="Nova conversa em grupo">${ic(D.userPlus, 20, '#33333A', 1.7)}</button></header>
-  <div class="x-pb"><section class="x-pm">${body}</section><aside class="x-act" aria-label="Ativo agora"><h2>Ativo agora</h2><div class="acard"><b>Por enquanto, está quieto...</b><p>Quando um(a) amigo(a) começa uma atividade, como jogar um jogo ou bater papo por voz, mostraremos aqui!</p></div></aside></div>`;
+  <div class="x-pb"><section class="x-pm" data-scroll-key="page-content">${body}</section><aside class="x-act" data-scroll-key="active-now" aria-label="Ativo agora"><h2>Ativo agora</h2><div class="acard"><b>Por enquanto, está quieto...</b><p>Quando um(a) amigo(a) começa uma atividade, como jogar um jogo ou bater papo por voz, mostraremos aqui!</p></div></aside></div>`;
 }
 function officialPageHTML() {
   const name = (displayName() || '').split(' ')[0];
   return `<header class="x-ph"><div class="pt"><span class="xav sm sqo">${logoMark(16)}</span><h1>Shiqi <u class="ofi">${ic(D.check, 10, '#fff', 3.2)}OFICIAL</u></h1></div></header>
-  <div class="x-pb"><div class="x-chat"><div class="msgs"><div class="fill"></div><div class="min"><div class="col"><span class="av40 sqo">${logoMark(20)}</span></div><div class="bub"><span class="an">Shiqi</span>Olá, ${esc(name)}! Bem-vindo(a) à Shiqi. Aqui você conversa com amigos, cria servidores e participa de comunidades. Para começar, adicione um amigo ou crie o seu primeiro servidor.</div></div></div>
+  <div class="x-pb"><div class="x-chat"><div class="msgs" data-scroll-key="message-history"><div class="fill"></div><div class="min"><div class="col"><span class="av40 sqo">${logoMark(20)}</span></div><div class="bub"><span class="an">Shiqi</span>Olá, ${esc(name)}! Bem-vindo(a) à Shiqi. Aqui você conversa com amigos, cria servidores e participa de comunidades. Para começar, adicione um amigo ou crie o seu primeiro servidor.</div></div></div>
   <div class="comp"><div class="cbar"><input type="text" placeholder="Você não pode responder a esta conversa." disabled aria-label="Resposta indisponível"></div></div></div></div>`;
 }
 function dmPageHTML() {
   const peer = dmPeer(A.channel) || { name: 'Conversa', ini: '?', g: G.lilac, id: '' };
   return `<header class="x-ph dm-header"><div class="pt" data-dm-peer="${esc(peer.id)}" tabindex="0" aria-haspopup="true">${ic(D.at, 22, '#33333A', 1.6)}<h1>${esc(peer.name)}</h1><i class="sd ${sdCls(peer)} inl"></i></div><span class="tsp"></span><button type="button" class="hov sq${A.panel === 'search' ? ' sel' : ''}" data-act="nav" data-k="search" aria-label="Buscar mensagens" title="Buscar mensagens">${ic(D.search, 20, '#33333A', 1.7)}</button><button type="button" class="hov sq" data-act="profile" data-id="${peer.id}" aria-label="Ver perfil" title="Ver perfil">${ic(D.user, 20, '#33333A', 1.7)}</button></header>
-  <div class="x-pb"><div class="x-chat"><div class="msgs" id="msgs" role="log" aria-label="Mensagens" aria-live="polite">${serverMsgsHTML()}</div>${composerHTML(true, 'Conversar com @' + peer.name)}</div></div>`;
+  <div class="x-pb"><div class="x-chat"><div class="msgs" id="msgs" data-scroll-key="message-history" role="log" aria-label="Mensagens" aria-live="polite">${serverMsgsHTML()}</div>${composerHTML(true, 'Conversar com @' + peer.name)}</div></div>`;
 }
 function voiceAvatarHTML(p, cls) {
   const image = p.avatar
@@ -3275,7 +3702,7 @@ function voicePageHTML(srv, g) {
     const card = `<div class="vcard"><div class="vart" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="vcb"><button type="button" class="mbtn ghost" data-act="vinvite">${ic(D.userPlus, 16, '#1D1D22', 1.8)}Convidar para voz</button><button type="button" class="mbtn ghost" data-act="toast-soon" data-msg="As atividades chegam em breve">${ic(D.apps, 16, '#1D1D22', 1.8)}Escolher atividade</button></div></div>`;
     const db = (act, icon, label, on, bad, extra = '') => `<button type="button" class="vdb${on ? ' sel' : ''}${bad ? ' off' : ''}" data-act="${act}" ${extra} aria-label="${label}" title="${label}">${ic(icon, 22, on ? '#fff' : bad ? '#B3261E' : '#1D1D22', 1.8)}</button>`;
     return `<div class="vp call desk"><header class="vph dk"><span class="vtitle">${ic(D.volume, 20, '#33333A', 1.8)}<b>${esc(g.name)}</b></span><span class="tsp"></span><button type="button" class="vib" data-act="vback" aria-label="Abrir o chat de texto" title="Chat de texto">${ic(D.bubble, 20, '#1D1D22', 1.8)}</button></header>
-    <div class="vbody"><div class="vgrid n${Math.min(people.length, 10)}${alone ? ' withinv' : ''}">${people.map(tile).join('')}${alone ? card : ''}</div></div>
+    <div class="vbody" data-scroll-key="voice-prejoin-body"><div class="vgrid n${Math.min(people.length, 10)}${alone ? ' withinv' : ''}">${people.map(tile).join('')}${alone ? card : ''}</div></div>
     <div class="vdockw dk">${fx}<button type="button" class="vcorner l" data-act="vinvite" aria-label="Convidar para voz" title="Convidar para voz">${ic(D.userPlus, 22, '#33333A', 1.8)}</button>
     <div class="vdock dk" role="toolbar" aria-label="Controles da chamada">
       <div class="vgp">${db('mute', off ? D.micOff : D.mic, off ? 'Ativar microfone' : 'Silenciar microfone', false, off, `aria-pressed="${off}"`)}<button type="button" class="vdb chev" data-act="pop" data-k="mic" aria-label="Opções do microfone" aria-expanded="${pk === 'mic'}">${ic(D.down, 12, '#33333A', 2.4)}</button>${db('vcam', cam ? D.camera : D.camOff, cam ? 'Desligar câmera' : 'Ligar câmera', cam, false, `aria-pressed="${cam}"`)}${db('vscr', D.screen, scr ? 'Parar de compartilhar a tela' : 'Compartilhar tela', scr, false, `aria-pressed="${scr}"`)}</div>
@@ -3284,7 +3711,7 @@ function voicePageHTML(srv, g) {
     <span class="vcorner r"><button type="button" class="vib" data-act="toast-soon" data-msg="A janela separada chega em breve" aria-label="Abrir em outra janela" title="Abrir em outra janela">${ic(D.popout, 20, '#33333A', 1.8)}</button><button type="button" class="vib" data-act="vfull" aria-label="Tela cheia" title="Tela cheia">${ic(D.expand, 20, '#33333A', 1.8)}</button></span></div></div>`;
   }
   return `<div class="vp call"><div class="vsheet">${head}
-  <div class="vbody"><div class="vgrid n${Math.min(people.length, 10)}">${people.map(tile).join('')}</div>
+  <div class="vbody" data-scroll-key="voice-call-body"><div class="vgrid n${Math.min(people.length, 10)}">${people.map(tile).join('')}</div>
   ${people.length <= 1 ? `<button type="button" class="vinv" data-act="vinvite"><span class="vinvi">${ic(D.userPlus, 24, '#fff', 1.8)}</span><span class="tx"><b>Adicionar pessoas ao bate-papo em voz</b><small>Avise o grupo que você está aqui!</small></span>${ic(D.chevR, 18, '#55555F', 2.2)}</button>` : ''}</div>
   <div class="vdockw">${fx}<div class="vdock" role="toolbar" aria-label="Controles da chamada">
     <button type="button" class="vdb${cam ? ' sel' : ''}" data-act="vcam" aria-pressed="${cam}" aria-label="${cam ? 'Desligar câmera' : 'Ligar câmera'}">${ic(cam ? D.camera : D.camOff, 24, cam ? '#fff' : '#1D1D22', 1.8)}</button>
@@ -3299,7 +3726,7 @@ function serverPageHTML() {
   const ib = (act, icon, label, on, extra = '') => `<button type="button" class="hov sq${on ? ' sel' : ''}" data-act="${act}" ${extra} aria-label="${label}" title="${label}">${ic(icon, 20, '#33333A', 1.7)}</button>`;
   return `<header class="x-ph"><div class="pt">${ic(D.hash, 22, '#33333A', 1.7)}<h1>${esc(chObj ? chObj.name : 'Sem canal')}</h1></div><span class="tsp"></span>${ib('toast-soon', D.threads, 'Tópicos', false, 'data-msg="Os tópicos chegam em breve"')}${ib('toast-soon', D.bell, 'Configurações de notificação', false, 'data-msg="As notificações por canal chegam em breve"')}${ib('nav', D.pin, 'Mensagens fixadas', A.panel === 'pins', 'data-k="pins"')}${ib('nav', D.users, 'Lista de membros', A.showMembers, 'data-k="members"')}<button type="button" class="xsearch" data-act="nav" data-k="search" aria-label="Buscar mensagens"><span>Buscar ${esc(srv.name)}</span>${ic(D.search, 16, '#55555F', 1.8)}</button></header>
   <div class="x-pb"><div class="x-chat"><div class="msgs" id="msgs" role="log" aria-label="Mensagens" aria-live="polite">${serverMsgsHTML()}</div>${composerHTML(!!chObj, chObj ? 'Conversar em #' + chObj.name : 'Crie um canal de texto para conversar')}</div>
-  ${A.showMembers ? `<aside class="x-mem" aria-label="Lista de membros"><div class="mlist" id="mlist">${membersListHTML()}</div></aside>` : ''}</div>`;
+  ${A.showMembers ? `<aside class="x-mem" aria-label="Lista de membros"><div class="mlist" id="mlist" data-scroll-key="member-list">${membersListHTML()}</div></aside>` : ''}</div>`;
 }
 function welcomeHTML(srv, chObj) {
   if (!srv.mine) return `<div class="wlc"><h2>Bem-vindo(a) a ${esc(srv.name)}</h2><p>Este é o começo do canal #${esc(chObj ? chObj.name : '')}.</p></div>`;
@@ -3323,7 +3750,7 @@ function qsResHTML(q) {
   return all.length ? all.join('') : '<p class="mnote">Nada encontrado.</p>';
 }
 function qsHTML() {
-  return `<div class="mback qsb" data-act="modal-bg"><div class="modal qs" role="dialog" aria-modal="true" aria-label="Encontre ou comece uma conversa"><input id="qs-in" class="qsin" type="text" placeholder="Onde você quer ir?" value="${esc(A.modal.q || '')}" data-app-bind="m:q" autocomplete="off" aria-label="Buscar"><div class="qsres" id="qsres">${qsResHTML(A.modal.q)}</div><div class="qsf">Procure amigos, servidores e canais.</div></div></div>`;
+  return `<div class="mback qsb" data-act="modal-bg"><div class="modal qs" role="dialog" aria-modal="true" aria-label="Encontre ou comece uma conversa"><input id="qs-in" class="qsin" type="text" placeholder="Onde você quer ir?" value="${esc(A.modal.q || '')}" data-app-bind="m:q" autocomplete="off" aria-label="Buscar"><div class="qsres" id="qsres" data-scroll-key="quick-search-results">${qsResHTML(A.modal.q)}</div><div class="qsf">Procure amigos, servidores e canais.</div></div></div>`;
 }
 function srvNewHTML(m) {
   const first = !SERVERS.length, step = m.step;
@@ -3363,7 +3790,7 @@ function appView() {
   if (window.SQ_SET && window.SQ_SET.def.in_vol === undefined) window.SQ_SET.def.in_vol = 100;
   const panel = A.panel ? PANELS[A.panel] : null;
   const reqRow = (p) => `<div class="it req"><button type="button" class="pf" data-act="profile" data-id="${p.id}" aria-label="Ver perfil de ${esc(p.name)}" style="background:${p.g}">${esc(p.ini)}</button><span class="tx"><b>${esc(p.name)}</b><span>Quer ser seu amigo${p.user ? ' · @' + esc(p.user) : ''}</span>${p.note ? `<span class="rnote">“${esc(p.note)}”</span>` : ''}</span><button type="button" class="mbtn sm ghost" data-act="fr-decline" data-id="${p.id}">Recusar</button><button type="button" class="mbtn sm" data-act="fr-accept" data-id="${p.id}">Aceitar</button></div>`;
-  const panelHTML = panel ? `<div class="panel" role="dialog" aria-label="${panel.title}"><div class="ph"><span>${panel.title}</span><button type="button" class="hov sq" data-act="close-panel" aria-label="Fechar painel">${ic(D.close, 16, '#55555F', 1.8)}</button></div>
+  const panelHTML = panel ? `<div class="panel" data-scroll-key="side-panel" role="dialog" aria-label="${panel.title}"><div class="ph"><span>${panel.title}</span><button type="button" class="hov sq" data-act="close-panel" aria-label="Fechar painel">${ic(D.close, 16, '#55555F', 1.8)}</button></div>
     ${A.panel === 'search' ? searchPanelHTML() : A.panel === 'mentions' ? mentionsPanelHTML() : A.panel === 'notif' ? (A.incoming.length ? A.incoming.map(reqRow).join('') : '<div class="it"><span>Nada por aqui ainda.</span></div>') + '<button type="button" class="it res" data-act="mentions-open"><b>Ver menções</b><span>Mensagens em que citaram você</span></button>' : panel.items.length ? panel.items.map((it) => `<div class="it"><b>${esc(it.t)}</b><span>${esc(it.s)}</span></div>`).join('') : '<div class="it"><span>Nada por aqui ainda.</span></div>'}</div>` : '';
   markCur();
   const ready = A.world === 'ready', v = A.view;
@@ -3380,9 +3807,9 @@ function appView() {
   let fm = '';
   if (A.pop && A.pop.k === 'fmenu') {
     const p = findPerson(A.pop.id);
-    if (p) fm = `<div class="pop fm" role="menu" style="left:${A.pop.x}px;top:${A.pop.y}px"><button type="button" class="pi" data-act="profile" data-id="${p.id}"><span class="tx"><b>Ver perfil</b></span></button><button type="button" class="pi" data-act="dm-open" data-id="${p.id}"><span class="tx"><b>Enviar mensagem</b></span></button><button type="button" class="pi bad" data-act="fr-remove" data-id="${p.id}"><span class="tx"><b>Remover amigo</b></span></button><button type="button" class="pi bad" data-act="fr-block" data-id="${p.id}"><span class="tx"><b>Bloquear</b></span></button></div>`;
+    if (p) fm = `<div class="pop fm" data-scroll-key="context-popover" role="menu" style="left:${A.pop.x}px;top:${A.pop.y}px"><button type="button" class="pi" data-act="profile" data-id="${p.id}"><span class="tx"><b>Ver perfil</b></span></button><button type="button" class="pi" data-act="dm-open" data-id="${p.id}"><span class="tx"><b>Enviar mensagem</b></span></button><button type="button" class="pi bad" data-act="fr-remove" data-id="${p.id}"><span class="tx"><b>Remover amigo</b></span></button><button type="button" class="pi bad" data-act="fr-block" data-id="${p.id}"><span class="tx"><b>Bloquear</b></span></button></div>`;
   }
-  return `<div class="x">${titlebarHTML()}<div class="x-bd">${leftHTML()}<main class="x-main" aria-label="Conteúdo">${page}</main></div>${panelHTML}${fm}${!ready ? '' : ''}${modalHTML()}${adminModalHTML()}${imageViewerHTML()}</div>`;
+  return `<div class="x">${titlebarHTML()}<div class="x-bd">${leftHTML()}<main class="x-main" data-scroll-key="main-content" aria-label="Conteúdo">${page}</main></div>${panelHTML}${fm}${!ready ? '' : ''}${modalHTML()}${adminModalHTML()}${imageViewerHTML()}</div>`;
 }
 
 
@@ -3474,7 +3901,14 @@ function shellAct(act, el, ev) {
     case 'drawer': A.drawer = !A.drawer; render(); return true;
     case 'csec': A.csec[el.dataset.k] = !A.csec[el.dataset.k]; render(); return true;
     case 'srvmenu': A.pop = A.pop && A.pop.k === 'srv' ? null : { k: 'srv', sub: '' }; render(); return true;
-    case 'server-settings': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode alterar as configurações.'); return true; } A.pop = null; A.modal = { type: 'server-settings', name: server.name, description: server.description || '', isPublic: !!server.pub, confirmName: '', section: 'overview', err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-settings': {
+      const server = curServer();
+      if (!server || !serverCan('manage_server', server)) { toast('Você não tem permissão para gerenciar este servidor.'); return true; }
+      const snapshot = serverProfileSnapshot(server);
+      A.pop = null;
+      A.modal = { type: 'server-settings', original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, assetUploadTokens: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '' };
+      render(); return true;
+    }
     case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'pop': { const k = el.dataset.k; A.pop = A.pop && A.pop.k === k ? null : { k, sub: '' }; if (A.pop && (k === 'mic' || k === 'head')) loadDevs(); render(); return true; }
     case 'pop-sub': if (A.pop) { const x = el.dataset.sub; A.pop.sub = A.pop.sub === x ? '' : x; if (x === 'indev' || x === 'outdev') loadDevs(); render(); } return true;
@@ -3610,13 +4044,75 @@ $root.addEventListener('input', (e) => {
     if (t.dataset.appBind === 'sq') { A.sq = t.value; clearTimeout(sqTimer); sqTimer = setTimeout(() => { runSearch(); if (A.panel === 'search') render(); }, 350); return; }
     if (t.dataset.appBind === 'search') { A.search = t.value; const l = document.getElementById('mlist'); if (l) l.innerHTML = membersListHTML(); }
     else if (t.dataset.appBind === 'gq') { A.gq = t.value; A.search = t.value; refilter(); }
-    else if (t.dataset.appBind.startsWith('m:')) { if (A.modal) { A.modal[t.dataset.appBind.slice(2)] = t.value; if (A.modal.type === 'qs') { const r = document.getElementById('qsres'); if (r) r.innerHTML = qsResHTML(A.modal.q); } else if (A.modal.type === 'invite' && t.dataset.appBind === 'm:friendQuery') { const r = document.getElementById('invite-friends'); if (r) r.innerHTML = inviteFriendsHTML(A.modal); } } }
+    else if (t.dataset.appBind.startsWith('m:')) {
+      if (A.modal) {
+        const m = A.modal, field = t.dataset.appBind.slice(2);
+        if (m.type === 'server-settings' && m.draft) {
+          m.draft[field] = t.value;
+          if (field === 'tagsText') m.draft.tags = parseServerList(t.value, 12, 32);
+          if (field === 'gamesText') m.draft.games = parseServerList(t.value, 20, 48);
+          updateServerSettingsPreview(m);
+          const colorText = t.id === 'mf-server-accent' ? t.parentElement.querySelector('span') : null;
+          if (colorText) colorText.textContent = t.value.toUpperCase();
+        } else {
+          m[field] = t.value;
+          if (m.type === 'server-role-edit' && m.draft) m.draft[field] = t.value;
+          if (m.type === 'server-role-edit' && ['name','color','style','icon','gradientStart','gradientEnd'].includes(field)) updateServerRolePreview(m);
+          if (m.type === 'server-roles' && field === 'roleQuery') {
+            const q = t.value.trim().toLowerCase();
+            $root.querySelectorAll('[data-role-search]').forEach((row) => { row.hidden = !!q && !row.dataset.roleSearch.includes(q); });
+          }
+          if (m.type === 'server-role-edit' && field === 'permissionQuery') {
+            const q = t.value.trim().toLowerCase();
+            $root.querySelectorAll('[data-permission-search]').forEach((row) => { row.hidden = !!q && !row.dataset.permissionSearch.includes(q); });
+          }
+          if (m.type === 'qs') { const r = document.getElementById('qsres'); if (r) r.innerHTML = qsResHTML(m.q); }
+          else if (m.type === 'invite' && field === 'friendQuery') { const r = document.getElementById('invite-friends'); if (r) r.innerHTML = inviteFriendsHTML(m); }
+        }
+      }
+    }
     else { A.draft = t.value; const b = document.getElementById('send-btn'); if (b) b.hidden = !A.draft.trim(); if (t.value) sendTyping(); }
     return;
   }
   const b = t.dataset.bind;
   if (!b || t.type === 'checkbox' || t.tagName === 'SELECT') return;
   setPath(b, t.value); onBound(b, t);
+});
+$root.addEventListener('dragstart', (e) => {
+  const row = e.target && e.target.closest ? e.target.closest('[data-role-drag]') : null;
+  if (!row || !A.modal || A.modal.type !== 'server-roles' || A.modal.reordering) { e.preventDefault(); return; }
+  A.roleDragId = row.dataset.roleDrag;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', A.roleDragId);
+  }
+  row.classList.add('dragging');
+});
+$root.addEventListener('dragover', (e) => {
+  const row = e.target && e.target.closest ? e.target.closest('[data-role-drag]') : null;
+  if (!row || !A.roleDragId || !A.modal || A.modal.type !== 'server-roles') return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  $root.querySelectorAll('[data-role-drag]').forEach((el) => el.classList.toggle('drag-over', el === row));
+});
+$root.addEventListener('drop', (e) => {
+  const row = e.target && e.target.closest ? e.target.closest('[data-role-drag]') : null;
+  if (!row || !A.roleDragId || !A.modal || A.modal.type !== 'server-roles') return;
+  e.preventDefault();
+  const valid = (curServer() && curServer().roles || []).filter((r) => serverCanManageRole(curServer(), r)).map((r) => r.id);
+  const order = (A.modal.roleOrder || valid).slice();
+  const from = order.indexOf(A.roleDragId), to = order.indexOf(row.dataset.roleDrag);
+  const dragged = A.roleDragId;
+  A.roleDragId = null;
+  $root.querySelectorAll('[data-role-drag]').forEach((el) => el.classList.remove('dragging','drag-over'));
+  if (from < 0 || to < 0 || from === to) return;
+  order.splice(from, 1);
+  order.splice(to, 0, dragged);
+  persistServerRoleOrder(order);
+});
+$root.addEventListener('dragend', () => {
+  A.roleDragId = null;
+  $root.querySelectorAll('[data-role-drag]').forEach((el) => el.classList.remove('dragging','drag-over'));
 });
 $root.addEventListener('wheel', (e) => {
   const c = e.target && e.target.closest ? e.target.closest('#scar') : null;
@@ -3627,6 +4123,23 @@ $root.addEventListener('wheel', (e) => {
 }, { passive: false });
 $root.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.dataset.serverAsset && A.modal && A.modal.type === 'server-settings') {
+    uploadServerAsset(t);
+    return;
+  }
+  if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'server-role-edit') {
+    const field = t.dataset.appBind.slice(2);
+    A.modal[field] = t.value;
+    if (A.modal.draft) A.modal.draft[field] = t.value;
+    updateServerRolePreview(A.modal);
+    return;
+  }
+  if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'server-settings') {
+    const field = t.dataset.appBind.slice(2);
+    A.modal.draft[field] = t.value;
+    updateServerSettingsPreview(A.modal);
+    return;
+  }
   if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'channel-permissions') {
     const field = t.dataset.appBind.slice(2), m = A.modal, srv = curServer();
     if (field === 'targetType') {

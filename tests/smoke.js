@@ -58,7 +58,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], serverRoles: [], serverMemberRoles: [], overrides: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
@@ -82,7 +82,20 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         return send(200, id);
       }
       if (fn === 'set_server_public') { world.publicCalls.push(body); const sv = world.servers.find((x) => x.id === body.p_server); if (sv) sv.is_public = body.p_public; return send(204, null); }
-      if (fn === 'update_server_settings') { const sv = world.servers.find((x) => x.id === body.p_server); if (sv) Object.assign(sv, { name: body.p_name, description: body.p_description, is_public: body.p_is_public, updated_at: new Date().toISOString() }); world.serverSettingsCalls.push(body); return send(204, null); }
+      if (fn === 'update_server_profile') {
+        if (world.failProfileSave) return send(400, { message: 'profile_update_failed' });
+        const sv = world.servers.find((x) => x.id === body.p_server);
+        if (!sv) return send(404, { message: 'server_not_found' });
+        Object.assign(sv, {
+          name: body.p_name, description: body.p_description, is_public: body.p_is_public,
+          icon_path: body.p_icon_path, banner_path: body.p_banner_path,
+          accent_color: body.p_accent_color, gradient_start: body.p_gradient_start,
+          gradient_end: body.p_gradient_end, tags: body.p_tags, games: body.p_games,
+          updated_at: new Date().toISOString()
+        });
+        world.serverSettingsCalls.push(body);
+        return send(204, null);
+      }
       if (fn === 'delete_server') { const sv = world.servers.find((x) => x.id === body.p_server); if (!sv || sv.name !== body.p_confirm_name) return send(400, { message: 'server_name_confirmation_mismatch' }); world.serverDeletes.push(body); world.servers = world.servers.filter((x) => x.id !== body.p_server); return send(204, null); }
       if (fn === 'pin_server') {
         if (!body.p_pin) { world.pins = world.pins.filter((x) => x !== body.p_server); return send(204, null); }
@@ -113,8 +126,33 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         world.channels.push({ id, server_id: body.p_server, name: body.p_name, kind: body.p_kind, category_id: body.p_category || null, position: world.channels.length });
         return send(200, id);
       }
-      if (fn === 'create_server_role') { const id = 'role' + world.nextId++; const position = Math.max(0, ...world.serverRoles.filter((r) => r.server_id === body.p_server).map((r) => r.position)) + 100; world.serverRoles.push({ id, server_id: body.p_server, name: body.p_name, color: body.p_color, position, permissions: body.p_permissions || [], is_default: false }); return send(200, id); }
-      if (fn === 'update_server_role') { const role = world.serverRoles.find((r) => r.id === body.p_role); if (role) Object.assign(role, { name: body.p_name, color: body.p_color, position: body.p_position, permissions: body.p_permissions || [] }); return send(204, null); }
+      if (fn === 'create_server_role_full') {
+        const id = 'role' + world.nextId++;
+        const position = Math.max(0, ...world.serverRoles.filter((r) => r.server_id === body.p_server).map((r) => r.position)) + 100;
+        world.serverRoles.push({
+          id, server_id: body.p_server, name: body.p_name, color: body.p_color, position,
+          permissions: body.p_permissions || [], is_default: false, style: body.p_style,
+          icon: body.p_icon, gradient_start: body.p_gradient_start, gradient_end: body.p_gradient_end
+        });
+        return send(200, id);
+      }
+      if (fn === 'update_server_role_full') {
+        const role = world.serverRoles.find((r) => r.id === body.p_role && r.server_id === body.p_server);
+        if (!role) return send(404, { message: 'role_not_found' });
+        Object.assign(role, {
+          name: body.p_name, color: body.p_color, position: body.p_position,
+          permissions: body.p_permissions || [], style: body.p_style, icon: body.p_icon,
+          gradient_start: body.p_gradient_start, gradient_end: body.p_gradient_end
+        });
+        return send(204, null);
+      }
+      if (fn === 'reorder_server_roles') {
+        world.reorderCalls.push(body);
+        const roles = world.serverRoles.filter((r) => r.server_id === body.p_server && body.p_role_ids.includes(r.id));
+        const slots = roles.map((r) => r.position).sort((a, b) => b - a);
+        body.p_role_ids.forEach((id, i) => { const role = world.serverRoles.find((r) => r.id === id && r.server_id === body.p_server); if (role) role.position = slots[i]; });
+        return send(204, null);
+      }
       if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
       if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
       if (fn === 'set_channel_permission_override') {
@@ -313,7 +351,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
             body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#5845bb"/></svg>'
           });
         }
-        if (/^\/storage\/v1\/object\/(avatars|attachments)\//.test(url.pathname)) { storageCalls.push([req.method(), url.pathname]); return send(200, { Key: 'ok' }); }
+        if (/^\/storage\/v1\/object\/(avatars|attachments|server-assets)\//.test(url.pathname)) { storageCalls.push([req.method(), url.pathname]); return send(200, { Key: 'ok' }); }
         if (url.pathname.startsWith('/rest/v1/')) return rest(req, url, body, send);
         if (url.pathname.startsWith('/auth/v1/logout')) return send(204, {});
         if (url.pathname === '/auth/v1/user' && req.method() === 'GET') return send(200, { id: 'u1', factors: [] });
@@ -475,6 +513,50 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('RPC create_server chamada com o nome e servidor marcado como público', calls.some((c) => c[1] === '/rest/v1/rpc/create_server' && c[2].p_name === 'Clube do Teste') && world.publicCalls.length === 1 && world.publicCalls[0].p_public === true);
   ok('servidor novo tem as 6 dicas, Geral e Sala principal', (await page.locator('.wlc .wc').count()) === 6 && /Geral/.test(await page.textContent('.x-col')) && /Sala principal/.test(await page.textContent('.x-col')));
   ok('o servidor entra no trilho', (await page.locator('.x-rail .rt[data-act="srv-open"]').count()) === 1);
+  // Abrir um canal real para testar a rolagem do histórico da conversa.
+  await page.locator('.x-col .chn').first().click();
+  await page.waitForSelector('.x-chat .msgs');
+  // roda do mouse: trilho, canais e histórico são regiões isoladas.
+  await page.evaluate(() => {
+    for (const selector of ['.x-rail','.x-cs','.x-chat .msgs']) {
+      const container=document.querySelector(selector);
+      const probe=document.createElement('div');
+      probe.dataset.smokeScrollProbe='true';
+      probe.style.cssText='display:block;flex:none;width:100%;height:1200px;min-height:1200px;opacity:.01;pointer-events:none';
+      container.append(probe);
+      container.scrollTop=0;
+    }
+  });
+  const appWheelTest = async (selector, others, name) => {
+    const selectors=[selector,...others];
+    const before=await page.evaluate((items)=>items.map((s)=>document.querySelector(s).scrollTop),selectors);
+    const box=await page.locator(selector).boundingBox();
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await page.mouse.wheel(0,420);
+    await page.waitForTimeout(90);
+    const after=await page.evaluate((items)=>items.map((s)=>document.querySelector(s).scrollTop),selectors);
+    ok(name,after[0]>before[0]&&after.slice(1).every((v,i)=>v===before[i+1]));
+  };
+  await appWheelTest('.x-rail',['.x-cs','.x-chat .msgs'],'roda do mouse rola somente o trilho lateral de servidores');
+  await appWheelTest('.x-cs',['.x-rail','.x-chat .msgs'],'roda do mouse rola somente a navegação de canais');
+  await appWheelTest('.x-chat .msgs',['.x-rail','.x-cs'],'roda do mouse rola somente o histórico da conversa');
+  await page.evaluate(()=>document.querySelectorAll('[data-smoke-scroll-probe]').forEach((el)=>el.remove()));
+  await page.click('[data-act="srvmenu"]');
+  await page.waitForSelector('.pop.smenu');
+  await page.evaluate(() => {
+    const pop=document.querySelector('.pop.smenu');
+    for(let i=0;i<24;i++){const row=document.createElement('div');row.textContent='Opção adicional '+i;row.style.cssText='height:38px;flex:none;padding:8px';pop.append(row);}
+    pop.scrollTop=0;
+  });
+  const popBox=await page.locator('.pop.smenu').boundingBox();
+  await page.mouse.move(popBox.x+popBox.width/2,popBox.y+popBox.height/2);
+  const channelTopBeforePop=await page.locator('.x-cs').evaluate((x)=>x.scrollTop);
+  await page.mouse.wheel(0,420);
+  await page.waitForTimeout(90);
+  const popScrolled = await page.locator('.pop.smenu').evaluate((x)=>x.scrollTop>0);
+  const channelUnchanged = await page.locator('.x-cs').evaluate((x)=>x.scrollTop) === channelTopBeforePop;
+  ok('menu suspenso usa rolagem interna sem movimentar a navegação', popScrolled && channelUnchanged);
+  await page.keyboard.press('Escape');
   // cargos e permissões do servidor
   const roleServerId = (world.servers.find((x) => x.name === 'Clube do Teste') || world.servers[0]).id;
   await page.click('[data-act="srvmenu"]');
@@ -482,11 +564,41 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForSelector('.server-roles-modal .server-roles-list');
   await page.click('[data-act="server-role-new"]');
   await page.fill('#mf-role-name', 'Moderador');
+  await page.locator('#mf-role-color').fill('#7755cc');
+  await page.locator('#mf-role-style').selectOption('gradient');
+  await page.fill('#mf-role-icon', '⭐');
+  await page.fill('.server-permission-search', 'canais');
+  ok('busca de permissões filtra opções por nome', await page.locator('[data-permission-search]:visible').count() === 1);
+  await page.fill('.server-permission-search', '');
   await page.click('[data-act="server-role-permission"][data-permission="manage_channels"]');
+  ok('prévia de cargo atualiza nome, estilo e ícone antes de salvar', await page.locator('.server-role-preview .mrole-badge').innerText().then((x) => x.includes('Moderador') && x.includes('⭐')) && await page.locator('.server-role-preview .mrole-badge').getAttribute('style').then((x) => x.includes('linear-gradient')));
   await page.click('.server-roles-modal [data-act="modal-submit"]');
   await page.waitForSelector('.server-roles-modal .server-roles-list');
   const role = world.serverRoles.find((r) => r.server_id === roleServerId && r.name === 'Moderador');
-  ok('proprietário cria cargo personalizado com permissão de gerenciar canais', !!role && role.permissions.includes('manage_channels'));
+  ok('cargo completo persiste permissão, estilo, ícone e cores no backend', !!role && role.permissions.includes('manage_channels') && role.style === 'gradient' && role.icon === '⭐' && role.gradient_start === '#D9CDF2' && role.gradient_end === '#9D8CCF');
+  await page.fill('.server-roles-search input', 'moderador');
+  ok('busca de cargos filtra a lista sem apagar os demais registros', await page.locator('.server-role-row:visible').count() === 1 && await page.locator('.server-role-row:visible b').innerText() === 'Moderador');
+  await page.fill('.server-roles-search input', '');
+  await page.click('[data-role-row="' + role.id + '"] [data-act="server-role-edit-open"]');
+  await page.fill('#mf-role-name', 'Nome temporário');
+  await page.click('[data-act="server-role-reset"]');
+  ok('Redefinir restaura o cargo originalmente carregado', await page.inputValue('#mf-role-name') === 'Moderador' && await page.locator('.server-role-preview .mrole-badge').innerText().then((x) => x.includes('Moderador')));
+  await page.click('.server-roles-modal [data-act="modal-close"]');
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-roles"]');
+  await page.waitForSelector('.server-roles-modal .server-roles-list');
+  await page.click('[data-act="server-role-new"]');
+  await page.fill('#mf-role-name', 'Ajudante');
+  await page.click('.server-roles-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.server-roles-modal .server-roles-list');
+  const helperRole = world.serverRoles.find((r) => r.server_id === roleServerId && r.name === 'Ajudante');
+  const initialHighRole = world.serverRoles.find((r) => r.id === helperRole.id);
+  await page.locator('[data-role-row="' + helperRole.id + '"] [data-direction="down"]').click();
+  await page.waitForTimeout(250);
+  ok('reordenação acessível persiste nova hierarquia no backend', world.reorderCalls.length === 1 && world.serverRoles.find((r) => r.id === role.id).position > world.serverRoles.find((r) => r.id === helperRole.id).position);
+  await page.locator('[data-role-row="' + role.id + '"]').dragTo(page.locator('[data-role-row="' + helperRole.id + '"]'));
+  await page.waitForTimeout(250);
+  ok('drag-and-drop também persiste e altera a ordem real dos cargos', world.reorderCalls.length === 2 && world.serverRoles.find((r) => r.id === helperRole.id).position > world.serverRoles.find((r) => r.id === role.id).position);
   await page.click('.server-roles-modal [data-act="modal-close"]');
   if (!(await page.locator('.mlist').count())) await page.click('.x-ph [data-act="nav"][data-k="members"]');
   await page.waitForSelector('.mlist');
@@ -497,6 +609,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.server-member-role[data-role="' + role.id + '"]');
   await page.waitForFunction(() => document.querySelector('.server-member-role[aria-pressed="true"]'));
   ok('proprietário atribui cargo a um membro pela janela de perfil', world.serverMemberRoles.some((r) => r.server_id === roleServerId && r.user_id === 'u2' && r.role_id === role.id));
+  await page.click('.server-member-role[data-role="' + role.id + '"]');
+  await page.waitForTimeout(100);
+  ok('proprietário também remove cargo atribuído a um membro', !world.serverMemberRoles.some((r) => r.server_id === roleServerId && r.user_id === 'u2' && r.role_id === role.id));
   await page.keyboard.press('Escape');
   // Permissões por canal devem abrir pela engrenagem e persistir no RPC.
   await page.click('.x-col [data-act="channel-permissions"][data-scope="channel"]');
@@ -677,17 +792,82 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('configurações avançadas só abrem após editar link', await page.locator('.invite-settings-modal').count() === 1);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.invite-settings-modal', { state: 'detached' });
-  // configurações gerais do servidor
+  // configurações gerais, identidade, prévia em tempo real e persistência
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-settings"]');
   await page.waitForSelector('.server-settings-modal');
   ok('configurações do servidor abrem em painel próprio', await page.locator('.server-settings-layout').count() === 1 && await page.locator('[data-section="overview"].active').count() === 1);
+  await page.fill('#mf-name', 'Nome temporário');
+  await page.fill('#mf-description', 'Descrição temporária');
+  ok('prévia do servidor acompanha nome e descrição antes de salvar', await page.locator('.server-preview-identity b').innerText() === 'Nome temporário' && await page.locator('.server-preview-description').innerText() === 'Descrição temporária');
+  await page.click('[data-act="server-settings-reset"]');
+  ok('Redefinir restaura o estado original sem chamar o backend', await page.inputValue('#mf-name') === 'Clube do Teste' && world.serverSettingsCalls.length === 0 && await page.locator('.server-preview-identity b').innerText() === 'Clube do Teste');
   await page.fill('#mf-name', 'Clube do Teste Atualizado');
   await page.fill('#mf-description', 'Uma comunidade para jogar e conversar.');
+  await page.click('[data-act="server-settings-tab"][data-section="appearance"]');
+  await page.locator('#mf-server-accent').fill('#6655cc');
+  await page.locator('#mf-server-gradient-start').fill('#d9cdf2');
+  await page.locator('#mf-server-gradient-end').fill('#7766dd');
+  const serverPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await page.locator('[data-server-asset="icon"]').setInputFiles({ name: 'server-icon.png', mimeType: 'image/png', buffer: serverPng });
+  await page.waitForFunction(() => document.querySelector('.server-preview-icon img') && document.querySelector('.server-preview-icon img').src.startsWith('blob:'));
+  await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Ícone enviado'));
+  await page.locator('[data-server-asset="banner"]').setInputFiles({ name: 'server-banner.png', mimeType: 'image/png', buffer: serverPng });
+  await page.waitForFunction(() => document.querySelector('.server-preview-banner')?.getAttribute('style').includes('blob:'));
+  ok('gradiente continua atualizado na prévia mesmo com banner selecionado', await page.locator('.server-profile-preview-gradient').getAttribute('style').then((x) => x.includes('#d9cdf2') && x.includes('#7766dd')));
+  await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Banner enviado'));
+  ok('ícone e banner reais carregam imediatamente na prévia antes de salvar', storageCalls.filter((x) => x[1].includes('/server-assets/')).length === 2 && await page.locator('.server-preview-icon img').count() === 1);
+  await page.click('[data-act="server-settings-tab"][data-section="community"]');
+  await page.fill('#mf-server-tags', 'Amizade, Competitivo');
+  await page.fill('#mf-server-games', 'Minecraft, Valorant');
+  ok('prévia dinâmica reflete características e jogos selecionados', await page.locator('.server-preview-tags span').count() === 2 && await page.locator('.server-preview-games span').count() === 2);
   await page.click('[data-act="server-settings-public"]');
   await page.click('.server-settings-modal [data-act="modal-submit"]');
   await page.waitForSelector('.server-settings-modal', { state: 'detached' });
-  ok('nome, descrição e visibilidade são salvos numa única RPC', world.serverSettingsCalls.length === 1 && world.serverSettingsCalls[0].p_name === 'Clube do Teste Atualizado' && world.serverSettingsCalls[0].p_description === 'Uma comunidade para jogar e conversar.' && world.serverSettingsCalls[0].p_is_public === false && world.servers.find((x) => x.id === srvId).description === 'Uma comunidade para jogar e conversar.');
+  const savedServer = world.servers.find((x) => x.id === srvId);
+  ok('perfil completo é salvo numa única RPC e persiste todos os campos', world.serverSettingsCalls.length === 1 && world.serverSettingsCalls[0].p_name === 'Clube do Teste Atualizado' && world.serverSettingsCalls[0].p_description === 'Uma comunidade para jogar e conversar.' && world.serverSettingsCalls[0].p_is_public === false && savedServer.description === 'Uma comunidade para jogar e conversar.' && savedServer.tags.join(',') === 'Amizade,Competitivo' && savedServer.games.join(',') === 'Minecraft,Valorant' && savedServer.accent_color === '#6655cc' && savedServer.icon_path && savedServer.banner_path);
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-settings"]');
+  await page.waitForSelector('.server-settings-modal');
+  await page.click('[data-act="server-settings-tab"][data-section="community"]');
+  ok('retornar às configurações recarrega os dados persistidos', await page.inputValue('#mf-server-tags') === 'Amizade, Competitivo' && await page.inputValue('#mf-server-games') === 'Minecraft, Valorant');
+  await page.click('[data-act="server-settings-tab"][data-section="overview"]');
+  await page.fill('#mf-name', 'Rascunho preservado após erro');
+  world.failProfileSave = true;
+  await page.click('.server-settings-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.server-settings-modal .merr');
+  ok('falha do backend preserva rascunho e prévia local', await page.inputValue('#mf-name') === 'Rascunho preservado após erro' && await page.locator('.server-preview-identity b').innerText() === 'Rascunho preservado após erro' && world.servers.find((x) => x.id === srvId).name === 'Clube do Teste Atualizado');
+  world.failProfileSave = false;
+  await page.click('[data-act="server-settings-reset"]');
+  await page.evaluate(() => {
+    const nav = document.querySelector('.server-settings-nav');
+    const content = document.querySelector('.server-settings-content');
+    const preview = document.querySelector('.server-settings-preview');
+    for (let i=0;i<24;i++) {
+      const button=document.createElement('button'); button.className='server-settings-tab'; button.textContent='Região '+i; nav.append(button);
+      const row=document.createElement('p'); row.textContent='Conteúdo de teste '+i; row.style.padding='16px'; content.append(row);
+      const card=document.createElement('p'); card.textContent='Prévia de teste '+i; card.style.padding='16px'; preview.append(card);
+    }
+    nav.scrollTop=0; content.scrollTop=0; preview.scrollTop=0;
+  });
+  const wheelTest = async (selector, otherSelectors, name) => {
+    const selectors=[selector,...otherSelectors];
+    const before=await page.evaluate((items)=>items.map((s)=>document.querySelector(s).scrollTop),selectors);
+    const target = page.locator(selector);
+    const box = await target.boundingBox();
+    await page.mouse.move(box.x + box.width/2, box.y + box.height/2);
+    await page.mouse.wheel(0, 420);
+    await page.waitForTimeout(100);
+    const after = await page.evaluate((items) => items.map((s) => document.querySelector(s).scrollTop), selectors);
+    ok(name, after[0] > before[0] && after.slice(1).every((n, i) => n === before[i+1]));
+  };
+  await wheelTest('.server-settings-nav', ['.server-settings-content','.server-settings-preview'], 'roda do mouse move somente a navegação lateral das configurações');
+  await wheelTest('.server-settings-content', ['.server-settings-nav','.server-settings-preview'], 'roda do mouse move somente o formulário central');
+  await wheelTest('.server-settings-preview', ['.server-settings-nav','.server-settings-content'], 'roda do mouse move somente a prévia');
+  await page.setViewportSize({ width: 390, height: 844 });
+  ok('configurações mantêm navegação e painéis separados em resolução móvel', await page.locator('.server-settings-nav').evaluate((x) => getComputedStyle(x).overflowX === 'auto') && await page.locator('.server-settings-content').evaluate((x) => getComputedStyle(x).overflowY === 'auto') && await page.locator('.server-settings-preview').evaluate((x) => getComputedStyle(x).overflowY === 'auto'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.keyboard.press('Escape');
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-settings"]');
   await page.click('[data-act="server-settings-tab"][data-section="danger"]');

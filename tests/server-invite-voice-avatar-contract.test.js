@@ -8,6 +8,7 @@ const inviteMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', '
 const cleanupMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208060000_cleanup_stale_temporary_memberships.sql'), 'utf8');
 const categoryMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208050000_server_categories_and_settings.sql'), 'utf8');
 const temporaryMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208040000_temporary_server_membership_cleanup.sql'), 'utf8');
+const profileMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208130000_complete_server_settings.sql'), 'utf8');
 const vercelConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
 const siteVercelConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'site', 'vercel.json'), 'utf8'));
 
@@ -68,7 +69,8 @@ console.log('Server invite routing and voice self-avatar contracts: OK');
 
 assert.ok(source.includes("data-act=\"category-create\""), 'menu deve permitir criar categorias');
 assert.ok(source.includes("rpc('create_server_category'"), 'criação de categoria deve persistir no banco');
-assert.ok(source.includes("rpc('update_server_settings'"), 'configurações devem salvar os dados gerais do servidor por RPC protegida');
+assert.ok(source.includes("rpc('update_server_profile'") && source.includes('p_is_public: !!d.isPublic'), 'configurações devem salvar o perfil atual do servidor por RPC protegida');
+assert.ok(profileMigration.includes('create or replace function public.update_server_profile') && profileMigration.includes("public.has_server_permission(p_server, 'manage_server')") && profileMigration.includes('perform private.assert_aal2()'), 'RPC atual do perfil deve validar manage_server e AAL2 no backend');
 assert.ok(source.includes("server_categories?select=id,server_id,name,position"), 'categorias devem ser carregadas para os membros do servidor');
 assert.ok(source.includes("channelList('text')") && source.includes("channelList('voice')"), 'canais devem aparecer agrupados por categoria');
 assert.ok(inviteMigration.length > 0 && temporaryMigration.length > 0, 'migrações de convite e associação temporária permanecem presentes');
