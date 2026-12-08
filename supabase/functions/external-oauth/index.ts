@@ -61,7 +61,7 @@ function clientId(p: Provider) {
 }
 function scopes(p: Provider) {
   if (p === "twitch") return [];
-  if (p === "spotify") return ["user-read-private", "user-read-email", "user-read-currently-playing", "user-read-playback-state"];
+  if (p === "spotify") return ["user-read-private", "user-read-currently-playing", "user-read-playback-state"];
   if (p === "youtube") return ["https://www.googleapis.com/auth/youtube.readonly"];
   return [];
 }
