@@ -72,6 +72,8 @@ jobs:
         run: node tests/voice-channel-live-participants-contract.test.js
       - name: Run chat layout and accessibility preferences contract tests
         run: node tests/chat-layout-accessibility-contract.test.js
+      - name: Run appearance and theme synchronization contract tests
+        run: node tests/appearance-settings-contract.test.js
 
   family-db:
     runs-on: ubuntu-latest
