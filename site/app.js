@@ -1112,7 +1112,7 @@ function sensitiveImageMode(message) {
 function safeGiphyUrl(value) {
   try {
     const url = new URL(String(value || ''));
-    const hostAllowed = url.hostname === 'i.giphy.com' || /^media\\d*\\.giphy\\.com$/i.test(url.hostname);
+    const hostAllowed = url.hostname === 'i.giphy.com' || /^media\d*\.giphy\.com$/i.test(url.hostname);
     return url.protocol === 'https:' && hostAllowed &&
       !url.username && !url.password && !url.port && url.pathname.startsWith('/media/') ? url.toString() : '';
   } catch (error) { return ''; }
