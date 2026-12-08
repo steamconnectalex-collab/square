@@ -18,7 +18,7 @@ function json(data: unknown, status = 200, origin = DEFAULT_ORIGIN) {
 function safeGiphyUrl(value: unknown) {
   try {
     const url = new URL(String(value || ""));
-    const hostAllowed = url.hostname === "i.giphy.com" || /^media\\d*\\.giphy\\.com$/i.test(url.hostname);
+    const hostAllowed = url.hostname === "i.giphy.com" || /^media\d*\.giphy\.com$/i.test(url.hostname);
     if (url.protocol !== "https:" || !hostAllowed || url.username || url.password || url.port || !url.pathname.startsWith("/media/")) return "";
     return url.toString();
   } catch {
