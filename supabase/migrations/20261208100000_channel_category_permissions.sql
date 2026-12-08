@@ -534,6 +534,41 @@ $function$;
 revoke all on function public.voice_join_session(uuid, uuid), public.voice_ping_session(uuid, uuid) from public, anon;
 grant execute on function public.voice_join_session(uuid, uuid), public.voice_ping_session(uuid, uuid) to authenticated;
 
+-- A client cannot publish an unmuted state when the effective speak permission is denied.
+create or replace function public.voice_set_state_session(
+  p_session uuid,
+  p_muted boolean,
+  p_deafened boolean,
+  p_video boolean,
+  p_screen boolean
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_channel uuid;
+  v_can_speak boolean;
+begin
+  perform private.assert_aal2();
+  select vm.channel_id into v_channel
+  from public.voice_members vm
+  where vm.user_id = (select auth.uid()) and vm.session_id = p_session;
+  if not found then raise exception 'voice_session_replaced'; end if;
+  v_can_speak := private.has_channel_permission(v_channel, 'speak', (select auth.uid()));
+  perform private.aal2_impl__voice_set_state_session(
+    p_session,
+    coalesce(p_muted, false) or not v_can_speak,
+    p_deafened,
+    p_video,
+    p_screen
+  );
+end;
+$function$;
+
+revoke all on function public.voice_set_state_session(uuid, boolean, boolean, boolean, boolean) from public, anon;
+grant execute on function public.voice_set_state_session(uuid, boolean, boolean, boolean, boolean) to authenticated;
+
 -- Read the caller's effective speak permission for client-side P2P microphone gating.
 create or replace function public.can_speak_in_channel(p_channel uuid)
 returns boolean
