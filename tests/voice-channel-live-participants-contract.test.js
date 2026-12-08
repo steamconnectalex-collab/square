@@ -6,7 +6,7 @@ const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'site/app.js'), 'utf8');
 const shell = fs.readFileSync(path.join(root, 'site/shell.css'), 'utf8');
 const capacityMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261129214116_shiqi_aal2_wrappers_production.sql'), 'utf8');
-const rosterMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261207230000_voice_roster_server_visibility.sql'), 'utf8');
+const rosterMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261208000913_voice_roster_server_visibility.sql'), 'utf8');\nconst viewerMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261208013000_voice_media_viewers.sql'), 'utf8');
 
 assert.match(app, /const voiceRoster = \(ch\) => \{[\s\S]*?return ids\.slice\(0, 10\);/, 'roster deve incluir até dez participantes');
 assert.match(app, /VC && VC\.ch === ch && myId\(\) && !ids\.includes\(myId\(\)\)/, 'usuário local deve ser incluído quando está na sala');
