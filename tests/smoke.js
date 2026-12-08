@@ -123,6 +123,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       if (fn === 'kick_member' || fn === 'ban_member') { world.members = world.members.filter((x) => !(x.server_id === body.p_server && x.user_id === body.p_user)); if (fn === 'ban_member') world.bans.push({ user_id: body.p_user, username: 'marina', display_name: 'Marina Rocha' }); return send(204, null); }
       if (fn === 'list_bans') return send(200, world.bans);
       if (fn === 'unban_member') { world.bans = world.bans.filter((b) => b.user_id !== body.p_user); return send(204, null); }
+      if (fn === 'voice_join_session') { world.voice = [{ channel_id: body.p_channel, user_id: 'u1', session_id: body.p_session, seen_at: new Date().toISOString() }]; return send(204, null); }
+      if (fn === 'voice_ping_session') { const row = world.voice.find((r) => r.user_id === 'u1' && r.session_id === body.p_session); if (!row) return send(409, { message: 'voice_session_replaced' }); row.seen_at = new Date().toISOString(); return send(204, null); }
+      if (fn === 'voice_leave_session') { world.voice = world.voice.filter((r) => r.session_id !== body.p_session); return send(204, null); }
       if (fn === 'voice_join') { world.voice = [{ channel_id: body.p_channel, user_id: 'u1', seen_at: new Date().toISOString() }]; return send(204, null); }
       if (fn === 'voice_ping') return send(204, null);
       if (fn === 'voice_set_state') { world.vstate = body; world.vcalls = (world.vcalls || []).concat([body]); world.voice.forEach((r) => { if (r.user_id === 'u1') Object.assign(r, { muted: !!body.p_muted || !!body.p_deafened, deafened: !!body.p_deafened, video: !!body.p_video, screen: !!body.p_screen }); }); return send(204, null); }
