@@ -58,7 +58,7 @@ function cipherVersion(value: string) {
 async function rewrapUserSecrets(userId: string) {
   const active = activeKeyVersion();
   const { data: rows, error } = await PRIVATE.from("external_connections")
-    .select("provider,access_token_ciphertext,refresh_token_ciphertext").eq("user_id", userId);
+    .select("provider,access_token_ciphertext,refresh_token_ciphertext,updated_at").eq("user_id", userId);
   if (error) throw new Error("encryption_rotation_read_failed");
   for (const row of rows || []) {
     const update: Record<string, unknown> = {};
@@ -70,7 +70,7 @@ async function rewrapUserSecrets(userId: string) {
     }
     if (Object.keys(update).length) {
       update.updated_at = new Date().toISOString();
-      const saved = await PRIVATE.from("external_connections").update(update).eq("user_id", userId).eq("provider", row.provider);
+      const saved = await PRIVATE.from("external_connections").update(update).eq("user_id", userId).eq("provider", row.provider).eq("updated_at", row.updated_at);
       if (saved.error) throw new Error("encryption_rotation_save_failed");
     }
   }
@@ -81,7 +81,7 @@ async function rewrapUserSecrets(userId: string) {
     if (state.verifier_ciphertext && cipherVersion(state.verifier_ciphertext) !== active) {
       const saved = await PRIVATE.from("external_oauth_states")
         .update({ verifier_ciphertext: await seal(await unseal(state.verifier_ciphertext)) })
-        .eq("state_hash", state.state_hash).eq("user_id", userId);
+        .eq("state_hash", state.state_hash).eq("user_id", userId).eq("verifier_ciphertext", state.verifier_ciphertext);
       if (saved.error) throw new Error("encryption_rotation_state_save_failed");
     }
   }
@@ -258,33 +258,50 @@ async function callback(req: Request) {
 }
 async function refreshConnection(userId: string, p: Provider) {
   const { data: row, error } = await PRIVATE.from("external_connections")
-    .select("refresh_token_ciphertext,token_expires_at").eq("user_id", userId).eq("provider", p).maybeSingle();
+    .select("refresh_token_ciphertext,token_expires_at,refresh_lock_until").eq("user_id", userId).eq("provider", p).maybeSingle();
   if (error || !row?.refresh_token_ciphertext) throw new Error("refresh_token_unavailable");
-  if (row.token_expires_at && Date.parse(row.token_expires_at) > Date.now() + 60_000) return false;
-  const refresh = await unseal(row.refresh_token_ciphertext);
-  const endpoint = p === "twitch" ? "https://id.twitch.tv/oauth2/token" :
-    p === "spotify" ? "https://accounts.spotify.com/api/token" : "https://oauth2.googleapis.com/token";
-  const id = clientId(p);
-  const secret = p === "twitch" ? Deno.env.get("TWITCH_CLIENT_SECRET")! :
-    p === "spotify" ? Deno.env.get("SPOTIFY_CLIENT_SECRET")! : Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET")!;
-  const fields: Record<string,string> = p === "spotify"
-    ? { grant_type: "refresh_token", refresh_token: refresh }
-    : { client_id: id, client_secret: secret, grant_type: "refresh_token", refresh_token: refresh };
-  const headers: Record<string,string> = { "content-type": "application/x-www-form-urlencoded" };
-  if (p === "spotify") headers.authorization = "Basic " + btoa(id + ":" + secret);
-  const response = await fetch(endpoint, { method: "POST", headers, body: new URLSearchParams(fields), signal: AbortSignal.timeout(8000) });
-  if (!response.ok) throw new Error("provider_token_refresh_failed");
-  const tokens = await response.json();
-  if (!tokens.access_token) throw new Error("provider_token_missing");
-  const update: Record<string, unknown> = {
-    access_token_ciphertext: await seal(String(tokens.access_token)),
-    token_expires_at: tokens.expires_in ? new Date(Date.now() + Number(tokens.expires_in) * 1000).toISOString() : null,
-    updated_at: new Date().toISOString(),
-  };
-  if (tokens.refresh_token) update.refresh_token_ciphertext = await seal(String(tokens.refresh_token));
-  const saved = await PRIVATE.from("external_connections").update(update).eq("user_id", userId).eq("provider", p);
-  if (saved.error) throw new Error("provider_token_refresh_save_failed");
-  return true;
+  const now = new Date();
+  if (row.token_expires_at && Date.parse(row.token_expires_at) > now.getTime() + 60_000) return false;
+  if (row.refresh_lock_until && Date.parse(row.refresh_lock_until) > now.getTime()) return false;
+  const lockUntil = new Date(now.getTime() + 30_000).toISOString();
+  const { data: locked, error: lockError } = await PRIVATE.from("external_connections")
+    .update({ refresh_lock_until: lockUntil }).eq("user_id", userId).eq("provider", p)
+    .or("refresh_lock_until.is.null,refresh_lock_until.lt." + now.toISOString())
+    .select("refresh_token_ciphertext").maybeSingle();
+  if (lockError) throw new Error("refresh_lock_failed");
+  if (!locked?.refresh_token_ciphertext) return false;
+  try {
+    const refresh = await unseal(locked.refresh_token_ciphertext);
+    const endpoint = p === "twitch" ? "https://id.twitch.tv/oauth2/token" :
+      p === "spotify" ? "https://accounts.spotify.com/api/token" : "https://oauth2.googleapis.com/token";
+    const id = clientId(p);
+    const secret = p === "twitch" ? Deno.env.get("TWITCH_CLIENT_SECRET")! :
+      p === "spotify" ? Deno.env.get("SPOTIFY_CLIENT_SECRET")! : Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET")!;
+    const fields: Record<string,string> = p === "spotify"
+      ? { grant_type: "refresh_token", refresh_token: refresh }
+      : { client_id: id, client_secret: secret, grant_type: "refresh_token", refresh_token: refresh };
+    const headers: Record<string,string> = { "content-type": "application/x-www-form-urlencoded" };
+    if (p === "spotify") headers.authorization = "Basic " + btoa(id + ":" + secret);
+    const response = await fetch(endpoint, { method: "POST", headers, body: new URLSearchParams(fields), signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error("provider_token_refresh_failed");
+    const tokens = await response.json();
+    if (!tokens.access_token) throw new Error("provider_token_missing");
+    const update: Record<string, unknown> = {
+      access_token_ciphertext: await seal(String(tokens.access_token)),
+      token_expires_at: tokens.expires_in ? new Date(Date.now() + Number(tokens.expires_in) * 1000).toISOString() : null,
+      refresh_lock_until: null,
+      updated_at: new Date().toISOString(),
+    };
+    if (tokens.refresh_token) update.refresh_token_ciphertext = await seal(String(tokens.refresh_token));
+    const saved = await PRIVATE.from("external_connections").update(update)
+      .eq("user_id", userId).eq("provider", p).eq("refresh_lock_until", lockUntil).select("provider").maybeSingle();
+    if (saved.error || !saved.data) throw new Error("provider_token_refresh_save_failed");
+    return true;
+  } catch (error) {
+    await PRIVATE.from("external_connections").update({ refresh_lock_until: null })
+      .eq("user_id", userId).eq("provider", p).eq("refresh_lock_until", lockUntil);
+    throw error;
+  }
 }
 async function revokeProviderTokens(p: Provider, row: { access_token_ciphertext?: string | null; refresh_token_ciphertext?: string | null }) {
   const encrypted = p === "twitch" ? row.access_token_ciphertext : row.refresh_token_ciphertext || row.access_token_ciphertext;
