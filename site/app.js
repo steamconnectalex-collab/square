@@ -2955,8 +2955,9 @@ async function modalSubmit() {
   }
   if (m.type === 'server-settings') {
     const s = curServer();
-    if (!s || !s.mine) return modalErr('Só o dono do servidor pode alterar estas configurações.');
+    if (!s || !serverCan('manage_server', s)) return modalErr('Você não tem permissão para gerenciar este servidor.');
     if (m.section === 'danger') {
+      if (!s.mine) return modalErr('Somente o proprietário pode excluir o servidor.');
       if (m.confirmName !== s.name) return modalErr('O nome digitado não corresponde ao nome do servidor.');
       return run(async () => {
         await rpc('delete_server', { p_server: s.id, p_confirm_name: m.confirmName });
@@ -2964,12 +2965,35 @@ async function modalSubmit() {
         await loadWorld(() => {}); render(); toast('Servidor excluído');
       });
     }
-    const name = String(m.name || '').trim(), description = String(m.description || '').trim();
-    if (name.length < 2 || name.length > 40) return modalErr('O nome precisa ter de 2 a 40 caracteres.');
-    if (description.length > 500) return modalErr('A descrição pode ter no máximo 500 caracteres.');
+    if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Há uma imagem que ainda não foi enviada. Tente selecionar o arquivo novamente.');
+    const d = serverSettingsDraftValues(m);
+    d.name = String(d.name || '').trim();
+    d.description = String(d.description || '').trim();
+    if (d.name.length < 2 || d.name.length > 40) return modalErr('O nome precisa ter de 2 a 40 caracteres.');
+    if (d.description.length > 500) return modalErr('A descrição pode ter no máximo 500 caracteres.');
+    if (d.tags.length > 12 || d.games.length > 20) return modalErr('Revise o número de características e jogos.');
+    if (!/^#[0-9A-Fa-f]{6}$/.test(d.accentColor) || !/^#[0-9A-Fa-f]{6}$/.test(d.gradientStart) || !/^#[0-9A-Fa-f]{6}$/.test(d.gradientEnd)) return modalErr('Escolha cores válidas para o servidor.');
     return run(async () => {
-      await rpc('update_server_settings', { p_server: s.id, p_name: name, p_description: description, p_is_public: !!m.isPublic });
-      await loadWorld(() => {}); A.modal = null; render(); toast('Configurações do servidor salvas');
+      const original = cloneServerProfile(m.original || serverProfileSnapshot(s));
+      await rpc('update_server_profile', {
+        p_server: s.id, p_name: d.name, p_description: d.description, p_is_public: !!d.isPublic,
+        p_icon_path: d.iconPath || null, p_banner_path: d.bannerPath || null,
+        p_accent_color: d.accentColor, p_gradient_start: d.gradientStart, p_gradient_end: d.gradientEnd,
+        p_tags: d.tags, p_games: d.games
+      });
+      m.persisted = cloneServerProfile(d);
+      m.original = cloneServerProfile(d);
+      m.draft = serverSettingsDraftFrom(d);
+      Object.assign(s, {
+        name: d.name, description: d.description, pub: !!d.isPublic, iconPath: d.iconPath || '',
+        bannerPath: d.bannerPath || '', accentColor: d.accentColor, gradientStart: d.gradientStart,
+        gradientEnd: d.gradientEnd, tags: d.tags.slice(), games: d.games.slice()
+      });
+      await loadWorld(() => {});
+      if (original.iconPath && original.iconPath !== d.iconPath) storageCall('DELETE', original.iconPath, undefined, undefined, 'server-assets').catch(() => {});
+      if (original.bannerPath && original.bannerPath !== d.bannerPath && original.bannerPath !== original.iconPath) storageCall('DELETE', original.bannerPath, undefined, undefined, 'server-assets').catch(() => {});
+      if (A.modal === m) A.modal = null;
+      render(); toast('Configurações do servidor salvas');
     });
   }
   if (m.type === 'edit') {
@@ -3051,10 +3075,30 @@ function modalAct(act, el, ev) {
   switch (act) {
     case 'modal-bg': if (ev && ev.target === el) closeModal(); return true;
     case 'modal-close': closeModal(); return true;
-    case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = el.dataset.section === 'danger' ? 'danger' : 'overview'; A.modal.err = ''; render(); focusModal(); } return true;
-    case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.isPublic = !A.modal.isPublic; render(); } return true;
+    case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = ['overview','appearance','community','danger'].includes(el.dataset.section) ? el.dataset.section : 'overview'; A.modal.err = ''; render(); } return true;
+    case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.draft.isPublic = !A.modal.draft.isPublic; render(); } return true;
+    case 'server-settings-reset': {
+      const m = A.modal;
+      if (m && m.type === 'server-settings' && !m.busy) {
+        m.draft = serverSettingsDraftFrom(m.original);
+        m.iconPreviewUrl = ''; m.bannerPreviewUrl = ''; m.assetErrors = {}; m.err = '';
+        render();
+      }
+      return true;
+    }
+    case 'server-asset-clear': {
+      const m = A.modal, kind = el.dataset.kind;
+      if (m && m.type === 'server-settings' && m.draft && (kind === 'icon' || kind === 'banner')) {
+        const key = kind === 'icon' ? 'iconPath' : 'bannerPath';
+        const previewKey = kind === 'icon' ? 'iconPreviewUrl' : 'bannerPreviewUrl';
+        if (m[previewKey] && m[previewKey].startsWith('blob:')) URL.revokeObjectURL(m[previewKey]);
+        m[previewKey] = ''; m.draft[key] = ''; if (m.assetErrors) m.assetErrors[kind] = false;
+        render();
+      }
+      return true;
+    }
     case 'server-roles': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) { toast('Você não tem permissão para gerenciar cargos.'); return true; } A.pop = null; A.modal = { type: 'server-roles' }; render(); return true; }
-    case 'server-role-new': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) return true; A.modal = { type: 'server-role-edit', roleId: null, name: '', color: '#99AAB5', position: 1, permissions: [], err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-role-new': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) return true; A.modal = { type: 'server-role-edit', roleId: null, name: '', color: '#99AAB5', style: 'solid', icon: '', gradientStart: '#D9CDF2', gradientEnd: '#9D8CCF', position: 1, permissions: [], permissionQuery: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'channel-permissions': openChannelPermissionEditor(el.dataset.scope === 'category' ? 'category' : 'channel', el.dataset.id); return true;
     case 'channel-permission-cycle': {
       const m = A.modal, key = el.dataset.permission;
@@ -3068,7 +3112,7 @@ function modalAct(act, el, ev) {
       render();
       return true;
     }
-    case 'server-role-edit-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-edit', roleId: role.id, name: role.name, color: role.color || '#99AAB5', position: role.position, permissions: (role.permissions || []).slice(), err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-role-edit-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-edit', roleId: role.id, name: role.name, color: role.color || '#99AAB5', style: role.style || 'solid', icon: role.icon || '', gradientStart: role.gradient_start || '#D9CDF2', gradientEnd: role.gradient_end || '#9D8CCF', position: role.position, permissions: (role.permissions || []).slice(), permissionQuery: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'server-role-delete-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode excluir este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-delete', roleId: role.id, name: role.name, err: '', busy: false }; render(); return true; }
     case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s)) return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); render(); return true; }
     case 'server-member-roles': { const s = curServer(), p = s && s.byId[el.dataset.id]; if (!p || !serverCanManageMember(s, p.id)) { toast('Você não pode gerenciar os cargos deste membro por causa da hierarquia.'); return true; } A.modal = { type: 'server-member-roles', userId: p.id, name: p.name, roleIds: (p.roleIds || []).slice(), busy: false, err: '' }; render(); return true; }
@@ -3313,7 +3357,7 @@ function srvColHTML(s) {
   };
   const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" role="menu">
     <button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor${ic(D.userPlus, 16)}</button>
-    ${s.mine ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : ''}
+    ${serverCan('manage_server', s) ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : ''}
     ${serverCan('manage_roles', s) ? `<button type="button" class="pi" data-act="server-roles">${ic(D.users, 16)}Cargos e permissões</button>` : ''}
     ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
     ${serverCan('manage_events', s) ? `<button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button>` : ''}
@@ -3670,7 +3714,14 @@ function shellAct(act, el, ev) {
     case 'drawer': A.drawer = !A.drawer; render(); return true;
     case 'csec': A.csec[el.dataset.k] = !A.csec[el.dataset.k]; render(); return true;
     case 'srvmenu': A.pop = A.pop && A.pop.k === 'srv' ? null : { k: 'srv', sub: '' }; render(); return true;
-    case 'server-settings': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode alterar as configurações.'); return true; } A.pop = null; A.modal = { type: 'server-settings', name: server.name, description: server.description || '', isPublic: !!server.pub, confirmName: '', section: 'overview', err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-settings': {
+      const server = curServer();
+      if (!server || !serverCan('manage_server', server)) { toast('Você não tem permissão para gerenciar este servidor.'); return true; }
+      const snapshot = serverProfileSnapshot(server);
+      A.pop = null;
+      A.modal = { type: 'server-settings', original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, iconPreviewUrl: '', bannerPreviewUrl: '' };
+      render(); return true;
+    }
     case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'pop': { const k = el.dataset.k; A.pop = A.pop && A.pop.k === k ? null : { k, sub: '' }; if (A.pop && (k === 'mic' || k === 'head')) loadDevs(); render(); return true; }
     case 'pop-sub': if (A.pop) { const x = el.dataset.sub; A.pop.sub = A.pop.sub === x ? '' : x; if (x === 'indev' || x === 'outdev') loadDevs(); render(); } return true;
