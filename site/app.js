@@ -1145,6 +1145,8 @@ const serverMemberRank = (server, userId) => {
 };
 const serverCanManageMember = (server, userId) => !!server && !!userId && serverCan('manage_roles', server) &&
   (server.mine || serverMemberRank(server, userId) < serverMemberRank(server, myId()));
+const serverCanManageRole = (server, role) => !!role && !role.is_default && serverCan('manage_roles', server) &&
+  (server.mine || Number(role.position) < serverMemberRank(server, myId()));
 const SERVER_ROLE_PERMISSION_OPTIONS = [
   ['manage_roles', 'Gerenciar cargos'],
   ['manage_channels', 'Gerenciar canais e categorias'],
