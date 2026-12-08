@@ -123,8 +123,10 @@
   }
 
   window.SQ_PUSH = { supported, enable, disable, start, dispatch, test, isSubscribed, status };
-  window.addEventListener("load", () => {
+  function startForCurrentAccount() {
     const prefs = window.SQ_SET;
     if (prefs && prefs.P && prefs.P("n_desktop")) void start();
-  }, { once: true });
+  }
+  window.addEventListener("load", startForCurrentAccount, { once: true });
+  window.addEventListener("sq:settings-ready", startForCurrentAccount);
 })();
