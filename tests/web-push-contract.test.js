@@ -14,6 +14,7 @@ const migration = read('supabase/migrations/20261208190000_web_push_subscription
 
 assert.ok(index.includes('<script src="/push.js"></script>'), 'push client must load after the app bridge');
 assert.ok(client.includes('navigator.serviceWorker.register("/sw.js"'), 'client must register the root service worker');
+assert.ok(client.includes('sq:settings-ready'), 'existing subscriptions must be restored after server preferences load');
 assert.ok(client.includes('userVisibleOnly: true'), 'push subscription must be user-visible');
 assert.ok(client.includes('applicationServerKey: applicationKey(config.publicKey)'), 'browser subscription must use public VAPID key');
 assert.ok(client.includes('action: "subscribe"') && client.includes('action: "unsubscribe"'), 'device subscription must be managed on backend');
@@ -25,6 +26,7 @@ assert.ok(worker.includes('new URL(target, self.location.origin)'), 'notificatio
 assert.ok(fn.includes('admin.auth.getUser(token)'), 'Edge Function must validate caller session');
 assert.ok(fn.includes('web_push_message_targets'), 'Edge Function must ask SQL for permission-filtered recipients');
 assert.ok(fn.includes('VAPID_PRIVATE_KEY'), 'private VAPID key must be provided by server secrets');
+assert.ok(fn.includes('Deno.env.get("VAPID_SUBJECT") ?? ""'), 'VAPID contact subject must be explicitly configured, never guessed');
 assert.ok(!/VAPID_PRIVATE_KEY\s*=\s*["'][^"']+["']/.test(fn), 'private VAPID key must not be hardcoded');
 assert.ok(fn.includes('statusCode === 404 || error?.statusCode === 410'), 'expired browser endpoints must be removed');
 assert.ok(fn.includes('from("web_push_deliveries").insert'), 'dispatch must claim each recipient/message pair to prevent replay spam');
