@@ -411,3 +411,5 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - [ ] **Web Push:** implementação na branch `feat/web-push-background-notifications`; migration e Edge Function adicionadas ao repositório, sem aplicação no projeto Supabase nem deploy. Secrets VAPID ainda não configurados.
 
 - [ ] **Web Push — ativação de ambiente:** migration `20261208190000_web_push_subscriptions.sql` e Edge Function `web-push` estão versionadas na branch `feat/web-push-background-notifications`; não foram aplicadas/deployadas no projeto Supabase/Vercel. Configurar `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` e `APP_ORIGINS` como secrets antes da ativação.
+
+- [x] **Revisão de segurança Web Push:** envio não depende mais da assinatura do dispositivo remetente; notificações por cargo só atingem membros daquele cargo; ledger privado impede replay por par mensagem/destinatário e permite retomada de falhas ou leases expiradas.
