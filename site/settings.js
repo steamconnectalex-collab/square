@@ -21,6 +21,17 @@ let saveFailureNotified = false;
 const lsKey = () => 'sq.prefs.' + (uid || 'anon');
 const lsGet = () => { try { return JSON.parse(localStorage.getItem(lsKey()) || '{}') || {}; } catch (e) { return {}; } };
 const lsSet = (o) => { try { localStorage.setItem(lsKey(), JSON.stringify(o)); } catch (e) { /* sem armazenamento */ } };
+const localThemeKey = () => 'sq.theme.local.' + (uid || 'anon');
+const localThemeGet = () => {
+  try {
+    const value = localStorage.getItem(localThemeKey());
+    return ['light', 'dark', 'auto'].includes(value) ? value : null;
+  } catch (e) { return null; }
+};
+const localThemeSet = (value) => {
+  if (!['light', 'dark', 'auto'].includes(value)) return;
+  try { localStorage.setItem(localThemeKey(), value); } catch (e) { /* sem armazenamento */ }
+};
 const P = SET.P = (k) => (prefs[k] !== undefined ? prefs[k] : SET.def[k]);
 
 function persist() {
@@ -48,7 +59,26 @@ function persist() {
     });
   }, 900);
 }
-const setP = SET.setP = (k, v) => { if (k === 'theme' && !P('sync_theme')) { try { localStorage.setItem('sq.theme.local', v); } catch (e) { /* ok */ } } prefs[k] = v; persist(); applyAll(); syncControls(); };
+const setP = SET.setP = (k, v) => {
+  if (k === 'sync_theme') {
+    const enabled = !!v;
+    if (enabled !== !!P('sync_theme')) {
+      if (enabled) {
+        // Ao voltar a sincronizar, publica no perfil a escolha atual deste dispositivo.
+        const local = localThemeGet();
+        if (local) prefs.theme = local;
+      } else {
+        // Desativar a sincronização mantém a aparência atual apenas nesta conta/dispositivo.
+        localThemeSet(P('theme'));
+      }
+    }
+    prefs.sync_theme = enabled;
+  } else {
+    if (k === 'theme' && !P('sync_theme')) localThemeSet(v);
+    prefs[k] = v;
+  }
+  persist(); applyAll(); syncControls();
+};
 SET.resetKeys = (keys) => { keys.forEach((k) => { delete prefs[k]; }); persist(); applyAll(); syncControls(); };
 
 /* boot: chamado pelo app depois do login */
@@ -80,7 +110,7 @@ const iconSvg = (i) => { const c = ICON_COLORS[i] || ICON_COLORS[0]; return `<sv
 SET.iconSvg = iconSvg;
 
 /* tema: claro, escuro ou automático; se "Sincronizar tema" estiver desligado, a escolha vale só neste aparelho */
-const themeChoice = () => { let t = P('theme'); if (!P('sync_theme')) { try { t = localStorage.getItem('sq.theme.local') || t; } catch (e) { /* ok */ } } return t === 'dark' || t === 'auto' ? t : 'light'; };
+const themeChoice = () => { const t = !P('sync_theme') ? (localThemeGet() || P('theme')) : P('theme'); return t === 'dark' || t === 'auto' ? t : 'light'; };
 const themeIsDark = () => { const t = themeChoice(); return t === 'dark' || (t === 'auto' && !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)); };
 if (window.matchMedia) { const dq = window.matchMedia('(prefers-color-scheme: dark)'); (dq.addEventListener ? dq.addEventListener.bind(dq, 'change') : dq.addListener.bind(dq))(() => { if (themeChoice() === 'auto') applyAll(); }); }
 function applyAll() {
