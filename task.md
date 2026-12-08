@@ -2,7 +2,18 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-08 (PR #62 integrada; configurações de servidor concluídas)
+> Última atualização: 2026-12-08 (Aparência — isolamento e sincronização de tema em desenvolvimento)
+
+## Roteiro de desenvolvimento autorizado — 2026-12-08
+
+- [~] **1. Aparência:** isolar preferência local por conta e preservar a escolha atual ao ativar/desativar sincronização; validar persistência e comportamento nos dispositivos.
+- [ ] **2. Acessibilidade:** auditar efeitos reais, contraste, legibilidade, teclado, movimento reduzido e leitores de tela.
+- [x] **3. Alinhamento e apresentação do chat:** base implementada e validada pela PR #49; reabrir somente para corrigir lacunas encontradas na auditoria.
+- [ ] **4. Web Push:** entrega em segundo plano, service worker, assinaturas e entrega server-side segura.
+- [ ] **5. Filtros de conteúdo:** revisar filtros existentes e implementar proteção de imagens sem introduzir custo recorrente não autorizado.
+- [ ] **6. Presentes e GIFs:** completar inventário, envio/recebimento e seletor de GIFs com integração aprovada.
+- [ ] **7. Integrações externas:** implementar conexões OAuth e estados reais para Steam, Twitch, Spotify e YouTube, conforme credenciais disponíveis.
+- [ ] **8. Validação geral:** executar testes integrados e funcionais de ponta a ponta, registrando o que exige contas reais.
 
 ---
 
@@ -105,9 +116,10 @@
 - [x] Confirmado que existe um comprador Sandbox em `billing_test_accounts`; a função usa esse e-mail automaticamente quando `MERCADOPAGO_TEST_PAYER_EMAIL` não está definido. A variável é apenas uma substituição opcional, não um bloqueio.
 - [ ] Validar o botão de assinatura ponta a ponta com comprador e uma sessão autenticada do Shiqi. A senha do comprador fica no painel do Mercado Pago Developers e não é armazenada no banco; nenhuma cobrança real deve ser iniciada.
 
-## Em andamento agora (2026-12-05)
+## Em andamento agora (2026-12-08)
 
 - [x] **Configurações de servidor — permissão `view_audit_log` no editor de cargos concluída:** PR #62 integrada à `main` (merge commit `bd0cb57063533d9b16ef6c372be6047f0dcde94b`). Editor libera a permissão conforme a autoridade do ator, remove o aviso obsoleto e explica sua finalidade. Shiqi CI e Site smoke tests aprovados, incluindo testes de navegador e integração PostgreSQL. Nenhuma migration, alteração no Supabase ou deploy manual foi executado.
+- [ ] **Aparência — sincronização de tema:** corrigir o armazenamento local para ser isolado por conta e preservar a escolha atual ao alternar a sincronização. Desenvolvimento na branch `fix/appearance-theme-sync-isolation`; nenhuma alteração no Supabase ou deploy foi executado.
 
 - [x] 2026-12-06 — **Confiabilidade de desativação/exclusão de conta:** PR #42 integrado à `main` (commit `34fed2f`), com revogação de sessões antes da desativação e limpeza recursiva/loteada do Storage antes da limpeza relacional. CI aprovado e deploy Vercel Production `READY`; nenhuma migration ou alteração no banco.
 
