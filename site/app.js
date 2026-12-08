@@ -2706,6 +2706,30 @@ async function modalSubmit() {
     if (!name) return modalErr('Dê um nome à categoria.');
     return run(async () => { await rpc('create_server_category', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; A.pop = null; render(); toast('Categoria criada'); });
   }
+  if (m.type === 'channel-permissions') {
+    const s = curServer();
+    if (!s || !serverCan('manage_channels', s)) return modalErr('Você não tem permissão para gerenciar estas permissões.');
+    if (m.targetType !== 'everyone' && !m.targetId) return modalErr('Selecione o cargo ou membro que receberá esta regra.');
+    if ((m.allow || []).some((key) => (m.deny || []).includes(key))) return modalErr('Uma permissão não pode ser permitida e negada ao mesmo tempo.');
+    return run(async () => {
+      await rpc('set_channel_permission_override', {
+        p_server: s.id,
+        p_scope_type: m.scopeType,
+        p_scope_id: m.scopeId,
+        p_target_type: m.targetType,
+        p_target_id: m.targetType === 'everyone' ? null : m.targetId,
+        p_allow: m.allow || [],
+        p_deny: m.deny || []
+      });
+      await loadWorld(() => {});
+      if (A.modal === m) {
+        hydrateChannelPermissionEditor(m, curServer());
+        m.busy = false;
+        render();
+        toast('Permissões salvas');
+      }
+    });
+  }
   if (m.type === 'server-role-edit') {
     const s = curServer(), name = String(m.name || '').trim(), color = String(m.color || '#99AAB5');
     const permissions = Array.from(new Set(m.permissions || []));
