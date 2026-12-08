@@ -54,6 +54,8 @@ jobs:
         run: node tests/account-data-export-contract.test.js
       - name: Run server invite and voice avatar contract tests
         run: node tests/server-invite-voice-avatar-contract.test.js
+      - name: Run server invite UI contract tests
+        run: node tests/server-invite-ui-contract.test.js
       - name: Run voice channel live participants contract tests
         run: node tests/voice-channel-live-participants-contract.test.js
       - name: Run chat layout and accessibility preferences contract tests
