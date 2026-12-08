@@ -834,9 +834,11 @@ begin
 end $do$;
 
 -- A role manager without the administrator permission cannot grant it.
+reset role;
 insert into public.server_members(server_id,user_id,role)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','member')
 on conflict (server_id,user_id) do nothing;
+set local role authenticated;
 create temporary table scoped_role_manager(id uuid);
 insert into scoped_role_manager
 select public.create_server_role(
