@@ -78,7 +78,7 @@ async function start(userId: string, p: Provider) {
   let target: URL;
   if (p === "steam") {
     const realm = Deno.env.get("STEAM_OPENID_REALM")!;
-    if (!realm.startsWith("https://") || new URL(realm).origin !== SITE) throw new Error("steam_realm_invalid");
+    if (!realm.startsWith("https://") || new URL(realm).origin !== new URL(CALLBACK).origin) throw new Error("steam_realm_invalid");
     const returnTo = CALLBACK + "?provider=steam&state=" + encodeURIComponent(state);
     target = new URL("https://steamcommunity.com/openid/login");
     Object.entries({
@@ -140,7 +140,7 @@ async function profile(p: Provider, token: string) {
   const x = data.items?.[0]; if (!x?.id) throw new Error("provider_identity_missing");
   return { id: String(x.id), name: String(x.snippet?.title || "YouTube"), avatar: x.snippet?.thumbnails?.default?.url || null, url: "https://www.youtube.com/channel/" + encodeURIComponent(x.id) };
 }
-async function steamCallback(url: URL, state: string) {
+async function steamCallback(url: URL) {
   const claimed = url.searchParams.get("openid.claimed_id") || "";
   const identity = url.searchParams.get("openid.identity") || "";
   const match = /^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/.exec(claimed);
@@ -167,7 +167,7 @@ async function callback(req: Request) {
     if (p === "steam") {
       const expectedReturn = CALLBACK + "?provider=steam&state=" + encodeURIComponent(state);
       if (url.searchParams.get("openid.return_to") !== expectedReturn) throw new Error("steam_return_uri_invalid");
-      identity = await steamCallback(url, state);
+      identity = await steamCallback(url);
     } else {
       const code = url.searchParams.get("code") || "";
       if (!code || !row.verifier_ciphertext) throw new Error("oauth_code_missing");
