@@ -427,6 +427,9 @@ set search_path = ''
 as $function$
 begin
   perform private.assert_aal2();
+  if not private.has_channel_permission(p_channel, 'view_channel', (select auth.uid())) then
+    raise exception 'missing_channel_permission:view_channel';
+  end if;
   if not private.has_channel_permission(p_channel, 'connect', (select auth.uid())) then
     raise exception 'missing_channel_permission:connect';
   end if;
@@ -442,7 +445,8 @@ set search_path = ''
 as $function$
 begin
   perform private.assert_aal2();
-  if not private.has_channel_permission(p_channel, 'connect', (select auth.uid())) then
+  if not private.has_channel_permission(p_channel, 'view_channel', (select auth.uid()))
+     or not private.has_channel_permission(p_channel, 'connect', (select auth.uid())) then
     delete from public.voice_members
     where channel_id = p_channel and user_id = (select auth.uid()) and session_id = p_session;
     raise exception 'missing_channel_permission:connect';
