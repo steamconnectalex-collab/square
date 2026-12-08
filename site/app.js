@@ -2897,6 +2897,35 @@ function modalHTML() {
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
   </div></div>`;
 }
+async function loadServerAuditLog(m, reset) {
+  const s = curServer();
+  if (!s || !serverCan('view_audit_log', s)) {
+    if (A.modal === m) { m.loading = false; m.err = 'Você não tem permissão para consultar estes registros.'; render(); }
+    return;
+  }
+  const cursor = reset ? null : m.cursor;
+  m.loading = true; m.err = '';
+  if (reset) { m.items = null; m.cursor = null; m.hasMore = false; }
+  render();
+  try {
+    const page = await rpc('list_server_audit_log', {
+      p_server: s.id, p_action: m.auditAction || null, p_query: String(m.auditSearch || '').trim() || null,
+      p_before: cursor ? cursor.created_at : null, p_before_id: cursor ? cursor.id : null, p_limit: 51
+    });
+    if (A.modal !== m) return;
+    const rows = Array.isArray(page) ? page : [];
+    const visible = rows.slice(0, 50);
+    m.items = reset ? visible : (m.items || []).concat(visible);
+    m.hasMore = rows.length > 50;
+    m.cursor = visible.length ? visible[visible.length - 1] : cursor;
+    m.loading = false;
+  } catch (error) {
+    if (A.modal !== m) return;
+    m.loading = false; m.err = errText(error);
+    if (m.items == null) m.items = [];
+  }
+  render();
+}
 async function loadEvents(m) {
   const s = curServer(); if (!s) return;
   try {
@@ -3274,6 +3303,16 @@ function modalAct(act, el, ev) {
   switch (act) {
     case 'modal-bg': if (ev && ev.target === el) closeModal(); return true;
     case 'modal-close': closeModal(); return true;
+    case 'audit-log': {
+      const s = curServer();
+      if (!s || !serverCan('view_audit_log', s)) { toast('Você não tem permissão para consultar o registro de auditoria.'); return true; }
+      A.pop = null;
+      A.modal = { type:'audit-log', items:null, auditAction:'', auditSearch:'', cursor:null, hasMore:false, loading:false, err:'' };
+      render(); loadServerAuditLog(A.modal, true); return true;
+    }
+    case 'audit-apply': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }
+    case 'audit-refresh': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }
+    case 'audit-more': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading && m.hasMore) loadServerAuditLog(m, false); return true; }
     case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = ['overview','appearance','community','danger'].includes(el.dataset.section) ? el.dataset.section : 'overview'; A.modal.err = ''; render(); } return true;
     case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.draft.isPublic = !A.modal.draft.isPublic; render(); } return true;
     case 'server-role-reset': {
@@ -4184,6 +4223,9 @@ $root.addEventListener('wheel', (e) => {
 }, { passive: false });
 $root.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.dataset.auditFilter && A.modal && A.modal.type === 'audit-log') {
+    const m = A.modal; m.auditAction = t.value; if (!m.loading) loadServerAuditLog(m, true); return;
+  }
   if (t.dataset.serverAsset && A.modal && A.modal.type === 'server-settings') {
     uploadServerAsset(t);
     return;
@@ -4227,6 +4269,7 @@ $root.addEventListener('keydown', (e) => {
   if (e.target.id === 'msg' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); }
   if (e.target.id === 'af-user' && e.key === 'Enter') { e.preventDefault(); afSend(); }
   if (e.target.id === 'qs-in' && e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('#qsres .qr'); if (b) b.click(); }
+  if (e.target.matches && e.target.matches('.server-audit-search-input') && e.key === 'Enter') { e.preventDefault(); const m = A && A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); }
   if (e.target.matches && e.target.matches('.modal input[data-mf]') && e.key === 'Enter') { e.preventDefault(); modalSubmit(); }
 });
 document.addEventListener('keydown', (e) => {
