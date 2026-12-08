@@ -39,6 +39,7 @@ drop table if exists public.server_member_roles cascade;
 drop table if exists public.server_roles cascade;
 drop table if exists public.server_bans cascade;
 drop table if exists public.messages cascade;
+drop table if exists public.server_events cascade;
 drop table if exists public.server_categories cascade;
 drop table if exists public.voice_members cascade;
 drop table if exists public.server_invites cascade;
@@ -107,6 +108,16 @@ create table public.channels (
   name text not null,
   kind text not null,
   position integer not null default 0
+);
+create table public.server_events (
+  id uuid primary key default gen_random_uuid(),
+  server_id uuid not null references public.servers(id),
+  creator_id uuid not null,
+  title text not null,
+  description text not null default '',
+  place text not null default '',
+  starts_at timestamptz not null,
+  created_at timestamptz not null default now()
 );
 create table public.server_members (
   server_id uuid not null references public.servers(id),
