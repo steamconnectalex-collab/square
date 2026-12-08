@@ -49,6 +49,11 @@ function configured(p: Provider) {
   return !!Deno.env.get("STEAM_OPENID_REALM");
 }
 function provider(v: unknown): Provider | null { return providers.includes(v as Provider) ? v as Provider : null; }
+function safeHttps(value: unknown) {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try { const url = new URL(value); return url.protocol === "https:" ? url.toString() : null; }
+  catch { return null; }
+}
 function clientId(p: Provider) {
   return p === "twitch" ? Deno.env.get("TWITCH_CLIENT_ID")! :
     p === "spotify" ? Deno.env.get("SPOTIFY_CLIENT_ID")! :
@@ -64,9 +69,9 @@ async function start(userId: string, p: Provider) {
   if (!configured(p)) return fail("Esta integração ainda não foi configurada.", 503);
   // Token encryption must be ready before any authorization transaction can be created.
   await encryptionKey();
-  const { data: recent } = await PRIVATE.from("external_oauth_states").select("state_hash")
+  const { data: recent, error: rateError } = await PRIVATE.from("external_oauth_states").select("state_hash")
     .eq("user_id", userId).gte("created_at", new Date(Date.now() - 60_000).toISOString()).limit(5);
-  if ((recent || []).length >= 5) return fail("Muitas tentativas de conexão. Aguarde um minuto.", 429);
+  if (rateError) throw new Error("state_rate_check_failed");\n  if ((recent || []).length >= 5) return fail("Muitas tentativas de conexão. Aguarde um minuto.", 429);
   await PRIVATE.from("external_oauth_states").delete().lte("expires_at", new Date().toISOString());
   const state = random(32);
   const stateHash = await sha(state);
@@ -82,7 +87,7 @@ async function start(userId: string, p: Provider) {
   let target: URL;
   if (p === "steam") {
     const realm = Deno.env.get("STEAM_OPENID_REALM")!;
-    if (!realm.startsWith("https://") || new URL(realm).origin !== new URL(CALLBACK).origin) throw new Error("steam_realm_invalid");
+    if (!realm.startsWith("https://") || realm !== new URL(CALLBACK).origin) throw new Error("steam_realm_invalid");
     const returnTo = CALLBACK + "?provider=steam&state=" + encodeURIComponent(state);
     target = new URL("https://steamcommunity.com/openid/login");
     Object.entries({
@@ -99,7 +104,7 @@ async function start(userId: string, p: Provider) {
     target.searchParams.set("redirect_uri", CALLBACK);
     target.searchParams.set("response_type", "code");
     target.searchParams.set("state", state);
-    target.searchParams.set("scope", scopes(p).join(" "));
+    if (scopes(p).length) target.searchParams.set("scope", scopes(p).join(" "));
     if (p !== "twitch") {
       target.searchParams.set("code_challenge", challenge);
       target.searchParams.set("code_challenge_method", "S256");
