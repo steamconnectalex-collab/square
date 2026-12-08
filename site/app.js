@@ -4223,7 +4223,7 @@ $root.addEventListener('wheel', (e) => {
 }, { passive: false });
 $root.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.dataset.auditFilter && A.modal && A.modal.type === 'audit-log') {
+  if (t.hasAttribute('data-audit-filter') && A.modal && A.modal.type === 'audit-log') {
     const m = A.modal; m.auditAction = t.value; if (!m.loading) loadServerAuditLog(m, true); return;
   }
   if (t.dataset.serverAsset && A.modal && A.modal.type === 'server-settings') {
