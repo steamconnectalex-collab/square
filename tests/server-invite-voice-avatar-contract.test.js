@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'site', 'app.js'), 'utf8');
+const inviteMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208030000_configurable_server_invites.sql'), 'utf8');
 
 assert.ok(source.includes("case 'join': {"), 'rota join deve existir');
 assert.ok(source.includes("S.joinCode = inviteCode(q.get('c') || '')"), 'rota join deve capturar o código do convite');
@@ -12,6 +13,31 @@ assert.ok(source.includes("mode: 'join'") && source.includes("code: S.joinCode")
 assert.ok(source.includes("const inviteLink = (code) => 'https://shiqi.gg/' + encodeURIComponent(code)"), 'link de convite deve usar o domínio shiqi.gg e rota curta');
 assert.ok(source.includes("return /^[A-Za-z0-9]{9}$/.test(raw) ? raw : '';"), 'códigos devem ter exatamente nove caracteres alfanuméricos e preservar maiúsculas/minúsculas');
 assert.ok(source.includes("const pathInvite = !location.hash ? ((location.pathname || '').match(/^\\/([A-Za-z0-9]{9})\\/?$/) || [])[1] : null;"), 'rota curta deve reconhecer códigos de convite no caminho');
+assert.ok(inviteMigration.includes("alphabet constant text := 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'"), 'códigos devem usar alfabeto base62 com maiúsculas, minúsculas e números');
+assert.ok(inviteMigration.includes('for i in 0..8 loop'), 'código gerado deve ter exatamente nove caracteres');
+assert.ok(inviteMigration.includes("p_code !~ '^[A-Za-z0-9]{9}
+assert.ok(source.includes("const voiceRoster = (ch) => {"), 'roster de voz deve ser calculado');
+assert.ok(source.includes("VC && VC.ch === ch && myId() && !ids.includes(myId())"), 'participante local deve permanecer no roster da própria chamada');
+assert.ok(source.includes("function voicePerson(srv, uid)"), 'roster deve resolver perfis de participantes com fallback');
+assert.ok(source.includes("A.known && A.known[uid]"), 'roster deve consultar o cache global de perfis');
+assert.ok(source.includes("name: 'Membro'"), 'participante confirmado não pode desaparecer se o perfil falhar');
+assert.ok(source.includes("data-voice-user=\"${esc(u)}\""), 'lista lateral deve renderizar cada participante ativo');
+assert.ok(source.includes("const people = ids.map((u) => voicePerson(srv, u))"), 'grade da chamada deve manter todos os participantes do roster');
+assert.ok(source.includes("const missing = Array.from(new Set(Object.keys(r).flatMap((channelId) => r[channelId])))"), 'perfis ausentes devem ser carregados a partir do roster ativo');
+assert.ok(source.includes("avatar_path,last_seen,presence"), 'busca complementar deve carregar o caminho do avatar');
+assert.ok(source.includes("(!cached || !cached.avatar)"), 'perfil sem avatar no cache deve ser recarregado para a lista de voz');
+assert.ok(source.includes("return ids.slice(0, 10)"), 'roster deve manter até dez participantes e incluir o usuário local');
+assert.ok(source.includes("const full = people.length >= 10"), 'tela de pré-entrada deve respeitar o limite de dez pessoas');
+assert.ok(source.includes("mnote\">Até 10 pessoas por sala."), 'texto de criação de canal deve informar dez vagas');
+assert.ok(source.includes("class=\"xvu-media\" title=\"Câmera ligada\""), 'lista lateral deve indicar câmera ligada');
+assert.ok(source.includes("class=\"xvu-media\" title=\"Compartilhando a tela\""), 'lista lateral deve indicar compartilhamento de tela');
+assert.ok(source.includes("class=\"vmi\" title=\"Câmera ligada\""), 'grade da chamada deve indicar câmera ligada');
+assert.ok(source.includes("class=\"vmi\" title=\"Compartilhando a tela\""), 'grade da chamada deve indicar compartilhamento de tela');
+
+console.log('Server invite routing and voice self-avatar contracts: OK');
+"), 'backend deve validar exatamente nove caracteres e preservar caixa');
+assert.ok(inviteMigration.includes('expires_at drop not null') && inviteMigration.includes('max_uses drop not null'), 'convites devem suportar nunca expirar e usos ilimitados');
+assert.ok(inviteMigration.includes('voice_channel_id uuid references public.channels'), 'convite pode estar vinculado a um canal de voz');
 assert.ok(source.includes("const voiceRoster = (ch) => {"), 'roster de voz deve ser calculado');
 assert.ok(source.includes("VC && VC.ch === ch && myId() && !ids.includes(myId())"), 'participante local deve permanecer no roster da própria chamada');
 assert.ok(source.includes("function voicePerson(srv, uid)"), 'roster deve resolver perfis de participantes com fallback');
