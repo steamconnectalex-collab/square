@@ -67,17 +67,16 @@ create table public.server_invites (
   max_uses integer not null default 50,
   uses integer not null default 0
 );
-create table public.server_bans (
-  server_id uuid not null references public.servers(id),
-  user_id uuid not null,
-  banned_at timestamptz not null default now(),
-  primary key (server_id,user_id)
-);
 create table public.voice_members (
   channel_id uuid not null references public.channels(id),
   user_id uuid not null,
   session_id uuid not null,
   seen_at timestamptz not null default now()
+);
+create table public.messages (
+  id bigserial primary key,
+  author_id uuid not null,
+  created_at timestamptz not null default now()
 );
 
 insert into auth.users(id) values
@@ -86,6 +85,7 @@ insert into auth.users(id) values
  ('33333333-3333-4333-8333-333333333333')
 on conflict (id) do nothing;
 
+\ir ../supabase/migrations/20261119060633_limite_e_banimentos.sql
 \ir ../supabase/migrations/20261208030000_configurable_server_invites.sql
 \ir ../supabase/migrations/20261208040000_temporary_server_membership_cleanup.sql
 \ir ../supabase/migrations/20261208050000_server_categories_and_settings.sql
