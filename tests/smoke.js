@@ -805,9 +805,13 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await message.locator('.bub').click({ button: 'right' });
   await page.click('#sq-context-menu [data-act="rx"][data-e="👍"]');
   await page.waitForSelector('#msgs .rxc.on', { timeout: 5000 });
-  ok('reação sobreposta mantém a altura da mensagem',
-    await message.locator('.bub').evaluate((bubble, height) => bubble.offsetHeight === height &&
-      getComputedStyle(bubble.querySelector('.rxs')).position === 'absolute', bubbleHeight));
+  ok('reação abaixo da mensagem não altera a altura do balão e fica alinhada à esquerda',
+    await message.locator('.bub').evaluate((bubble, height) => {
+      const reactions = bubble.parentElement.querySelector('.message-reactions');
+      return bubble.offsetHeight === height && !!reactions &&
+        getComputedStyle(reactions).display === 'flex' &&
+        getComputedStyle(reactions).justifyContent === 'flex-start';
+    }, bubbleHeight));
   ok('reagir a uma mensagem mostra o contador e chama o banco', /👍\s*1/.test(await page.textContent('#msgs .rxc.on')) && world.rxCalls.some((c) => String(c[0]) === mid && c[1] === '👍'));
   await page.click('#msgs .rxc.on');
   await page.waitForFunction(() => !document.querySelector('#msgs .rxc'), null, { timeout: 5000 });
