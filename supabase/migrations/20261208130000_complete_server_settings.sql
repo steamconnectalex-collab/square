@@ -629,7 +629,7 @@ begin
     raise exception 'missing_permission:manage_invites';
   end if;
 
-  if p_expiration_hours not in (6, 12, 24, 168) and p_expiration_hours is not null then
+  if p_expiration_hours not in (1, 6, 12, 24, 168, 720) and p_expiration_hours is not null then
     raise exception 'invalid_expiration';
   end if;
   if p_max_uses not in (1, 20, 50, 100) and p_max_uses is not null then
