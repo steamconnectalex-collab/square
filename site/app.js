@@ -2543,6 +2543,7 @@ function inviteFriendsHTML(m) {
 function serverAuditActionLabel(action) {
   const labels = {
     'server.created':'Servidor criado','server.updated':'Configurações do servidor alteradas',
+    'server.deleted':'Servidor excluído',
     'channel.created':'Canal criado','channel.updated':'Canal atualizado','channel.deleted':'Canal excluído',
     'category.created':'Categoria criada','category.updated':'Categoria atualizada','category.deleted':'Categoria excluída',
     'role.created':'Cargo criado','role.updated':'Cargo atualizado','role.deleted':'Cargo excluído',
