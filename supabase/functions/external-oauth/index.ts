@@ -4,7 +4,6 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SITE = (Deno.env.get("SITE_URL") ?? "https://shiqi.com.br").replace(/\/+$/, "");
 const CALLBACK = SUPABASE_URL + "/functions/v1/external-oauth/callback";
 const ADMIN = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -97,8 +96,10 @@ async function start(userId: string, p: Provider) {
     target.searchParams.set("response_type", "code");
     target.searchParams.set("state", state);
     target.searchParams.set("scope", scopes(p).join(" "));
-    target.searchParams.set("code_challenge", challenge);
-    target.searchParams.set("code_challenge_method", "S256");
+    if (p !== "twitch") {
+      target.searchParams.set("code_challenge", challenge);
+      target.searchParams.set("code_challenge_method", "S256");
+    }
     if (p === "youtube") { target.searchParams.set("access_type", "offline"); target.searchParams.set("include_granted_scopes", "true"); }
     if (p === "spotify") target.searchParams.set("show_dialog", "true");
   }
@@ -110,8 +111,13 @@ async function exchange(p: Provider, code: string, verifier: string) {
   const id = clientId(p);
   const secret = p === "twitch" ? Deno.env.get("TWITCH_CLIENT_SECRET")! :
     p === "spotify" ? Deno.env.get("SPOTIFY_CLIENT_SECRET")! : Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET")!;
-  const fields: Record<string,string> = { client_id: id, client_secret: secret, code, grant_type: "authorization_code", redirect_uri: CALLBACK };\n  if (p !== "twitch") fields.code_verifier = verifier;\n  const body = new URLSearchParams(fields);
-  const response = await fetch(endpoint, { method: "POST", headers, body, signal: AbortSignal.timeout(8000) });
+  const fields: Record<string,string> = p === "spotify"
+    ? { code, grant_type: "authorization_code", redirect_uri: CALLBACK, code_verifier: verifier }
+    : { client_id: id, client_secret: secret, code, grant_type: "authorization_code", redirect_uri: CALLBACK };
+  if (p === "youtube") fields.code_verifier = verifier;
+  const headers: Record<string,string> = { "content-type": "application/x-www-form-urlencoded" };
+  if (p === "spotify") headers.authorization = "Basic " + btoa(id + ":" + secret);
+  const response = await fetch(endpoint, { method: "POST", headers, body: new URLSearchParams(fields), signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw new Error("provider_token_exchange_failed");
   return await response.json();
 }
