@@ -20,6 +20,8 @@ create table if not exists storage.objects (
   name text not null
 );
 alter table storage.objects enable row level security;
+grant usage on schema storage to authenticated;
+grant insert, select, delete on storage.objects to authenticated;
 create or replace function storage.foldername(name text)
 returns text[] language plpgsql immutable
 as $storage$
