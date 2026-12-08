@@ -4,7 +4,31 @@ begin;
 create schema if not exists auth;
 create schema if not exists private;
 create schema if not exists extensions;
+create schema if not exists storage;
 create extension if not exists pgcrypto with schema extensions;
+
+create table if not exists storage.buckets (
+  id text primary key,
+  name text not null,
+  public boolean not null default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text not null references storage.buckets(id),
+  name text not null
+);
+create or replace function storage.foldername(name text)
+returns text[] language plpgsql immutable
+as $
+declare parts text[];
+begin
+  parts := string_to_array(trim(both '/' from name), '/');
+  if cardinality(parts) <= 1 then return '{}'::text[]; end if;
+  return parts[1:cardinality(parts)-1];
+end;
+$;
 
 -- The shared family-db job runs first and voice-roster tests may leave
 -- public fixtures behind; isolate this migration test in a clean public schema.
@@ -135,6 +159,7 @@ on conflict (id) do nothing;
 \ir ../supabase/migrations/20261208080000_server_general_settings.sql
 \ir ../supabase/migrations/20261208090000_server_roles_permissions.sql
 \ir ../supabase/migrations/20261208100000_channel_category_permissions.sql
+\ir ../supabase/migrations/20261208130000_complete_server_settings.sql
 
 insert into public.servers(id,name,owner_id) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111'),
@@ -719,6 +744,197 @@ begin
     raise exception 'voice_state_should_allow_unmute_with_speak';
   end if;
 end $$;
+
+
+-- Complete server profile, storage references, styled roles, admin semantics and safe reordering.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+
+insert into storage.objects(bucket_id, name) values
+  ('server-assets','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/icon-test.png'),
+  ('server-assets','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/banner-test.png');
+
+select public.update_server_profile(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Shiqi Personalizado',
+  'Uma comunidade com perfil completo.',
+  true,
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/icon-test.png',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/11111111-1111-4111-8111-111111111111/banner-test.png',
+  '#6655CC',
+  '#D9CDF2',
+  '#7766DD',
+  array['Amizade','Competitivo']::text[],
+  array['Minecraft','Valorant']::text[]
+);
+
+do $
+begin
+  if not exists (
+    select 1 from public.servers
+    where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and name='Shiqi Personalizado'
+      and description='Uma comunidade com perfil completo.'
+      and is_public
+      and icon_path like '%/icon-test.png'
+      and banner_path like '%/banner-test.png'
+      and accent_color='#6655CC'
+      and gradient_start='#D9CDF2'
+      and gradient_end='#7766DD'
+      and tags=array['Amizade','Competitivo']::text[]
+      and games=array['Minecraft','Valorant']::text[]
+  ) then raise exception 'server_profile_metadata_not_persisted'; end if;
+  if not has_column_privilege('authenticated','public.servers','icon_path','select')
+     or not has_column_privilege('authenticated','public.servers','tags','select')
+     or not has_column_privilege('authenticated','public.server_roles','style','select') then
+    raise exception 'server_profile_metadata_columns_not_granted_to_authenticated';
+  end if;
+end $;
+
+create temporary table styled_role(id uuid);
+insert into styled_role
+select public.create_server_role_full(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Criadores',
+  '#6C55CC',
+  array['manage_channels']::text[],
+  'gradient',
+  '⭐',
+  '#D9CDF2',
+  '#7766DD'
+);
+select public.update_server_role_full(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  (select id from styled_role),
+  'Criadores VIP',
+  '#7755CC',
+  150,
+  array['manage_channels']::text[],
+  'outline',
+  '✨',
+  '#E0D6FF',
+  '#A99BE8'
+);
+
+do $
+begin
+  if not exists (
+    select 1 from public.server_roles
+    where id=(select id from styled_role)
+      and name='Criadores VIP' and style='outline' and icon='✨'
+      and gradient_start='#E0D6FF' and gradient_end='#A99BE8'
+  ) then raise exception 'styled_role_metadata_not_persisted'; end if;
+end $;
+
+-- A role manager without the administrator permission cannot grant it.
+create temporary table scoped_role_manager(id uuid);
+insert into scoped_role_manager
+select public.create_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Gerente de cargos',
+  '#4C8BC9',
+  array['manage_roles']::text[]
+);
+select public.assign_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '33333333-3333-4333-8333-333333333333',
+  (select id from scoped_role_manager),
+  true
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+do $
+begin
+  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_roles') then
+    raise exception 'scoped_role_manager_permission_missing';
+  end if;
+  begin
+    perform public.create_server_role_full(
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Admin indevido','#FFFFFF',
+      array['administrator']::text[],'gradient','A','#FFFFFF','#000000'
+    );
+    raise exception 'administrator_escalation_should_fail';
+  exception when others then
+    if sqlerrm <> 'role_permission_escalation' then raise; end if;
+  end;
+end $;
+
+-- Owner grants administrator, which must imply every present permission even through channel denies.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+create temporary table full_admin_role(id uuid);
+insert into full_admin_role
+select public.create_server_role_full(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Administrador global',
+  '#C49A34',
+  array['administrator']::text[],
+  'gradient',
+  '👑',
+  '#F5D67B',
+  '#C49A34'
+);
+select public.assign_server_role(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '22222222-2222-4222-8222-222222222222',
+  (select id from full_admin_role),
+  true
+);
+select public.set_channel_permission_override(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'channel',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  'member',
+  '22222222-2222-4222-8222-222222222222',
+  array[]::text[],
+  array['connect','speak']::text[]
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $
+begin
+  if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','administrator')
+     or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_server')
+     or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_invites')
+     or not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','view_audit_log') then
+    raise exception 'administrator_does_not_imply_all_server_permissions';
+  end if;
+  if not ('administrator' = any(private.server_user_permissions(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '22222222-2222-4222-8222-222222222222'
+  ))) then raise exception 'administrator_missing_from_effective_permissions'; end if;
+  if not private.has_channel_permission(
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','connect',
+    '22222222-2222-4222-8222-222222222222'
+  ) then raise exception 'administrator_must_bypass_channel_override'; end if;
+end $;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select public.reorder_server_roles(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  array(
+    select id from public.server_roles
+    where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and not is_default
+    order by position desc, id
+  )
+);
+do $
+begin
+  if (select count(*) from public.server_roles
+      where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and not is_default)
+     <> (select count(distinct id) from public.server_roles
+         where server_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' and not is_default) then
+    raise exception 'role_reorder_changed_role_count';
+  end if;
+end $;
 
 reset role;
 
