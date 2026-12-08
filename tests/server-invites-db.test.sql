@@ -83,7 +83,8 @@ create table public.messages (
 insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
  ('22222222-2222-4222-8222-222222222222'),
- ('33333333-3333-4333-8333-333333333333')
+ ('33333333-3333-4333-8333-333333333333'),
+ ('44444444-4444-4444-8444-444444444444')
 on conflict (id) do nothing;
 
 \ir ../supabase/migrations/20261119060633_limite_e_banimentos.sql
@@ -263,7 +264,8 @@ end $$;
 -- Role hierarchy and permission enforcement.
 insert into public.server_members(server_id,user_id,role,temporary_membership)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','member',false),
-       ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','member',false)
+       ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','member',false),
+       ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','44444444-4444-4444-8444-444444444444','member',false)
 on conflict do nothing;
 
 set local role authenticated;
@@ -370,9 +372,38 @@ begin
   end;
 end $$;
 
+-- A manager may not edit/delete a lower role if it is also assigned to a higher-ranked member.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+create temporary table higher_holder_roles(low_role uuid, high_role uuid);
+insert into higher_holder_roles
+select public.create_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Cargo inferior','#557799',array[]::text[]),
+       public.create_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Cargo superior','#775599',array[]::text[]);
+select public.update_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select low_role from higher_holder_roles),'Cargo inferior','#557799',90,array[]::text[]);
+select public.update_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select high_role from higher_holder_roles),'Cargo superior','#775599',200,array[]::text[]);
+select public.assign_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','44444444-4444-4444-8444-444444444444',(select low_role from higher_holder_roles),true);
+select public.assign_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','44444444-4444-4444-8444-444444444444',(select high_role from higher_holder_roles),true);
+
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $
+begin
+  begin
+    perform public.update_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select low_role from higher_holder_roles),'Cargo editado','#557799',80,array[]::text[]);
+    raise exception 'higher_holder_role_edit_should_fail';
+  exception when others then
+    if sqlerrm <> 'role_hierarchy_violation' then raise; end if;
+  end;
+  begin
+    perform public.delete_server_role('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',(select low_role from higher_holder_roles));
+    raise exception 'higher_holder_role_delete_should_fail';
+  exception when others then
+    if sqlerrm <> 'role_hierarchy_violation' then raise; end if;
+  end;
+end $;
+
 select public.create_server_category('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Categoria do Moderador');
 
 select public.ban_member(
