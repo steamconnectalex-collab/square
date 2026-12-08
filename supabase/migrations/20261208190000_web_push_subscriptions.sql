@@ -13,6 +13,20 @@ create table if not exists public.web_push_subscriptions (
 );
 create index if not exists web_push_subscriptions_user_idx on public.web_push_subscriptions(user_id);
 alter table public.web_push_subscriptions enable row level security;
+
+-- One delivery per message and recipient prevents replaying a push endpoint.
+create table if not exists public.web_push_deliveries (
+  message_id bigint not null references public.messages(id) on delete cascade,
+  recipient_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending','sent','failed')),
+  claimed_at timestamptz not null default now(),
+  completed_at timestamptz,
+  primary key (message_id, recipient_id)
+);
+alter table public.web_push_deliveries enable row level security;
+revoke all on public.web_push_deliveries from public, anon, authenticated;
+grant select, insert, update, delete on public.web_push_deliveries to service_role;
+
 revoke all on public.web_push_subscriptions from public, anon, authenticated;
 grant select, insert, update, delete on public.web_push_subscriptions to service_role;
 
@@ -64,7 +78,13 @@ begin
     coalesce(v_sender.username, ''), v_message.content, false, false,
     position('@' || lower(recipient.username) in lower(v_message.content)) > 0,
     (v_message.content ~* '(^|[^[:alnum:]_])@(everyone|here)([^[:alnum:]_]|$)'),
-    (v_message.content ~ '<@&[0-9a-fA-F-]{36}>')
+    exists (
+      select 1
+      from public.server_member_roles assigned_role
+      where assigned_role.server_id = v_channel.server_id
+        and assigned_role.user_id = recipient.id
+        and position('<@&' || assigned_role.role_id::text || '>' in v_message.content) > 0
+    )
   from public.server_members member
   join public.profiles recipient on recipient.id = member.user_id
   where member.server_id = v_channel.server_id and member.user_id <> p_author
