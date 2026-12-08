@@ -12,7 +12,8 @@ assert.match(settings, /const localThemeGet = \(\) =>/, 'a leitura do tema local
 assert.match(settings, /const localThemeSet = \(value\) =>/, 'a gravação do tema local deve ser centralizada');
 assert.match(settings, /const localThemeSyncGet = \(\) =>/, 'a leitura da opção de sincronização deve ser local');
 assert.match(settings, /const localThemeSyncSet = \(enabled\) =>/, 'a opção de sincronização deve ser armazenada localmente');
-assert.match(settings, /const P = SET\.P = \(k\) => k === 'sync_theme' \? themeSyncEnabled\(\)/, 'sync_theme não pode depender do JSONB compartilhado');
+assert.match(settings, /if \(k === 'sync_theme'\) return themeSyncEnabled\(\)/, 'sync_theme não pode depender do JSONB compartilhado');
+assert.match(settings, /k === 'theme' && !themeSyncEnabled\(\)\) return localThemeGet\(\)/, 'controle de tema deve exibir a escolha local quando a sincronização estiver desligada');
 assert.match(settings, /localThemeSet\(P\('theme'\)\);[\s\S]*?localThemeSyncSet\(false\);/, 'desligar sincronização deve preservar a aparência sem afetar outros dispositivos');
 assert.match(settings, /if \(local\) \{ prefs\.theme = local; prefs\._theme_t = Date\.now\(\); \}/, 'religar sincronização deve publicar o tema local');
 assert.match(settings, /if \(k === 'theme' && !P\('sync_theme'\)\) \{[\s\S]*?localThemeSet\(v\);[\s\S]*?return;/, 'tema local não pode ser enviado ao perfil quando a sincronização está desligada');
