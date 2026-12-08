@@ -17,7 +17,7 @@ create or replace function auth.uid()
 returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create or replace function private.assert_aal2()
-returns void language sql as $$ select $$;
+returns void language plpgsql as $ begin return; end $;
 
 create table public.servers (
   id uuid primary key,
