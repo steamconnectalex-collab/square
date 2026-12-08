@@ -58,6 +58,8 @@ jobs:
         run: node tests/server-invite-ui-contract.test.js
       - name: Run server general settings contract tests
         run: node tests/server-general-settings-contract.test.js
+      - name: Run server settings, scroll, preview and role acceptance contracts
+        run: node tests/server-settings-scroll-preview-roles-contract.test.js
       - name: Run server roles and permissions contract tests
         run: node tests/server-roles-permissions-contract.test.js
       - name: Run server channel and category permissions contract tests
