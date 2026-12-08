@@ -1090,13 +1090,14 @@ function openJoin() {
 function startLive() {
   stopAppTimers();
   A.poll = setInterval(pollTick, 3000);
+  A.tempCleanupT = setInterval(() => { const server = curServer(); if (server) rpc('cleanup_stale_temporary_memberships', { p_server: server.id }).catch(() => {}); }, 60000);
   A.beat = setInterval(() => beat(false), 60000);
   A.tt = setInterval(updateTyping, 1500);
   A.rxT = setInterval(() => { if (!document.hidden) loadRx(curKey()); loadTc(curKey()); }, 4000);
   rtStart();
   beat(true);
 }
-function stopAppTimers() { voiceLeave(true); if (A) { clearInterval(A.poll); clearInterval(A.beat); clearInterval(A.tt); clearInterval(A.rxT); A.poll = A.beat = A.tt = A.rxT = null; } rtStop(false); }
+function stopAppTimers() { voiceLeave(true); if (A) { clearInterval(A.poll); clearInterval(A.beat); clearInterval(A.tt); clearInterval(A.rxT); clearInterval(A.tempCleanupT); A.poll = A.beat = A.tt = A.rxT = A.tempCleanupT = null; } rtStop(false); }
 
 const srvIni = (n) => { const w = String(n || '').trim().split(/\s+/).filter(Boolean); return (w.length ? w.map((x) => Array.from(x)[0]).slice(0, 3).join('') : '?'); };
 const favList = () => { try { return JSON.parse(localStorage.getItem('sq.favsrv.' + myId()) || '[]') || []; } catch (e) { return []; } };
@@ -1215,7 +1216,7 @@ function fixSelection() {
 }
 function selectServer(id) {
   const s = SERVERS.find((x) => x.id === id); if (!s) return;
-  A.server = s.id; A.channel = s.text[0] ? s.text[0].id : null; A.view = 'server'; A.panel = null; A.search = ''; A.vpage = null;
+  A.server = s.id; A.channel = s.text[0] ? s.text[0].id : null; A.view = 'server'; A.panel = null; A.search = ''; A.vpage = null; rpc('cleanup_stale_temporary_memberships', { p_server: s.id }).catch(() => {});
 }
 function friendNotes(prev) {
   if (!A || !A.friends || (A.me && A.me.presence === 'dnd')) return;
@@ -1790,6 +1791,8 @@ function voiceSessionId() { if (window.crypto && crypto.randomUUID) return crypt
 function voiceSessionReplaced() { if (!VC) return; voiceLeave(true, true); loadVoice(); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
 async function voiceJoin(ch) {
   if (VC && VC.ch === ch) return;
+  const voiceServer = SERVERS.find((server) => server.voice.some((channel) => channel.id === ch));
+  if (voiceServer) await rpc('cleanup_stale_temporary_memberships', { p_server: voiceServer.id }).catch(() => {});
   if (VC && SPV('warn_switch', true) && !window.confirm('Você já está em um canal de voz. Sair dele e entrar neste?')) return;
   if (VC) voiceLeave(true, true);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof RTCPeerConnection === 'undefined') return toast('Este navegador não permite chamadas de voz.');
