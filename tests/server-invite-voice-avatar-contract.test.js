@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'site', 'app.js'), 'utf8');
 const inviteMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208030000_configurable_server_invites.sql'), 'utf8');
+const categoryMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208050000_server_categories_and_settings.sql'), 'utf8');
 const temporaryMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208040000_temporary_server_membership_cleanup.sql'), 'utf8');
 const vercelConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
 
@@ -68,3 +69,9 @@ assert.ok(source.includes("rpc('update_server_name'"), 'configurações devem sa
 assert.ok(source.includes("server_categories?select=id,server_id,name,position"), 'categorias devem ser carregadas para os membros do servidor');
 assert.ok(source.includes("channelList('text')") && source.includes("channelList('voice')"), 'canais devem aparecer agrupados por categoria');
 assert.ok(inviteMigration.length > 0 && temporaryMigration.length > 0, 'migrações de convite e associação temporária permanecem presentes');
+
+assert.ok(categoryMigration.includes('create table if not exists public.server_categories'), 'categorias devem ser persistidas em tabela própria');
+assert.ok(categoryMigration.includes('perform private.assert_aal2()'), 'ações administrativas devem exigir AAL2');
+assert.ok(categoryMigration.includes('create or replace function public.update_server_name'), 'nome do servidor deve ser editável nas configurações');
+assert.ok(categoryMigration.includes('create or replace function public.create_server_category'), 'categoria deve ser criada por RPC protegida');
+assert.ok(categoryMigration.includes('category_id uuid references public.server_categories'), 'canais devem poder pertencer a uma categoria');
