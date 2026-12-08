@@ -503,6 +503,20 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.channel-permissions-modal [data-act="modal-submit"]');
   await page.waitForFunction(() => !document.querySelector('.channel-permissions-modal') || document.querySelector('.channel-permissions-modal .channel-permission-option[data-permission="view_channel"].allow'));
   ok('proprietário configura permissões por canal pela engrenagem', world.overrides.some((o) => o.server_id === roleServerId && o.scope_type === 'channel' && o.target_type === 'everyone' && o.allow_permissions.includes('view_channel')));
+  await page.keyboard.press('Escape');
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="category-create"]');
+  await page.waitForSelector('.modal');
+  await page.fill('#mf-name', 'Privado');
+  await page.click('.modal [data-act="modal-submit"]');
+  await page.waitForFunction(() => document.querySelector('.srv-category-label'));
+  await page.click('.x-col .srv-category-label [data-act="channel-permissions"][data-scope="category"]');
+  await page.waitForSelector('.channel-permissions-modal .channel-permission-option');
+  await page.click('.channel-permission-option[data-permission="view_channel"]');
+  await page.click('.channel-permissions-modal [data-act="modal-submit"]');
+  await page.waitForFunction(() => document.querySelector('.channel-permissions-modal .channel-permission-option[data-permission="view_channel"].allow'));
+  ok('proprietário configura permissões por categoria pela engrenagem', world.overrides.some((o) => o.server_id === roleServerId && o.scope_type === 'category' && o.target_type === 'everyone' && o.allow_permissions.includes('view_channel')));
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: OUT + '/2d-servidor.png' });
   // explorar
   await page.click('[data-act="srv-explore"]');
