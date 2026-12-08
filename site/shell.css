@@ -484,3 +484,7 @@
 .vwatch{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 18px;border:1px solid rgba(255,255,255,.28);border-radius:14px;background:rgba(35,32,49,.88);color:#fff;font:inherit;font-size:14px;font-weight:600;box-shadow:0 8px 28px rgba(0,0,0,.22);cursor:pointer;white-space:nowrap}
 .vwatch:hover{background:rgba(58,49,88,.96);transform:translate(-50%,-50%) scale(1.03)}
 .vwatch:focus-visible{outline:3px solid #A996E8;outline-offset:3px}
+
+/* Imagem real do perfil nos participantes de voz e na lista lateral. */
+.voice-avatar-img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit}
+.xav,.vav{position:relative;overflow:hidden}
