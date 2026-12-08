@@ -1079,8 +1079,8 @@ begin
     raise exception 'invite_manager_permission_missing';
   end if;
   invite_code := public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, 24, 20, false);
-  if invite_code !~ '^[A-Za-z0-9]{9}
- then
+  if invite_code is null or char_length(invite_code) <> 9
+     or translate(invite_code, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789', '') <> '' then
     raise exception 'invite_manager_could_not_create_invite';
   end if;
 end $do$;
