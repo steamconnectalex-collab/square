@@ -1230,7 +1230,7 @@ function serverSettingsPreviewHTML(modal) {
     '<span class="server-preview-kicker">PRÉ-VISUALIZAÇÃO · AO VIVO</span>' +
     '<div class="server-preview-card" style="--preview-accent:' + esc(d.accentColor) + '">' +
       '<div class="server-preview-banner" style="' + bannerStyle + '"></div>' +
-      '<div class="server-preview-gradient" aria-label="Prévia do gradiente" style="background:linear-gradient(120deg,' + esc(d.gradientStart) + ',' + esc(d.gradientEnd) + ')"></div>' +
+      '<div class="server-profile-preview-gradient" aria-label="Prévia do gradiente" style="background:linear-gradient(120deg,' + esc(d.gradientStart) + ',' + esc(d.gradientEnd) + ')"></div>' +
       '<div class="server-preview-identity"><span class="server-preview-icon">' +
         (icon ? '<img src="' + esc(icon) + '" alt="Ícone do servidor">' : esc((d.name || '?').slice(0,1).toUpperCase())) +
       '</span><div><b>' + esc(d.name || 'Nome do servidor') + '</b><small>' + (d.isPublic ? 'Público' : 'Privado') + '</small></div></div>' +
