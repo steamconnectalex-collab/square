@@ -2812,7 +2812,7 @@ function voicePageHTML(srv, g) {
     const mine = p.id === me, st = mine ? { m: off, d: !!A.deafened, v: !!(VC && (VC.cam || VC.scr)), s: !!(VC && VC.scr) } : (A.vst[p.id] || {});
     const badges = `${st.d ? `<span class="vbd" title="Sem áudio">${ic(D.volOff, 14, '#fff', 2)}</span>` : st.m ? `<span class="vbd" title="Microfone silenciado">${ic(D.micOff, 14, '#fff', 2)}</span>` : ''}`;
     const watching = mine || A.vwatch === p.id;
-    const media = st.v ? (watching ? `<video class="vvid${st.s ? ' fit' : ''}" data-vs="${esc(p.id)}" autoplay playsinline muted></video>` : `<button type="button" class="vwatch" data-act="vwatch" data-id="${esc(p.id)}">${ic(st.s ? D.screen : D.camera, 20, '#fff', 1.8)}<b>Assistir transmissão</b></button>`) : '';
+    const media = st.v ? (watching ? `<video class="vvid${st.s ? ' fit' : ''}" data-vs="${esc(p.id)}" autoplay playsinline muted></video>${mine ? '' : `<button type="button" class="vwatch vwatch-stop" data-act="vwatch" data-id="${esc(p.id)}"><b>Parar de assistir</b></button>`}` : `<button type="button" class="vwatch" data-act="vwatch" data-id="${esc(p.id)}">${ic(st.s ? D.screen : D.camera, 20, '#fff', 1.8)}<b>Assistir transmissão</b></button>`) : '';
     const mediaBadges = st.v ? liveBadgeHTML(liveViewerCount(p.id, st)) : '';
     return `<div class="vt" data-vt="${esc(p.id)}">${voiceAvatarHTML(p, 'vav')}${media}<span class="vnm">${esc(mine ? 'Você' : p.name)}${badges}${mediaBadges}</span></div>`;
   };
