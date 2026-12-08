@@ -9,13 +9,14 @@ const cleanupMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 
 const categoryMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208050000_server_categories_and_settings.sql'), 'utf8');
 const temporaryMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'migrations', '20261208040000_temporary_server_membership_cleanup.sql'), 'utf8');
 const vercelConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
+const siteVercelConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'site', 'vercel.json'), 'utf8'));
 
 assert.ok(source.includes("case 'join': {"), 'rota join deve existir');
 assert.ok(source.includes("S.joinCode = inviteCode(q.get('c') || '')"), 'rota join deve capturar o código do convite');
 assert.ok(source.includes("S.after = 'app'") && source.includes("view = 'login'"), 'convite deve sobreviver ao redirecionamento para autenticação');
 assert.ok(source.includes("mode: 'join'") && source.includes("code: S.joinCode"), 'após autenticar, o app deve abrir o modal com o código recebido');
 assert.ok(source.includes("const inviteLink = (code) => 'https://shiqi.gg/' + encodeURIComponent(code)"), 'link de convite deve usar o domínio shiqi.gg e rota curta');
-assert.ok(vercelConfig.rewrites.some((r) => r.source === '/:code([A-Za-z0-9]{9})' && r.destination === '/'), 'Vercel deve encaminhar URLs curtas de convite ao app');
+assert.ok(vercelConfig.rewrites.some((r) => r.source === '/:code([A-Za-z0-9]{9})' && r.destination === '/') && siteVercelConfig.rewrites.some((r) => r.source === '/:code([A-Za-z0-9]{9})' && r.destination === '/'), 'configs da Vercel devem encaminhar URLs curtas de convite ao app');
 assert.ok(source.includes("return (/^[A-Za-z0-9]{9}$/.test(raw) || /^[0-9a-f]{10}$/.test(raw)) ? raw : '';"), 'códigos devem ter exatamente nove caracteres alfanuméricos e preservar maiúsculas/minúsculas');
 assert.ok(source.includes("const pathInvite = !location.hash ? ((location.pathname || '').match(/^\\/([A-Za-z0-9]{9})\\/?$/) || [])[1] : null;"), 'rota curta deve reconhecer códigos de convite no caminho');
 assert.ok(inviteMigration.includes("alphabet constant text := 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'"), 'códigos devem usar alfabeto base62 com maiúsculas, minúsculas e números');
