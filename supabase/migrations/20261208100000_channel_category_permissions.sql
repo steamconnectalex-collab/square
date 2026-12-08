@@ -323,6 +323,30 @@ revoke all on function private.has_category_permission(uuid,text,uuid) from publ
 revoke all on function private.is_channel_member(uuid), private.can_post(uuid) from public, anon, authenticated;
 grant execute on function private.is_channel_member(uuid), private.can_post(uuid) to authenticated, service_role;
 
+-- Narrow wrappers expose only the caller's own effective visibility to RLS policies.
+create or replace function private.can_view_channel(p_channel uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select private.has_channel_permission(p_channel, 'view_channel', (select auth.uid()));
+$function$;
+
+create or replace function private.can_view_category(p_category uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select private.has_category_permission(p_category, 'view_channel', (select auth.uid()));
+$function$;
+
+revoke all on function private.can_view_channel(uuid), private.can_view_category(uuid) from public, anon;
+grant execute on function private.can_view_channel(uuid), private.can_view_category(uuid) to authenticated;
+
 -- Channel reads are protected at the database boundary. Preserve DM visibility.
 alter table public.channels enable row level security;
 drop policy if exists channels_select_member on public.channels;
@@ -364,11 +388,11 @@ create policy server_categories_select_member on public.server_categories
   using (
     public.is_server_member(server_id)
     and (
-      private.has_category_permission(id, 'view_channel', (select auth.uid()))
+      private.can_view_category(id)
       or exists (
         select 1 from public.channels c
         where c.category_id = server_categories.id
-          and private.has_channel_permission(c.id, 'view_channel', (select auth.uid()))
+          and private.can_view_channel(c.id)
       )
     )
   );
