@@ -13,7 +13,7 @@ const providers = ["steam", "twitch", "spotify", "youtube"] as const;
 type Provider = typeof providers[number];
 
 const cors = {
-  "access-control-allow-origin": SITE,
+  "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, apikey, content-type",
   "access-control-allow-methods": "POST, GET, OPTIONS",
   "vary": "Origin",
