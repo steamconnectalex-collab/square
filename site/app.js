@@ -238,7 +238,7 @@ function route() {
   stopTimers();
   const { name, q } = parseHash();
   const authed = !!S.session;
-  const pathInvite = !location.hash ? ((location.pathname || '').match(/^\\/([A-Za-z0-9]{9})\\/?$/) || [])[1] : null;
+  const pathInvite = !location.hash ? ((location.pathname || '').match(/^\/([A-Za-z0-9]{9})\/?$/) || [])[1] : null;
   if (pathInvite) {
     S.joinCode = pathInvite;
     if (!authed) { S.after = 'app'; go('login'); return; }
