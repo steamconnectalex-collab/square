@@ -2471,7 +2471,13 @@ function modalHTML() {
         : rel === 'outgoing' ? `<button type="button" class="mbtn ghost" data-act="fr-remove" data-id="${p.id}"${dis}>Cancelar pedido</button><button type="button" class="mbtn" data-act="dm" data-id="${p.id}"${dis}>Enviar mensagem</button>`
         : `<button type="button" class="mbtn ghost" data-act="dm" data-id="${p.id}"${dis}>Enviar mensagem</button><button type="button" class="mbtn" data-act="fr-add" data-user="${esc(p.user)}"${dis}>Adicionar amigo</button>`;
       const sv = A.view === 'server' ? curServer() : null;
-      if (sv && sv.mine && !p.me && sv.byId[p.id]) foot = `<button type="button" class="blink" data-act="mod" data-k="kick" data-id="${p.id}"${dis}>Expulsar</button><button type="button" class="blink" data-act="mod" data-k="ban" data-id="${p.id}"${dis}>Banir</button>` + foot;
+      if (sv && !p.me && sv.byId[p.id]) {
+        const adminActions = [];
+        if (serverCanManageMember(sv, p.id)) adminActions.push(`<button type="button" class="blink" data-act="server-member-roles" data-id="${p.id}"${dis}>Cargos</button>`);
+        if (serverCan('kick_members', sv) && (sv.mine || serverMemberRank(sv, p.id) < serverMemberRank(sv, myId()))) adminActions.push(`<button type="button" class="blink" data-act="mod" data-k="kick" data-id="${p.id}"${dis}>Expulsar</button>`);
+        if (serverCan('ban_members', sv) && (sv.mine || serverMemberRank(sv, p.id) < serverMemberRank(sv, myId()))) adminActions.push(`<button type="button" class="blink" data-act="mod" data-k="ban" data-id="${p.id}"${dis}>Banir</button>`);
+        if (adminActions.length) foot = adminActions.join('') + foot;
+      }
       if (rel !== 'me' && rel !== 'blocked') foot = `<button type="button" class="blink" data-act="fr-block" data-id="${p.id}"${dis}>Bloquear</button>` + foot;
     }
   } else if (m.type === 'mod') {
