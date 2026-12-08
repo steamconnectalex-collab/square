@@ -38,6 +38,7 @@ $storage$;
 drop table if exists public.server_member_roles cascade;
 drop table if exists public.server_roles cascade;
 drop table if exists public.server_bans cascade;
+drop table if exists public.server_audit_logs cascade;
 drop table if exists public.messages cascade;
 drop table if exists public.server_events cascade;
 drop table if exists public.server_categories cascade;
@@ -269,7 +270,17 @@ begin
 end $$;
 select public.delete_server('abababab-abab-4bab-8bab-abababababab', 'Servidor descartável');
 reset role;
-do $$
+do $audit_server_deleted$
+begin
+  if not exists (
+    select 1 from public.server_audit_logs
+    where server_id='abababab-abab-4bab-8bab-abababababab'
+      and action='server.deleted'
+      and target_label='Servidor descartável'
+  ) then raise exception 'audit_server_deletion_not_recorded'; end if;
+end
+$audit_server_deleted$;
+do $
 begin
   if exists(select 1 from public.servers where id = 'abababab-abab-4bab-8bab-abababababab') then
     raise exception 'server_delete_rpc_did_not_delete_confirmed_server';
