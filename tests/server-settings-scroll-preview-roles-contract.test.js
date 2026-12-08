@@ -68,7 +68,7 @@ ok(db.includes('server_assets_aal1_upload_should_fail') && db.includes('server_a
 ok(db.includes('invite_creation_without_permission_should_fail') && db.includes('invite_manager_could_not_create_invite'), 'integração precisa testar autorização real de manage_invites');
 ok(db.includes('role_reorder_did_not_change_persisted_order'), 'integração precisa comprovar mudança real da hierarquia persistida');
 
-// Audit log isn't silently represented as a working permission before its module exists.
-ok(app.includes('O registro de auditoria ainda não existe nesta versão') && app.includes('view_audit_log'), 'permissão sem módulo real deve permanecer explicitamente indisponível');
+// A permissão de auditoria deve estar disponível após a implementação do módulo.
+ok(!app.includes('O registro de auditoria ainda não existe nesta versão') && app.includes('view_audit_log'), 'permissão de auditoria implementada não pode permanecer marcada como indisponível');
 
 console.log('Server settings, independent scroll, live preview and roles contract: OK');
