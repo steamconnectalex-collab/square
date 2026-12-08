@@ -1,0 +1,32 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+const handler = read('supabase/functions/external-oauth/index.ts');
+const migration = read('supabase/migrations/20261208210000_external_oauth_foundation.sql');
+const settings = read('site/settings-pages.js');
+const docs = read('docs/EXTERNAL_OAUTH_SECURITY.md');
+
+assert.match(handler, /ADMIN\.auth\.getUser\(token\)/, 'ações iniciadas pelo usuário devem validar o JWT no servidor');
+assert.match(handler, /crypto\.getRandomValues/, 'state deve usar entropia criptográfica');
+assert.match(handler, /await sha\(state\)/, 'somente o hash do state deve ser persistido');
+assert.match(handler, /claim_external_oauth_state/, 'callback deve consumir o state atomicamente e uma única vez');
+assert.match(handler, /AES-GCM/, 'tokens e PKCE verifier devem ser cifrados em repouso');
+assert.match(handler, /code_challenge_method", "S256"/, 'provedores OAuth com suporte devem usar PKCE S256');
+assert.match(handler, /check_authentication/, 'Steam OpenID deve ser verificado no endpoint oficial');
+assert.match(handler, /openid\.claimed_id/, 'SteamID deve vir da asserção OpenID, nunca do cliente');
+assert.match(handler, /access_token_ciphertext/, 'token de acesso deve ser persistido cifrado');
+assert.match(handler, /refresh_token_ciphertext/, 'token de renovação deve ser persistido cifrado');
+assert.match(handler, /authFetch\('\/functions\/v1\/external-oauth'/, 'tela de conexões deve chamar a Edge Function autenticada');
+assert.match(settings, /SET\.acts\.disconnect/, 'usuário deve poder desconectar uma conta');
+assert.match(settings, /SET\.acts\.connect/, 'usuário deve poder iniciar uma conexão real');
+
+assert.match(migration, /enable row level security/i, 'tabelas precisam de RLS');
+assert.match(migration, /revoke all on public\.external_connections from public, anon, authenticated/i, 'contas conectadas não podem ser acessadas diretamente pelos papéis públicos');
+assert.match(migration, /revoke all on public\.external_oauth_states from public, anon, authenticated/i, 'estados OAuth não podem ser acessados diretamente pelos papéis públicos');
+assert.match(migration, /grant all on public\.external_connections to service_role/i, 'somente o backend privilegiado deve operar as conexões');
+assert.match(migration, /grant execute on function public\.claim_external_oauth_state\(text\) to service_role/i, 'consumo atômico do state deve ser restrito ao backend');
+assert.match(docs, /Nenhuma credencial foi cadastrada/, 'documentação deve registrar que a etapa de credenciais não foi iniciada');
+
+console.log('External OAuth security contracts: OK');
