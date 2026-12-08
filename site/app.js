@@ -1785,11 +1785,11 @@ function vadTick() {
   VCG.gate.gain.value = now <= VCG.hold ? 1 : 0;
 }
 function voiceSessionId() { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20); }
-function voiceSessionReplaced() { if (!VC) return; voiceLeave(true); loadVoice(); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
+function voiceSessionReplaced() { if (!VC) return; voiceLeave(true, true); loadVoice(); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
 async function voiceJoin(ch) {
   if (VC && VC.ch === ch) return;
   if (VC && SPV('warn_switch', true) && !window.confirm('Você já está em um canal de voz. Sair dele e entrar neste?')) return;
-  if (VC) voiceLeave(true);
+  if (VC) voiceLeave(true, true);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof RTCPeerConnection === 'undefined') return toast('Este navegador não permite chamadas de voz.');
   let stream;
   const wantAudio = window.SQ_SET ? window.SQ_SET.audioConstraints() : { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
@@ -1996,7 +1996,7 @@ function voiceSfx(id) {
   VC.sfxAt = Date.now(); A.vfxOpen = false;
   sfxPlay(id); vsend('sfx', { id }); showFx(myId(), id); render();
 }
-function voiceLeave(quiet) {
+function voiceLeave(quiet, preserveTemporary) {
   if (!VC) return;
   if (window.SQ_SET && !quiet) window.SQ_SET.fx('leave');
   const v = VC; if (v.viewerKind) { clearInterval(v.watchPing); rpc('voice_media_viewer_end', { p_session: v.sessionId }).catch(() => {}); A.vwatch = null; } vsend('bye', {});
@@ -2014,7 +2014,7 @@ function voiceLeave(quiet) {
   if (v.ctx) { try { v.ctx.close(); } catch (e) { /* ok */ } }
   rtSend(VTOP(v.ch), 'phx_leave', {});
   if (A) A.voice = null;
-  if (v.sessionId) rpc('voice_leave_session', { p_session: v.sessionId }).catch(() => {});
+  if (v.sessionId) rpc('voice_leave_session', { p_session: v.sessionId, p_remove_temporary: !preserveTemporary }).catch(() => {});
   if (A && A.vrost) { A.vrost[v.ch] = (A.vrost[v.ch] || []).filter((u) => u !== myId()); }
   if (!quiet && S.view === 'app') render();
 }
