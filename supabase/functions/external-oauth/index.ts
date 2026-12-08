@@ -194,11 +194,14 @@ async function callback(req: Request) {
       identity = await profile(p, access);
     }
     const accessCipher = tokenData?.access_token ? await seal(String(tokenData.access_token)) : null;
-    const refreshCipher = tokenData?.refresh_token ? await seal(String(tokenData.refresh_token)) : null;
+    const { data: existing } = await PRIVATE.from("external_connections").select("refresh_token_ciphertext")
+      .eq("user_id", row.user_id).eq("provider", p).maybeSingle();
+    const refreshCipher = tokenData?.refresh_token ? await seal(String(tokenData.refresh_token)) : existing?.refresh_token_ciphertext || null;
     const expiry = tokenData?.expires_in ? new Date(Date.now() + Number(tokenData.expires_in) * 1000).toISOString() : null;
+    const grantedScopes = typeof tokenData?.scope === "string" ? tokenData.scope.split(" ").filter(Boolean) : scopes(p);
     const { error: saveError } = await PRIVATE.from("external_connections").upsert({
       user_id: row.user_id, provider: p, provider_user_id: identity.id, display_name: String(identity.name || p).slice(0, 120),
-      avatar_url: safeHttps(identity.avatar), profile_url: safeHttps(identity.url), scopes: scopes(p),
+      avatar_url: safeHttps(identity.avatar), profile_url: safeHttps(identity.url), scopes: grantedScopes,
       access_token_ciphertext: accessCipher, refresh_token_ciphertext: refreshCipher,
       token_expires_at: expiry, updated_at: new Date().toISOString(),
     }, { onConflict: "user_id,provider" });
@@ -242,7 +245,7 @@ async function refreshConnection(userId: string, p: Provider) {
 async function revokeProviderTokens(p: Provider, row: { access_token_ciphertext?: string | null; refresh_token_ciphertext?: string | null }) {
   const encrypted = row.refresh_token_ciphertext || row.access_token_ciphertext;
   if (!encrypted) return "not_applicable";
-  if (p === "steam" || p === "spotify") return "not_supported";
+  if (p === "steam") return "not_applicable";\n  if (p === "spotify") return "not_supported";
   try {
     const token = await unseal(encrypted);
     let response: Response;
