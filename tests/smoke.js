@@ -66,13 +66,16 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     ] };
   const rest = (req, url, body, send) => {
     const path = url.pathname.replace('/rest/v1/', ''), q = url.searchParams, m = req.method();
-    if (path === 'server_categories') return send(200, world.categories.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));\n    if (path === 'server_roles') return send(200, world.serverRoles.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));\n    if (path === 'server_member_roles') return send(200, world.serverMemberRoles.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
+    if (path === 'server_categories') return send(200, world.categories.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
+    if (path === 'server_roles') return send(200, world.serverRoles.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
+    if (path === 'server_member_roles') return send(200, world.serverMemberRoles.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
       if (fn === 'profiles_full') return send(200, world.profiles.filter((x) => (body.p_ids || []).includes(x.id)).map((x) => ({ id: x.id, bio: x.bio || '', status_text: x.status_text || '', accent: x.accent || '#9D8CCF', created_at: x.created_at || null, profile_updated_at: null })));
       if (fn === 'create_server') {
         const id = 'srv' + world.nextId++;
-        world.servers.push({ id, name: body.p_name, description: '', owner_id: 'u1', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_public: false });\n        world.serverRoles.push({ id: id + '-everyone', server_id: id, name: '@everyone', color: '#99AAB5', position: 0, permissions: [], is_default: true });
+        world.servers.push({ id, name: body.p_name, description: '', owner_id: 'u1', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_public: false });
+        world.serverRoles.push({ id: id + '-everyone', server_id: id, name: '@everyone', color: '#99AAB5', position: 0, permissions: [], is_default: true });
         world.members.push({ server_id: id, user_id: 'u1', role: 'owner' }, { server_id: id, user_id: 'u2', role: 'member' });
         world.channels.push({ id: id + 'c1', server_id: id, name: 'Geral', kind: 'text', position: 0 }, { id: id + 'c2', server_id: id, name: 'Sala principal', kind: 'voice', position: 1 });
         return send(200, id);
@@ -97,7 +100,8 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       if (fn === 'list_public_servers') return send(200, [{ id: 'pub1', name: 'Servidor Aberto', members: 7, joined: world.servers.some((x) => x.id === 'pub1') }]);
       if (fn === 'join_public_server') {
         if (!world.servers.some((x) => x.id === 'pub1')) {
-          world.servers.push({ id: 'pub1', name: 'Servidor Aberto', owner_id: 'u2', created_at: new Date().toISOString(), is_public: true });\n          world.serverRoles.push({ id: 'pub1-everyone', server_id: 'pub1', name: '@everyone', color: '#99AAB5', position: 0, permissions: [], is_default: true });
+          world.servers.push({ id: 'pub1', name: 'Servidor Aberto', owner_id: 'u2', created_at: new Date().toISOString(), is_public: true });
+          world.serverRoles.push({ id: 'pub1-everyone', server_id: 'pub1', name: '@everyone', color: '#99AAB5', position: 0, permissions: [], is_default: true });
           world.members.push({ server_id: 'pub1', user_id: 'u1', role: 'member' }, { server_id: 'pub1', user_id: 'u2', role: 'owner' });
           world.channels.push({ id: 'pub1c1', server_id: 'pub1', name: 'Geral', kind: 'text', position: 0 });
         }
@@ -108,7 +112,11 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         world.channels.push({ id, server_id: body.p_server, name: body.p_name, kind: body.p_kind, category_id: body.p_category || null, position: world.channels.length });
         return send(200, id);
       }
-      if (fn === 'create_server_role') { const id = 'role' + world.nextId++; const position = Math.max(0, ...world.serverRoles.filter((r) => r.server_id === body.p_server).map((r) => r.position)) + 100; world.serverRoles.push({ id, server_id: body.p_server, name: body.p_name, color: body.p_color, position, permissions: body.p_permissions || [], is_default: false }); return send(200, id); }\n      if (fn === 'update_server_role') { const role = world.serverRoles.find((r) => r.id === body.p_role); if (role) Object.assign(role, { name: body.p_name, color: body.p_color, position: body.p_position, permissions: body.p_permissions || [] }); return send(204, null); }\n      if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }\n      if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }\n      if (fn === 'create_server_category') {
+      if (fn === 'create_server_role') { const id = 'role' + world.nextId++; const position = Math.max(0, ...world.serverRoles.filter((r) => r.server_id === body.p_server).map((r) => r.position)) + 100; world.serverRoles.push({ id, server_id: body.p_server, name: body.p_name, color: body.p_color, position, permissions: body.p_permissions || [], is_default: false }); return send(200, id); }
+      if (fn === 'update_server_role') { const role = world.serverRoles.find((r) => r.id === body.p_role); if (role) Object.assign(role, { name: body.p_name, color: body.p_color, position: body.p_position, permissions: body.p_permissions || [] }); return send(204, null); }
+      if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
+      if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
+      if (fn === 'create_server_category') {
         const id = 'cat' + world.nextId++;
         world.categories.push({ id, server_id: body.p_server, name: body.p_name, position: world.categories.length });
         return send(200, id);
