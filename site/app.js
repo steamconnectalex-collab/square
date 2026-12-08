@@ -4333,7 +4333,13 @@ function appAction(act, el, ev) {
     case 'get-app': window.open('/baixar', '_blank', 'noopener'); return;
     case 'toast-soon': toast(el.dataset.msg || 'Isso chega em breve'); return;
     case 'attach': pickImage(); return;
-    case 'toast-gift': toast('Presentes chegam em breve'); return;
+    case 'toast-gift': {
+      if (window.SQ_API && window.SQ_API.go) {
+        window.SQ_API.go('shop');
+        toast('Na Loja, abra um item que você já possui e escolha “Presentear outro usuário”.');
+      } else toast('Abra a Loja para escolher um item e presentear outra pessoa.');
+      return;
+    }
     default: return;
   }
   render({ scroll: act === 'srv' || act === 'chan' });

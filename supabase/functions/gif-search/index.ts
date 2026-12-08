@@ -1,5 +1,5 @@
 const GIPHY_API_KEY = Deno.env.get("GIPHY_API_KEY") || "";
-const ALLOWED_ORIGINS = new Set(["https://shiqi.com.br", "https://www.shiqi.com.br"]);
+const ALLOWED_ORIGINS = new Set(["https://shiqi.com.br", "https://www.shiqi.com.br", "https://square-chat.vercel.app"]);
 const DEFAULT_ORIGIN = "https://shiqi.com.br";
 
 function headers(origin: string) {

@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-08 (Filtros de conteúdo integrados e validados; migration ainda não aplicada)
+> Última atualização: 2026-12-08 (Presentes e GIFs integrados no código; ativação externa pendente)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -11,7 +11,7 @@
 - [x] **3. Alinhamento e apresentação do chat:** base implementada e validada pela PR #49; reabrir somente para corrigir lacunas encontradas na auditoria.
 - [x] **4. Web Push:** PR #66 integrada à `main` pelo merge commit `8c0f72de6210f8cc5360cf68b3aed17e149f1612`; CI, smoke, Edge Function type-check e PostgreSQL aprovados. Ativação ainda depende dos secrets VAPID, aplicação da migration e publicação da Edge Function/site, sem execução nesta etapa.
 - [x] **5. Filtros de conteúdo:** PR #67 integrada à `main` pelo merge commit `5c41ab4d4ff025ed3cb0ccb0f4fd2abc6f451f94`; classificação manual de anexos, opções mostrar/borrar/bloquear por categoria e contexto, proteção etária no cliente e no banco, filtro local de spam sem serviço pago. CI, smoke/browser, contratos e PostgreSQL aprovados. A migration ainda não foi aplicada ao Supabase; sem publicação de produção.
-- [ ] **6. Presentes e GIFs:** completar inventário, envio/recebimento e seletor de GIFs com integração aprovada.
+- [x] **6. Presentes e GIFs:** PR #69 integrada à `main` pelo merge commit `62068d85bcc12da174bef076b8c8fa78f99a3892`; inventário mostra presentes recebidos após pagamento aprovado, a entrega é automática no inventário, e o botão do chat encaminha à Loja para presentear itens próprios. Seletor de GIFs com busca/tendências GIPHY, classificação PG-13, CDN validado, atribuição e respeito à preferência de animação. CI, smoke/browser, contratos e Deno type-check aprovados. Ativação pendente: adicionar secret `GIPHY_API_KEY`, publicar Edge Function `gif-search` com JWT obrigatório e republicar `mercadopago` para disponibilizar a caixa de presentes. Nenhum deploy foi feito.
 - [ ] **7. Integrações externas:** implementar conexões OAuth e estados reais para Steam, Twitch, Spotify e YouTube, conforme credenciais disponíveis.
 - [ ] **8. Validação geral:** executar testes integrados e funcionais de ponta a ponta, registrando o que exige contas reais.
 
@@ -308,7 +308,7 @@ Fluxo de acesso: Home → "Entrar" → login (com painel de QR Code) → "Regist
 
 ## O que ainda falta fazer
 
-- [ ] Botões ainda "em breve": presentes, GIFs. Configurações: ver o que ainda não tem efeito na entrada de 2026-11-21 (permissões de DM/amizade, filtros, trocar e-mail, 2 etapas, excluir conta). Painel inicial: notícias e jogos grátis ainda são demonstração (a música agora é real).
+- [ ] Ativação externa da etapa Presentes/GIFs: configurar `GIPHY_API_KEY`, publicar `gif-search` com JWT e republicar `mercadopago` para a caixa de presentes. O botão de presente do chat abre a Loja; o envio é concluído no fluxo de presentear um item já adquirido. Configurações: conferir efeitos restantes na validação geral. Painel inicial: notícias e jogos grátis ainda são demonstração (a música agora é real).
 - [ ] Contato oficial (e-mail) nas páginas `termos.html` e `privacidade.html` e revisão por um advogado antes do lançamento.
 - [ ] Voz: testar com duas pessoas reais; se alguém não ouvir, adicionar servidor TURN (serviço pago/externo).
 - [ ] Verificar um domínio no Resend e trocar o remetente (hoje `onboarding@resend.dev`, que só entrega para o e-mail da conta Resend e pode cair no spam).
@@ -333,7 +333,7 @@ Pessoa conferir o novo menu principal no ar (desktop e celular) e dizer onde fic
 Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo externo fica aqui.
 - [ ] **Pagamentos, planos (Square Plus), Pontos, Impulso pago, Assinaturas, Cobrança, compra de itens da Loja e presentes:** precisa de um processador de pagamento (ex.: Stripe, Mercado Pago) e conta de empresa.
 - [ ] **Filtro de conteúdo sensível em imagens:** precisa de um serviço de moderação de imagem (ex.: Google Vision SafeSearch, AWS Rekognition).
-- [ ] **Seletor de GIFs:** precisa de chave de um serviço (ex.: Tenor/Giphy) e liberar no CSP.
+- [ ] **GIPHY:** código do seletor já integrado; falta cadastrar uma chave de desenvolvedor e guardar `GIPHY_API_KEY` nos secrets do Supabase, publicar a Edge Function `gif-search` com JWT obrigatório e validar busca real. O CSP já libera o CDN `*.giphy.com`.
 - [ ] **Apps conectados (Spotify, Twitch, YouTube, Steam etc.):** precisa registrar app de desenvolvedor em cada serviço (OAuth).
 - [ ] **Telefone / verificação por SMS:** precisa de serviço de SMS (ex.: Twilio).
 - [ ] **Servidor TURN para voz:** serviço externo (ex.: Twilio/Cloudflare TURN) se alguém não conseguir ouvir.
