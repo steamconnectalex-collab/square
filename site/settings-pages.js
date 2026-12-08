@@ -373,12 +373,14 @@ page({ id: 'msgs', label: 'Permissões de mensagens', title: 'Permissões de men
     loadAge();
     const tab = SET.getState('tab_sens') || 'sx', pre = tab === 'sx' ? 'sx_' : 'gr_';
     const row = (k, label, dis) => `<div class="ssens${dis ? ' dis' : ''}"><b>${label}</b><select class="ssel sm" data-k="${pre}${k}" aria-label="${label}"${dis ? ' disabled' : ''}>${lvl.map((x) => `<option value="${x[0]}">${x[1]}</option>`).join('')}</select></div>`;
-    const dis = ageGroup() !== 'adult';
+    const adult = ageGroup() === 'adult';
+    const dis = !adult;
+    const filterDis = tab === 'sx' && !adult;
     return `${h2('pm-content', 'Filtros de conteúdo')}
 ${ageBanner('As preferências de conteúdo sexual adulto só podem ser alteradas por contas confirmadas como maiores de 18 anos. <a class="lnk" href="#" data-sa="age">Saiba mais</a>')}
 <b class="sgl">Filtros de conteúdo sensível</b><small class="sgd">Escolha como visualizar imagens que a pessoa que enviou classificou como conteúdo sensível. A Shiqi não analisa imagens automaticamente nem envia anexos a um serviço externo. <a class="lnk" href="/privacidade" target="_blank" rel="noopener">Saiba mais</a></small>
 <div class="stabs2"><div class="stabl"><button type="button" class="stab2${tab === 'sx' ? ' on' : ''}" data-sa="tab-sens" data-id="sx">Conteúdo sexual maduro</button><button type="button" class="stab2${tab === 'gr' ? ' on' : ''}" data-sa="tab-sens" data-id="gr">Mídia gráfica</button></div>
-<div class="stabr">${row('dm_friends', 'Mensagens diretas de amigos', dis)}${row('dm_others', 'Mensagens diretas de outras pessoas', dis)}${row('server', 'Mensagens em canais do servidor', dis)}<small class="sgd">${tab === 'sx' ? 'Aplica sua preferência a imagens classificadas por quem enviou como conteúdo sexual adulto (18+).' : 'Aplica sua preferência a imagens classificadas por quem enviou como mídia gráfica.'}</small></div></div>
+<div class="stabr">${row('dm_friends', 'Mensagens diretas de amigos', filterDis)}${row('dm_others', 'Mensagens diretas de outras pessoas', filterDis)}${row('server', 'Mensagens em canais do servidor', filterDis)}<small class="sgd">${tab === 'sx' ? 'Aplica sua preferência a imagens classificadas por quem enviou como conteúdo sexual adulto (18+).' : 'Aplica sua preferência a imagens classificadas por quem enviou como mídia gráfica.'}</small></div></div>
 ${tg('age_cmds', 'Permite acesso a comandos com restrição de idade de apps em mensagens diretas', 'Permite que pessoas com 18 anos ou mais acessem comandos marcados como restritos por idade nas mensagens diretas. Aplica-se a todos os apps.', { dis })}
 ${tg('ios_age', 'Permitir acesso a servidores com restrição de idade no iOS', 'Acesse servidores com restrição de idade (18+) em dispositivos iOS, depois de acessá-los no desktop.', { dis })}
 <p class="srel">Configurações relacionadas</p>
