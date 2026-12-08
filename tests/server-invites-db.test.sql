@@ -38,11 +38,23 @@ returns boolean language sql stable as $$ select false $$;
 create or replace function private.dm_allowed(p_user uuid, p_other uuid)
 returns boolean language sql stable as $$ select false $$;
 create or replace function private.aal2_impl__voice_join_session(p_channel uuid, p_session uuid)
-returns void language plpgsql as $$ begin return; end $$;
+returns void language plpgsql as $$
+begin
+  insert into public.voice_members(channel_id, user_id, session_id)
+  values (p_channel, (select auth.uid()), p_session);
+end $$;
 create or replace function private.aal2_impl__voice_ping_session(p_channel uuid, p_session uuid)
 returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.aal2_impl__voice_set_state_session(p_session uuid, p_muted boolean, p_deafened boolean, p_video boolean, p_screen boolean)
-returns void language plpgsql as $$ begin return; end $$;
+returns void language plpgsql as $$
+begin
+  update public.voice_members
+  set muted = coalesce(p_muted, false) or coalesce(p_deafened, false),
+      deafened = coalesce(p_deafened, false),
+      video = coalesce(p_video, false),
+      screen = coalesce(p_screen, false)
+  where session_id = p_session and user_id = (select auth.uid());
+end $$;
 create or replace function public.is_server_member(p_server uuid)
 returns boolean language sql stable as $$ select true $$;
 create or replace function public.create_channel(p_server uuid, p_name text, p_kind text)
@@ -84,7 +96,11 @@ create table public.voice_members (
   channel_id uuid not null references public.channels(id),
   user_id uuid not null,
   session_id uuid not null,
-  seen_at timestamptz not null default now()
+  seen_at timestamptz not null default now(),
+  muted boolean not null default false,
+  deafened boolean not null default false,
+  video boolean not null default false,
+  screen boolean not null default false
 );
 create table public.dm_members (
   channel_id uuid not null,
@@ -644,7 +660,7 @@ select public.set_channel_permission_override(
   (select id from restricted_voice),
   'member',
   '44444444-4444-4444-8444-444444444444',
-  array['view_channel','connect','speak']::text[],
+  array['view_channel','connect']::text[],
   array[]::text[]
 );
 
@@ -660,6 +676,36 @@ begin
     (select id from restricted_voice),
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
   );
+  if public.can_speak_in_channel((select id from restricted_voice)) then
+    raise exception 'category_speak_deny_should_block_microphone';
+  end if;
+  perform public.voice_set_state_session(
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    false, false, false, false
+  );
+  if not (select muted from public.voice_members where session_id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') then
+    raise exception 'voice_state_must_be_forced_muted_without_speak';
+  end if;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select public.set_channel_permission_override(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'channel',
+  (select id from restricted_voice),
+  'member',
+  '44444444-4444-4444-8444-444444444444',
+  array['view_channel','connect','speak']::text[],
+  array[]::text[]
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
+do $$
+begin
   if not public.can_speak_in_channel((select id from restricted_voice)) then
     raise exception 'channel_speak_allow_should_override_category_deny';
   end if;
@@ -667,6 +713,9 @@ begin
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
     false, false, false, false
   );
+  if (select muted from public.voice_members where session_id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') then
+    raise exception 'voice_state_should_allow_unmute_with_speak';
+  end if;
 end $$;
 
 reset role;
