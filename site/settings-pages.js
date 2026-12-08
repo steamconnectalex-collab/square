@@ -653,18 +653,76 @@ page({ id: 'activity', label: 'Privacidade nas atividades', title: 'Privacidade 
 });
 
 const APPS = [['Riot Games', '#D32F2F'], ['Battle.net', '#1D6FD8'], ['Bluesky', '#2E8BF0'], ['Letterboxd', '#3D8F4F'], ['PayPal', '#1A3D8F'], ['Reddit', '#E8480C'], ['Steam', '#1B2838'], ['X', '#111'], ['eBay', '#C23A2A'], ['Crunchyroll', '#E8700C'], ['PlayStation', '#1F3FA8'], ['Spotify', '#1DB954'], ['Xbox', '#107C10'], ['Amazon Music', '#25C2D8'], ['Bungie', '#3A4650'], ['Site', '#4A4A5A'], ['Epic Games', '#2A2A32'], ['Facebook', '#1877F2'], ['GitHub', '#24292F'], ['Roblox', '#2A2A32'], ['Twitch', '#7B3FE4'], ['YouTube', '#E02020']];
-page({ id: 'apps', label: 'Apps conectados', title: 'Apps conectados', icon: 'apps', kw: 'conexões contas steam spotify',
-  subs: [{ id: 'ap-con', label: 'Conexões' }, { id: 'ap-auth', label: 'Aplicativos autorizados' }],
-  render() {
-    return `${h2('ap-con', 'Conexões', 'Estas são contas de outras plataformas. Conectá-las aqui pode desbloquear novos recursos na Shiqi, como a capacidade de compartilhar o que você está ouvindo atualmente, receber pagamentos de forma segura e muito mais.')}
-<b class="sgl">Adicionar uma nova conexão</b>
-<div class="sapps">${APPS.map((a) => `<button type="button" class="sapp" data-sa="connect" data-id="${esc(a[0])}" title="${esc(a[0])}" aria-label="Conectar ${esc(a[0])}" style="--c:${a[1]}"><span>${esc(a[0].charAt(0))}</span></button>`).join('')}</div>
-<div class="sempty"><b>Sem conexões</b><small>Conecte suas contas para desbloquear integrações especiais da Shiqi</small></div>
-${hr()}${h2('ap-auth', 'Aplicativos autorizados', 'Apps que você autorizou a acessar sua conta aparecem aqui.')}
-<div class="sempty"><b>Nenhum aplicativo autorizado</b><small>Quando você autorizar um app, ele aparece nesta lista.</small></div>`;
+const EXTERNAL_PROVIDERS = { Steam: 'steam', Twitch: 'twitch', Spotify: 'spotify', YouTube: 'youtube' };
+let externalConnections = { owner: '', loading: false, loaded: false, items: [], error: '' };
+async function loadExternalConnections() {
+  const a = api(), me = a.me && a.me(), owner = me && me.id;
+  if (!owner) { externalConnections = { owner: '', loading: false, loaded: true, items: [], error: 'Entre na sua conta para consultar as conexões.' }; return; }
+  if (externalConnections.owner !== owner) externalConnections = { owner, loading: false, loaded: false, items: [], error: '' };
+  if (externalConnections.loaded || externalConnections.loading) return;
+  if (!a.authFetch) { externalConnections.error = 'Não foi possível acessar as conexões agora.'; externalConnections.loaded = true; return; }
+  externalConnections.loading = true;
+  const requestedOwner = owner;
+  try {
+    const response = await a.authFetch('/functions/v1/external-oauth', { method: 'POST', body: { action: 'list' } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(data.connections)) throw new Error(data.error || 'Não foi possível carregar as conexões.');
+    if (externalConnections.owner !== requestedOwner) return;
+    externalConnections.items = data.connections; externalConnections.error = '';
+  } catch (error) {
+    if (externalConnections.owner === requestedOwner) externalConnections.error = error.message || 'Não foi possível carregar as conexões.';
+  } finally {
+    if (externalConnections.owner === requestedOwner) {
+      externalConnections.loading = false; externalConnections.loaded = true; SET.redraw();
+    }
   }
+}
+function externalAppsHTML() {
+  const items = externalConnections.items || [];
+  const current = (name) => items.find((x) => x.provider === EXTERNAL_PROVIDERS[name]);
+  return `${h2('ap-con', 'Conexões', 'Conecte suas contas externas com segurança. A Shiqi só recebe os dados e as permissões autorizadas por você.') }
+<b class="sgl">Adicionar uma nova conexão</b>
+<div class="sapps">${APPS.map((app) => {
+    const slug = EXTERNAL_PROVIDERS[app[0]], linked = slug && current(app[0]);
+    const action = !slug ? 'soon' : linked ? 'disconnect' : 'connect';
+    const label = linked ? 'Desconectar ' + app[0] : 'Conectar ' + app[0];
+    return `<button type="button" class="sapp" data-sa="${action}" data-provider="${slug || ''}" title="${esc(label)}" aria-label="${esc(label)}" ${!slug ? 'disabled aria-disabled="true"' : ''} style="--c:${app[1]}"><span>${esc(app[0].charAt(0))}</span></button>`;
+  }).join('')}</div>
+${externalConnections.loading ? '<div class="sempty" role="status"><b>Carregando conexões…</b></div>' : ''}
+${externalConnections.error ? `<div class="sempty" role="alert"><b>${esc(externalConnections.error)}</b><button type="button" class="sbtn" data-sa="external-retry">Tentar novamente</button></div>` : ''}
+${items.length ? `<div class="sbox">${items.map((x) => `<div class="srow acct"><b class="sal">${esc(x.provider.charAt(0).toUpperCase()+x.provider.slice(1))}</b><span class="sav">${esc(x.display_name)}</span><button type="button" class="sbtn" data-sa="disconnect" data-provider="${esc(x.provider)}">Desconectar</button></div>`).join('')}</div>` : (!externalConnections.loading && !externalConnections.error ? '<div class="sempty"><b>Sem conexões</b><small>Conecte Steam, Twitch, Spotify ou YouTube para associar suas contas à Shiqi.</small></div>' : '')}
+${hr()}${h2('ap-auth', 'Aplicativos autorizados', 'Contas externas conectadas por você aparecem nesta lista.')}
+<div class="sempty"><b>${items.length ? 'Nenhum aplicativo de terceiros autorizado' : 'Nenhum aplicativo autorizado'}</b><small>Esta lista é separada das conexões de plataformas e será preenchida quando houver autorizações de aplicativos de terceiros.</small></div>`;
+}
+page({ id: 'apps', label: 'Apps conectados', title: 'Apps conectados', icon: 'apps', kw: 'conexões contas steam twitch spotify youtube',
+  subs: [{ id: 'ap-con', label: 'Conexões' }, { id: 'ap-auth', label: 'Aplicativos autorizados' }],
+  render() { return externalAppsHTML(); },
+  after() { loadExternalConnections(); }
 });
-SET.acts.connect = (t) => toast('Conectar ' + t.dataset.id + ' ainda não está disponível.');
+SET.acts['external-retry'] = () => { externalConnections.loaded = false; externalConnections.loading = false; externalConnections.error = ''; loadExternalConnections(); SET.redraw(); };
+SET.acts.connect = async (t) => {
+  const p = t.dataset.provider;
+  if (!Object.values(EXTERNAL_PROVIDERS).includes(p)) return;
+  const a = api();
+  try {
+    const response = await a.authFetch('/functions/v1/external-oauth', { method: 'POST', body: { action: 'start', provider: p } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.authorization_url) throw new Error(data.error || 'Não foi possível iniciar a conexão.');
+    window.location.assign(data.authorization_url);
+  } catch (error) { toast(error.message || 'Não foi possível iniciar a conexão.'); }
+};
+SET.acts.disconnect = async (t) => {
+  const p = t.dataset.provider;
+  if (!Object.values(EXTERNAL_PROVIDERS).includes(p)) return;
+  if (!window.confirm('Deseja desconectar esta conta da Shiqi?')) return;
+  try {
+    const response = await api().authFetch('/functions/v1/external-oauth', { method: 'POST', body: { action: 'disconnect', provider: p } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.disconnected) throw new Error(data.error || 'Não foi possível desconectar a conta.');
+    externalConnections.items = externalConnections.items.filter((x) => x.provider !== p);
+    SET.redraw(); toast('Conta desconectada com sucesso.');
+  } catch (error) { toast(error.message || 'Não foi possível desconectar a conta.'); }
+};
 
 page({ id: 'dev', label: 'Desenvolvedor', title: 'Desenvolvedor', icon: 'dev', kw: 'api id modo desenvolvedor',
   render() { return `${h2('dv', 'Desenvolvedor', 'Ferramentas para quem constrói em cima da Shiqi.')}${tg('dev_mode', 'Modo desenvolvedor', 'Mostra identificadores (IDs) em locais como o cartão de perfil. Ainda não existe uma API pública da Shiqi.')}`; }
