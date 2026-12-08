@@ -1144,7 +1144,7 @@ async function loadWorld(paint) {
   const w = A;
   try {
     const [srv, chs, mem, cats, fr, dmc, dmm, blk] = await Promise.all([
-      sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'),
+      sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc').catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc')),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
       sb('/rest/v1/server_categories?select=id,server_id,name,position&order=position.asc'),
@@ -1200,7 +1200,7 @@ async function loadWorld(paint) {
       const chan = (k) => chs.filter((c) => c.server_id === s.id && c.kind === k).map((c) => ({ id: c.id, name: c.name, category_id: c.category_id || null }));
       const categories = cats.filter((c) => c.server_id === s.id).map((c) => ({ id: c.id, name: c.name, position: c.position }));
       return {
-        id: s.id, name: s.name, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
+        id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
         text: chan('text'), voice: chan('voice'), categories, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
@@ -2326,9 +2326,40 @@ function modalHTML() {
     title = 'Criar categoria'; label = 'Criar categoria';
     body = mField('mf-name', 'Nome da categoria', 'name', m.name, { ph: 'Ex.: Backups', max: 30 });
   } else if (m.type === 'server-settings') {
-    title = 'Configurações do servidor'; label = 'Salvar alterações';
-    body = mField('mf-name', 'Nome do servidor', 'name', m.name, { ph: 'Nome do servidor', max: 40 })
-      + '<p class="mnote">As alterações serão aplicadas a todos os membros do servidor.</p>';
+    const s = curServer();
+    const section = m.section || 'overview';
+    const nav = [
+      ['overview', 'Visão geral'],
+      ['danger', 'Zona de perigo']
+    ];
+    title = 'Configurações do servidor';
+    label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
+    body = `<div class="server-settings-layout">
+      <nav class="server-settings-nav" aria-label="Seções das configurações">
+        <span class="server-settings-nav-title">SERVIDOR</span>
+        ${nav.map(([id, text]) => `<button type="button" class="server-settings-tab${section === id ? ' active' : ''}" data-act="server-settings-tab" data-section="${id}" aria-current="${section === id ? 'page' : 'false'}">${text}</button>`).join('')}
+      </nav>
+      <section class="server-settings-content">
+        ${section === 'overview' ? `
+          <h3>Visão geral</h3>
+          <p class="mnote">Essas informações identificam seu servidor e controlam como ele aparece no Explorar.</p>
+          ${mField('mf-name', 'Nome do servidor', 'name', m.name, { ph: 'Nome do servidor', max: 40 })}
+          ${mField('mf-description', 'Descrição', 'description', m.description, { ph: 'Conte às pessoas sobre sua comunidade', max: 500, area: true })}
+          <div class="server-settings-visibility">
+            <div><b>Servidor público</b><small>${m.isPublic ? 'Seu servidor pode aparecer no Explorar.' : 'Seu servidor fica fora do Explorar. Convites continuam funcionando.'}</small></div>
+            <button type="button" class="mtog${m.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-pressed="${!!m.isPublic}"><i></i></button>
+          </div>
+          <p class="server-settings-footnote">As alterações são aplicadas a todos os membros. O ícone e o banner serão configurados na etapa de personalização.</p>
+        ` : `
+          <div class="server-settings-danger">
+            <h3>Excluir servidor</h3>
+            <p>Essa ação é permanente. O servidor, os canais, as categorias, os convites e as associações dos membros serão removidos.</p>
+            <p>Para confirmar, digite exatamente o nome <b>${esc(s ? s.name : '')}</b>.</p>
+            ${mField('mf-confirm-server', 'Confirmar nome do servidor', 'confirmName', m.confirmName || '', { ph: s ? s.name : '', max: 40 })}
+          </div>
+        `}
+      </section>
+    </div>`;
   }
   else if (m.type === 'invite') {
     const s = SERVERS.find((x) => x.id === m.serverId) || curServer();
@@ -2422,10 +2453,10 @@ function modalHTML() {
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
   const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || (m.type === 'srv' && m.mode === 'explore'));
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
-    <footer class="mfoot">${showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot}</footer>
+    <footer class="mfoot">${showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot}</footer>
   </div></div>`;
 }
 async function loadEvents(m) {
@@ -2514,10 +2545,23 @@ async function modalSubmit() {
     return run(async () => { await rpc('create_server_category', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; A.pop = null; render(); toast('Categoria criada'); });
   }
   if (m.type === 'server-settings') {
-    const name = m.name.trim(), s = curServer();
+    const s = curServer();
     if (!s || !s.mine) return modalErr('Só o dono do servidor pode alterar estas configurações.');
-    if (name.length < 2) return modalErr('O nome precisa ter pelo menos 2 caracteres.');
-    return run(async () => { await rpc('update_server_name', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; render(); toast('Servidor atualizado'); });
+    if (m.section === 'danger') {
+      if (m.confirmName !== s.name) return modalErr('O nome digitado não corresponde ao nome do servidor.');
+      return run(async () => {
+        await rpc('delete_server', { p_server: s.id, p_confirm_name: m.confirmName });
+        A.modal = null; A.pop = null; A.server = null; A.channel = null; A.view = 'friends'; A.vpage = null;
+        await loadWorld(() => {}); render(); toast('Servidor excluído');
+      });
+    }
+    const name = String(m.name || '').trim(), description = String(m.description || '').trim();
+    if (name.length < 2 || name.length > 40) return modalErr('O nome precisa ter de 2 a 40 caracteres.');
+    if (description.length > 500) return modalErr('A descrição pode ter no máximo 500 caracteres.');
+    return run(async () => {
+      await rpc('update_server_settings', { p_server: s.id, p_name: name, p_description: description, p_is_public: !!m.isPublic });
+      await loadWorld(() => {}); A.modal = null; render(); toast('Configurações do servidor salvas');
+    });
   }
   if (m.type === 'edit') {
     const text = m.text.trim();
@@ -2598,6 +2642,8 @@ function modalAct(act, el, ev) {
   switch (act) {
     case 'modal-bg': if (ev && ev.target === el) closeModal(); return true;
     case 'modal-close': closeModal(); return true;
+    case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = el.dataset.section === 'danger' ? 'danger' : 'overview'; A.modal.err = ''; render(); focusModal(); } return true;
+    case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.isPublic = !A.modal.isPublic; render(); } return true;
     case 'modal-submit': modalSubmit(); return true;
     case 'modal-mode': if (A.modal) { if (A.modal.type === 'chan') A.modal.kind = el.dataset.mode; else A.modal.mode = el.dataset.mode; A.modal.err = ''; render(); focusModal(); if (A.modal.type === 'srv' && A.modal.mode === 'explore') loadExplore(); } return true;
     case 'modal-open': {
@@ -3190,7 +3236,7 @@ function shellAct(act, el, ev) {
     case 'drawer': A.drawer = !A.drawer; render(); return true;
     case 'csec': A.csec[el.dataset.k] = !A.csec[el.dataset.k]; render(); return true;
     case 'srvmenu': A.pop = A.pop && A.pop.k === 'srv' ? null : { k: 'srv', sub: '' }; render(); return true;
-    case 'server-settings': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode alterar as configurações.'); return true; } A.pop = null; A.modal = { type: 'server-settings', name: server.name, err: '', busy: false }; render(); focusModal(); return true; }
+    case 'server-settings': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode alterar as configurações.'); return true; } A.pop = null; A.modal = { type: 'server-settings', name: server.name, description: server.description || '', isPublic: !!server.pub, confirmName: '', section: 'overview', err: '', busy: false }; render(); focusModal(); return true; }
     case 'category-create': { const server = curServer(); if (!server || !server.mine) { toast('Só o dono do servidor pode criar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'pop': { const k = el.dataset.k; A.pop = A.pop && A.pop.k === k ? null : { k, sub: '' }; if (A.pop && (k === 'mic' || k === 'head')) loadDevs(); render(); return true; }
     case 'pop-sub': if (A.pop) { const x = el.dataset.sub; A.pop.sub = A.pop.sub === x ? '' : x; if (x === 'indev' || x === 'outdev') loadDevs(); render(); } return true;

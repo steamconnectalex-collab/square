@@ -554,3 +554,46 @@
  .invite-link-footer{padding:16px 18px 14px}
  .invite-destination{margin-left:18px;margin-right:18px}
 }
+ 
+
+/* Configurações gerais do servidor */
+.modal.server-settings-modal{width:min(860px,calc(100vw - 28px));max-width:860px;max-height:min(760px,calc(100dvh - 28px));border-radius:16px;overflow:hidden}
+.server-settings-modal .mhead{padding:22px 26px 16px;border-bottom:1px solid rgba(29,29,34,.09)}
+.server-settings-modal .mhead h2{font-size:19px;font-weight:800}
+.server-settings-modal .mbody{padding:0;min-height:0;overflow:auto}
+.server-settings-modal .mfoot{padding:14px 24px;border-top:1px solid rgba(29,29,34,.09)}
+.server-settings-modal .mfoot .mbtn.danger{background:#C33B43;color:#fff}
+.server-settings-layout{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:440px}
+.server-settings-nav{display:flex;flex-direction:column;gap:4px;padding:22px 12px;border-right:1px solid rgba(29,29,34,.09);background:rgba(29,29,34,.025)}
+.server-settings-nav-title{padding:0 10px 8px;font-size:10px;font-weight:800;letter-spacing:.09em;color:var(--muted)}
+.server-settings-tab{width:100%;padding:10px;border-radius:7px;text-align:left;font-size:13px;font-weight:650;color:var(--ink2)}
+.server-settings-tab:hover{background:rgba(29,29,34,.06)}
+.server-settings-tab.active{background:rgba(110,91,224,.12);color:#5B4CD4}
+.server-settings-content{min-width:0;padding:26px 30px 32px}
+.server-settings-content h3{margin:0 0 8px;font-size:19px;font-weight:800}
+.server-settings-content>.mnote{margin:0 0 22px;max-width:580px;line-height:1.55;color:var(--muted)}
+.server-settings-content .mf{margin:0 0 18px}
+.server-settings-content .mf label{display:block;margin-bottom:8px;font-size:13px;font-weight:700}
+.server-settings-content .mf input,.server-settings-content .mf textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit;outline:none}
+.server-settings-content .mf textarea{min-height:116px;resize:vertical;line-height:1.5}
+.server-settings-content .mf input:focus,.server-settings-content .mf textarea:focus{border-color:#8B7BEA;box-shadow:0 0 0 3px rgba(110,91,224,.12)}
+.server-settings-visibility{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-top:1px solid rgba(29,29,34,.08);border-bottom:1px solid rgba(29,29,34,.08)}
+.server-settings-visibility>div{display:flex;flex-direction:column;gap:5px}
+.server-settings-visibility b{font-size:13px}
+.server-settings-visibility small,.server-settings-footnote{font-size:12px;line-height:1.5;color:var(--muted)}
+.server-settings-visibility .mtog{flex:none}
+.server-settings-footnote{margin:16px 0 0}
+.server-settings-danger{max-width:570px;padding:18px;border:1px solid rgba(195,59,67,.24);border-radius:10px;background:rgba(195,59,67,.035)}
+.server-settings-danger h3{color:#B8333E}
+.server-settings-danger p{font-size:13px;line-height:1.55;color:var(--ink2)}
+.server-settings-danger p:first-of-type{margin:6px 0 14px}
+.server-settings-danger p b{overflow-wrap:anywhere}
+.server-settings-danger .mf{margin:18px 0 0}
+@media(max-width:620px){
+ .modal.server-settings-modal{width:calc(100vw - 12px);max-height:calc(100dvh - 12px)}
+ .server-settings-layout{grid-template-columns:1fr;min-height:0}
+ .server-settings-nav{flex-direction:row;padding:10px 12px;border-right:0;border-bottom:1px solid rgba(29,29,34,.09);overflow:auto}
+ .server-settings-nav-title{display:none}
+ .server-settings-tab{white-space:nowrap;width:auto}
+ .server-settings-content{padding:20px 18px 24px}
+}
