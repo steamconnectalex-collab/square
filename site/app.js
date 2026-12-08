@@ -1200,6 +1200,66 @@ const serverProfileSnapshot = (server) => ({
   games: (server.games || []).slice()
 });
 const cloneServerProfile = (snapshot) => JSON.parse(JSON.stringify(snapshot));
+const serverSettingsDraftFrom = (snapshot) => Object.assign(cloneServerProfile(snapshot), {
+  tagsText: (snapshot.tags || []).join(', '),
+  gamesText: (snapshot.games || []).join(', ')
+});
+const serverSettingsDraftValues = (modal) => Object.assign({}, modal.draft, {
+  tags: parseServerList(modal.draft.tagsText, 12, 32),
+  games: parseServerList(modal.draft.gamesText, 20, 48)
+});
+function serverSettingsPreviewHTML(modal) {
+  const d = serverSettingsDraftValues(modal);
+  const icon = modal.iconPreviewUrl || serverAssetUrl(d.iconPath);
+  const banner = modal.bannerPreviewUrl || serverAssetUrl(d.bannerPath);
+  const bannerStyle = banner
+    ? "background-image:linear-gradient(90deg,rgba(20,18,30,.22),rgba(20,18,30,.08)),url('" + esc(banner) + "')"
+    : "background-image:linear-gradient(120deg," + esc(d.gradientStart) + "," + esc(d.gradientEnd) + ")";
+  return '<aside class="server-settings-preview" data-scroll-key="server-settings-preview">' +
+    '<span class="server-preview-kicker">PRÉ-VISUALIZAÇÃO · AO VIVO</span>' +
+    '<div class="server-preview-card" style="--preview-accent:' + esc(d.accentColor) + '">' +
+      '<div class="server-preview-banner" style="' + bannerStyle + '"></div>' +
+      '<div class="server-preview-identity"><span class="server-preview-icon">' +
+        (icon ? '<img src="' + esc(icon) + '" alt="Ícone do servidor">' : esc((d.name || '?').slice(0,1).toUpperCase())) +
+      '</span><div><b>' + esc(d.name || 'Nome do servidor') + '</b><small>' + (d.isPublic ? 'Público' : 'Privado') + '</small></div></div>' +
+      '<p class="server-preview-description">' + esc(d.description || 'A descrição do servidor aparecerá aqui.') + '</p>' +
+      '<div class="server-preview-tags">' + (d.tags.length ? d.tags.map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Características do servidor</small>') + '</div>' +
+      '<div class="server-preview-games"><b>Jogos</b><div>' + (d.games.length ? d.games.map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Nenhum jogo selecionado</small>') + '</div></div>' +
+      '<div class="server-preview-accent" style="background:' + esc(d.accentColor) + '"></div>' +
+    '</div><p class="server-preview-note">Prévia local. As mudanças só são publicadas depois de salvar.</p></aside>';
+}
+function rolePreviewHTML(modal) {
+  const role = {
+    name: modal.name || 'Novo cargo',
+    color: modal.color || '#99AAB5',
+    style: modal.style || 'solid',
+    icon: modal.icon || '',
+    gradient_start: modal.gradientStart || '#D9CDF2',
+    gradient_end: modal.gradientEnd || '#9D8CCF'
+  };
+  return '<div class="server-role-preview" data-scroll-key="role-preview">' +
+    '<span class="server-preview-kicker">PRÉ-VISUALIZAÇÃO DO CARGO</span>' +
+    '<div class="server-role-preview-message"><span class="server-role-preview-avatar">S</span><div><div class="server-role-preview-user">Shiqi <small>agora</small></div>' +
+    serverRoleBadgeHTML(role) +
+    '<p>Olá, pessoal! Bem-vindos ao servidor. Vamos começar por aqui.</p></div></div></div>';
+}
+function updateServerSettingsPreview(modal) {
+  const root = $root.querySelector('.server-settings-preview');
+  if (!root) return;
+  const next = document.createElement('div');
+  next.innerHTML = serverSettingsPreviewHTML(modal);
+  const preview = next.firstElementChild;
+  if (preview) root.replaceWith(preview);
+}
+function updateServerRolePreview(modal) {
+  const root = $root.querySelector('.server-role-preview');
+  if (!root) return;
+  const next = document.createElement('div');
+  next.innerHTML = rolePreviewHTML(modal);
+  const preview = next.firstElementChild;
+  if (preview) root.replaceWith(preview);
+}
+
 const parseServerList = (value, maxItems, maxLength) => Array.from(new Set(
   String(value || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => x.slice(0, maxLength))
 )).slice(0, maxItems);
@@ -2488,29 +2548,50 @@ function modalHTML() {
     body = mField('mf-name', 'Nome da categoria', 'name', m.name, { ph: 'Ex.: Backups', max: 30 });
   } else if (m.type === 'server-settings') {
     const s = curServer();
+    const d = m.draft || {};
     const section = m.section || 'overview';
     const nav = [
       ['overview', 'Visão geral'],
+      ['appearance', 'Aparência'],
+      ['community', 'Características'],
       ['danger', 'Zona de perigo']
     ];
     title = 'Configurações do servidor';
     label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
     body = `<div class="server-settings-layout">
-      <nav class="server-settings-nav" aria-label="Seções das configurações">
+      <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">SERVIDOR</span>
         ${nav.map(([id, text]) => `<button type="button" class="server-settings-tab${section === id ? ' active' : ''}" data-act="server-settings-tab" data-section="${id}" aria-current="${section === id ? 'page' : 'false'}">${text}</button>`).join('')}
       </nav>
-      <section class="server-settings-content">
+      <section class="server-settings-content" data-scroll-key="server-settings-content">
         ${section === 'overview' ? `
           <h3>Visão geral</h3>
-          <p class="mnote">Essas informações identificam seu servidor e controlam como ele aparece no Explorar.</p>
-          ${mField('mf-name', 'Nome do servidor', 'name', m.name, { ph: 'Nome do servidor', max: 40 })}
-          ${mField('mf-description', 'Descrição', 'description', m.description, { ph: 'Conte às pessoas sobre sua comunidade', max: 500, area: true })}
+          <p class="mnote">Defina a identidade e a descrição que os membros verão no servidor.</p>
+          ${mField('mf-name', 'Nome do servidor', 'name', d.name, { ph: 'Nome do servidor', max: 40 })}
+          ${mField('mf-description', 'Descrição', 'description', d.description, { ph: 'Conte às pessoas sobre sua comunidade', max: 500, area: true })}
           <div class="server-settings-visibility">
-            <div><b>Servidor público</b><small>${m.isPublic ? 'Seu servidor pode aparecer no Explorar.' : 'Seu servidor fica fora do Explorar. Convites continuam funcionando.'}</small></div>
-            <button type="button" class="mtog${m.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-pressed="${!!m.isPublic}"><i></i></button>
+            <div><b>Visibilidade do servidor</b><small>${d.isPublic ? 'Público: pode aparecer na área Explorar.' : 'Privado: não aparece em Explorar; convites continuam funcionando.'}</small></div>
+            <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
-          <p class="server-settings-footnote">As alterações são aplicadas a todos os membros. O ícone e o banner serão configurados na etapa de personalização.</p>
+        ` : section === 'appearance' ? `
+          <h3>Aparência</h3><p class="mnote">As imagens e cores são carregadas do formulário e aparecem na prévia antes de salvar.</p>
+          <div class="server-settings-upload-grid">
+            <div class="mf"><label>Ícone do servidor</label><div class="server-asset-control"><span class="server-asset-thumb">${(m.iconPreviewUrl || d.iconPath) ? '<img src="' + esc(m.iconPreviewUrl || serverAssetUrl(d.iconPath)) + '" alt="Prévia do ícone">' : esc((d.name || '?').slice(0,1).toUpperCase())}</span><div><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-server-asset="icon" aria-label="Enviar ícone do servidor"><small>PNG, JPG, WebP ou GIF · até 8 MB</small><button type="button" class="blink" data-act="server-asset-clear" data-kind="icon">Remover ícone</button></div></div></div>
+            <div class="mf"><label>Banner do servidor</label><div class="server-asset-control banner"><span class="server-asset-thumb">${(m.bannerPreviewUrl || d.bannerPath) ? '<img src="' + esc(m.bannerPreviewUrl || serverAssetUrl(d.bannerPath)) + '" alt="Prévia do banner">' : '<i>Banner</i>'}</span><div><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-server-asset="banner" aria-label="Enviar banner do servidor"><small>Imagem horizontal · até 8 MB</small><button type="button" class="blink" data-act="server-asset-clear" data-kind="banner">Remover banner</button></div></div></div>
+          </div>
+          <div class="mf"><label for="mf-server-accent">Cor de destaque</label><div class="server-color-input"><input id="mf-server-accent" type="color" data-app-bind="m:accentColor" value="${esc(d.accentColor)}"><span>${esc(d.accentColor.toUpperCase())}</span></div></div>
+          <div class="server-settings-color-grid">
+            <div class="mf"><label for="mf-server-gradient-start">Gradiente · início</label><input id="mf-server-gradient-start" type="color" data-app-bind="m:gradientStart" value="${esc(d.gradientStart)}"></div>
+            <div class="mf"><label for="mf-server-gradient-end">Gradiente · fim</label><input id="mf-server-gradient-end" type="color" data-app-bind="m:gradientEnd" value="${esc(d.gradientEnd)}"></div>
+          </div>
+        ` : section === 'community' ? `
+          <h3>Características e jogos</h3><p class="mnote">Adicione características para descrever sua comunidade e os jogos que vocês jogam.</p>
+          <div class="mf"><label for="mf-server-tags">Características (separadas por vírgula)</label><input id="mf-server-tags" data-app-bind="m:tagsText" value="${esc(d.tagsText || '')}" placeholder="Ex.: Amizade, Competitivo, Casual" maxlength="400"><small>Até 12 características, com no máximo 32 caracteres cada.</small></div>
+          <div class="mf"><label for="mf-server-games">Jogos (separados por vírgula)</label><input id="mf-server-games" data-app-bind="m:gamesText" value="${esc(d.gamesText || '')}" placeholder="Ex.: Minecraft, Valorant, Stardew Valley" maxlength="800"><small>Até 20 jogos, com no máximo 48 caracteres cada.</small></div>
+          <div class="server-settings-visibility">
+            <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
+            <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-pressed="${!!d.isPublic}"><i></i></button>
+          </div>
         ` : `
           <div class="server-settings-danger">
             <h3>Excluir servidor</h3>
@@ -2520,6 +2601,7 @@ function modalHTML() {
           </div>
         `}
       </section>
+      ${section === 'danger' ? '' : serverSettingsPreviewHTML(m)}
     </div>`;
   }
   else if (m.type === 'server-roles') {
