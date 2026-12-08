@@ -94,19 +94,21 @@ set public = excluded.public,
 
 create or replace function private.can_manage_server_asset(p_server uuid)
 returns boolean
-language sql
-stable
+language plpgsql
+volatile
 security definer
 set search_path = ''
 as $fn$
-  select (select auth.uid()) is not null
-    and (
-      exists (
-        select 1 from public.servers s
-        where s.id = p_server and s.owner_id = (select auth.uid())
-      )
-      or public.has_server_permission(p_server, 'manage_server')
-    );
+declare
+  uid uuid := (select auth.uid());
+begin
+  if uid is null then return false; end if;
+  perform private.assert_aal2();
+  return exists (
+    select 1 from public.servers s
+    where s.id = p_server and s.owner_id = uid
+  ) or public.has_server_permission(p_server, 'manage_server');
+end;
 $fn$;
 
 revoke all on function private.can_manage_server_asset(uuid) from public, anon;
