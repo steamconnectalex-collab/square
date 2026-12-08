@@ -1888,7 +1888,7 @@ async function voiceStartWatching(uid) { if (!VC || !uid || uid === myId()) retu
 function voiceStopWatching() { if (!VC) { A.vwatch = null; return; } const session = VC.sessionId; clearInterval(VC.watchPing); VC.watchPing = null; VC.viewerKind = null; A.vwatch = null; rpc('voice_media_viewer_end', { p_session: session }).catch(() => {}); loadVoice(); render(); }
 function voiceApply() {
   if (!VC) return;
-  const off = A.muted || A.deafened;
+  const off = A.muted || A.deafened || VC.canSpeak === false;
   const ptt = !!(window.SQ_SET && window.SQ_SET.P('ptt'));
   VC.stream.getAudioTracks().forEach((t) => { t.enabled = !off && (!ptt || !!A.pttDown); });
   Object.keys(VC.peers).forEach((u) => { if (VC.peers[u].audio) VC.peers[u].audio.muted = !!A.deafened; });
@@ -1926,6 +1926,9 @@ async function voiceJoin(ch) {
   const sessionId = voiceSessionId();
   try { await rpc('voice_join_session', { p_channel: ch, p_session: sessionId }); }
   catch (e) { stream.getTracks().forEach((t) => t.stop()); return toast(errText(e)); }
+  let canSpeak = true;
+  try { canSpeak = (await rpc('can_speak_in_channel', { p_channel: ch })) !== false; } catch (e) { /* compatibilidade durante a implantação da migration */ }
+  if (!canSpeak) A.muted = true;
   let raw = stream, gain = null, ctx = null;
   try {
     const AC = window.AudioContext || window.webkitAudioContext; ctx = new AC({ latencyHint: 'interactive' }); if (ctx.resume) await ctx.resume().catch(() => {});
@@ -1934,7 +1937,7 @@ async function voiceJoin(ch) {
     src.connect(gain); gain.connect(gate); gate.connect(dest); gain.connect(an); stream = dest.stream; VCG = { gate, an, buf: new Uint8Array(an.fftSize), hold: 0 };
   } catch (e) { try { if (ctx) ctx.close(); } catch (e2) { /* ok */ } ctx = null; gain = null; stream = raw; }
   const voiceToken = await freshToken().catch(() => null);
-  VC = { ch, sessionId, t0: Date.now(), stream, raw, ctx, gain, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { const active = VC; if (!active || active.sessionId !== sessionId) return; rpc('voice_ping_session', { p_channel: ch, p_session: sessionId }).catch((e) => { const message = errText(e); if (/missing_channel_permission/i.test(message)) voicePermissionRevoked(); else if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(message)) voiceSessionReplaced(); }); }, 10000) };
+  VC = { ch, sessionId, t0: Date.now(), stream, raw, ctx, gain, canSpeak, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { const active = VC; if (!active || active.sessionId !== sessionId) return; rpc('voice_ping_session', { p_channel: ch, p_session: sessionId }).then(async () => { let allowed; try { allowed = await rpc('can_speak_in_channel', { p_channel: ch }); } catch (e) { return; } if (VC && VC.sessionId === sessionId && typeof allowed === 'boolean' && VC.canSpeak !== allowed) { VC.canSpeak = allowed; if (!allowed) A.muted = true; voiceApply(); voiceState(); toast(allowed ? 'Sua permissão para falar foi restaurada. Você pode ativar o microfone.' : 'Você pode ouvir, mas não tem permissão para falar nesta sala.'); } }).catch((e) => { const message = errText(e); if (/missing_channel_permission/i.test(message)) voicePermissionRevoked(); else if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(message)) voiceSessionReplaced(); }); }, 10000) };
   voiceApply();
   if (window.SQ_SET) { window.SQ_SET.fx('join'); window.SQ_SET.entrySound((SERVERS.find((x) => (x.voice || []).some((c) => c.id === ch)) || {}).id); }
   A.voice = ch;
@@ -2043,7 +2046,7 @@ async function voiceSignal(ev, d) {
 /* ---- estado, câmera, tela, quem fala, efeitos ---- */
 function voiceState() {
   if (!VC) return;
-  rpc('voice_set_state_session', { p_session: VC.sessionId, p_muted: !!A.muted, p_deafened: !!A.deafened, p_video: !!VC.cam, p_screen: !!VC.scr }).catch((e) => { if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(errText(e))) voiceSessionReplaced(); });
+  rpc('voice_set_state_session', { p_session: VC.sessionId, p_muted: !!A.muted || VC.canSpeak === false, p_deafened: !!A.deafened, p_video: !!VC.cam, p_screen: !!VC.scr }).catch((e) => { if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(errText(e))) voiceSessionReplaced(); });
 }
 function addVideoTrack(peer) {
   const tr = VC && VC.vstream && VC.vstream.getVideoTracks()[0]; if (!tr || !peer.vsender) return;
@@ -2090,7 +2093,7 @@ const rmsOf = (an, buf) => { an.getByteTimeDomainData(buf); let sum = 0; for (le
 function talkTick() {
   if (!VC) return;
   const now = Date.now(), me = myId();
-  if (VCG && !(A.muted || A.deafened) && VCG.gate.gain.value > 0 && rmsOf(VCG.an, VCG.buf) > 0.02) VC.tlast[me] = now;
+  if (VCG && VC.canSpeak !== false && !(A.muted || A.deafened) && VCG.gate.gain.value > 0 && rmsOf(VCG.an, VCG.buf) > 0.02) VC.tlast[me] = now;
   Object.keys(VC.peers).forEach((u) => { const p = VC.peers[u]; if (p.an && rmsOf(p.an, p.buf) > 0.015) VC.tlast[u] = now; });
   document.querySelectorAll('.vt[data-vt]').forEach((el) => el.classList.toggle('talk', now - (VC.tlast[el.dataset.vt] || 0) < 350));
   const tm = document.getElementById('vtm'); if (tm) { const c = vclock(); if (tm.textContent !== c) tm.textContent = c; }
@@ -3545,7 +3548,7 @@ function appAction(act, el, ev) {
     case 'vinvite': openInvite(el.dataset.id || A.voice || A.vpage); return;
     case 'v-notify': { const vs = curServer(), vg = vs && vs.voice.find((x) => x.id === (A.voice || A.vpage)), tc = vs && (vs.text.find((c) => c.id === A.channel) || vs.text[0]); if (!vs || !vg || !tc) { toast('Não há um canal de texto para avisar.'); return; } sendTo(tc.id, '📞 ' + displayName() + ' está na chamada de voz «' + vg.name + '». Entre e converse com a gente!').then(() => { toast('Aviso enviado em #' + tc.name); }).catch((e) => toast(errText(e))); A.modal = null; break; }
     case 'vleave': voiceLeave(); return;
-    case 'mute': A.muted = !A.muted; if (VC) voiceState(); voiceApply(); if (window.SQ_SET) window.SQ_SET.fx(A.muted ? 'mute' : 'unmute'); break;
+    case 'mute': if (VC && VC.canSpeak === false) { A.muted = true; voiceApply(); voiceState(); toast('Você não tem permissão para falar nesta sala.'); return; } A.muted = !A.muted; if (VC) voiceState(); voiceApply(); if (window.SQ_SET) window.SQ_SET.fx(A.muted ? 'mute' : 'unmute'); break;
     case 'deaf': A.deafened = !A.deafened; if (VC) voiceState(); voiceApply(); if (window.SQ_SET) window.SQ_SET.fx(A.deafened ? 'deaf' : 'undeaf'); break;
     case 'settings': if (window.SQ_SET) window.SQ_SET.open(); else toast('Não foi possível abrir as configurações.'); break;
     case 'nav': { const k = el.dataset.k; if (k === 'invite') { openInvite(); return; } if (k === 'members') A.showMembers = !A.showMembers; else { A.panel = A.panel === k ? null : k; if (A.panel === 'mentions') loadMentions(); if (A.panel === 'search') { A.sres = null; runSearch(); } } break; }
