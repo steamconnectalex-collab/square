@@ -8,6 +8,9 @@ create extension if not exists pgcrypto with schema extensions;
 
 -- The shared family-db job runs first and voice-roster tests may leave
 -- public fixtures behind; isolate this migration test in a clean public schema.
+drop table if exists public.server_member_roles cascade;
+drop table if exists public.server_roles cascade;
+drop table if exists public.server_bans cascade;
 drop table if exists public.server_categories cascade;
 drop table if exists public.voice_members cascade;
 drop table if exists public.server_invites cascade;
@@ -63,6 +66,12 @@ create table public.server_invites (
   expires_at timestamptz not null default now() + interval '7 days',
   max_uses integer not null default 50,
   uses integer not null default 0
+);
+create table public.server_bans (
+  server_id uuid not null references public.servers(id),
+  user_id uuid not null,
+  banned_at timestamptz not null default now(),
+  primary key (server_id,user_id)
 );
 create table public.voice_members (
   channel_id uuid not null references public.channels(id),
