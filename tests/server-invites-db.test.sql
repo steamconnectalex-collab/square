@@ -597,7 +597,7 @@ select public.set_channel_permission_override(
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', true);
-do $
+do $$
 begin
   if exists (select 1 from public.channels where name = 'Canal agrupado') then
     raise exception 'channel_member_deny_should_override_category_role_allow';
@@ -611,7 +611,7 @@ begin
   exception when others then
     if sqlerrm not like 'missing_channel_permission:connect%' then raise; end if;
   end;
-end $;
+end $$;
 
 reset role;
 set local role authenticated;
