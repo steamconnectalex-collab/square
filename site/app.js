@@ -2607,22 +2607,62 @@ function modalHTML() {
   else if (m.type === 'server-roles') {
     const srv = curServer(), canManage = serverCan('manage_roles', srv);
     const roles = (srv && srv.roles ? srv.roles : []).slice().sort((a, b) => Number(b.position) - Number(a.position));
+    const movable = roles.filter((r) => serverCanManageRole(srv, r));
+    const fixed = roles.filter((r) => !r.is_default && !serverCanManageRole(srv, r));
+    const order = Array.isArray(m.roleOrder) ? m.roleOrder.filter((id) => movable.some((r) => r.id === id)) : movable.map((r) => r.id);
+    movable.forEach((r) => { if (!order.includes(r.id)) order.push(r.id); });
+    const movableById = Object.fromEntries(movable.map((r) => [r.id, r]));
+    const defaultRole = roles.find((r) => r.is_default);
+    const displayRoles = fixed.concat(order.map((id) => movableById[id]).filter(Boolean), defaultRole ? [defaultRole] : []);
     title = 'Cargos e permissões';
-    body = `<div class="server-roles-list">
-      <p class="mnote">Os cargos definem quais ações cada membro pode executar. Cargos acima na lista têm maior prioridade; o proprietário sempre permanece no topo.</p>
-      ${roles.length ? roles.map((r) => `<article class="server-role-row"><span class="server-role-swatch" style="background:${esc(r.color || '#99AAB5')}"></span><div class="server-role-info"><b>${esc(r.name)}</b><small>${r.is_default ? 'Cargo base de todos os membros' : (r.permissions || []).length ? (r.permissions || []).map(serverRoleLabel).join(' · ') : 'Sem permissões administrativas'}</small></div><strong class="server-role-rank">${r.is_default ? 'Base' : '#'+r.position}</strong>${!r.is_default && serverCanManageRole(srv, r) ? `<button type="button" class="mbtn sm ghost" data-act="server-role-edit-open" data-role="${r.id}">Editar</button><button type="button" class="blink" data-act="server-role-delete-open" data-role="${r.id}">Excluir</button>` : ''}</article>`).join('') : '<p class="mnote">Nenhum cargo foi carregado. Atualize o servidor ou tente novamente.</p>'}
+    body = `<div class="server-roles-list" data-scroll-key="server-roles-list">
+      <p class="mnote">Os cargos mais altos têm prioridade. Arraste os cargos que você pode gerenciar para reorganizar. O proprietário e cargos acima do seu nível não podem ser movidos.</p>
+      <label class="server-roles-search"><span>Buscar cargo</span><input type="search" data-app-bind="m:roleQuery" value="${esc(m.roleQuery || '')}" placeholder="Nome ou permissão"></label>
+      <div class="server-roles-items">
+      ${displayRoles.length ? displayRoles.map((r) => {
+        const editable = serverCanManageRole(srv, r);
+        const summary = (r.permissions || []).map(serverRoleLabel).join(' · ');
+        const searchable = (r.name + ' ' + summary + ' ' + (r.permissions || []).join(' ')).toLowerCase();
+        return `<article class="server-role-row${editable ? ' draggable' : ' locked'}" data-role-row="${esc(r.id)}" data-role-search="${esc(searchable)}" ${editable ? 'draggable="true" data-role-drag="' + esc(r.id) + '"' : ''}>
+          ${editable ? '<span class="server-role-drag" aria-hidden="true">⠿</span>' : '<span class="server-role-drag locked" aria-hidden="true">⌑</span>'}
+          <span class="server-role-swatch" style="${esc(serverRoleVisualStyle(r))}"></span>
+          <div class="server-role-info"><b>${esc(r.name)}</b><small>${r.is_default ? 'Cargo base de todos os membros' : summary || 'Sem permissões administrativas'}</small></div>
+          <strong class="server-role-rank">${r.is_default ? 'Base' : '#'+r.position}</strong>
+          ${editable ? `<button type="button" class="mbtn sm ghost" data-act="server-role-edit-open" data-role="${r.id}">Editar</button><button type="button" class="blink" data-act="server-role-delete-open" data-role="${r.id}">Excluir</button>` : ''}
+        </article>`;
+      }).join('') : '<p class="mnote">Nenhum cargo foi carregado. Atualize o servidor ou tente novamente.</p>'}
+      </div>
+      <p class="server-role-order-status" aria-live="polite">${m.reordering ? 'Salvando nova hierarquia…' : 'As alterações na ordem são salvas automaticamente.'}</p>
     </div>`;
     foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${canManage ? '<button type="button" class="mbtn" data-act="server-role-new">Criar cargo</button>' : ''}`;
   } else if (m.type === 'server-role-edit') {
     const srv = curServer();
     title = m.roleId ? 'Editar cargo' : 'Criar cargo';
     label = m.roleId ? 'Salvar cargo' : 'Criar cargo';
-    body = `<div class="server-role-editor">
+    body = `<div class="server-role-editor" data-scroll-key="server-role-editor">
       ${mField('mf-role-name', 'Nome do cargo', 'name', m.name || '', { ph: 'Ex.: Moderador', max: 32 })}
-      <div class="mf"><label for="mf-role-color">Cor do cargo</label><div class="server-role-color"><input id="mf-role-color" type="color" data-app-bind="m:color" value="${esc(m.color || '#99AAB5')}"><span>${esc((m.color || '#99AAB5').toUpperCase())}</span></div></div>
-      <div class="mf"><label>Permissões administrativas</label><p class="mnote">Só é possível conceder permissões que você já possui. As operações também são verificadas no servidor.</p><div class="server-role-permissions">${SERVER_ROLE_PERMISSION_OPTIONS.map(([key, label]) => `<button type="button" class="server-role-permission${(m.permissions || []).includes(key) ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" aria-pressed="${(m.permissions || []).includes(key)}" ${!serverCan(key, srv) || m.busy ? 'disabled' : ''}><i></i><span>${label}</span></button>`).join('')}</div></div>
-      ${m.roleId ? `<div class="mf"><label for="mf-role-position">Prioridade na hierarquia</label><input id="mf-role-position" type="number" min="0" max="999999" data-app-bind="m:position" value="${esc(String(m.position ?? 1))}"><small>O proprietário fica sempre acima de todos os cargos. Gerentes só podem editar cargos abaixo do próprio nível.</small></div>` : ''}
+      <div class="mf"><label for="mf-role-color">Cor principal</label><div class="server-role-color"><input id="mf-role-color" type="color" data-app-bind="m:color" value="${esc(m.color || '#99AAB5')}"><span>${esc((m.color || '#99AAB5').toUpperCase())}</span></div></div>
+      <div class="mf"><label for="mf-role-style">Estilo</label><select id="mf-role-style" data-app-bind="m:style"><option value="solid" ${(m.style || 'solid') === 'solid' ? 'selected' : ''}>Sólido</option><option value="gradient" ${m.style === 'gradient' ? 'selected' : ''}>Gradiente</option><option value="outline" ${m.style === 'outline' ? 'selected' : ''}>Contorno</option><option value="soft" ${m.style === 'soft' ? 'selected' : ''}>Suave</option></select></div>
+      <div class="mf"><label for="mf-role-icon">Ícone / emoji</label><input id="mf-role-icon" data-app-bind="m:icon" value="${esc(m.icon || '')}" maxlength="12" placeholder="Ex.: ⭐"><small>Até 12 caracteres. O ícone aparece junto ao nome do cargo.</small></div>
+      <div class="server-role-gradient-grid">
+        <div class="mf"><label for="mf-role-gradient-start">Gradiente · início</label><input id="mf-role-gradient-start" type="color" data-app-bind="m:gradientStart" value="${esc(m.gradientStart || '#D9CDF2')}"></div>
+        <div class="mf"><label for="mf-role-gradient-end">Gradiente · fim</label><input id="mf-role-gradient-end" type="color" data-app-bind="m:gradientEnd" value="${esc(m.gradientEnd || '#9D8CCF')}"></div>
+      </div>
+      ${rolePreviewHTML(m)}
+      <div class="mf"><label>Permissões</label><p class="mnote">As permissões são verificadas pelo banco em cada operação. Administrador concede o conjunto completo, inclusive futuras permissões, e só pode ser concedido por quem já é administrador ou proprietário.</p>
+        <input class="server-permission-search" type="search" data-app-bind="m:permissionQuery" value="${esc(m.permissionQuery || '')}" placeholder="Buscar permissões">
+        <div class="server-role-permissions">${SERVER_ROLE_PERMISSION_OPTIONS.map(([key, label]) => {
+          const selected = (m.permissions || []).includes(key);
+          const unavailable = key === 'view_audit_log';
+          const canGrant = serverCan(key, srv) && !unavailable;
+          const searchable = (key + ' ' + label).toLowerCase();
+          return `<button type="button" class="server-role-permission${selected ? ' selected' : ''}" data-act="server-role-permission" data-permission="${key}" data-permission-search="${esc(searchable)}" aria-pressed="${selected}" ${!canGrant || m.busy ? 'disabled' : ''}><i></i><span>${label}${unavailable ? ' · indisponível' : ''}</span></button>`;
+        }).join('')}</div>
+        <small class="server-role-permission-note">O registro de auditoria ainda não existe nesta versão e, por isso, essa permissão fica indisponível. Nenhuma operação é simulada.</small>
+      </div>
+      ${m.roleId ? `<div class="mf"><label for="mf-role-position">Prioridade na hierarquia</label><input id="mf-role-position" type="number" min="0" max="999999" data-app-bind="m:position" value="${esc(String(m.position ?? 1))}"><small>O proprietário fica sempre acima. O backend impede mover cargos acima de quem está salvando.</small></div>` : ''}
     </div>`;
+  }
   } else if (m.type === 'server-member-roles') {
     const srv = curServer(), p = srv && srv.byId[m.userId];
     const roles = (srv && srv.roles ? srv.roles : []).filter((r) => !r.is_default).slice().sort((a, b) => Number(b.position) - Number(a.position));
