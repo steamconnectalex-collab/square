@@ -169,7 +169,7 @@ begin
       'deny_permissions', coalesce(v_new->'deny_permissions', v_old->'deny_permissions', '[]'::jsonb)
     );
   else
-    return coalesce(new, old);
+    return new;
   end if;
 
   if v_server_id is null or v_action is null then
