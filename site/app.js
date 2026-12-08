@@ -2871,6 +2871,7 @@ async function uploadServerAsset(input) {
       return;
     }
     m.draft[key] = objectPath;
+    m.uploadedPaths = Array.from(new Set([...(m.uploadedPaths || []), objectPath]));
     m.assetErrors[kind] = false;
     m.err = '';
     updateServerSettingsPreview(m);
@@ -2920,7 +2921,30 @@ async function persistServerRoleOrder(nextOrder) {
     }
   }
 }
-function closeModal() { const wasExplore = A.modal && A.modal.type === 'srv' && A.modal.mode === 'explore'; A.modal = null; if (wasExplore && location.pathname === '/explorar') setAppPath('friends'); render(); }
+function cleanupServerSettingsUploads(modal, keepPaths) {
+  if (!modal || modal.type !== 'server-settings') return;
+  const keep = new Set(keepPaths || []);
+  [modal.iconPreviewUrl, modal.bannerPreviewUrl].forEach((url) => {
+    if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+  });
+  (modal.uploadedPaths || []).forEach((path) => {
+    if (!keep.has(path)) storageCall('DELETE', path, undefined, undefined, 'server-assets').catch(() => {});
+  });
+  modal.uploadedPaths = [];
+  modal.iconPreviewUrl = '';
+  modal.bannerPreviewUrl = '';
+}
+function closeModal() {
+  const modal = A.modal;
+  const wasExplore = modal && modal.type === 'srv' && modal.mode === 'explore';
+  if (modal && modal.type === 'server-settings') {
+    const saved = modal.persisted || modal.original || {};
+    cleanupServerSettingsUploads(modal, [saved.iconPath, saved.bannerPath]);
+  }
+  A.modal = null;
+  if (wasExplore && location.pathname === '/explorar') setAppPath('friends');
+  render();
+}
 
 async function openInvite(channelId) {
   const s = curServer(); if (!s) return;
@@ -3032,17 +3056,18 @@ async function modalSubmit() {
           p_icon: icon, p_gradient_start: gradientStart, p_gradient_end: gradientEnd
         });
       } else {
-        await rpc('create_server_role_full', {
+        m.savedRoleId = await rpc('create_server_role_full', {
           p_server: s.id, p_name: name, p_color: color, p_permissions: permissions,
           p_style: style, p_icon: icon, p_gradient_start: gradientStart, p_gradient_end: gradientEnd
         });
       }
-      const savedRole = serverRoleSnapshot({ name, color, position: m.roleId ? Number(m.position) : 1,
+      await loadWorld(() => {});
+      const persistedRow = (curServer() && curServer().roles || []).find((r) => r.id === (m.roleId || m.savedRoleId));
+      const savedRole = serverRoleSnapshot(persistedRow || { name, color, position: m.roleId ? Number(m.position) : 1,
         permissions, style, icon, gradientStart, gradientEnd });
       m.persisted = cloneServerRole(savedRole);
       m.original = cloneServerRole(savedRole);
       m.draft = cloneServerRole(savedRole);
-      await loadWorld(() => {});
       A.modal = { type: 'server-roles', roleOrder: null, roleQuery: '', reordering: false };
       render(); toast(m.roleId ? 'Cargo atualizado' : 'Cargo criado');
     });
@@ -3083,6 +3108,7 @@ async function modalSubmit() {
       m.persisted = cloneServerProfile(d);
       m.original = cloneServerProfile(d);
       m.draft = serverSettingsDraftFrom(d);
+      cleanupServerSettingsUploads(m, [d.iconPath, d.bannerPath]);
       Object.assign(s, {
         name: d.name, description: d.description, pub: !!d.isPublic, iconPath: d.iconPath || '',
         bannerPath: d.bannerPath || '', accentColor: d.accentColor, gradientStart: d.gradientStart,
@@ -3189,7 +3215,8 @@ function modalAct(act, el, ev) {
       const m = A.modal;
       if (m && m.type === 'server-settings' && !m.busy) {
         m.draft = serverSettingsDraftFrom(m.original);
-        m.iconPreviewUrl = ''; m.bannerPreviewUrl = ''; m.assetErrors = {}; m.err = '';
+        cleanupServerSettingsUploads(m, [m.original.iconPath, m.original.bannerPath]);
+        m.assetErrors = {}; m.err = '';
         render();
       }
       return true;
@@ -3853,7 +3880,7 @@ function shellAct(act, el, ev) {
       if (!server || !serverCan('manage_server', server)) { toast('Você não tem permissão para gerenciar este servidor.'); return true; }
       const snapshot = serverProfileSnapshot(server);
       A.pop = null;
-      A.modal = { type: 'server-settings', original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, iconPreviewUrl: '', bannerPreviewUrl: '' };
+      A.modal = { type: 'server-settings', original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '' };
       render(); return true;
     }
     case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
