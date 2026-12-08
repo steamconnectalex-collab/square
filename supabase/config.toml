@@ -1,0 +1,4 @@
+project_id = "vjkqyqdabypdylhoupha"
+
+[functions.external-oauth]
+verify_jwt = false
