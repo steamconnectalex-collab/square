@@ -969,8 +969,8 @@ function errText(e) {
 let SERVERS = [];
 let A = null;
 const ONLINE_MS = 150000;
-const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,thread_of';
-const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', thread: r.thread_of || null });
+const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,thread_of';
+const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', sensitivity: r.attachment_sensitivity || 'none', thread: r.thread_of || null });
 const ATT_URL_CACHE = new Map();
 const ATT_IMAGE_SIZE = new Map();
 let IMAGE_VIEWER = null;
@@ -1059,6 +1059,55 @@ function scheduleInviteExpiry(expiresAt) {
     if (S.view === 'app' && A && A.channel) paintMsgs('keep');
   }, Math.min(2147483000, at - Date.now() + 100));
 }
+const MESSAGE_AGE = { userId: '', value: 'unknown', checked: false, pending: null };
+function loadMessageAgeGroup() {
+  const userId = myId();
+  if (!userId) return Promise.resolve('unknown');
+  if (MESSAGE_AGE.userId !== userId) {
+    MESSAGE_AGE.userId = userId;
+    MESSAGE_AGE.value = 'unknown';
+    MESSAGE_AGE.checked = false;
+    MESSAGE_AGE.pending = null;
+  }
+  if (MESSAGE_AGE.checked) return Promise.resolve(MESSAGE_AGE.value);
+  if (!MESSAGE_AGE.pending) {
+    MESSAGE_AGE.pending = rpc('my_age_group').then((value) => {
+      if (MESSAGE_AGE.userId === userId) MESSAGE_AGE.value = ['adult', 'teen'].includes(String(value)) ? String(value) : 'unknown';
+      return MESSAGE_AGE.userId === userId ? MESSAGE_AGE.value : 'unknown';
+    }).catch(() => {
+      if (MESSAGE_AGE.userId === userId) MESSAGE_AGE.value = 'unknown';
+      return 'unknown';
+    }).finally(() => {
+      if (MESSAGE_AGE.userId === userId) {
+        MESSAGE_AGE.checked = true;
+        MESSAGE_AGE.pending = null;
+        if (A && S.view === 'app' && A.channel) paintMsgs('keep');
+      }
+    });
+  }
+  return MESSAGE_AGE.pending;
+}
+function messageAgeGroup() {
+  if (!MESSAGE_AGE.checked) void loadMessageAgeGroup();
+  return MESSAGE_AGE.value;
+}
+function sensitiveImageMode(message) {
+  const categories = String(message && message.sensitivity || 'none').split('+').filter(Boolean);
+  if (!message || !message.img || !categories.some((value) => ['sexual', 'graphic'].includes(value))) return null;
+  const ageRestricted = categories.includes('sexual') && messageAgeGroup() !== 'adult';
+  if (ageRestricted) return { mode: 'block', ageRestricted: true, label: 'Conteúdo sexual adulto ocultado para esta conta' };
+
+  const isServer = !!serverOfChan(curKey());
+  const audience = isServer ? 'server' : relOf(message.from) === 'friend' ? 'dm_friends' : 'dm_others';
+  const levels = [];
+  if (categories.includes('sexual')) levels.push(SPV('sx_' + audience) || 'block');
+  if (categories.includes('graphic')) levels.push(SPV('gr_' + audience) || 'block');
+  const rank = { show: 0, blur: 1, block: 2 };
+  const mode = levels.sort((left, right) => (rank[right] ?? 2) - (rank[left] ?? 2))[0] || 'show';
+  return { mode: ['show', 'blur', 'block'].includes(mode) ? mode : 'block', ageRestricted: false,
+    label: categories.includes('sexual') && categories.includes('graphic') ? 'Conteúdo sexual adulto e mídia gráfica' :
+      categories.includes('sexual') ? 'Conteúdo sexual adulto' : 'Mídia gráfica' };
+}
 function msgBody(m) {
   if (/^::sticker::/.test(m.text || '')) { const st = SPV('stickers', 'always'); return `<span class="stk ${st === 'never' ? 'still' : st === 'hover' ? 'hv' : 'an'}" role="img" aria-label="Figurinha">${esc(m.text.slice(11))}</span>`; }
   if (isSpam(m)) return `<span class="spamn">Mensagem filtrada como possível spam. <button type="button" class="lnk" data-act="spam-show" data-id="${esc(String(m.id))}">Mostrar mesmo assim</button></span>`;
@@ -1083,17 +1132,28 @@ function msgBody(m) {
   t = t.replace(/(^|[\s(])@([a-zA-Z0-9_]{2,30})/g, (x, a, u) => a + '<span class="mention' + (u.toLowerCase() === me ? ' me' : '') + '">@' + u + '</span>');
   let img = '';
   if (m.img) {
-    const alt = SPV2('img_desc') && m.alt ? m.alt : 'Imagem enviada';
-    const gif = /\.gif(\?|$)/i.test(m.img), still = gif && SPV2('play_gifs') === false;
-    const cached = ATT_URL_CACHE.get(m.img);
-    const src = cached && cached.expiresAt > Date.now() ? ` src="${esc(cached.url)}"` : '';
-    const size = ATT_IMAGE_SIZE.get(m.img);
-    const dimensions = size ? ` width="${size.width}" height="${size.height}"` : '';
+    const filter = sensitiveImageMode(m);
+    const alreadyRevealed = !!(A && A.sensitiveOk && A.sensitiveOk[String(m.id)]);
+    const canReveal = !!filter && !filter.ageRestricted && filter.mode === 'blur';
+    if (filter && filter.mode !== 'show' && !(alreadyRevealed && canReveal)) {
+      const style = filter.mode === 'blur' ? 'blurred' : 'blocked';
+      const action = canReveal
+        ? `<button type="button" class="sensitive-media-show" data-act="sensitive-show" data-id="${esc(String(m.id))}">Mostrar imagem</button>`
+        : '';
+      img = `<div class="sensitive-media ${style}" role="group" aria-label="${esc(filter.label)}"><span class="sensitive-media-icon" aria-hidden="true">◉</span><span class="sensitive-media-label"><b>${esc(filter.label)}</b><small>${filter.ageRestricted ? 'Ocultado por proteção etária.' : filter.mode === 'blur' ? 'Imagem borrada conforme suas preferências.' : 'Imagem ocultada conforme suas preferências.'}</small></span>${action}</div>`;
+    } else {
+      const alt = SPV2('img_desc') && m.alt ? m.alt : 'Imagem enviada';
+      const gif = /\.gif(\?|$)/i.test(m.img), still = gif && SPV2('play_gifs') === false;
+      const cached = ATT_URL_CACHE.get(m.img);
+      const src = cached && cached.expiresAt > Date.now() ? ` src="${esc(cached.url)}"` : '';
+      const size = ATT_IMAGE_SIZE.get(m.img);
+      const dimensions = size ? ` width="${size.width}" height="${size.height}"` : '';
 
-    img = SPV2('msg_upload') === false
-      ? `<button type="button" class="lnk attshow" data-act="att-show" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}">Mostrar imagem</button>`
-      : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${src}${dimensions}${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
-    if (SPV2('img_desc') && m.alt) img += `<small class="altd">${esc(m.alt)}</small>`;
+      img = SPV2('msg_upload') === false
+        ? `<button type="button" class="lnk attshow" data-act="att-show" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}">Mostrar imagem</button>`
+        : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${src}${dimensions}${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
+      if (SPV2('img_desc') && m.alt) img += `<small class="altd">${esc(m.alt)}</small>`;
+    }
   }
   return t + img;
 }
@@ -2312,7 +2372,7 @@ function rtChange(d) {
     if (curKey() === ch) { paintMsgs(false); updateTyping(); markCur(); }
   } else if (d.type === 'UPDATE') {
     const th = A.threads[r.channel_id], x = th && th.find((y) => y.id === r.id);
-    if (x) { x.text = r.content; x.edited = !!r.edited_at; if (curKey() === r.channel_id) paintMsgs('keep'); }
+    if (x) { x.text = r.content; x.edited = !!r.edited_at; x.sensitivity = r.attachment_sensitivity || 'none'; if (curKey() === r.channel_id) paintMsgs('keep'); }
   } else if (d.type === 'DELETE') {
     const id = old.id; let hit = null;
     Object.keys(A.threads).forEach((k) => { const th = A.threads[k]; if (th.some((y) => y.id === id)) { A.threads[k] = th.filter((y) => y.id !== id); hit = k; } });
@@ -2336,9 +2396,12 @@ function updateTyping() {
   const names = Object.keys(A.typing).filter((k) => k.startsWith(key + '|') && now - A.typing[k].t < 5000).map((k) => A.typing[k].name);
   el.textContent = !names.length ? '' : names.length === 1 ? names[0] + ' está digitando…' : names.length === 2 ? names[0] + ' e ' + names[1] + ' estão digitando…' : 'Várias pessoas estão digitando…';
 }
-async function sendTo(key, text, img, alt) {
+async function sendTo(key, text, img, alt, sensitivity = 'none') {
   const body = { channel_id: key, content: text };
-  if (img) body.attachment_path = img;
+  if (img) {
+    body.attachment_path = img;
+    body.attachment_sensitivity = ['none', 'sexual', 'graphic', 'sexual+graphic'].includes(sensitivity) ? sensitivity : 'none';
+  }
   if (img && alt) body.attachment_alt = alt;
   const rows = await sb('/rest/v1/messages?select=' + FIELDS, { method: 'POST', body, prefer: 'return=representation' });
   const m = mapMsg(rows[0]), th = A.threads[key];
@@ -2362,12 +2425,32 @@ function pickImage() {
   f.addEventListener('change', () => { if (f.files && f.files[0]) sendImage(f.files[0]); });
   f.click();
 }
+async function chooseImageSensitivity() {
+  const age = await loadMessageAgeGroup();
+  const options = age === 'adult'
+    ? '0 — Sem aviso\n1 — Conteúdo sexual adulto (18+)\n2 — Mídia gráfica\n3 — Ambos'
+    : '0 — Sem aviso\n2 — Mídia gráfica';
+  const answer = window.prompt(
+    'Classifique esta imagem para que os filtros de conteúdo funcionem. A Shiqi não analisa imagens automaticamente.\n\n' + options + '\n\nDigite uma das opções:',
+    '0'
+  );
+  if (answer === null) return null;
+  const value = String(answer).trim();
+  if (value === '0') return 'none';
+  if (value === '1' && age === 'adult') return 'sexual';
+  if (value === '2') return 'graphic';
+  if (value === '3' && age === 'adult') return 'sexual+graphic';
+  toast('Escolha 0' + (age === 'adult' ? ', 1, 2 ou 3.' : ' ou 2.'));
+  return null;
+}
 async function sendImage(file) {
   const key = A.channel;
   if (!key || A.sending) return;
   if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('Use uma imagem JPG, PNG, WebP ou GIF.');
   if (file.type === 'image/gif' && file.size > 3 * 1024 * 1024) return toast('O GIF é muito grande (máximo 3 MB).');
   if (file.size > 15 * 1024 * 1024) return toast('A imagem é muito grande (máximo 15 MB).');
+  const sensitivity = await chooseImageSensitivity();
+  if (sensitivity === null) return;
   A.sending = true; toast('Enviando imagem…');
   const caption = A.draft.trim();
   try {
@@ -2389,7 +2472,7 @@ async function sendImage(file) {
     }
     let alt = '';
     if (SPV('img_desc', false)) { try { alt = (window.prompt('Descreva a imagem para quem usa leitor de tela (opcional):', '') || '').trim().slice(0, 300); } catch (e) { alt = ''; } }
-    await sendTo(key, caption || '📷 Imagem', path, alt);
+    await sendTo(key, caption || '📷 Imagem', path, alt, sensitivity);
     if (caption) { A.draft = ''; const i = document.getElementById('msg'); if (i) i.value = ''; syncSend(); }
   } catch (e) { toast(e && e.message === 'upload_failed' ? 'Não foi possível enviar a imagem. Tente outra.' : errText(e)); }
   A.sending = false;
@@ -4113,6 +4196,7 @@ function appAction(act, el, ev) {
     }
     case 'older': loadOlder(); return;
     case 'spam-show': { A.spamOk = A.spamOk || {}; A.spamOk[el.dataset.id] = 1; paintMsgs(true); return; }
+    case 'sensitive-show': { A.sensitiveOk = A.sensitiveOk || {}; A.sensitiveOk[String(el.dataset.id)] = 1; paintMsgs('keep'); return; }
     case 'fav-srv': { const l = favList(), i = l.indexOf(el.dataset.id); if (i >= 0) l.splice(i, 1); else l.push(el.dataset.id); try { localStorage.setItem('sq.favsrv.' + myId(), JSON.stringify(l)); } catch (e) { /* ok */ } toast(i >= 0 ? 'Removido dos favoritos.' : 'Servidor favoritado: fica no topo da lista.'); A.pop = null; render(); return; }
     case 'spoiler': el.classList.toggle('open'); return;
     case 'att-show': { const path = el.dataset.attPath; signedAttachmentUrl(path).then((url) => openImageViewer(url, el.dataset.alt || 'Imagem enviada')).catch(() => toast('Não foi possível carregar esta imagem.')); return true; }
