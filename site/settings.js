@@ -155,7 +155,7 @@ SET.notify = (kind, title, body, meta = {}) => {
     if (pref.suppressEveryone !== false && meta.everyone) return;
     if (pref.suppressRoles && meta.role) return;
   }
-  if (type === 'message' && !P('n_mute_all') && !(P('streamer') && P('s_mute_sfx'))) {
+  if ((type === 'message' || type === 'server_message') && !P('n_mute_all') && !(P('streamer') && P('s_mute_sfx'))) {
     tone(FX.message, (Number(P('fx_vol')) || 100) / 100);
   }
   if (!P('n_desktop') || !document.hidden || (P('streamer') && P('s_mute_notif')) ||
