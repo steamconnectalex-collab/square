@@ -227,7 +227,7 @@ begin
     raise exception 'invalid_role_name';
   end if;
   if clr !~ '^#[0-9A-Fa-f]{6}$' then raise exception 'invalid_role_color'; end if;
-  if cardinality(perms) > 8 or not (perms <@ allowed) then
+  if cardinality(perms) > 8 or array_position(perms, null) is not null or not (perms <@ allowed) then
     raise exception 'invalid_role_permissions';
   end if;
 
@@ -290,7 +290,7 @@ begin
   if p_position is null or p_position < 0 or p_position > 999999 then
     raise exception 'invalid_role_position';
   end if;
-  if cardinality(perms) > 8 or not (perms <@ allowed) then
+  if cardinality(perms) > 8 or array_position(perms, null) is not null or not (perms <@ allowed) then
     raise exception 'invalid_role_permissions';
   end if;
 
@@ -304,6 +304,15 @@ begin
     actor_position := private.server_role_position(p_server, uid);
     actor_permissions := private.server_user_permissions(p_server, uid);
     if target_position >= actor_position or p_position >= actor_position then
+      raise exception 'role_hierarchy_violation';
+    end if;
+    if exists (
+      select 1
+      from public.server_member_roles mr
+      where mr.server_id = p_server
+        and mr.role_id = p_role
+        and private.server_role_position(p_server, mr.user_id) >= actor_position
+    ) then
       raise exception 'role_hierarchy_violation';
     end if;
     if not (perms <@ actor_permissions) then
@@ -346,6 +355,15 @@ begin
   if not coalesce(is_owner, false) then
     actor_position := private.server_role_position(p_server, uid);
     if target_position >= actor_position then raise exception 'role_hierarchy_violation'; end if;
+    if exists (
+      select 1
+      from public.server_member_roles mr
+      where mr.server_id = p_server
+        and mr.role_id = p_role
+        and private.server_role_position(p_server, mr.user_id) >= actor_position
+    ) then
+      raise exception 'role_hierarchy_violation';
+    end if;
   end if;
 
   delete from public.server_roles where server_id = p_server and id = p_role and not is_default;
