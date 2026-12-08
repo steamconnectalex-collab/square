@@ -1,0 +1,230 @@
+// Shiqi — secure external account connections.
+// Public callback is protected by one-time high-entropy state; user actions require Supabase JWT.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SITE = (Deno.env.get("SITE_URL") ?? "https://shiqi.com.br").replace(/\/+$/, "");
+const CALLBACK = URL + "/functions/v1/external-oauth/callback";
+const ADMIN = createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+const PRIVATE = ADMIN.schema("private");
+const enc = new TextEncoder();
+const providers = ["steam", "twitch", "spotify", "youtube"] as const;
+type Provider = typeof providers[number];
+
+const cors = {
+  "access-control-allow-origin": SITE,
+  "access-control-allow-headers": "authorization, apikey, content-type",
+  "access-control-allow-methods": "POST, GET, OPTIONS",
+  "vary": "Origin",
+};
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { ...cors, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+}
+function fail(message: string, status = 400) { return json({ error: message }, status); }
+function random(bytes = 32) { const b = crypto.getRandomValues(new Uint8Array(bytes)); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, ""); }
+async function sha(value: string) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value)))].map(x => x.toString(16).padStart(2, "0")).join(""); }
+function encryptionKey() {
+  const raw = Deno.env.get("EXTERNAL_OAUTH_ENCRYPTION_KEY");
+  if (!raw) throw new Error("encryption_not_configured");
+  const bytes = Uint8Array.from(atob(raw), c => c.charCodeAt(0));
+  if (bytes.length !== 32) throw new Error("encryption_key_invalid");
+  return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function seal(value: string) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await encryptionKey(), enc.encode(value));
+  const packed = new Uint8Array(iv.length + cipher.byteLength); packed.set(iv); packed.set(new Uint8Array(cipher), iv.length);
+  return btoa(String.fromCharCode(...packed));
+}
+async function unseal(value: string) {
+  const packed = Uint8Array.from(atob(value), c => c.charCodeAt(0));
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.slice(0, 12) }, await encryptionKey(), packed.slice(12));
+  return new TextDecoder().decode(plain);
+}
+function configured(p: Provider) {
+  if (p === "twitch") return !!(Deno.env.get("TWITCH_CLIENT_ID") && Deno.env.get("TWITCH_CLIENT_SECRET"));
+  if (p === "spotify") return !!(Deno.env.get("SPOTIFY_CLIENT_ID") && Deno.env.get("SPOTIFY_CLIENT_SECRET"));
+  if (p === "youtube") return !!(Deno.env.get("GOOGLE_OAUTH_CLIENT_ID") && Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET"));
+  return !!Deno.env.get("STEAM_OPENID_REALM");
+}
+function provider(v: unknown): Provider | null { return providers.includes(v as Provider) ? v as Provider : null; }
+function clientId(p: Provider) {
+  return p === "twitch" ? Deno.env.get("TWITCH_CLIENT_ID")! :
+    p === "spotify" ? Deno.env.get("SPOTIFY_CLIENT_ID")! :
+    p === "youtube" ? Deno.env.get("GOOGLE_OAUTH_CLIENT_ID")! : "";
+}
+function scopes(p: Provider) {
+  if (p === "twitch") return ["user:read:email"];
+  if (p === "spotify") return ["user-read-private", "user-read-email", "user-read-currently-playing", "user-read-playback-state"];
+  if (p === "youtube") return ["openid", "email", "profile", "https://www.googleapis.com/auth/youtube.readonly"];
+  return [];
+}
+async function start(userId: string, p: Provider) {
+  if (!configured(p)) return fail("Esta integração ainda não foi configurada.", 503);
+  // Token encryption must be ready before any authorization transaction can be created.
+  await encryptionKey();
+  const state = random(32);
+  const stateHash = await sha(state);
+  const verifier = random(48);
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(verifier)))))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  const verifierCiphertext = p === "steam" ? null : await seal(verifier);
+  const { error } = await PRIVATE.from("external_oauth_states").insert({
+    state_hash: stateHash, provider: p, user_id: userId, verifier_ciphertext: verifierCiphertext,
+    nonce: random(24), expires_at: new Date(Date.now() + 8 * 60_000).toISOString(),
+  });
+  if (error) throw new Error("state_create_failed");
+  let target: URL;
+  if (p === "steam") {
+    const realm = Deno.env.get("STEAM_OPENID_REALM")!;
+    if (!realm.startsWith("https://") || new URL(realm).origin !== SITE) throw new Error("steam_realm_invalid");
+    const returnTo = CALLBACK + "?provider=steam&state=" + encodeURIComponent(state);
+    target = new URL("https://steamcommunity.com/openid/login");
+    Object.entries({
+      "openid.ns": "http://specs.openid.net/auth/2.0", "openid.mode": "checkid_setup",
+      "openid.return_to": returnTo, "openid.realm": realm,
+      "openid.identity": "http://specs.openid.net/auth/2.0/identifier_select",
+      "openid.claimed_id": "http://specs.openid.net/auth/2.0/identifier_select",
+    }).forEach(([k,v]) => target.searchParams.set(k,v));
+  } else {
+    const auth = p === "twitch" ? "https://id.twitch.tv/oauth2/authorize" :
+      p === "spotify" ? "https://accounts.spotify.com/authorize" : "https://accounts.google.com/o/oauth2/v2/auth";
+    target = new URL(auth);
+    target.searchParams.set("client_id", clientId(p));
+    target.searchParams.set("redirect_uri", CALLBACK);
+    target.searchParams.set("response_type", "code");
+    target.searchParams.set("state", state);
+    target.searchParams.set("scope", scopes(p).join(" "));
+    target.searchParams.set("code_challenge", challenge);
+    target.searchParams.set("code_challenge_method", "S256");
+    if (p === "youtube") { target.searchParams.set("access_type", "offline"); target.searchParams.set("include_granted_scopes", "true"); }
+    if (p === "spotify") target.searchParams.set("show_dialog", "true");
+  }
+  return json({ authorization_url: target.toString() });
+}
+async function exchange(p: Provider, code: string, verifier: string) {
+  const endpoint = p === "twitch" ? "https://id.twitch.tv/oauth2/token" :
+    p === "spotify" ? "https://accounts.spotify.com/api/token" : "https://oauth2.googleapis.com/token";
+  const id = clientId(p);
+  const secret = p === "twitch" ? Deno.env.get("TWITCH_CLIENT_SECRET")! :
+    p === "spotify" ? Deno.env.get("SPOTIFY_CLIENT_SECRET")! : Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET")!;
+  const body = new URLSearchParams({ client_id: id, client_secret: secret, code, grant_type: "authorization_code", redirect_uri: CALLBACK, code_verifier: verifier });
+  const response = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error("provider_token_exchange_failed");
+  return await response.json();
+}
+async function profile(p: Provider, token: string) {
+  const endpoint = p === "twitch" ? "https://api.twitch.tv/helix/users" :
+    p === "spotify" ? "https://api.spotify.com/v1/me" : "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true";
+  const headers: Record<string,string> = { authorization: "Bearer " + token };
+  if (p === "twitch") headers["client-id"] = Deno.env.get("TWITCH_CLIENT_ID")!;
+  const response = await fetch(endpoint, { headers, signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error("provider_profile_failed");
+  const data = await response.json();
+  if (p === "twitch") {
+    const x = data.data?.[0]; if (!x?.id) throw new Error("provider_identity_missing");
+    return { id: String(x.id), name: String(x.display_name || x.login), avatar: x.profile_image_url || null, url: x.login ? "https://twitch.tv/" + x.login : null };
+  }
+  if (p === "spotify") {
+    if (!data.id) throw new Error("provider_identity_missing");
+    return { id: String(data.id), name: String(data.display_name || data.id), avatar: data.images?.[0]?.url || null, url: data.external_urls?.spotify || null };
+  }
+  const x = data.items?.[0]; if (!x?.id) throw new Error("provider_identity_missing");
+  return { id: String(x.id), name: String(x.snippet?.title || "YouTube"), avatar: x.snippet?.thumbnails?.default?.url || null, url: "https://www.youtube.com/channel/" + encodeURIComponent(x.id) };
+}
+async function steamCallback(url: URL, state: string) {
+  const claimed = url.searchParams.get("openid.claimed_id") || "";
+  const identity = url.searchParams.get("openid.identity") || "";
+  const match = /^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/.exec(claimed);
+  if (!match || identity !== claimed || url.searchParams.get("openid.mode") !== "id_res") throw new Error("steam_assertion_invalid");
+  const params = new URLSearchParams(url.searchParams); params.set("openid.mode", "check_authentication");
+  const response = await fetch("https://steamcommunity.com/openid/login", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: params, signal: AbortSignal.timeout(8000) });
+  const body = await response.text();
+  if (!response.ok || !/^is_valid:true\s*$/m.test(body)) throw new Error("steam_assertion_invalid");
+  const steamId = match[1];
+  return { id: steamId, name: "Steam " + steamId, avatar: null, url: "https://steamcommunity.com/profiles/" + steamId };
+}
+async function callback(req: Request) {
+  const url = new URL(req.url);
+  const p = provider(url.searchParams.get("provider"));
+  const state = url.searchParams.get("state") || "";
+  const go = (result: string, prov = p || "unknown") => Response.redirect(SITE + "/?external_oauth=" + result + "&provider=" + encodeURIComponent(prov), 303);
+  if (!p || state.length < 32 || url.searchParams.has("error")) return go("failed");
+  const { data, error } = await PRIVATE.rpc("claim_external_oauth_state", { p_state_hash: await sha(state) });
+  const row = Array.isArray(data) ? data[0] : data;
+  if (error || !row || row.provider !== p) return go("failed", p);
+  try {
+    let identity: { id: string; name: string; avatar: string | null; url: string | null };
+    let tokenData: Record<string, unknown> | null = null;
+    if (p === "steam") {
+      const expectedReturn = CALLBACK + "?provider=steam&state=" + encodeURIComponent(state);
+      if (url.searchParams.get("openid.return_to") !== expectedReturn) throw new Error("steam_return_uri_invalid");
+      identity = await steamCallback(url, state);
+    } else {
+      const code = url.searchParams.get("code") || "";
+      if (!code || !row.verifier_ciphertext) throw new Error("oauth_code_missing");
+      const verifier = await unseal(row.verifier_ciphertext);
+      tokenData = await exchange(p, code, verifier);
+      const access = String(tokenData.access_token || "");
+      if (!access) throw new Error("provider_token_missing");
+      identity = await profile(p, access);
+    }
+    const accessCipher = tokenData?.access_token ? await seal(String(tokenData.access_token)) : null;
+    const refreshCipher = tokenData?.refresh_token ? await seal(String(tokenData.refresh_token)) : null;
+    const expiry = tokenData?.expires_in ? new Date(Date.now() + Number(tokenData.expires_in) * 1000).toISOString() : null;
+    const { error: saveError } = await PRIVATE.from("external_connections").upsert({
+      user_id: row.user_id, provider: p, provider_user_id: identity.id, display_name: identity.name,
+      avatar_url: identity.avatar, profile_url: identity.url, scopes: scopes(p),
+      access_token_ciphertext: accessCipher, refresh_token_ciphertext: refreshCipher,
+      token_expires_at: expiry, updated_at: new Date().toISOString(),
+    }, { onConflict: "user_id,provider" });
+    if (saveError) throw new Error("connection_save_failed");
+    return go("connected", p);
+  } catch (e) {
+    console.error("[external-oauth] callback failed", p, e instanceof Error ? e.message : "unknown");
+    return go("failed", p);
+  }
+}
+async function userId(req: Request) {
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return null;
+  const { data, error } = await ADMIN.auth.getUser(token);
+  return error ? null : data.user?.id || null;
+}
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method === "GET") {
+    if (new URL(req.url).pathname.endsWith("/callback")) return await callback(req);
+    return fail("Rota não encontrada.", 404);
+  }
+  if (req.method !== "POST") return fail("Método não permitido.", 405);
+  const uid = await userId(req);
+  if (!uid) return fail("Sua sessão expirou. Entre novamente.", 401);
+  try {
+    const body = await req.json().catch(() => ({}));
+    if (body.action === "start") {
+      const p = provider(body.provider); if (!p) return fail("Integração inválida.");
+      return await start(uid, p);
+    }
+    if (body.action === "list") {
+      const { data, error } = await PRIVATE.from("external_connections")
+        .select("provider,provider_user_id,display_name,avatar_url,profile_url,scopes,connected_at")
+        .eq("user_id", uid).order("connected_at", { ascending: false });
+      if (error) throw new Error("connection_list_failed");
+      return json({ connections: data || [] });
+    }
+    if (body.action === "disconnect") {
+      const p = provider(body.provider); if (!p) return fail("Integração inválida.");
+      const { error } = await PRIVATE.from("external_connections").delete().eq("user_id", uid).eq("provider", p);
+      if (error) throw new Error("connection_delete_failed");
+      return json({ disconnected: true });
+    }
+    return fail("Ação inválida.");
+  } catch (e) {
+    console.error("[external-oauth] request failed", e instanceof Error ? e.message : "unknown");
+    return fail("Não foi possível concluir a operação. Tente novamente.", 503);
+  }
+});
