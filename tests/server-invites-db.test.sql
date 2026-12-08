@@ -77,6 +77,7 @@ on conflict (id) do nothing;
 \ir ../supabase/migrations/20261208030000_configurable_server_invites.sql
 \ir ../supabase/migrations/20261208040000_temporary_server_membership_cleanup.sql
 \ir ../supabase/migrations/20261208050000_server_categories_and_settings.sql
+\ir ../supabase/migrations/20261208060000_cleanup_stale_temporary_memberships.sql
 
 insert into public.servers values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111');
@@ -114,7 +115,7 @@ insert into unlimited_invite
 select public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, null, null, false);
 
 reset role;
-do $
+do $$
 declare c text;
 begin
   if (select name from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'Servidor atualizado' then
@@ -126,9 +127,9 @@ begin
       and name = 'Canal agrupado'
       and category_id = (select id from category_result)
   ) then raise exception 'channel_category_not_saved'; end if;
-end $;
+end $$;
 
-do $
+do $$
 declare c text;
 begin
   select code into c from generated_invite;
@@ -144,7 +145,7 @@ begin
     where code = (select code from unlimited_invite)
       and expires_at is null and max_uses is null
   ) then raise exception 'unlimited_invite_configuration_not_persisted'; end if;
-end $;
+end $$;
 
 reset role;
 set local role authenticated;
@@ -185,7 +186,7 @@ begin
     where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
       and user_id = '22222222-2222-4222-8222-222222222222'
   ) then raise exception 'temporary_membership_not_removed_on_voice_leave'; end if;
-end $;
+end $$;
 
 -- Simulate an unexpected browser/network disconnect: heartbeat is stale,
 -- and a server member's cleanup call removes only that temporary membership.
@@ -200,13 +201,13 @@ select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111
 select public.cleanup_stale_temporary_memberships('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 reset role;
 
-do $
+do $$
 begin
   if exists (
     select 1 from public.server_members
     where server_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
       and user_id = '22222222-2222-4222-8222-222222222222'
   ) then raise exception 'stale_temporary_membership_not_removed'; end if;
-end $;
+end $$;
 
 rollback;
