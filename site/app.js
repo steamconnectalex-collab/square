@@ -2305,7 +2305,6 @@ function modalHTML() {
       + '<p class="mnote">As alterações serão aplicadas a todos os membros do servidor.</p>';
   }
   } else if (m.type === 'invite') {
-    title = 'Convidar pessoas para ' + (curServer() ? curServer().name : 'o servidor');
     const voiceOptions = curServer() ? curServer().voice : [];
     body = `<div class="mf"><label for="invite-exp">Expira após</label><select id="invite-exp" data-app-bind="m:expiration"><option value="6" ${m.expiration === '6' ? 'selected' : ''}>6 horas</option><option value="12" ${m.expiration === '12' ? 'selected' : ''}>12 horas</option><option value="24" ${m.expiration === '24' ? 'selected' : ''}>1 dia</option><option value="168" ${m.expiration === '168' ? 'selected' : ''}>7 dias</option><option value="never" ${m.expiration === 'never' ? 'selected' : ''}>Nunca</option></select></div>
       <div class="mf"><label for="invite-uses">Número máximo de usos</label><select id="invite-uses" data-app-bind="m:maxUses"><option value="1" ${m.maxUses === '1' ? 'selected' : ''}>1 uso</option><option value="20" ${m.maxUses === '20' ? 'selected' : ''}>20 usos</option><option value="50" ${m.maxUses === '50' ? 'selected' : ''}>50 usos</option><option value="100" ${m.maxUses === '100' ? 'selected' : ''}>100 usos</option><option value="unlimited" ${m.maxUses === 'unlimited' ? 'selected' : ''}>Ilimitado</option></select></div>
