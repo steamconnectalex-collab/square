@@ -61,3 +61,10 @@ assert.ok(source.includes('class="vmi" title="Câmera ligada"'), 'grade da chama
 assert.ok(source.includes('class="vmi" title="Compartilhando a tela"'), 'grade da chamada deve indicar compartilhamento de tela');
 
 console.log('Server invite routing and voice self-avatar contracts: OK');
+
+assert.ok(source.includes("data-act=\"category-create\""), 'menu deve permitir criar categorias');
+assert.ok(source.includes("rpc('create_server_category'"), 'criação de categoria deve persistir no banco');
+assert.ok(source.includes("rpc('update_server_name'"), 'configurações devem salvar o nome do servidor');
+assert.ok(source.includes("server_categories?select=id,server_id,name,position"), 'categorias devem ser carregadas para os membros do servidor');
+assert.ok(source.includes("channelList('text')") && source.includes("channelList('voice')"), 'canais devem aparecer agrupados por categoria');
+assert.ok(inviteMigration.length > 0 && temporaryMigration.length > 0, 'migrações de convite e associação temporária permanecem presentes');
