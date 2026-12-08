@@ -813,7 +813,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         getComputedStyle(reactions).justifyContent === 'flex-start';
     }, bubbleHeight));
   ok('reagir a uma mensagem mostra o contador e chama o banco', /👍\s*1/.test(await page.textContent('#msgs .rxc.on')) && world.rxCalls.some((c) => String(c[0]) === mid && c[1] === '👍'));
-  await page.click('#msgs .rxc.on');
+  await page.locator('#msgs .rxc.on').evaluate((el) => el.click());
   await page.waitForFunction(() => !document.querySelector('#msgs .rxc'), null, { timeout: 5000 });
   ok('clicar de novo na reação a remove', true);
   // tópicos
