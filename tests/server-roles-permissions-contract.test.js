@@ -31,7 +31,9 @@ ok((app.match(/const serverCan =/g) || []).length === 1, 'helper de autorizaçã
 ok(app.includes('function serverCanManageRole') || app.includes('const serverCanManageRole'), 'frontend deve considerar hierarquia ao exibir ações');
 ok(app.includes('data-act="server-roles"') && app.includes('Cargos e permissões'), 'menu do servidor deve abrir a administração de cargos');
 ok(app.includes('data-act="server-role-new"') && app.includes('data-act="server-role-edit-open"'), 'interface deve criar e editar cargos');
-ok(app.includes("rpc('create_server_role'") && app.includes("rpc('update_server_role'") && app.includes("rpc('delete_server_role'"), 'editor deve persistir CRUD de cargos');
+ok(app.includes("rpc('create_server_role_full'") && app.includes("rpc('update_server_role_full'") && app.includes("rpc('delete_server_role'"), 'editor deve persistir CRUD de cargos e estilos pelo backend');
+ok(app.includes("rpc('reorder_server_roles'") && app.includes('data-role-drag') && app.includes('server-role-move'), 'hierarquia deve ser reordenável por drag-and-drop e controles acessíveis');
+ok(app.includes('serverRoleVisualStyle') && app.includes('rolePreviewHTML') && app.includes('permissionQuery') && app.includes('roleQuery'), 'cargos devem ter estilos, prévia e busca de cargos/permissões');
 ok(app.includes("rpc('assign_server_role'"), 'perfil do membro deve atribuir e remover cargos');
 ok(app.includes('data-act="server-member-roles"'), 'perfil do membro deve disponibilizar o controle de cargos');
 ok(app.includes("serverCan('manage_channels'") && app.includes("serverCan('manage_events'") && app.includes("serverCan('ban_members'"), 'interface deve esconder ações administrativas sem a permissão correspondente');
