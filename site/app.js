@@ -2749,6 +2749,24 @@ function srvColHTML(s) {
   const plus = (label, kind) => (s.mine ? `<button type="button" class="hov sq" data-act="modal-open" data-k="chan" data-kind="${kind}" aria-label="${label}" title="${label}">${ic(D.plus, 16, '#55555F', 2)}</button>` : '');
   const sec = (key, label, kind, add) => `<div class="sech"><button type="button" class="sect" data-act="csec" data-k="${key}" aria-expanded="${!cs[key]}">${label}${ic(cs[key] ? D.chevR : D.down, 12, '#55555F', 2.4)}</button>${plus(add, kind)}</div>`;
   const nav = (act, icon, label, extra = '') => `<button type="button" class="cn" data-act="${act}" ${extra}>${ic(icon, 20, '#33333A', 1.6)}<span>${label}</span></button>`;
+  const channelList = (kind) => {
+    const list = kind === 'text' ? s.text : s.voice;
+    const buckets = [{ id: null, name: 'Sem categoria' }].concat(s.categories || []);
+    return buckets.map((cat) => {
+      const channels = list.filter((c) => (c.category_id || null) === cat.id);
+      if (!channels.length && cat.id === null) return '';
+      const heading = cat.id ? `<div class="srv-category-label">${esc(cat.name)}</div>` : '';
+      const rows = channels.map((c) => {
+        if (kind === 'text') {
+          const on = A.channel === c.id;
+          return `<div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="chan" data-id="${c.id}" aria-current="${on}">${ic(D.hash, 18, '#55555F', 1.9)}<span>${esc(c.name)}</span></button><span class="chx"><button type="button" class="hov" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>`;
+        }
+        const on = A.voice === c.id;
+        return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${c.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(c.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(c.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span>` : ''}<span class="chx"><button type="button" class="hov" data-act="vinvite" data-id="${c.id}" aria-label="Convidar pessoas para ${esc(c.name)}" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>${voiceRoster(c.id).map((u) => { const p = voicePerson(s, u), st = A.vst[u] || {}; const media = `${st.v ? liveBadgeHTML(liveViewerCount(u, st)) : ''}`; const remoteSession = u === myId() && !(VC && VC.ch === c.id); return `<div class="xvu" data-voice-user="${esc(u)}">${voiceAvatarHTML(p, 'xav xs')}<span class="xvu-name">${esc(remoteSession ? 'Você · outro dispositivo' : p.name)}</span>${media}</div>`; }).join('')}</div>`;
+      }).join('');
+      return heading + rows;
+    }).join('');
+  };
   const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" role="menu">
     <button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor${ic(D.userPlus, 16)}</button>
     <button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>
@@ -2760,9 +2778,9 @@ function srvColHTML(s) {
   <div class="cnav">${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
   <hr class="chr0">
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
-  ${cs.text ? '' : s.text.map((c) => { const on = A.channel === c.id; return `<div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="chan" data-id="${c.id}" aria-current="${on}">${ic(D.hash, 18, '#55555F', 1.9)}<span>${esc(c.name)}</span></button><span class="chx"><button type="button" class="hov" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>`; }).join('')}
+  ${cs.text ? '' : channelList('text')}
   ${sec('voice', 'Canais de Voz', 'voice', 'Adicionar canal de voz')}
-  ${cs.voice ? '' : s.voice.map((g) => { const on = A.voice === g.id; return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${g.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(g.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(g.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span>` : ''}<span class="chx"><button type="button" class="hov" data-act="vinvite" data-id="${g.id}" aria-label="Convidar pessoas para ${esc(g.name)}" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>${voiceRoster(g.id).map((u) => { const p = voicePerson(s, u), st = A.vst[u] || {}; const media = `${st.v ? liveBadgeHTML(liveViewerCount(u, st)) : ''}`; const remoteSession = u === myId() && !(VC && VC.ch === g.id); return `<div class="xvu" data-voice-user="${esc(u)}">${voiceAvatarHTML(p, 'xav xs')}<span class="xvu-name">${esc(remoteSession ? 'Você · outro dispositivo' : p.name)}</span>${media}</div>`; }).join('')}</div>`; }).join('')}`;
+  ${cs.voice ? '' : channelList('voice')}`;
 }
 function userPopHTML() {
   const me = A.me || {}, sub = A.pop.sub || '', pr = me.presence || 'online';
