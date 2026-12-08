@@ -28,6 +28,7 @@ create table if not exists public.external_connections (
   access_token_ciphertext text,
   refresh_token_ciphertext text,
   token_expires_at timestamptz,
+  refresh_lock_until timestamptz,
   connected_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   primary key (user_id, provider),
