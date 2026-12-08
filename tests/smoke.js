@@ -528,12 +528,14 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     }
   });
   const appWheelTest = async (selector, others, name) => {
+    const selectors=[selector,...others];
+    const before=await page.evaluate((items)=>items.map((s)=>document.querySelector(s).scrollTop),selectors);
     const box=await page.locator(selector).boundingBox();
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
     await page.mouse.wheel(0,420);
     await page.waitForTimeout(90);
-    const values=await page.evaluate((selectors)=>selectors.map((s)=>document.querySelector(s).scrollTop),[selector,...others]);
-    ok(name,values[0]>0&&values.slice(1).every((v)=>v===0));
+    const after=await page.evaluate((items)=>items.map((s)=>document.querySelector(s).scrollTop),selectors);
+    ok(name,after[0]>before[0]&&after.slice(1).every((v,i)=>v===before[i+1]));
   };
   await appWheelTest('.x-rail',['.x-cs','.x-chat .msgs'],'roda do mouse rola somente o trilho lateral de servidores');
   await appWheelTest('.x-cs',['.x-rail','.x-chat .msgs'],'roda do mouse rola somente a navegação de canais');
@@ -845,13 +847,15 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     nav.scrollTop=0; content.scrollTop=0; preview.scrollTop=0;
   });
   const wheelTest = async (selector, otherSelectors, name) => {
+    const selectors=[selector,...otherSelectors];
+    const before=await page.evaluate((items)=>items.map((s)=>document.querySelector(s).scrollTop),selectors);
     const target = page.locator(selector);
     const box = await target.boundingBox();
     await page.mouse.move(box.x + box.width/2, box.y + box.height/2);
     await page.mouse.wheel(0, 420);
     await page.waitForTimeout(100);
-    const state = await page.evaluate((selectors) => selectors.map((s) => document.querySelector(s).scrollTop), [selector, ...otherSelectors]);
-    ok(name, state[0] > 0 && state.slice(1).every((n) => n === 0));
+    const after = await page.evaluate((items) => items.map((s) => document.querySelector(s).scrollTop), selectors);
+    ok(name, after[0] > before[0] && after.slice(1).every((n, i) => n === before[i+1]));
   };
   await wheelTest('.server-settings-nav', ['.server-settings-content','.server-settings-preview'], 'roda do mouse move somente a navegação lateral das configurações');
   await wheelTest('.server-settings-content', ['.server-settings-nav','.server-settings-preview'], 'roda do mouse move somente o formulário central');
