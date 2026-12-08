@@ -2540,6 +2540,38 @@ function inviteFriendsHTML(m) {
   if (!friends.length) return '<p class="mnote">Nenhum amigo com conversa disponível foi encontrado.</p>';
   return friends.map((f) => `<div class="exrow"><span class="tx"><b>${esc(f.name)}</b><small>@${esc(f.user || '')}</small></span><button type="button" class="mbtn sm" data-act="invite-friend" data-id="${esc(f.id)}">Convidar</button></div>`).join('');
 }
+function serverAuditActionLabel(action) {
+  const labels = {
+    'server.created':'Servidor criado','server.updated':'Configurações do servidor alteradas',
+    'channel.created':'Canal criado','channel.updated':'Canal atualizado','channel.deleted':'Canal excluído',
+    'category.created':'Categoria criada','category.updated':'Categoria atualizada','category.deleted':'Categoria excluída',
+    'role.created':'Cargo criado','role.updated':'Cargo atualizado','role.deleted':'Cargo excluído',
+    'member.joined':'Membro entrou no servidor','member.removed':'Membro removido do servidor','member.banned':'Membro banido','member.unbanned':'Banimento removido',
+    'member.role_assigned':'Cargo atribuído a um membro','member.role_removed':'Cargo removido de um membro',
+    'invite.created':'Convite criado','invite.revoked':'Convite revogado','event.created':'Evento criado','event.updated':'Evento atualizado','event.deleted':'Evento excluído','permissions.updated':'Permissões de canal alteradas'
+  };
+  return labels[action] || 'Atividade do servidor';
+}
+function serverAuditDetail(row) {
+  const d = row && row.details || {}, action = row && row.action || '';
+  if (action === 'server.updated') {
+    const names = { name:'nome', description:'descrição', is_public:'visibilidade', icon_path:'ícone', banner_path:'banner', accent_color:'cor principal', gradient_start:'início do gradiente', gradient_end:'fim do gradiente', tags:'características', games:'jogos' };
+    const fields = Array.isArray(d.changed_fields) ? d.changed_fields.map((x) => names[x] || x) : [];
+    return fields.length ? 'Alterações: ' + fields.join(', ') : 'Dados do servidor atualizados';
+  }
+  if (action.startsWith('role.')) return Array.isArray(d.permissions) ? d.permissions.length + ' permissões' : 'Configuração de cargo';
+  if (action.startsWith('member.role_')) return d.role_name || 'Cargo atualizado';
+  if (action === 'channel.created' || action === 'channel.updated') return d.kind === 'voice' ? 'Canal de voz' : d.kind === 'text' ? 'Canal de texto' : 'Canal';
+  if (action === 'invite.created') return 'Convite configurado' + (d.max_uses ? ' · limite de ' + d.max_uses + ' usos' : ' · usos ilimitados');
+  if (action.startsWith('event.')) return d.place || 'Evento do servidor';
+  if (action === 'permissions.updated') return d.scope_type === 'category' ? 'Permissões da categoria' : 'Permissões do canal';
+  if (action === 'member.joined') return d.temporary ? 'Entrada temporária' : 'Entrada pelo servidor';
+  return '';
+}
+function serverAuditDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('pt-BR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
 function modalHTML() {
   const m = A.modal; if (!m) return '';
   if (m.type === 'qs') return qsHTML();
@@ -2823,14 +2855,14 @@ function modalHTML() {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
   const roleEditorFooter = m.type === 'server-role-edit'
     ? `<button type="button" class="mbtn ghost" data-act="server-role-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar cargo'}</button>`
     : null;
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
@@ -3058,7 +3090,6 @@ async function modalSubmit() {
     if (name.length < 1 || name.length > 32) return modalErr('O nome do cargo precisa ter de 1 a 32 caracteres.');
     if (!/^#[0-9A-Fa-f]{6}$/.test(color) || !/^#[0-9A-Fa-f]{6}$/.test(gradientStart) || !/^#[0-9A-Fa-f]{6}$/.test(gradientEnd)) return modalErr('Escolha cores válidas para o cargo.');
     if (!['solid','gradient','outline','soft'].includes(style) || icon.length > 12) return modalErr('Revise o estilo e o ícone do cargo.');
-    if (permissions.includes('view_audit_log')) return modalErr('O registro de auditoria ainda não está disponível.');
     if (permissions.some((key) => !serverCan(key, s))) return modalErr('Você não pode conceder uma permissão que não possui.');
     return run(async () => {
       if (m.roleId) {
@@ -3546,6 +3577,7 @@ function srvColHTML(s) {
     ${serverCan('manage_invites', s) ? '<button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor' + ic(D.userPlus, 16) + '</button>' : ''}
     ${serverCan('manage_server', s) ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : ''}
     ${serverCan('manage_roles', s) ? `<button type="button" class="pi" data-act="server-roles">${ic(D.users, 16)}Cargos e permissões</button>` : ''}
+    ${serverCan('view_audit_log', s) ? `<button type="button" class="pi" data-act="audit-log">${ic(D.shield, 16)}Registro de auditoria</button>` : ''}
     ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
     ${serverCan('manage_events', s) ? `<button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button>` : ''}
     ${s.mine ? `<button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de notificação do servidor estarão disponíveis em breve">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="toast-soon" data-msg="As configurações de privacidade do servidor estarão disponíveis em breve">${ic(D.shield, 16)}Config. de privacidade</button>` : ''}
