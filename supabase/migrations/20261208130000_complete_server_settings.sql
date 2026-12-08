@@ -92,17 +92,33 @@ set public = excluded.public,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
 
+create or replace function private.can_manage_server_asset(p_server uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select (select auth.uid()) is not null
+    and (
+      exists (
+        select 1 from public.servers s
+        where s.id = p_server and s.owner_id = (select auth.uid())
+      )
+      or public.has_server_permission(p_server, 'manage_server')
+    );
+$fn$;
+
+revoke all on function private.can_manage_server_asset(uuid) from public, anon;
+grant execute on function private.can_manage_server_asset(uuid) to authenticated;
+
 drop policy if exists server_assets_insert_manager on storage.objects;
 create policy server_assets_insert_manager
 on storage.objects for insert to authenticated
 with check (
   bucket_id = 'server-assets'
   and (storage.foldername(name))[2] = (select auth.uid())::text
-  and exists (
-    select 1 from public.servers s
-    where s.id::text = (storage.foldername(name))[1]
-      and (s.owner_id = (select auth.uid()) or public.has_server_permission(s.id, 'manage_server'))
-  )
+  and private.can_manage_server_asset(((storage.foldername(name))[1])::uuid)
 );
 
 drop policy if exists server_assets_delete_manager on storage.objects;
@@ -110,11 +126,7 @@ create policy server_assets_delete_manager
 on storage.objects for delete to authenticated
 using (
   bucket_id = 'server-assets'
-  and exists (
-    select 1 from public.servers s
-    where s.id::text = (storage.foldername(name))[1]
-      and (s.owner_id = (select auth.uid()) or public.has_server_permission(s.id, 'manage_server'))
-  )
+  and private.can_manage_server_asset(((storage.foldername(name))[1])::uuid)
 );
 
 -- Administrator grants every permission in its server and ignores channel overrides.
