@@ -58,10 +58,10 @@ assert.ok(source.includes('(!cached || !cached.avatar)'), 'perfil sem avatar no 
 assert.ok(source.includes('return ids.slice(0, 10)'), 'roster deve manter até dez participantes e incluir o usuário local');
 assert.ok(source.includes('const full = people.length >= 10'), 'tela de pré-entrada deve respeitar o limite de dez pessoas');
 assert.ok(source.includes('mnote">Até 10 pessoas por sala.'), 'texto de criação de canal deve informar dez vagas');
-assert.ok(source.includes('class="xvu-media" title="Câmera ligada"'), 'lista lateral deve indicar câmera ligada');
-assert.ok(source.includes('class="xvu-media" title="Compartilhando a tela"'), 'lista lateral deve indicar compartilhamento de tela');
-assert.ok(source.includes('class="vmi" title="Câmera ligada"'), 'grade da chamada deve indicar câmera ligada');
-assert.ok(source.includes('class="vmi" title="Compartilhando a tela"'), 'grade da chamada deve indicar compartilhamento de tela');
+assert.ok(source.includes("function liveBadgeHTML(count)"), 'indicador de transmissão deve mostrar AO VIVO e o contador');
+assert.ok(source.includes("const media = `${st.v ? liveBadgeHTML(liveViewerCount(u, st)) : ''}`"), 'lista lateral deve mostrar transmissão e quantidade de espectadores');
+assert.ok(source.includes("const mediaBadges = st.v ? liveBadgeHTML(liveViewerCount(p.id, st)) : ''"), 'grade da chamada deve mostrar transmissão e quantidade de espectadores');
+assert.ok(source.includes("state.s ? 'screen' : 'camera'"), 'contador deve diferenciar espectadores de câmera e compartilhamento de tela');
 
 console.log('Server invite routing and voice self-avatar contracts: OK');
 
