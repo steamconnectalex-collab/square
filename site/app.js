@@ -1143,7 +1143,7 @@ function msgBody(m) {
       const size = ATT_IMAGE_SIZE.get(m.img);
       const dimensions = size ? ` width="${size.width}" height="${size.height}"` : '';
       img = `<button type="button" class="att sensitive-media-blur" data-act="sensitive-show" data-id="${esc(String(m.id))}" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Mostrar imagem borrada"><img class="sensitive-media-photo" alt="" loading="lazy"${src}${dimensions}><span class="sensitive-media-overlay"><b>${esc(filter.label)}</b><small>Imagem borrada conforme suas preferências.</small><strong>Mostrar imagem</strong></span></button>`;
-    } else if (filter && filter.mode === 'block' && !alreadyRevealed) {
+    } else if (filter && filter.mode === 'block') {
       img = `<div class="sensitive-media blocked" role="group" aria-label="${esc(filter.label)}"><span class="sensitive-media-icon" aria-hidden="true">◉</span><span class="sensitive-media-label"><b>${esc(filter.label)}</b><small>${filter.ageRestricted ? 'Ocultado por proteção etária.' : 'Imagem ocultada conforme suas preferências.'}</small></span></div>`;
     } else {
       const alt = SPV2('img_desc') && m.alt ? m.alt : 'Imagem enviada';
