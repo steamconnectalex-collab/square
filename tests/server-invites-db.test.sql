@@ -11,6 +11,7 @@ create extension if not exists pgcrypto with schema extensions;
 drop table if exists public.server_member_roles cascade;
 drop table if exists public.server_roles cascade;
 drop table if exists public.server_bans cascade;
+drop table if exists public.messages cascade;
 drop table if exists public.server_categories cascade;
 drop table if exists public.voice_members cascade;
 drop table if exists public.server_invites cascade;
