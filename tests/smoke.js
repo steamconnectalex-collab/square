@@ -58,7 +58,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { events: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
@@ -66,6 +66,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
     ] };
   const rest = (req, url, body, send) => {
     const path = url.pathname.replace('/rest/v1/', ''), q = url.searchParams, m = req.method();
+    if (path === 'server_categories') return send(200, world.categories.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
       if (fn === 'profiles_full') return send(200, world.profiles.filter((x) => (body.p_ids || []).includes(x.id)).map((x) => ({ id: x.id, bio: x.bio || '', status_text: x.status_text || '', accent: x.accent || '#9D8CCF', created_at: x.created_at || null, profile_updated_at: null })));
@@ -102,8 +103,18 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       }
       if (fn === 'create_channel') {
         const id = 'ch' + world.nextId++;
-        world.channels.push({ id, server_id: body.p_server, name: body.p_name, kind: body.p_kind, position: world.channels.length });
+        world.channels.push({ id, server_id: body.p_server, name: body.p_name, kind: body.p_kind, category_id: body.p_category || null, position: world.channels.length });
         return send(200, id);
+      }
+      if (fn === 'create_server_category') {
+        const id = 'cat' + world.nextId++;
+        world.categories.push({ id, server_id: body.p_server, name: body.p_name, position: world.categories.length });
+        return send(200, id);
+      }
+      if (fn === 'update_server_name') {
+        const server = world.servers.find((x) => x.id === body.p_server);
+        if (server) server.name = body.p_name;
+        return send(204, null);
       }
       if (fn === 'send_friend_request') {
         const u = world.profiles.find((x) => x.username === String(body.p_username).toLowerCase());
