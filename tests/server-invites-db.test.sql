@@ -17,7 +17,16 @@ create or replace function auth.uid()
 returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create or replace function private.assert_aal2()
-returns void language plpgsql as $ begin return; end $;
+returns void language plpgsql as $$ begin return; end $$;
+create or replace function public.is_server_member(p_server uuid)
+returns boolean language sql stable as $$ select true $$;
+create or replace function public.create_channel(p_server uuid, p_name text, p_kind text)
+returns uuid language plpgsql as $$
+declare cid uuid;
+begin
+  insert into public.channels(server_id,name,kind) values (p_server,p_name,p_kind) returning id into cid;
+  return cid;
+end $$;
 
 create table public.servers (
   id uuid primary key,
@@ -56,6 +65,7 @@ insert into auth.users values
 
 \ir ../supabase/migrations/20261208030000_configurable_server_invites.sql
 \ir ../supabase/migrations/20261208040000_temporary_server_membership_cleanup.sql
+\ir ../supabase/migrations/20261208050000_server_categories_and_settings.sql
 
 insert into public.servers values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111');
