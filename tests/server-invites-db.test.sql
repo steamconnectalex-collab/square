@@ -379,6 +379,23 @@ select public.ban_member(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   '33333333-3333-4333-8333-333333333333'
 );
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
+do $
+begin
+  begin
+    perform public.join_server_with_invite((select code from unlimited_invite));
+    raise exception 'banned_member_should_not_join_with_existing_invite';
+  exception when others then
+    if sqlerrm <> 'banned' then raise; end if;
+  end;
+end $;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
 select public.unban_member(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   '33333333-3333-4333-8333-333333333333'
