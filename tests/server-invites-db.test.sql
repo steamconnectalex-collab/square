@@ -43,7 +43,7 @@ create table public.servers (
   owner_id uuid not null
 );
 create table public.channels (
-  id uuid primary key,
+  id uuid primary key default gen_random_uuid(),
   server_id uuid not null references public.servers(id),
   name text not null,
   kind text not null
