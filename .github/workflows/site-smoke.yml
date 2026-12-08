@@ -94,3 +94,12 @@ jobs:
           PGPASSWORD: postgres
           PGDATABASE: shiqi_test
         run: psql -v ON_ERROR_STOP=1 -f tests/voice-roster-rls.test.sql
+
+      - name: Run server invites PostgreSQL integration tests
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: shiqi_test
+        run: psql -v ON_ERROR_STOP=1 -f tests/server-invites-db.test.sql
