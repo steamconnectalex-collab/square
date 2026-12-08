@@ -40,7 +40,8 @@ end $$;
 create table public.servers (
   id uuid primary key,
   name text not null,
-  owner_id uuid not null
+  owner_id uuid not null,
+  is_public boolean not null default false
 );
 create table public.channels (
   id uuid primary key default gen_random_uuid(),
@@ -78,9 +79,11 @@ on conflict (id) do nothing;
 \ir ../supabase/migrations/20261208040000_temporary_server_membership_cleanup.sql
 \ir ../supabase/migrations/20261208050000_server_categories_and_settings.sql
 \ir ../supabase/migrations/20261208060000_cleanup_stale_temporary_memberships.sql
+\ir ../supabase/migrations/20261208080000_server_general_settings.sql
 
-insert into public.servers values
- ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111');
+insert into public.servers(id,name,owner_id) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111'),
+ ('abababab-abab-4bab-8bab-abababababab', 'Servidor descartável', '11111111-1111-4111-8111-111111111111');
 insert into public.channels(id,server_id,name,kind) values
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Geral', 'voice'),
  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'chat', 'text');
@@ -90,7 +93,13 @@ values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-1111111
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
 
-select public.update_server_name('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Servidor atualizado');
+select public.update_server_settings(
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'Servidor atualizado',
+  'Descrição da comunidade para o teste.',
+  true
+);
+
 create temporary table category_result(id uuid);
 insert into category_result select public.create_server_category('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Backups');
 select public.create_channel(
@@ -115,7 +124,35 @@ insert into unlimited_invite
 select public.create_invite('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', null, null, null, false);
 
 reset role;
-do $$
+do $
+begin
+  if (select description from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'Descrição da comunidade para o teste.'
+     or not (select is_public from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') then
+    raise exception 'server_general_settings_not_saved';
+  end if;
+end $;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $
+begin
+  begin
+    perform public.delete_server('abababab-abab-4bab-8bab-abababababab', 'Nome incorreto');
+    raise exception 'delete_confirmation_should_fail';
+  exception when others then
+    if sqlerrm <> 'server_name_confirmation_mismatch' then raise; end if;
+  end;
+end $;
+select public.delete_server('abababab-abab-4bab-8bab-abababababab', 'Servidor descartável');
+reset role;
+do $
+begin
+  if exists(select 1 from public.servers where id = 'abababab-abab-4bab-8bab-abababababab') then
+    raise exception 'server_delete_rpc_did_not_delete_confirmed_server';
+  end if;
+end $;
+
+do $
 declare c text;
 begin
   if (select name from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'Servidor atualizado' then
