@@ -42,7 +42,7 @@ assert.ok(source.includes('data-act="invite-generate"'), 'modal global deve perm
 assert.ok(source.includes('data-app-bind="m:expiration"') && source.includes('data-app-bind="m:maxUses"'), 'modal deve oferecer configuração de validade e usos');
 assert.ok(source.includes('data-act="srvmenu"'), 'menu do servidor deve abrir pela seta do cabeçalho');
 assert.ok(source.includes('Criar categoria') && source.includes('Config. do servidor'), 'menu do servidor deve expor ações administrativas');
-assert.ok(source.includes('data-act="vinvite" data-id="${g.id}"'), 'atalho de convite da sala de voz deve abrir o fluxo global');
+assert.ok(source.includes('data-act="vinvite"') && source.includes('openInvite(el.dataset.id || A.voice || A.vpage)'), 'atalho de convite da sala de voz deve abrir o fluxo global');
 assert.ok(source.includes('function inviteFriendsHTML(m)'), 'modal global deve listar amigos para convite direto');
 assert.ok(source.includes('sendTo(friend.dm') && source.includes('Você foi convidado para o servidor'), 'convite direto deve enviar o link por mensagem privada');
 
