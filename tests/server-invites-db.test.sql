@@ -107,6 +107,7 @@ create table public.dm_members (
   user_id uuid not null,
   state text not null default 'active'
 );
+grant select on public.voice_members to authenticated;
 create table public.messages (
   id bigint generated always as identity primary key,
   channel_id uuid not null,
