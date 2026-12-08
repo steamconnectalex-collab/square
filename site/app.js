@@ -1112,7 +1112,8 @@ function sensitiveImageMode(message) {
 function safeGiphyUrl(value) {
   try {
     const url = new URL(String(value || ''));
-    return url.protocol === 'https:' && ['media.giphy.com', 'i.giphy.com'].includes(url.hostname) &&
+    const hostAllowed = url.hostname === 'i.giphy.com' || /^media\\d*\\.giphy\\.com$/i.test(url.hostname);
+    return url.protocol === 'https:' && hostAllowed &&
       !url.username && !url.password && !url.port && url.pathname.startsWith('/media/') ? url.toString() : '';
   } catch (error) { return ''; }
 }
@@ -2641,11 +2642,13 @@ async function loadGifSearch(query) {
   } catch (error) {
     if (A && A.owner === owner && A.channel === channel) A.gifError = error.message || 'Não foi possível buscar GIFs.';
   } finally {
-    if (A && A.owner === owner && A.channel === channel) {
+    if (A && A.owner === owner) {
       A.gifLoading = false;
-      render();
-      const input = document.getElementById('gif-query');
-      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+      if (A.channel === channel && A.gifOpen) {
+        render();
+        const input = document.getElementById('gif-query');
+        if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+      }
     }
   }
 }
