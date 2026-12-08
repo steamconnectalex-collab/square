@@ -2685,7 +2685,6 @@ function modalHTML() {
       </div>
       ${m.roleId ? `<div class="mf"><label for="mf-role-position">Prioridade na hierarquia</label><input id="mf-role-position" type="number" min="0" max="999999" data-app-bind="m:position" value="${esc(String(m.position ?? 1))}"><small>O proprietário fica sempre acima. O backend impede mover cargos acima de quem está salvando.</small></div>` : ''}
     </div>`;
-  }
   } else if (m.type === 'server-member-roles') {
     const srv = curServer(), p = srv && srv.byId[m.userId];
     const roles = (srv && srv.roles ? srv.roles : []).filter((r) => !r.is_default).slice().sort((a, b) => Number(b.position) - Number(a.position));
