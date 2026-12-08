@@ -13,7 +13,7 @@ for (const key of [
   'server-rail','channel-navigation','main-content','page-content','message-history',
   'friends-list','member-list','side-panel','server-menu','user-menu',
   'server-settings-nav','server-settings-content','server-settings-preview',
-  'server-roles-items','server-role-editor'
+  'server-roles-items','server-role-editor','quick-search-results','invite-friends-list','channel-permission-editor','voice-prejoin-body','voice-call-body'
 ]) {
   ok(app.includes('data-scroll-key="' + key + '"'), 'deve existir região de scroll estável: ' + key);
 }
@@ -22,7 +22,10 @@ ok(css.includes('overscroll-behavior:contain') && css.includes('scrollbar-width:
 ok(css.includes('.server-settings-nav{') && css.includes('.server-settings-content{') && css.includes('.server-settings-preview{'), 'menu, formulário e prévia devem ter scroll containers separados');
 ok(app.includes('class="server-roles-items" data-scroll-key="server-roles-items"'), 'a identidade de scroll deve ficar no elemento que realmente rola os cargos');
 ok(css.includes('.x-rail,.x-cs,.x-pm') && css.includes('.x-chat .msgs'), 'navegação lateral e histórico central precisam de áreas de scroll distintas');
-ok(app.includes('server-preview-gradient') && app.includes('d.gradientStart') && app.includes('d.gradientEnd'), 'gradiente deve permanecer representado na prévia com banner ativo');
+ok(app.includes('server-preview-gradient') && app.includes('server-profile-preview-gradient') && app.includes('d.gradientStart') && app.includes('d.gradientEnd'), 'gradiente de cargos e identidade deve permanecer representado nas prévias');
+ok(['user-status-options','user-points-options','user-account-options','microphone-device-options','microphone-profile-options','audio-device-options'].every((key) => app.includes('data-scroll-key="' + key + '"')), 'submenus internos devem preservar o scroll após re-render');
+ok(app.includes('user-status-duration-${s}'), 'submenus de duração de status devem preservar sua posição');
+ok(app.includes('data-scroll-key="modal-${m.type}-body"'), 'corpos de modal devem preservar posição de scroll por tipo');
 ok(css.includes('@media(max-width:620px)') && css.includes('@media(max-width:560px)'), 'layout deve adaptar as áreas internas a resoluções móveis');
 
 // B. Estado original, rascunho, persistência e prévia local antes de salvar.
