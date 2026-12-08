@@ -534,6 +534,19 @@ $function$;
 revoke all on function public.voice_join_session(uuid, uuid), public.voice_ping_session(uuid, uuid) from public, anon;
 grant execute on function public.voice_join_session(uuid, uuid), public.voice_ping_session(uuid, uuid) to authenticated;
 
+-- Read the caller's effective speak permission for client-side P2P microphone gating.
+create or replace function public.can_speak_in_channel(p_channel uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select private.has_channel_permission(p_channel, 'speak', (select auth.uid()));
+$function$;
+revoke all on function public.can_speak_in_channel(uuid) from public, anon;
+grant execute on function public.can_speak_in_channel(uuid) to authenticated;
+
 -- The RPC is the only mutation path; an empty allow/deny pair removes the override.
 create or replace function public.set_channel_permission_override(
   p_server uuid,
