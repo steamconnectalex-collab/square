@@ -47,7 +47,8 @@ create table public.channels (
   id uuid primary key default gen_random_uuid(),
   server_id uuid not null references public.servers(id),
   name text not null,
-  kind text not null
+  kind text not null,
+  position integer not null default 0
 );
 create table public.server_members (
   server_id uuid not null references public.servers(id),
