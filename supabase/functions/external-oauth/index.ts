@@ -196,8 +196,8 @@ async function callback(req: Request) {
     const refreshCipher = tokenData?.refresh_token ? await seal(String(tokenData.refresh_token)) : null;
     const expiry = tokenData?.expires_in ? new Date(Date.now() + Number(tokenData.expires_in) * 1000).toISOString() : null;
     const { error: saveError } = await PRIVATE.from("external_connections").upsert({
-      user_id: row.user_id, provider: p, provider_user_id: identity.id, display_name: identity.name,
-      avatar_url: identity.avatar, profile_url: identity.url, scopes: scopes(p),
+      user_id: row.user_id, provider: p, provider_user_id: identity.id, display_name: String(identity.name || p).slice(0, 120),
+      avatar_url: safeHttps(identity.avatar), profile_url: safeHttps(identity.url), scopes: scopes(p),
       access_token_ciphertext: accessCipher, refresh_token_ciphertext: refreshCipher,
       token_expires_at: expiry, updated_at: new Date().toISOString(),
     }, { onConflict: "user_id,provider" });
