@@ -72,7 +72,7 @@ async function start(userId: string, p: Provider) {
   const verifierCiphertext = p === "steam" ? null : await seal(verifier);
   const { error } = await PRIVATE.from("external_oauth_states").insert({
     state_hash: stateHash, provider: p, user_id: userId, verifier_ciphertext: verifierCiphertext,
-    nonce: random(24), expires_at: new Date(Date.now() + 8 * 60_000).toISOString(),
+    expires_at: new Date(Date.now() + 8 * 60_000).toISOString(),
   });
   if (error) throw new Error("state_create_failed");
   let target: URL;
