@@ -1907,6 +1907,7 @@ function vadTick() {
 }
 function voiceSessionId() { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20); }
 function voiceSessionReplaced() { if (!VC) return; voiceLeave(true, true); loadVoice(); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
+function voicePermissionRevoked() { if (!VC) return; voiceLeave(true, true); loadVoice(); toast('Seu acesso a este canal de voz foi removido. Você foi desconectado.'); }
 async function voiceJoin(ch) {
   if (VC && VC.ch === ch) return;
   const voiceServer = SERVERS.find((server) => server.voice.some((channel) => channel.id === ch));
@@ -1933,7 +1934,7 @@ async function voiceJoin(ch) {
     src.connect(gain); gain.connect(gate); gate.connect(dest); gain.connect(an); stream = dest.stream; VCG = { gate, an, buf: new Uint8Array(an.fftSize), hold: 0 };
   } catch (e) { try { if (ctx) ctx.close(); } catch (e2) { /* ok */ } ctx = null; gain = null; stream = raw; }
   const voiceToken = await freshToken().catch(() => null);
-  VC = { ch, sessionId, t0: Date.now(), stream, raw, ctx, gain, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { const active = VC; if (!active || active.sessionId !== sessionId) return; rpc('voice_ping_session', { p_channel: ch, p_session: sessionId }).catch((e) => { const message = errText(e); if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(message)) voiceSessionReplaced(); }); }, 10000) };
+  VC = { ch, sessionId, t0: Date.now(), stream, raw, ctx, gain, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { const active = VC; if (!active || active.sessionId !== sessionId) return; rpc('voice_ping_session', { p_channel: ch, p_session: sessionId }).catch((e) => { const message = errText(e); if (/missing_channel_permission/i.test(message)) voicePermissionRevoked(); else if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(message)) voiceSessionReplaced(); }); }, 10000) };
   voiceApply();
   if (window.SQ_SET) { window.SQ_SET.fx('join'); window.SQ_SET.entrySound((SERVERS.find((x) => (x.voice || []).some((c) => c.id === ch)) || {}).id); }
   A.voice = ch;
