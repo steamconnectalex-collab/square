@@ -58,7 +58,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
@@ -72,12 +72,14 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       if (fn === 'profiles_full') return send(200, world.profiles.filter((x) => (body.p_ids || []).includes(x.id)).map((x) => ({ id: x.id, bio: x.bio || '', status_text: x.status_text || '', accent: x.accent || '#9D8CCF', created_at: x.created_at || null, profile_updated_at: null })));
       if (fn === 'create_server') {
         const id = 'srv' + world.nextId++;
-        world.servers.push({ id, name: body.p_name, owner_id: 'u1', created_at: new Date().toISOString() });
+        world.servers.push({ id, name: body.p_name, description: '', owner_id: 'u1', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_public: false });
         world.members.push({ server_id: id, user_id: 'u1', role: 'owner' }, { server_id: id, user_id: 'u2', role: 'member' });
         world.channels.push({ id: id + 'c1', server_id: id, name: 'Geral', kind: 'text', position: 0 }, { id: id + 'c2', server_id: id, name: 'Sala principal', kind: 'voice', position: 1 });
         return send(200, id);
       }
       if (fn === 'set_server_public') { world.publicCalls.push(body); const sv = world.servers.find((x) => x.id === body.p_server); if (sv) sv.is_public = body.p_public; return send(204, null); }
+      if (fn === 'update_server_settings') { const sv = world.servers.find((x) => x.id === body.p_server); if (sv) Object.assign(sv, { name: body.p_name, description: body.p_description, is_public: body.p_is_public, updated_at: new Date().toISOString() }); world.serverSettingsCalls.push(body); return send(204, null); }
+      if (fn === 'delete_server') { const sv = world.servers.find((x) => x.id === body.p_server); if (!sv || sv.name !== body.p_confirm_name) return send(400, { message: 'server_name_confirmation_mismatch' }); world.serverDeletes.push(body); world.servers = world.servers.filter((x) => x.id !== body.p_server); return send(204, null); }
       if (fn === 'pin_server') {
         if (!body.p_pin) { world.pins = world.pins.filter((x) => x !== body.p_server); return send(204, null); }
         if (world.pins.length >= 4 && !world.pins.includes(body.p_server)) return send(400, { message: 'too_many_pins' });
@@ -601,6 +603,24 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('configurações avançadas só abrem após editar link', await page.locator('.invite-settings-modal').count() === 1);
   await page.keyboard.press('Escape');
   await page.waitForSelector('.invite-settings-modal', { state: 'detached' });
+  // configurações gerais do servidor
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-settings"]');
+  await page.waitForSelector('.server-settings-modal');
+  ok('configurações do servidor abrem em painel próprio', await page.locator('.server-settings-layout').count() === 1 && await page.locator('[data-section="overview"].active').count() === 1);
+  await page.fill('#mf-name', 'Clube do Teste Atualizado');
+  await page.fill('#mf-description', 'Uma comunidade para jogar e conversar.');
+  await page.click('[data-act="server-settings-public"]');
+  await page.click('.server-settings-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.server-settings-modal', { state: 'detached' });
+  ok('nome, descrição e visibilidade são salvos numa única RPC', world.serverSettingsCalls.length === 1 && world.serverSettingsCalls[0].p_name === 'Clube do Teste Atualizado' && world.serverSettingsCalls[0].p_description === 'Uma comunidade para jogar e conversar.' && world.serverSettingsCalls[0].p_is_public === false && world.servers.find((x) => x.id === srvId).description === 'Uma comunidade para jogar e conversar.');
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-settings"]');
+  await page.click('[data-act="server-settings-tab"][data-section="danger"]');
+  await page.fill('#mf-confirm-server', 'nome incorreto');
+  await page.click('.server-settings-modal [data-act="modal-submit"]');
+  ok('zona de perigo exige o nome exato e bloqueia confirmação inválida', world.serverDeletes.length === 0 && /nome do servidor/i.test(await page.textContent('.server-settings-modal .merr')));
+  await page.keyboard.press('Escape');
   // editar o próprio perfil
   await page.click('.ub-me');
   await page.waitForSelector('.upop');
