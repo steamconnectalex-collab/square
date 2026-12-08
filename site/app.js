@@ -2632,6 +2632,29 @@ async function modalSubmit() {
     if (!name) return modalErr('Dê um nome à categoria.');
     return run(async () => { await rpc('create_server_category', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; A.pop = null; render(); toast('Categoria criada'); });
   }
+  if (m.type === 'server-role-edit') {
+    const s = curServer(), name = String(m.name || '').trim(), color = String(m.color || '#99AAB5');
+    const permissions = Array.from(new Set(m.permissions || []));
+    if (!s || !serverCan('manage_roles', s)) return modalErr('Você não tem permissão para gerenciar cargos.');
+    if (name.length < 1 || name.length > 32) return modalErr('O nome do cargo precisa ter de 1 a 32 caracteres.');
+    if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return modalErr('Escolha uma cor válida para o cargo.');
+    if (permissions.some((key) => !serverCan(key, s))) return modalErr('Você não pode conceder uma permissão que não possui.');
+    return run(async () => {
+      if (m.roleId) {
+        const position = Number(m.position);
+        if (!Number.isInteger(position) || position < 0 || position > 999999) throw new Error('invalid_role_position');
+        await rpc('update_server_role', { p_server: s.id, p_role: m.roleId, p_name: name, p_color: color, p_position: position, p_permissions: permissions });
+      } else {
+        await rpc('create_server_role', { p_server: s.id, p_name: name, p_color: color, p_permissions: permissions });
+      }
+      await loadWorld(() => {}); A.modal = { type: 'server-roles' }; render(); toast(m.roleId ? 'Cargo atualizado' : 'Cargo criado');
+    });
+  }
+  if (m.type === 'server-role-delete') {
+    const s = curServer();
+    if (!s || !serverCan('manage_roles', s)) return modalErr('Você não tem permissão para excluir cargos.');
+    return run(async () => { await rpc('delete_server_role', { p_server: s.id, p_role: m.roleId }); await loadWorld(() => {}); A.modal = { type: 'server-roles' }; render(); toast('Cargo excluído'); });
+  }
   if (m.type === 'server-settings') {
     const s = curServer();
     if (!s || !s.mine) return modalErr('Só o dono do servidor pode alterar estas configurações.');
