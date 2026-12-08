@@ -40,9 +40,9 @@ returns boolean language sql stable as $$ select false $$;
 create or replace function private.aal2_impl__voice_join_session(p_channel uuid, p_session uuid)
 returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.aal2_impl__voice_ping_session(p_channel uuid, p_session uuid)
-returns void language plpgsql as $ begin return; end $;
+returns void language plpgsql as $$ begin return; end $$;
 create or replace function private.aal2_impl__voice_set_state_session(p_session uuid, p_muted boolean, p_deafened boolean, p_video boolean, p_screen boolean)
-returns void language plpgsql as $ begin return; end $;
+returns void language plpgsql as $$ begin return; end $$;
 create or replace function public.is_server_member(p_server uuid)
 returns boolean language sql stable as $$ select true $$;
 create or replace function public.create_channel(p_server uuid, p_name text, p_kind text)
@@ -667,7 +667,7 @@ begin
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
     false, false, false, false
   );
-end $;
+end $$;
 
 reset role;
 
