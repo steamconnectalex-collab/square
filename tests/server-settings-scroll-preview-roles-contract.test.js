@@ -48,8 +48,8 @@ ok(migration.includes("raise exception 'role_permission_escalation'") && migrati
 ok(migration.includes('private.server_role_position(p_server, mr.user_id) >= actor_position'), 'backend deve impedir reordenar cargos atribuídos a membros de nível igual ou superior');
 ok(migration.includes('create or replace function public.reorder_server_roles') && migration.includes('invalid_role_order'), 'ordem completa deve ser validada e persistida atomicamente');
 ok(migration.includes('perform private.assert_aal2()'), 'alterações sensíveis exigem AAL2');
-ok(migration.includes('create or replace function private.can_manage_server_asset') && migration.includes("private.can_manage_server_asset(((storage.foldername(name))[1])::uuid)"), 'Storage deve delegar autorização de upload/exclusão à função privada do servidor')
-  && ok(migration.includes('perform private.assert_aal2()') && migration.includes("public.has_server_permission(p_server, 'manage_server')"), 'upload e exclusão exigem AAL2 e manage_server');
+ok(migration.includes('create or replace function private.can_manage_server_asset') && migration.includes("private.can_manage_server_asset(((storage.foldername(name))[1])::uuid)"), 'Storage deve delegar autorização de upload/exclusão à função privada do servidor');
+ok(migration.includes('perform private.assert_aal2()') && migration.includes("public.has_server_permission(p_server, 'manage_server')"), 'upload e exclusão exigem AAL2 e manage_server');
 ok(migration.includes('grant select (icon_path, banner_path, accent_color, gradient_start, gradient_end, tags, games)'), 'novas colunas do servidor precisam de grants explícitos para o Data API');
 ok(migration.includes('grant select (style, icon, gradient_start, gradient_end)'), 'novas colunas de cargos precisam de grants explícitos para o Data API');
 ok(db.includes('20261208130000_complete_server_settings.sql') && db.includes('server_profile_metadata_not_persisted'), 'integração PostgreSQL precisa aplicar e testar a migration');
