@@ -248,7 +248,7 @@ end
 $audit_event_setup$;
 
 reset role;
-do $
+do $$
 begin
   if (select description from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 'Descrição da comunidade para o teste.'
      or not (select is_public from public.servers where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') then
