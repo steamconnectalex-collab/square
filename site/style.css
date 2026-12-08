@@ -425,3 +425,12 @@ html.pf-reduce .stk.an,html.pf-reduce .stk.hv:hover{animation:none}
   .msg-menu-trigger:focus-visible{position:static;opacity:1;pointer-events:auto}
 }
 .mout,.min{position:relative}
+
+/* Alto contraste: estados e limites mais nítidos, sem depender apenas de cor. */
+html.pf-high-contrast { --shiqi-focus: #ffbf00; --chat-hover: #d8d8d8; }
+html.pf-high-contrast :is(.x-col, .x-main, .x-chat, .x-cs, .x-rail, .x-mem, .set, .pwin) { border-color: currentColor !important; }
+html.pf-high-contrast :is(button, a, input, textarea, select, [role="switch"], [role="radio"]) { border-color: currentColor; }
+html.pf-high-contrast :is(.cn.on, .dmr.on, .chr.on, .sradio.on, .stab.on) { outline: 2px solid currentColor; outline-offset: -2px; }
+html.pf-high-contrast :focus-visible { outline: 3px solid #ffbf00 !important; outline-offset: 3px !important; box-shadow: 0 0 0 2px #111 !important; }
+html.pf-high-contrast .msg-divider time { border: 2px solid currentColor; }
+@media (forced-colors: active) { html.pf-high-contrast :focus-visible { outline: 3px solid Highlight !important; box-shadow: none !important; } html.pf-high-contrast :is(button, a, input, textarea, select) { forced-color-adjust: auto; } }
