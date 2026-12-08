@@ -1142,6 +1142,13 @@ const SERVER_ROLE_PERMISSION_OPTIONS = [
   ['ban_members', 'Banir e desbanir membros'],
   ['manage_events', 'Gerenciar eventos']
 ];
+const CHANNEL_PERMISSION_OPTIONS = [
+  ['view_channel', 'Ver canal'],
+  ['send_messages', 'Enviar mensagens'],
+  ['connect', 'Conectar'],
+  ['speak', 'Falar']
+];
+
 const serverCan = (permission, server = curServer()) => {
   if (!server) return false;
   if (server.mine) return true;
@@ -1159,6 +1166,45 @@ const serverCanManageMember = (server, userId) => !!server && !!userId && server
 const serverCanManageRole = (server, role) => !!role && !role.is_default && serverCan('manage_roles', server) &&
   (server.mine || Number(role.position) < serverMemberRank(server, myId()));
 const serverRoleLabel = (permission) => (SERVER_ROLE_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
+const channelPermissionLabel = (permission) => (CHANNEL_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
+function hydrateChannelPermissionEditor(m, server = curServer()) {
+  if (!m || !server) return;
+  const row = (server.overrides || []).find((o) =>
+    o.scope_type === m.scopeType && o.scope_id === m.scopeId &&
+    o.target_type === m.targetType &&
+    (m.targetType === 'everyone' ? !o.target_id : o.target_id === m.targetId)
+  );
+  m.allow = (row && row.allow_permissions ? row.allow_permissions : []).slice();
+  m.deny = (row && row.deny_permissions ? row.deny_permissions : []).slice();
+}
+function openChannelPermissionEditor(scopeType, scopeId) {
+  const server = curServer();
+  if (!server || !serverCan('manage_channels', server)) {
+    toast('Você não tem permissão para gerenciar as permissões deste canal.');
+    return;
+  }
+  const scope = scopeType === 'category'
+    ? (server.categories || []).find((x) => x.id === scopeId)
+    : (server.text || []).concat(server.voice || []).find((x) => x.id === scopeId);
+  if (!scope) return toast('Este canal ou categoria não está disponível.');
+  A.pop = null;
+  A.modal = {
+    type: 'channel-permissions',
+    scopeType,
+    scopeId,
+    scopeName: scope.name,
+    targetType: 'everyone',
+    targetId: '',
+    allow: [],
+    deny: [],
+    err: '',
+    busy: false
+  };
+  hydrateChannelPermissionEditor(A.modal, server);
+  render();
+  focusModal();
+}
+
 const serverOfChan = (cid) => SERVERS.find((s) => s.text.some((c) => c.id === cid)) || null;
 const curKey = () => ((A.view === 'dm' || A.view === 'server') ? (A.channel || '') : '');
 const findPerson = (id) => { if (A.me && id === A.me.id) return A.me; for (const s of SERVERS) if (s.byId[id]) return s.byId[id]; return (A.known && A.known[id]) || null; };
@@ -1178,7 +1224,7 @@ const dmPeer = (key) => A.friends.find((f) => f.dm === key) || (A.dmUser[key] &&
 async function loadWorld(paint) {
   const w = A;
   try {
-    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows] = await Promise.all([
+    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows] = await Promise.all([
       sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc').catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc')),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
@@ -1188,7 +1234,8 @@ async function loadWorld(paint) {
       sb('/rest/v1/dm_members?select=channel_id,user_id,state'),
       sb('/rest/v1/blocks?select=blocked'),
       sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => []),
-      sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => [])
+      sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => []),
+      sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => [])
     ]);
     const other = (f) => (f.user_a === myId() ? f.user_b : f.user_a);
     const ids = Array.from(new Set(mem.map((m) => m.user_id).concat(fr.map(other), blk.map((b) => b.blocked), dmm.map((m) => m.user_id), [myId()])));
@@ -1233,6 +1280,7 @@ async function loadWorld(paint) {
     SERVERS = srv.map((s) => {
       const roles = roleRows.filter((r) => r.server_id === s.id).slice().sort((a, b) => b.position - a.position);
       const assignments = memberRoleRows.filter((r) => r.server_id === s.id);
+      const overrides = overrideRows.filter((r) => r.server_id === s.id);
       const people = mem.filter((m) => m.server_id === s.id).map((m) => {
         const roleIds = assignments.filter((a) => a.user_id === m.user_id).map((a) => a.role_id);
         const assignedRoles = roles.filter((r) => !r.is_default && roleIds.includes(r.id));
@@ -1251,7 +1299,7 @@ async function loadWorld(paint) {
       const categories = cats.filter((c) => c.server_id === s.id).map((c) => ({ id: c.id, name: c.name, position: c.position }));
       return {
         id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
-        text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
+        text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, overrides, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
     w.world = 'ready'; w.werr = '';
@@ -1840,7 +1888,7 @@ async function voiceStartWatching(uid) { if (!VC || !uid || uid === myId()) retu
 function voiceStopWatching() { if (!VC) { A.vwatch = null; return; } const session = VC.sessionId; clearInterval(VC.watchPing); VC.watchPing = null; VC.viewerKind = null; A.vwatch = null; rpc('voice_media_viewer_end', { p_session: session }).catch(() => {}); loadVoice(); render(); }
 function voiceApply() {
   if (!VC) return;
-  const off = A.muted || A.deafened;
+  const off = A.muted || A.deafened || VC.canSpeak === false;
   const ptt = !!(window.SQ_SET && window.SQ_SET.P('ptt'));
   VC.stream.getAudioTracks().forEach((t) => { t.enabled = !off && (!ptt || !!A.pttDown); });
   Object.keys(VC.peers).forEach((u) => { if (VC.peers[u].audio) VC.peers[u].audio.muted = !!A.deafened; });
@@ -1859,6 +1907,7 @@ function vadTick() {
 }
 function voiceSessionId() { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); const b = new Uint8Array(16); crypto.getRandomValues(b); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20); }
 function voiceSessionReplaced() { if (!VC) return; voiceLeave(true, true); loadVoice(); toast('Sua chamada foi transferida para outro dispositivo. Este dispositivo foi desconectado.'); }
+function voicePermissionRevoked() { if (!VC) return; voiceLeave(true, true); loadVoice(); toast('Seu acesso a este canal de voz foi removido. Você foi desconectado.'); }
 async function voiceJoin(ch) {
   if (VC && VC.ch === ch) return;
   const voiceServer = SERVERS.find((server) => server.voice.some((channel) => channel.id === ch));
@@ -1877,6 +1926,9 @@ async function voiceJoin(ch) {
   const sessionId = voiceSessionId();
   try { await rpc('voice_join_session', { p_channel: ch, p_session: sessionId }); }
   catch (e) { stream.getTracks().forEach((t) => t.stop()); return toast(errText(e)); }
+  let canSpeak = true;
+  try { canSpeak = (await rpc('can_speak_in_channel', { p_channel: ch })) !== false; } catch (e) { /* compatibilidade durante a implantação da migration */ }
+  if (!canSpeak) A.muted = true;
   let raw = stream, gain = null, ctx = null;
   try {
     const AC = window.AudioContext || window.webkitAudioContext; ctx = new AC({ latencyHint: 'interactive' }); if (ctx.resume) await ctx.resume().catch(() => {});
@@ -1885,7 +1937,7 @@ async function voiceJoin(ch) {
     src.connect(gain); gain.connect(gate); gate.connect(dest); gain.connect(an); stream = dest.stream; VCG = { gate, an, buf: new Uint8Array(an.fftSize), hold: 0 };
   } catch (e) { try { if (ctx) ctx.close(); } catch (e2) { /* ok */ } ctx = null; gain = null; stream = raw; }
   const voiceToken = await freshToken().catch(() => null);
-  VC = { ch, sessionId, t0: Date.now(), stream, raw, ctx, gain, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { const active = VC; if (!active || active.sessionId !== sessionId) return; rpc('voice_ping_session', { p_channel: ch, p_session: sessionId }).catch((e) => { const message = errText(e); if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(message)) voiceSessionReplaced(); }); }, 10000) };
+  VC = { ch, sessionId, t0: Date.now(), stream, raw, ctx, gain, canSpeak, vad: VCG ? setInterval(vadTick, 80) : 0, peers: {}, tlast: {}, talkT: setInterval(talkTick, 120), ping: setInterval(() => { const active = VC; if (!active || active.sessionId !== sessionId) return; rpc('voice_ping_session', { p_channel: ch, p_session: sessionId }).then(async () => { let allowed; try { allowed = await rpc('can_speak_in_channel', { p_channel: ch }); } catch (e) { return; } if (VC && VC.sessionId === sessionId && typeof allowed === 'boolean' && VC.canSpeak !== allowed) { VC.canSpeak = allowed; if (!allowed) A.muted = true; voiceApply(); voiceState(); toast(allowed ? 'Sua permissão para falar foi restaurada. Você pode ativar o microfone.' : 'Você pode ouvir, mas não tem permissão para falar nesta sala.'); } }).catch((e) => { const message = errText(e); if (/missing_channel_permission/i.test(message)) voicePermissionRevoked(); else if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(message)) voiceSessionReplaced(); }); }, 10000) };
   voiceApply();
   if (window.SQ_SET) { window.SQ_SET.fx('join'); window.SQ_SET.entrySound((SERVERS.find((x) => (x.voice || []).some((c) => c.id === ch)) || {}).id); }
   A.voice = ch;
@@ -1994,7 +2046,7 @@ async function voiceSignal(ev, d) {
 /* ---- estado, câmera, tela, quem fala, efeitos ---- */
 function voiceState() {
   if (!VC) return;
-  rpc('voice_set_state_session', { p_session: VC.sessionId, p_muted: !!A.muted, p_deafened: !!A.deafened, p_video: !!VC.cam, p_screen: !!VC.scr }).catch((e) => { if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(errText(e))) voiceSessionReplaced(); });
+  rpc('voice_set_state_session', { p_session: VC.sessionId, p_muted: !!A.muted || VC.canSpeak === false, p_deafened: !!A.deafened, p_video: !!VC.cam, p_screen: !!VC.scr }).catch((e) => { if (/voice_session_replaced|voice_session_missing|not_in_voice/i.test(errText(e))) voiceSessionReplaced(); });
 }
 function addVideoTrack(peer) {
   const tr = VC && VC.vstream && VC.vstream.getVideoTracks()[0]; if (!tr || !peer.vsender) return;
@@ -2041,7 +2093,7 @@ const rmsOf = (an, buf) => { an.getByteTimeDomainData(buf); let sum = 0; for (le
 function talkTick() {
   if (!VC) return;
   const now = Date.now(), me = myId();
-  if (VCG && !(A.muted || A.deafened) && VCG.gate.gain.value > 0 && rmsOf(VCG.an, VCG.buf) > 0.02) VC.tlast[me] = now;
+  if (VCG && VC.canSpeak !== false && !(A.muted || A.deafened) && VCG.gate.gain.value > 0 && rmsOf(VCG.an, VCG.buf) > 0.02) VC.tlast[me] = now;
   Object.keys(VC.peers).forEach((u) => { const p = VC.peers[u]; if (p.an && rmsOf(p.an, p.buf) > 0.015) VC.tlast[u] = now; });
   document.querySelectorAll('.vt[data-vt]').forEach((el) => el.classList.toggle('talk', now - (VC.tlast[el.dataset.vt] || 0) < 350));
   const tm = document.getElementById('vtm'); if (tm) { const c = vclock(); if (tm.textContent !== c) tm.textContent = c; }
@@ -2437,6 +2489,34 @@ function modalHTML() {
     title = 'Cargos de ' + (p ? p.name : (m.name || 'membro'));
     body = `<div class="server-member-role-list"><p class="mnote">Selecione os cargos atribuídos a esta pessoa. A hierarquia impede alterações em membros de nível igual ou superior ao seu.</p>${roles.map((r) => { const on = (m.roleIds || []).includes(r.id); return `<button type="button" class="server-member-role${on ? ' active' : ''}" data-act="server-member-role-toggle" data-role="${r.id}" aria-pressed="${on}" ${m.busy || !serverCanManageRole(srv, r) ? 'disabled' : ''}><span class="server-role-swatch" style="background:${esc(r.color || '#99AAB5')}"></span><span><b>${esc(r.name)}</b><small>${(r.permissions || []).length ? (r.permissions || []).map(serverRoleLabel).join(' · ') : 'Sem permissões administrativas'}</small></span><i>${on ? '✓' : '+'}</i></button>`; }).join('') || '<p class="mnote">Este servidor ainda não tem cargos personalizados.</p>'}</div>`;
     foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
+  } else if (m.type === 'channel-permissions') {
+    const srv = curServer();
+    const roles = (srv && srv.roles ? srv.roles : []).filter((r) => !r.is_default).slice().sort((a, b) => Number(b.position) - Number(a.position));
+    const members = srv && srv.byId ? Object.values(srv.byId).slice().sort((a, b) => a.name.localeCompare(b.name)) : [];
+    const isEveryone = m.targetType === 'everyone';
+    const choices = m.targetType === 'role' ? roles : members;
+    const targetOptions = m.targetType === 'role'
+      ? roles.map((r) => `<option value="${esc(r.id)}" ${m.targetId === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')
+      : members.map((p) => `<option value="${esc(p.id)}" ${m.targetId === p.id ? 'selected' : ''}>${esc(p.name)} · @${esc(p.user || p.id.slice(0, 8))}</option>`).join('');
+    title = 'Permissões · ' + (m.scopeType === 'category' ? 'Categoria' : 'Canal');
+    label = 'Salvar permissões';
+    body = `<div class="channel-permission-editor">
+      <p class="mnote"><b>${esc(m.scopeName)}</b> · ${m.scopeType === 'category' ? 'As regras serão herdadas pelos canais da categoria. Canais podem sobrescrever estas regras.' : 'Estas regras substituem as permissões herdadas da categoria.'}</p>
+      <div class="mf"><label for="mf-permission-target-type">Aplicar a</label><select id="mf-permission-target-type" data-app-bind="m:targetType">
+        <option value="everyone" ${isEveryone ? 'selected' : ''}>@everyone · todos os membros</option>
+        <option value="role" ${m.targetType === 'role' ? 'selected' : ''}>Cargo</option>
+        <option value="member" ${m.targetType === 'member' ? 'selected' : ''}>Membro específico</option>
+      </select></div>
+      ${!isEveryone ? `<div class="mf"><label for="mf-permission-target">${m.targetType === 'role' ? 'Cargo' : 'Membro'}</label><select id="mf-permission-target" data-app-bind="m:targetId" ${!choices.length ? 'disabled' : ''}>${targetOptions || '<option value="">Nenhuma opção disponível</option>'}</select></div>` : ''}
+      <div class="mf"><label>Permissões</label><p class="mnote">Cada opção alterna entre Herdar, Permitir e Negar. Em conflitos, as regras mais específicas prevalecem.</p>
+        <div class="channel-permission-options">${CHANNEL_PERMISSION_OPTIONS.map(([key, text]) => {
+          const state = (m.deny || []).includes(key) ? 'deny' : (m.allow || []).includes(key) ? 'allow' : 'inherit';
+          const stateLabel = state === 'allow' ? 'Permitir' : state === 'deny' ? 'Negar' : 'Herdar';
+          return `<button type="button" class="channel-permission-option ${state}" data-act="channel-permission-cycle" data-permission="${key}" data-state="${state}" aria-label="${text}: ${stateLabel}" aria-pressed="${state !== 'inherit'}" ${m.busy ? 'disabled' : ''}><span>${text}</span><b>${stateLabel}</b></button>`;
+        }).join('')}</div>
+      </div>
+      <p class="channel-permission-note">As permissões são verificadas novamente pelo banco. Ocultar um canal também bloqueia a leitura de mensagens e a entrada na sala de voz.</p>
+    </div>`;
   } else if (m.type === 'server-role-delete') {
     title = 'Excluir cargo'; label = 'Excluir cargo';
     body = `<p class="mnote">Excluir o cargo <b>${esc(m.name)}</b>? Os membros deixarão de receber suas permissões. Essa ação não pode ser desfeita.</p>`;
@@ -2539,7 +2619,7 @@ function modalHTML() {
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
   const showSubmit = !((m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-roles' || m.type === 'server-member-roles' || (m.type === 'srv' && m.mode === 'explore'));
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot}</footer>
@@ -2629,6 +2709,30 @@ async function modalSubmit() {
     if (!s || !serverCan('manage_channels', s)) return modalErr('Você não tem permissão para gerenciar categorias.');
     if (!name) return modalErr('Dê um nome à categoria.');
     return run(async () => { await rpc('create_server_category', { p_server: s.id, p_name: name }); await loadWorld(() => {}); A.modal = null; A.pop = null; render(); toast('Categoria criada'); });
+  }
+  if (m.type === 'channel-permissions') {
+    const s = curServer();
+    if (!s || !serverCan('manage_channels', s)) return modalErr('Você não tem permissão para gerenciar estas permissões.');
+    if (m.targetType !== 'everyone' && !m.targetId) return modalErr('Selecione o cargo ou membro que receberá esta regra.');
+    if ((m.allow || []).some((key) => (m.deny || []).includes(key))) return modalErr('Uma permissão não pode ser permitida e negada ao mesmo tempo.');
+    return run(async () => {
+      await rpc('set_channel_permission_override', {
+        p_server: s.id,
+        p_scope_type: m.scopeType,
+        p_scope_id: m.scopeId,
+        p_target_type: m.targetType,
+        p_target_id: m.targetType === 'everyone' ? null : m.targetId,
+        p_allow: m.allow || [],
+        p_deny: m.deny || []
+      });
+      await loadWorld(() => {});
+      if (A.modal === m) {
+        hydrateChannelPermissionEditor(m, curServer());
+        m.busy = false;
+        render();
+        toast('Permissões salvas');
+      }
+    });
   }
   if (m.type === 'server-role-edit') {
     const s = curServer(), name = String(m.name || '').trim(), color = String(m.color || '#99AAB5');
@@ -2755,6 +2859,19 @@ function modalAct(act, el, ev) {
     case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.isPublic = !A.modal.isPublic; render(); } return true;
     case 'server-roles': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) { toast('Você não tem permissão para gerenciar cargos.'); return true; } A.pop = null; A.modal = { type: 'server-roles' }; render(); return true; }
     case 'server-role-new': { const s = curServer(); if (!s || !serverCan('manage_roles', s)) return true; A.modal = { type: 'server-role-edit', roleId: null, name: '', color: '#99AAB5', position: 1, permissions: [], err: '', busy: false }; render(); focusModal(); return true; }
+    case 'channel-permissions': openChannelPermissionEditor(el.dataset.scope === 'category' ? 'category' : 'channel', el.dataset.id); return true;
+    case 'channel-permission-cycle': {
+      const m = A.modal, key = el.dataset.permission;
+      if (!m || m.type !== 'channel-permissions' || m.busy || !CHANNEL_PERMISSION_OPTIONS.some((x) => x[0] === key)) return true;
+      const current = (m.deny || []).includes(key) ? 'deny' : (m.allow || []).includes(key) ? 'allow' : 'inherit';
+      const next = current === 'inherit' ? 'allow' : current === 'allow' ? 'deny' : 'inherit';
+      m.allow = (m.allow || []).filter((x) => x !== key);
+      m.deny = (m.deny || []).filter((x) => x !== key);
+      if (next === 'allow') m.allow.push(key);
+      if (next === 'deny') m.deny.push(key);
+      render();
+      return true;
+    }
     case 'server-role-edit-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode editar este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-edit', roleId: role.id, name: role.name, color: role.color || '#99AAB5', position: role.position, permissions: (role.permissions || []).slice(), err: '', busy: false }; render(); focusModal(); return true; }
     case 'server-role-delete-open': { const s = curServer(), role = s && (s.roles || []).find((r) => r.id === el.dataset.role); if (!role || !serverCanManageRole(s, role)) { toast('Você não pode excluir este cargo por causa da hierarquia.'); return true; } A.modal = { type: 'server-role-delete', roleId: role.id, name: role.name, err: '', busy: false }; render(); return true; }
     case 'server-role-permission': { const m = A.modal, key = el.dataset.permission, s = curServer(); if (!m || m.type !== 'server-role-edit' || !serverCan(key, s)) return true; const set = new Set(m.permissions || []); if (set.has(key)) set.delete(key); else set.add(key); m.permissions = Array.from(set); render(); return true; }
@@ -2986,14 +3103,14 @@ function srvColHTML(s) {
     return buckets.map((cat) => {
       const channels = list.filter((c) => (c.category_id || null) === cat.id);
       if (!channels.length && (cat.id === null || kind === 'voice')) return '';
-      const heading = cat.id ? `<div class="srv-category-label">${esc(cat.name)}</div>` : '';
+      const heading = cat.id ? `<div class="srv-category-label"><span>${esc(cat.name)}</span>${serverCan('manage_channels', s) ? `<button type="button" class="hov sq" data-act="channel-permissions" data-scope="category" data-id="${cat.id}" aria-label="Permissões da categoria ${esc(cat.name)}" title="Permissões da categoria">${ic(D.gear, 14, '#55555F', 1.7)}</button>` : ''}</div>` : '';
       const rows = channels.map((c) => {
         if (kind === 'text') {
           const on = A.channel === c.id;
-          return `<div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="chan" data-id="${c.id}" aria-current="${on}">${ic(D.hash, 18, '#55555F', 1.9)}<span>${esc(c.name)}</span></button><span class="chx"><button type="button" class="hov" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>`;
+          return `<div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="chan" data-id="${c.id}" aria-current="${on}">${ic(D.hash, 18, '#55555F', 1.9)}<span>${esc(c.name)}</span></button><span class="chx"><button type="button" class="hov" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="channel-permissions" data-scope="channel" data-id="${c.id}" aria-label="Permissões do canal" title="Permissões do canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>`;
         }
         const on = A.voice === c.id;
-        return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${c.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(c.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(c.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span>` : ''}<span class="chx"><button type="button" class="hov" data-act="vinvite" data-id="${c.id}" aria-label="Convidar pessoas para ${esc(c.name)}" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="toast-soon" data-msg="As configurações do canal chegam em breve" aria-label="Editar canal" title="Editar canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>${voiceRoster(c.id).map((u) => { const p = voicePerson(s, u), st = A.vst[u] || {}; const media = `${st.v ? liveBadgeHTML(liveViewerCount(u, st)) : ''}`; const remoteSession = u === myId() && !(VC && VC.ch === c.id); return `<div class="xvu" data-voice-user="${esc(u)}">${voiceAvatarHTML(p, 'xav xs')}<span class="xvu-name">${esc(remoteSession ? 'Você · outro dispositivo' : p.name)}</span>${media}</div>`; }).join('')}</div>`;
+        return `<div class="xvg"><div class="chr${on ? ' on' : ''}"><button type="button" class="chn" data-act="vjoin" data-id="${c.id}" aria-label="${on ? 'Abrir a chamada em ' : 'Entrar em '}${esc(c.name)}">${ic(D.volume, 18, on ? '#1F9D63' : '#55555F', 1.8)}<span>${esc(c.name)}</span></button>${on ? `<span class="vtm" id="vtm">${vclock()}</span>` : ''}<span class="chx"><button type="button" class="hov" data-act="vinvite" data-id="${c.id}" aria-label="Convidar pessoas para ${esc(c.name)}" title="Convidar">${ic(D.userPlus, 15, '#33333A', 1.8)}</button><button type="button" class="hov" data-act="channel-permissions" data-scope="channel" data-id="${c.id}" aria-label="Permissões do canal" title="Permissões do canal">${ic(D.gear, 15, '#33333A', 1.7)}</button></span></div>${voiceRoster(c.id).map((u) => { const p = voicePerson(s, u), st = A.vst[u] || {}; const media = `${st.v ? liveBadgeHTML(liveViewerCount(u, st)) : ''}`; const remoteSession = u === myId() && !(VC && VC.ch === c.id); return `<div class="xvu" data-voice-user="${esc(u)}">${voiceAvatarHTML(p, 'xav xs')}<span class="xvu-name">${esc(remoteSession ? 'Você · outro dispositivo' : p.name)}</span>${media}</div>`; }).join('')}</div>`;
       }).join('');
       return heading + rows;
     }).join('');
@@ -3431,7 +3548,7 @@ function appAction(act, el, ev) {
     case 'vinvite': openInvite(el.dataset.id || A.voice || A.vpage); return;
     case 'v-notify': { const vs = curServer(), vg = vs && vs.voice.find((x) => x.id === (A.voice || A.vpage)), tc = vs && (vs.text.find((c) => c.id === A.channel) || vs.text[0]); if (!vs || !vg || !tc) { toast('Não há um canal de texto para avisar.'); return; } sendTo(tc.id, '📞 ' + displayName() + ' está na chamada de voz «' + vg.name + '». Entre e converse com a gente!').then(() => { toast('Aviso enviado em #' + tc.name); }).catch((e) => toast(errText(e))); A.modal = null; break; }
     case 'vleave': voiceLeave(); return;
-    case 'mute': A.muted = !A.muted; if (VC) voiceState(); voiceApply(); if (window.SQ_SET) window.SQ_SET.fx(A.muted ? 'mute' : 'unmute'); break;
+    case 'mute': if (VC && VC.canSpeak === false) { A.muted = true; voiceApply(); voiceState(); toast('Você não tem permissão para falar nesta sala.'); return; } A.muted = !A.muted; if (VC) voiceState(); voiceApply(); if (window.SQ_SET) window.SQ_SET.fx(A.muted ? 'mute' : 'unmute'); break;
     case 'deaf': A.deafened = !A.deafened; if (VC) voiceState(); voiceApply(); if (window.SQ_SET) window.SQ_SET.fx(A.deafened ? 'deaf' : 'undeaf'); break;
     case 'settings': if (window.SQ_SET) window.SQ_SET.open(); else toast('Não foi possível abrir as configurações.'); break;
     case 'nav': { const k = el.dataset.k; if (k === 'invite') { openInvite(); return; } if (k === 'members') A.showMembers = !A.showMembers; else { A.panel = A.panel === k ? null : k; if (A.panel === 'mentions') loadMentions(); if (A.panel === 'search') { A.sres = null; runSearch(); } } break; }
@@ -3509,7 +3626,25 @@ $root.addEventListener('wheel', (e) => {
   e.preventDefault(); c.scrollLeft += d;
 }, { passive: false });
 $root.addEventListener('change', (e) => {
-  const t = e.target, b = t.dataset.bind;
+  const t = e.target;
+  if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'channel-permissions') {
+    const field = t.dataset.appBind.slice(2), m = A.modal, srv = curServer();
+    if (field === 'targetType') {
+      m.targetType = t.value;
+      const choices = m.targetType === 'role'
+        ? (srv && srv.roles || []).filter((r) => !r.is_default)
+        : m.targetType === 'member' ? Object.values(srv && srv.byId || {}) : [];
+      m.targetId = m.targetType === 'everyone' ? '' : (choices[0] ? choices[0].id : '');
+      hydrateChannelPermissionEditor(m, srv);
+      render();
+    } else if (field === 'targetId') {
+      m.targetId = t.value;
+      hydrateChannelPermissionEditor(m, srv);
+      render();
+    }
+    return;
+  }
+  const b = t.dataset.bind;
   if (!b) return;
   if (t.type === 'checkbox') setPath(b, t.checked);
   else if (t.tagName === 'SELECT') { setPath(b, t.value); if (S.r.touched) render(); }
