@@ -80,7 +80,7 @@ on conflict (id) do nothing;
 
 insert into public.servers values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Teste', '11111111-1111-4111-8111-111111111111');
-insert into public.channels values
+insert into public.channels(id,server_id,name,kind) values
  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Geral', 'voice'),
  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'chat', 'text');
 insert into public.server_members (server_id, user_id, role)
