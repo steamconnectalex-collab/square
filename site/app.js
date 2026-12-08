@@ -1137,6 +1137,27 @@ const serverCan = (permission, server = curServer()) => {
   const me = server.byId && server.byId[myId()];
   return !!(me && Array.isArray(me.permissions) && me.permissions.includes(permission));
 };
+const serverMemberRank = (server, userId) => {
+  if (!server || !userId) return 0;
+  if (server.owner === userId) return 1000000;
+  const p = server.byId && server.byId[userId];
+  return p && p.serverRoles && p.serverRoles.length ? Math.max(...p.serverRoles.map((r) => Number(r.position) || 0)) : 0;
+};
+const serverCanManageMember = (server, userId) => !!server && !!userId && serverCan('manage_roles', server) &&
+  (server.mine || serverMemberRank(server, userId) < serverMemberRank(server, myId()));
+const SERVER_ROLE_PERMISSION_OPTIONS = [
+  ['manage_roles', 'Gerenciar cargos'],
+  ['manage_channels', 'Gerenciar canais e categorias'],
+  ['kick_members', 'Expulsar membros'],
+  ['ban_members', 'Banir e desbanir membros'],
+  ['manage_events', 'Gerenciar eventos']
+];
+const serverCan = (permission, server = curServer()) => {
+  if (!server) return false;
+  if (server.mine) return true;
+  const me = server.byId && server.byId[myId()];
+  return !!(me && Array.isArray(me.permissions) && me.permissions.includes(permission));
+};
 const serverRoleLabel = (permission) => (SERVER_ROLE_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
 const serverOfChan = (cid) => SERVERS.find((s) => s.text.some((c) => c.id === cid)) || null;
 const curKey = () => ((A.view === 'dm' || A.view === 'server') ? (A.channel || '') : '');
