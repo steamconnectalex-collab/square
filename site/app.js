@@ -2756,7 +2756,7 @@ function srvColHTML(s) {
     const buckets = [{ id: null, name: 'Sem categoria' }].concat(s.categories || []);
     return buckets.map((cat) => {
       const channels = list.filter((c) => (c.category_id || null) === cat.id);
-      if (!channels.length && cat.id === null) return '';
+      if (!channels.length && (cat.id === null || kind === 'voice')) return '';
       const heading = cat.id ? `<div class="srv-category-label">${esc(cat.name)}</div>` : '';
       const rows = channels.map((c) => {
         if (kind === 'text') {
