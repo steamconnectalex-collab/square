@@ -599,8 +599,8 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('modal principal separa edição avançada do link', await page.locator('[data-act="invite-edit"]').count() === 1);
   await page.click('[data-act="invite-edit"]');
   ok('configurações avançadas só abrem após editar link', await page.locator('.invite-settings-modal').count() === 1);
-  await page.click('[data-act="modal-close"]');
-  await page.click('[data-act="modal-close"]');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.invite-settings-modal', { state: 'detached' });
   // editar o próprio perfil
   await page.click('.ub-me');
   await page.waitForSelector('.upop');
