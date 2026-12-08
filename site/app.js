@@ -1142,6 +1142,13 @@ const SERVER_ROLE_PERMISSION_OPTIONS = [
   ['ban_members', 'Banir e desbanir membros'],
   ['manage_events', 'Gerenciar eventos']
 ];
+const CHANNEL_PERMISSION_OPTIONS = [
+  ['view_channel', 'Ver canal'],
+  ['send_messages', 'Enviar mensagens'],
+  ['connect', 'Conectar'],
+  ['speak', 'Falar']
+];
+
 const serverCan = (permission, server = curServer()) => {
   if (!server) return false;
   if (server.mine) return true;
@@ -1159,6 +1166,45 @@ const serverCanManageMember = (server, userId) => !!server && !!userId && server
 const serverCanManageRole = (server, role) => !!role && !role.is_default && serverCan('manage_roles', server) &&
   (server.mine || Number(role.position) < serverMemberRank(server, myId()));
 const serverRoleLabel = (permission) => (SERVER_ROLE_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
+const channelPermissionLabel = (permission) => (CHANNEL_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
+function hydrateChannelPermissionEditor(m, server = curServer()) {
+  if (!m || !server) return;
+  const row = (server.overrides || []).find((o) =>
+    o.scope_type === m.scopeType && o.scope_id === m.scopeId &&
+    o.target_type === m.targetType &&
+    (m.targetType === 'everyone' ? !o.target_id : o.target_id === m.targetId)
+  );
+  m.allow = (row && row.allow_permissions ? row.allow_permissions : []).slice();
+  m.deny = (row && row.deny_permissions ? row.deny_permissions : []).slice();
+}
+function openChannelPermissionEditor(scopeType, scopeId) {
+  const server = curServer();
+  if (!server || !serverCan('manage_channels', server)) {
+    toast('Você não tem permissão para gerenciar as permissões deste canal.');
+    return;
+  }
+  const scope = scopeType === 'category'
+    ? (server.categories || []).find((x) => x.id === scopeId)
+    : (server.text || []).concat(server.voice || []).find((x) => x.id === scopeId);
+  if (!scope) return toast('Este canal ou categoria não está disponível.');
+  A.pop = null;
+  A.modal = {
+    type: 'channel-permissions',
+    scopeType,
+    scopeId,
+    scopeName: scope.name,
+    targetType: 'everyone',
+    targetId: '',
+    allow: [],
+    deny: [],
+    err: '',
+    busy: false
+  };
+  hydrateChannelPermissionEditor(A.modal, server);
+  render();
+  focusModal();
+}
+
 const serverOfChan = (cid) => SERVERS.find((s) => s.text.some((c) => c.id === cid)) || null;
 const curKey = () => ((A.view === 'dm' || A.view === 'server') ? (A.channel || '') : '');
 const findPerson = (id) => { if (A.me && id === A.me.id) return A.me; for (const s of SERVERS) if (s.byId[id]) return s.byId[id]; return (A.known && A.known[id]) || null; };
@@ -1178,7 +1224,7 @@ const dmPeer = (key) => A.friends.find((f) => f.dm === key) || (A.dmUser[key] &&
 async function loadWorld(paint) {
   const w = A;
   try {
-    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows] = await Promise.all([
+    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows] = await Promise.all([
       sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc').catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc')),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
       sb('/rest/v1/server_members?select=server_id,user_id,role'),
@@ -1188,7 +1234,8 @@ async function loadWorld(paint) {
       sb('/rest/v1/dm_members?select=channel_id,user_id,state'),
       sb('/rest/v1/blocks?select=blocked'),
       sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => []),
-      sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => [])
+      sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => []),
+      sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => [])
     ]);
     const other = (f) => (f.user_a === myId() ? f.user_b : f.user_a);
     const ids = Array.from(new Set(mem.map((m) => m.user_id).concat(fr.map(other), blk.map((b) => b.blocked), dmm.map((m) => m.user_id), [myId()])));
@@ -1233,6 +1280,7 @@ async function loadWorld(paint) {
     SERVERS = srv.map((s) => {
       const roles = roleRows.filter((r) => r.server_id === s.id).slice().sort((a, b) => b.position - a.position);
       const assignments = memberRoleRows.filter((r) => r.server_id === s.id);
+      const overrides = overrideRows.filter((r) => r.server_id === s.id);
       const people = mem.filter((m) => m.server_id === s.id).map((m) => {
         const roleIds = assignments.filter((a) => a.user_id === m.user_id).map((a) => a.role_id);
         const assignedRoles = roles.filter((r) => !r.is_default && roleIds.includes(r.id));
@@ -1251,7 +1299,7 @@ async function loadWorld(paint) {
       const categories = cats.filter((c) => c.server_id === s.id).map((c) => ({ id: c.id, name: c.name, position: c.position }));
       return {
         id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null, owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length, ini: srvIni(s.name), tile: tileFor(s.id),
-        text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
+        text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, overrides, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
     w.world = 'ready'; w.werr = '';
