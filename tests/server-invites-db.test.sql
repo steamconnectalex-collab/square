@@ -78,7 +78,8 @@ select public.create_invite(
   true
 );
 
-do $$
+reset role;
+do $
 declare c text;
 begin
   select code into c from generated_invite;
@@ -98,7 +99,8 @@ select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222
 create temporary table joined as
 select public.join_server_with_invite((select code from generated_invite)) as result;
 
-do $$
+reset role;
+do $
 declare j jsonb;
 begin
   select result into j from joined;
@@ -118,9 +120,11 @@ end $$;
 insert into public.voice_members
 values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', '22222222-2222-4222-8222-222222222222', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd');
 
+set local role authenticated;
 select public.voice_leave_session('dddddddd-dddd-4ddd-8ddd-dddddddddddd', true);
 
-do $$
+reset role;
+do $
 begin
   if exists (
     select 1 from public.server_members
