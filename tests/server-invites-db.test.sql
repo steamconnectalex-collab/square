@@ -860,6 +860,16 @@ begin
   if not public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_roles') then
     raise exception 'scoped_role_manager_permission_missing';
   end if;
+  if public.has_server_permission('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','manage_server') then
+    raise exception 'role_manager_must_not_gain_server_management';
+  end if;
+  begin
+    insert into storage.objects(bucket_id, name)
+    values ('server-assets','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/33333333-3333-4333-8333-333333333333/unauthorized.png');
+    raise exception 'role_manager_must_not_upload_server_assets';
+  exception when insufficient_privilege then
+    null;
+  end;
   begin
     perform public.create_server_role_full(
       'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Admin indevido','#FFFFFF',
