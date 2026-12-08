@@ -142,11 +142,19 @@ SET.fx = (name, force) => {
 SET.entrySound = (sid) => { if (P('join_server') && P('join_server') !== 'all' && sid && P('join_server') !== sid) return; const s = TONES[P('join_sound')]; if (s) tone(s, (Number(P('fx_vol')) || 100) / 100); };
 SET.tones = TONES;
 let notificationEpoch = 0;
-SET.notify = (kind, title, body) => {
+SET.notify = (kind, title, body, meta = {}) => {
   const type = String(kind || 'message');
   const prefsForKind = { event: 'n_event' };
   const preference = prefsForKind[type];
   if (preference && !P(preference)) return;
+  if (type === 'server_message') {
+    const all = P('server_notifications') || {};
+    const pref = all[String(meta.serverId || '')] || {};
+    const level = pref.level || 'mentions';
+    if (level === 'none' || (level === 'mentions' && !meta.mention)) return;
+    if (pref.suppressEveryone !== false && meta.everyone) return;
+    if (pref.suppressRoles && meta.role) return;
+  }
   if (type === 'message' && !P('n_mute_all') && !(P('streamer') && P('s_mute_sfx'))) {
     tone(FX.message, (Number(P('fx_vol')) || 100) / 100);
   }
