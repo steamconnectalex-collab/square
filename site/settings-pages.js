@@ -720,7 +720,10 @@ SET.acts.disconnect = async (t) => {
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.disconnected) throw new Error(data.error || 'Não foi possível desconectar a conta.');
     externalConnections.items = externalConnections.items.filter((x) => x.provider !== p);
-    SET.redraw(); toast('Conta desconectada com sucesso.');
+    SET.redraw();
+    if (data.remote_revocation === 'not_supported') toast('Conta desconectada da Shiqi. Para revogar o acesso externo, remova a Shiqi nas configurações de aplicativos do serviço.');
+    else if (data.remote_revocation === 'failed') toast('Conta removida da Shiqi, mas não foi possível confirmar a revogação no serviço externo.');
+    else toast('Conta desconectada com sucesso.');
   } catch (error) { toast(error.message || 'Não foi possível desconectar a conta.'); }
 };
 
