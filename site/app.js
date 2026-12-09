@@ -4725,7 +4725,13 @@ async function ensurePreviewGuestProfile() {
   S.session = store.get('sq.session'); S.profile = store.get('sq.profile');
   if (S.session) {
     const valid = await validateStoredSession();
-    if (valid && !S.profile) await loadProfile();
+    // Discard any previously cached anonymous Preview session: always show normal login.
+    if (valid && C && C.ENVIRONMENT === 'preview' &&
+        S.session.user && S.session.user.is_anonymous === true) {
+      clearSession();
+    } else if (valid && !S.profile) {
+      await loadProfile();
+    }
   }
 
   // Preview e produção iniciam pelo fluxo normal de autenticação.
