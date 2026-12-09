@@ -670,6 +670,12 @@ async function loadExternalConnections() {
     const callbackTicket = callbackUrl.searchParams.get('ticket') || '';
     const callbackAccount = callbackUrl.searchParams.get('account') || '';
     if (callbackResult === 'confirm' && callbackTicket) {
+      // Remove one-time callback data from the address bar before processing it.
+      callbackUrl.searchParams.delete('external_oauth');
+      callbackUrl.searchParams.delete('provider');
+      callbackUrl.searchParams.delete('ticket');
+      callbackUrl.searchParams.delete('account');
+      window.history.replaceState({}, document.title, callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
       // The callback must return to the exact Shiqi account that started this flow.
       // This client check is an extra guard; the server independently enforces the
       // same binding when it redeems the one-time ticket against the authenticated JWT.
@@ -680,11 +686,6 @@ async function loadExternalConnections() {
         method: 'POST', body: { action: 'complete', ticket: callbackTicket }
       });
       const completeData = await completeResponse.json().catch(() => ({}));
-      callbackUrl.searchParams.delete('external_oauth');
-      callbackUrl.searchParams.delete('provider');
-      callbackUrl.searchParams.delete('ticket');
-      callbackUrl.searchParams.delete('account');
-      window.history.replaceState({}, document.title, callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
       if (!completeResponse.ok || !completeData.connected) {
         throw new Error(completeData.error || 'A confirmação precisa ser feita pela mesma conta Shiqi que iniciou a conexão.');
       }
