@@ -33,7 +33,7 @@ async function api(path, body, token) {
   try {
     res = await fetch(C.FN + path, {
       method: 'POST',
-      headers: Object.assign({ 'content-type': 'application/json' }, token ? { authorization: 'Bearer ' + token } : {}),
+      headers: Object.assign({ 'content-type': 'application/json', apikey: C.SUPABASE_KEY }, token ? { authorization: 'Bearer ' + token } : {}),
       body: JSON.stringify(body || {})
     });
   } catch (e) {
