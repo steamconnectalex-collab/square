@@ -128,6 +128,40 @@ async function profileOf(id: string) {
   return data ?? null;
 }
 
+// Preview guest accounts need a normal profile row too. Verify the JWT with
+// Supabase Auth and only let genuinely anonymous users initialize their own row.
+async function guestInit(req: Request) {
+  const authorization = req.headers.get("authorization") || "";
+  const match = /^Bearer\\s+(.+)$/i.exec(authorization);
+  const token = match?.[1]?.trim();
+  if (!token) throw new HttpError(401, "guest_auth_required", "Sessão de visitante ausente.");
+
+  const { data, error } = await anonClient().auth.getUser(token);
+  const user = data?.user;
+  if (error || !user) throw new HttpError(401, "guest_auth_invalid", "Sessão de visitante inválida.");
+  if (user.is_anonymous !== true) {
+    throw new HttpError(403, "anonymous_user_required", "Esta rota é exclusiva para visitantes anônimos.");
+  }
+
+  const { data: existing, error: readError } = await admin
+    .from("profiles").select("id").eq("id", user.id).maybeSingle();
+  if (readError) throw readError;
+
+  if (!existing) {
+    const suffix = user.id.replace(/-/g, "").toLowerCase().slice(0, 14);
+    const { error: insertError } = await admin.from("profiles").insert({
+      id: user.id,
+      username: `guest_${suffix}`,
+      display_name: "Visitante",
+    });
+    if (insertError && insertError.code !== "23505") throw insertError;
+  }
+
+  const profile = await profileOf(user.id);
+  if (!profile) throw new HttpError(503, "guest_profile_unavailable", "Não foi possível preparar o perfil temporário.");
+  return { ok: true, profile };
+}
+
 async function mintSession(email: string) {
   const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   const hashed = data?.properties?.hashed_token;
@@ -612,6 +646,7 @@ Deno.serve(async (req) => {
 
     let out: unknown;
     switch (path) {
+      case "/guest/init": out = await guestInit(req); break;
       case "/signup": out = await signup(body, ip); break;
       case "/verify": out = await verify(body, ip); break;
       case "/resend": out = await resend(body, ip); break;
