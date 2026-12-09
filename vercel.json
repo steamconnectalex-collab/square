@@ -85,5 +85,10 @@
       "destination": "/app",
       "permanent": false
     }
-  ]
+  ],
+  "functions": {
+    "api/**/*.js": {
+      "maxDuration": 30
+    }
+  }
 }
