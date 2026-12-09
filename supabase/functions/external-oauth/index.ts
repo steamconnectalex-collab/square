@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SITE = (Deno.env.get("SITE_URL") ?? "https://shiqi.com.br").replace(/\/+$/, "");
+const SITE = (Deno.env.get("SITE_URL") ?? "https://square-chat-git-preview-isolated-paralelo-steamconnectalex-9536.vercel.app").replace(/\/+$/, "");
 const CALLBACK = SUPABASE_URL + "/functions/v1/external-oauth/callback";
 const ADMIN = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
 const PRIVATE = ADMIN.schema("public");
