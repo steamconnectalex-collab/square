@@ -121,7 +121,7 @@ function allowedReturnOrigin(value: string | null): string | null {
     const configuredOrigin = new URL(SITE).origin;
     if (url.origin === configuredOrigin) return url.origin;
     if (host === "shiqi.com.br" || host === "www.shiqi.com.br") return url.origin;
-    if (/^(?:square-chat|shiqi-parallel)-[a-z0-9-]+-steamconnectalex-9536\\.vercel\\.app$/.test(host)) return url.origin;
+    if (/^(?:square-chat|shiqi-parallel)-[a-z0-9-]+-steamconnectalex-9536\.vercel\.app$/.test(host)) return url.origin;
     return null;
   } catch {
     return null;
