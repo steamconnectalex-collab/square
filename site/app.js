@@ -4728,38 +4728,7 @@ async function ensurePreviewGuestProfile() {
     if (valid && !S.profile) await loadProfile();
   }
 
-  // Preview-only guest access: never enabled on shiqi.com.br.
-  // Anonymous Supabase Auth gives the app a real JWT/UID, so RLS remains active.
-  if (!S.session && C && C.ENVIRONMENT === 'preview') {
-    // Do not carry a cached profile from a previous local account into this guest.
-    S.profile = null;
-    store.del('sq.profile');
-    try {
-      const response = await fetch('/api/guest/session', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        // Same-origin server proxy avoids browser CORS/preflight blocking.
-        body: JSON.stringify({ data: {} }),
-        cache: 'no-store'
-      });
-      const result = await response.json().catch(() => ({}));
-      const authData = result && result.data ? result.data : result;
-      const session = authData && (authData.session || (authData.access_token && authData));
-      if (response.ok && session && session.access_token && session.refresh_token) {
-        saveSession({ session, user: authData.user || session.user });
-      } else {
-        S.previewGuestFailed = true;
-        const reason = authData && (authData.msg || authData.message || authData.error_description || authData.error);
-        console.error('[Shiqi Preview] Não foi possível iniciar sessão de visitante:', reason || response.status, result);
-      }
-    } catch (error) {
-      S.previewGuestFailed = true;
-      console.error('[Shiqi Preview] Falha ao iniciar sessão de visitante:', error);
-    }
-  }
-  if (S.session && C && C.ENVIRONMENT === 'preview') {
-    await ensurePreviewGuestProfile();
-  }
+  // Preview e produção iniciam pelo fluxo normal de autenticação.
   route();
 })();
 try { window.matchMedia('(min-width:901px)').addEventListener('change', () => { if (S.view === 'app' && A && (A.vpage || A.voice)) render(); }); } catch (e) { /* navegador antigo */ }
