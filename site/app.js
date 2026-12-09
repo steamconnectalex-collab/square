@@ -4735,11 +4735,12 @@ async function ensurePreviewGuestProfile() {
     S.profile = null;
     store.del('sq.profile');
     try {
-      const response = await fetch(C.SUPABASE_URL + '/auth/v1/signup', {
+      const response = await fetch('/api/guest/session', {
         method: 'POST',
-        headers: { apikey: C.SUPABASE_KEY, 'content-type': 'application/json' },
-        // Match Supabase JS signInAnonymously() request shape.
-        body: JSON.stringify({ data: {} })
+        headers: { 'content-type': 'application/json' },
+        // Same-origin server proxy avoids browser CORS/preflight blocking.
+        body: JSON.stringify({ data: {} }),
+        cache: 'no-store'
       });
       const result = await response.json().catch(() => ({}));
       const authData = result && result.data ? result.data : result;
