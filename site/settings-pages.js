@@ -664,6 +664,31 @@ async function loadExternalConnections() {
   externalConnections.loading = true;
   const requestedOwner = owner;
   try {
+    const callbackUrl = new URL(window.location.href);
+    const callbackResult = callbackUrl.searchParams.get('external_oauth');
+    const callbackProvider = callbackUrl.searchParams.get('provider') || '';
+    const callbackTicket = callbackUrl.searchParams.get('ticket') || '';
+    if (callbackResult === 'confirm' && callbackTicket) {
+      // Redeem only with the currently authenticated Shiqi session. The backend
+      // checks that this user is exactly the one who initiated the OAuth flow.
+      const completeResponse = await a.authFetch('/functions/v1/external-oauth', {
+        method: 'POST', body: { action: 'complete', ticket: callbackTicket }
+      });
+      const completeData = await completeResponse.json().catch(() => ({}));
+      callbackUrl.searchParams.delete('external_oauth');
+      callbackUrl.searchParams.delete('provider');
+      callbackUrl.searchParams.delete('ticket');
+      window.history.replaceState({}, document.title, callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
+      if (!completeResponse.ok || !completeData.connected) {
+        throw new Error(completeData.error || 'A confirmação precisa ser feita pela mesma conta Shiqi que iniciou a conexão.');
+      }
+      toast('Conta ' + (callbackProvider || completeData.provider) + ' conectada com sucesso.');
+    } else if (callbackResult === 'failed') {
+      callbackUrl.searchParams.delete('external_oauth');
+      callbackUrl.searchParams.delete('provider');
+      window.history.replaceState({}, document.title, callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
+      toast('Não foi possível confirmar a conexão externa. Tente novamente.');
+    }
     const response = await a.authFetch('/functions/v1/external-oauth', { method: 'POST', body: { action: 'list' } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !Array.isArray(data.connections)) throw new Error(data.error || 'Não foi possível carregar as conexões.');
