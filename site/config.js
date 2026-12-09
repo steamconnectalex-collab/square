@@ -21,7 +21,7 @@
     window.SQ_CONFIG = {
       SUPABASE_URL: 'https://shmpnhabverirlkgmjat.supabase.co',
       SUPABASE_KEY: 'sb_publishable_hheLtzs5FTCrKYzIneWGog_Vmg24F0W',
-      FN: '/api/auth',
+      FN: 'https://shmpnhabverirlkgmjat.supabase.co/functions/v1/auth',
       CORE_API_URL: 'https://shiqi-core-development.up.railway.app',
       CORE_ATTACHMENTS_ENABLED: true,
       ENVIRONMENT: 'preview'
