@@ -25,16 +25,16 @@ Conexões de contas de usuário com Steam, Twitch, Spotify e YouTube. A conexão
 10. A função oferece ações autenticadas de listar, renovar tokens e desconectar. Refresh tokens rotativos são substituídos de forma cifrada; a renovação nunca devolve tokens ao navegador. Desconectar apaga os dados locais e tenta revogar no Twitch/Google. Spotify não oferece endpoint de revogação de token para este fluxo; a interface orienta a revogação manual no painel do Spotify. Steam OpenID não cria token persistente.
 11. Logs nunca incluem authorization codes, state, access/refresh tokens, client secrets ou respostas integrais de token.
 
-## Credenciais necessárias — NÃO CADASTRAR NESTA FASE
+## Credenciais necessárias e estado do cadastro
 
-Configurar somente após revisão e aprovação da arquitetura. Os valores são cadastrados como secrets da Edge Function no Supabase, nunca em arquivos ou no frontend:
+Os valores são cadastrados como secrets da Edge Function no Supabase, nunca em arquivos ou no frontend. Estado informado em 9 de dezembro de 2026:
 
-- `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`
-- `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`
-- `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`
-- `STEAM_OPENID_REALM` (origem HTTPS do callback Supabase: `https://vjkqyqdabypdylhoupha.supabase.co`; o realm precisa ser prefixo do `return_to`)
-- `EXTERNAL_OAUTH_ENCRYPTION_KEY` (chave inicial v1: 32 bytes aleatórios, base64)
-- `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION` (opcional; padrão `1`)
+- `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` — cadastrados pelo responsável.
+- `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` — cadastrados pelo responsável.
+- `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` — pendentes (bloqueio no Google Cloud Console).
+- `STEAM_OPENID_REALM` (origem HTTPS do callback Supabase: `https://vjkqyqdabypdylhoupha.supabase.co`; cadastrado pelo responsável; o realm deve corresponder à origem do callback).
+- `EXTERNAL_OAUTH_ENCRYPTION_KEY` (chave inicial v1: 32 bytes aleatórios, base64; gerada com CSPRNG e cadastrada pelo responsável).
+- `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION` (cadastrado como `v1`; a implementação em produção aceita `v1` e `1`, normalizando internamente).
 - `EXTERNAL_OAUTH_ENCRYPTION_KEY_V2` e versões futuras (adicionar antes de mudar a versão ativa; manter as chaves antigas enquanto houver ciphertext daquela versão)
 
 A ausência de qualquer configuração deve deixar o provedor indisponível e falhar de forma fechada. Nunca criar valores fictícios nem habilitar conexões parcialmente.
@@ -57,4 +57,4 @@ O mesmo callback é registrado nos painéis dos provedores quando as credenciais
 
 ## Estado
 
-Esta especificação, a migration, a Edge Function e a interface inicial compõem a primeira implementação da arquitetura. A validação de CI e revisão de segurança ainda são necessárias. Nenhuma credencial foi cadastrada, nenhuma conta foi conectada e nenhuma integração foi ativada.
+A arquitetura foi integrada à `main` pela PR #72 em 9 de dezembro de 2026, após a aprovação dos checks automatizados de CI. A implementação foi integrada à `main`; as duas migrations OAuth foram aplicadas à produção e a Edge Function `external-oauth` foi publicada e está ACTIVE (versão 1) em 9 de dezembro de 2026. Twitch, Spotify, Steam realm e a chave de criptografia foram cadastrados conforme confirmação do responsável; os valores dos secrets não são legíveis pela integração. Google/YouTube permanece pendente. Os testes reais de autorização/callback e a conexão efetiva de contas ainda precisam ser concluídos; nenhuma conta externa foi conectada até o momento.
