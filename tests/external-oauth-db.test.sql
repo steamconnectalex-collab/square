@@ -7,6 +7,7 @@ CREATE SCHEMA IF NOT EXISTS auth;
 CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY);
 
 \ir ../supabase/migrations/20261208210000_external_oauth_foundation.sql
+\ir ../supabase/migrations/20261208220000_external_oauth_csrf_confirmation.sql
 
 DO $$
 DECLARE
