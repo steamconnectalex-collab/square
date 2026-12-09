@@ -26,7 +26,7 @@ assert.match(handler, /refresh_lock_until/, 'a renovação deve ser serializada 
 assert.match(handler, /async function revokeProviderTokens/, 'a desconexão deve tentar revogação remota quando suportada');
 assert.match(handler, /body\.action === "refresh"/, 'a renovação deve ser acionável apenas pela Edge Function autenticada');
 assert.match(handler, /remote_revocation/, 'a interface deve receber somente o estado da revogação, nunca os tokens');
-assert.match(handler, /authFetch\('\/functions\/v1\/external-oauth'/, 'tela de conexões deve chamar a Edge Function autenticada');
+assert.match(settings, /authFetch\('\/functions\/v1\/external-oauth'/, 'tela de conexões deve chamar a Edge Function autenticada');
 assert.match(settings, /SET\.acts\.disconnect/, 'usuário deve poder desconectar uma conta');
 assert.match(settings, /SET\.acts\.connect/, 'usuário deve poder iniciar uma conexão real');
 
