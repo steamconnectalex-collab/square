@@ -5,6 +5,7 @@ const path = require('node:path');
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const handler = read('supabase/functions/external-oauth/index.ts');
 const migration = read('supabase/migrations/20261208210000_external_oauth_foundation.sql');
+const csrfMigration = read('supabase/migrations/20261208220000_external_oauth_csrf_confirmation.sql');
 const settings = read('site/settings-pages.js');
 const docs = read('docs/EXTERNAL_OAUTH_SECURITY.md');
 
@@ -18,6 +19,11 @@ assert.match(handler, /async function rewrapUserSecrets/, 'tokens antigos devem 
 assert.match(handler, /return "v" \+ version \+ ":"/, 'ciphertext deve identificar a versão da chave usada');
 assert.match(handler, /code_challenge_method", "S256"/, 'provedores OAuth com suporte devem usar PKCE S256');
 assert.match(handler, /check_authentication/, 'Steam OpenID deve ser verificado no endpoint oficial');
+assert.match(handler, /external_oauth_pending/, 'callback público deve apenas preparar uma conexão pendente');
+assert.match(handler, /claim_external_oauth_pending/, 'a conclusão deve consumir ticket de uso único no servidor');
+assert.match(handler, /p_user_id: userId/, 'o ticket deve ser vinculado ao usuário autenticado atual');
+assert.match(handler, /body\.action === \"complete\"/, 'a conclusão deve exigir ação autenticada');
+assert.match(handler, /go\(\"confirm\", p, ticket\)/, 'callback deve redirecionar para confirmação autenticada');
 assert.match(handler, /openid\.claimed_id/, 'SteamID deve vir da asserção OpenID, nunca do cliente');
 assert.match(handler, /access_token_ciphertext/, 'token de acesso deve ser persistido cifrado');
 assert.match(handler, /refresh_token_ciphertext/, 'token de renovação deve ser persistido cifrado');
