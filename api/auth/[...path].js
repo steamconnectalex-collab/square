@@ -28,7 +28,7 @@ module.exports = async function authProxy(req, res) {
     if (!requestUrl.pathname.startsWith(prefix)) {
       return res.status(404).json({ error: 'not_found', message: 'Rota não encontrada.' });
     }
-    const route = requestUrl.pathname.slice(prefix.length).replace(/\\/+$/, '');
+    const route = requestUrl.pathname.slice(prefix.length).replace(/\/+$/, '');
     if (!ALLOWED_PATHS.has(route) || route.includes('..')) {
       return res.status(404).json({ error: 'not_found', message: 'Rota não encontrada.' });
     }
