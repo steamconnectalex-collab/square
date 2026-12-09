@@ -668,9 +668,14 @@ async function loadExternalConnections() {
     const callbackResult = callbackUrl.searchParams.get('external_oauth');
     const callbackProvider = callbackUrl.searchParams.get('provider') || '';
     const callbackTicket = callbackUrl.searchParams.get('ticket') || '';
+    const callbackAccount = callbackUrl.searchParams.get('account') || '';
     if (callbackResult === 'confirm' && callbackTicket) {
-      // Redeem only with the currently authenticated Shiqi session. The backend
-      // checks that this user is exactly the one who initiated the OAuth flow.
+      // The callback must return to the exact Shiqi account that started this flow.
+      // This client check is an extra guard; the server independently enforces the
+      // same binding when it redeems the one-time ticket against the authenticated JWT.
+      if (!callbackAccount || callbackAccount !== requestedOwner) {
+        throw new Error('A conexão voltou para uma sessão Shiqi diferente da que iniciou o processo. Nenhuma conta foi alterada; entre novamente na sua conta original e tente conectar a Steam.');
+      }
       const completeResponse = await a.authFetch('/functions/v1/external-oauth', {
         method: 'POST', body: { action: 'complete', ticket: callbackTicket }
       });
@@ -678,6 +683,7 @@ async function loadExternalConnections() {
       callbackUrl.searchParams.delete('external_oauth');
       callbackUrl.searchParams.delete('provider');
       callbackUrl.searchParams.delete('ticket');
+      callbackUrl.searchParams.delete('account');
       window.history.replaceState({}, document.title, callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
       if (!completeResponse.ok || !completeData.connected) {
         throw new Error(completeData.error || 'A confirmação precisa ser feita pela mesma conta Shiqi que iniciou a conexão.');
