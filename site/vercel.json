@@ -6,7 +6,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://vjkqyqdabypdylhoupha.supabase.co https://*.giphy.com; connect-src 'self' https://vjkqyqdabypdylhoupha.supabase.co wss://vjkqyqdabypdylhoupha.supabase.co https://shiqi-core-production.up.railway.app; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://shmpnhabverirlkgmjat.supabase.co https://*.giphy.com; connect-src 'self' https://shmpnhabverirlkgmjat.supabase.co wss://shmpnhabverirlkgmjat.supabase.co https://shiqi-core-development.up.railway.app; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
         },
         {
           "key": "Strict-Transport-Security",
@@ -73,5 +73,10 @@
       "destination": "/"
     }
   ],
-  "$schema": "https://openapi.vercel.sh/vercel.json"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/**/*.js": {
+      "maxDuration": 30
+    }
+  }
 }
