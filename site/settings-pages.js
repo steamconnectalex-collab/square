@@ -652,7 +652,7 @@ page({ id: 'activity', label: 'Privacidade nas atividades', title: 'Privacidade 
   }
 });
 
-const APPS = [['Riot Games', '#D32F2F'], ['Battle.net', '#1D6FD8'], ['Bluesky', '#2E8BF0'], ['Letterboxd', '#3D8F4F'], ['PayPal', '#1A3D8F'], ['Reddit', '#E8480C'], ['Steam', '#1B2838'], ['X', '#111'], ['eBay', '#C23A2A'], ['Crunchyroll', '#E8700C'], ['PlayStation', '#1F3FA8'], ['Spotify', '#1DB954'], ['Xbox', '#107C10'], ['Amazon Music', '#25C2D8'], ['Bungie', '#3A4650'], ['Site', '#4A4A5A'], ['Epic Games', '#2A2A32'], ['Facebook', '#1877F2'], ['GitHub', '#24292F'], ['Roblox', '#2A2A32'], ['Twitch', '#7B3FE4'], ['YouTube', '#E02020']];
+const APPS = [['Riot Games', '#D32F2F'], ['Battle.net', '#1D6FD8'], ['Bluesky', '#2E8BF0'], ['Letterboxd', '#3D8F4F'], ['PayPal', '#1A3D8F'], ['Reddit', '#E8480C'], ['Steam', '#1B2838', 'steam'], ['X', '#111'], ['eBay', '#C23A2A'], ['Crunchyroll', '#E8700C'], ['PlayStation', '#1F3FA8'], ['Spotify', '#1DB954', 'spotify'], ['Xbox', '#107C10'], ['Amazon Music', '#25C2D8'], ['Bungie', '#3A4650'], ['Site', '#4A4A5A'], ['Epic Games', '#2A2A32'], ['Facebook', '#1877F2'], ['GitHub', '#24292F'], ['Roblox', '#2A2A32'], ['Twitch', '#7B3FE4', 'twitch'], ['YouTube', '#E02020', 'youtube'], ['Google', '#FFFFFF', 'google']];
 const EXTERNAL_PROVIDERS = { Steam: 'steam', Twitch: 'twitch', Spotify: 'spotify', YouTube: 'youtube' };
 let externalConnections = { owner: '', loading: false, loaded: false, items: [], error: '' };
 async function loadExternalConnections() {
@@ -711,7 +711,10 @@ function externalAppsHTML() {
     const slug = EXTERNAL_PROVIDERS[app[0]], linked = slug && current(app[0]);
     const action = !slug ? 'soon' : linked ? 'disconnect' : 'connect';
     const label = linked ? 'Desconectar ' + app[0] : 'Conectar ' + app[0];
-    return `<button type="button" class="sapp" data-sa="${action}" data-provider="${slug || ''}" title="${esc(label)}" aria-label="${esc(label)}" ${!slug ? 'disabled aria-disabled="true"' : ''} style="--c:${app[1]}"><span>${esc(app[0].charAt(0))}</span></button>`;
+    const logo = app[2];
+    const icon = logo ? `<img src="/assets/apps/${logo}.webp" alt="" loading="lazy" decoding="async">` : `<span>${esc(app[0].charAt(0))}</span>`;
+    const accessibleLabel = app[0] === 'Google' ? 'Google (em breve)' : label;
+    return `<button type="button" class="sapp${logo ? ' has-logo' : ''}" data-sa="${action}" data-provider="${slug || ''}" title="${esc(accessibleLabel)}" aria-label="${esc(accessibleLabel)}" ${!slug ? 'disabled aria-disabled="true"' : ''} style="--c:${app[1]}">${icon}</button>`;
   }).join('')}</div>
 ${externalConnections.loading ? '<div class="sempty" role="status"><b>Carregando conexões…</b></div>' : ''}
 ${externalConnections.error ? `<div class="sempty" role="alert"><b>${esc(externalConnections.error)}</b><button type="button" class="sbtn" data-sa="external-retry">Tentar novamente</button></div>` : ''}
