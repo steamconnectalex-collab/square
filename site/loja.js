@@ -407,15 +407,39 @@ function plusHTML() {
     <button type="button" class="jcta${pop ? ' wh' : ' ghost'}" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button></div>`;
   return `<header class="x-ph lj-h"><div class="pt">${ic(I.coin, 22, '#33333A', 1.6)}</div><i class="dotsep" aria-hidden="true"></i>${[['top', 'Início'], ['news', 'Novidades'], ['best', 'Melhor do Turbo'], ['plans', 'Planos'], ['cmp', 'Comparar']].map((x) => `<button type="button" class="ftab" data-lj="goto" data-t="jp-${x[0]}">${x[1]}</button>`).join('')}<span class="tsp"></span><button type="button" class="hov sq" data-lj="soon" data-msg="Sua lista de desejos do Turbo chega em breve" aria-label="Lista de desejos">${ic(I.heart, 18, '#33333A', 1.8)}</button><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 15, '#1D1D22', 1.8)} Presentear Turbo</button></header>
   <div class="x-pb"><div class="lj plus" id="lj">
-  <section class="jp-hero" id="jp-top"><h1>DESBLOQUEIE UM MUNDO DE VANTAGENS COM TURBO</h1><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Turbo</button></div><small>O Turbo é uma assinatura automática. Você pode cancelar a qualquer momento nas configurações.</small><span class="jgem" aria-hidden="true"></span></section>
+  <section class="jp-hero turbo-hero" id="jp-top">
+    <div class="turbo-hero-copy">
+      <span class="turbo-eyebrow"><i></i> SHIQI MEMBERSHIP</span>
+      <h1>SEU UNIVERSO.<br><em>SEM LIMITES.</em></h1>
+      <p>Mais possibilidades, mais personalidade e uma experiência Shiqi feita para quem quer ir além.</p>
+      <div class="jp-b">
+        <button type="button" class="jcta wh turbo-primary" data-lj="subscribe">Conhecer o Turbo <span aria-hidden="true">↗</span></button>
+        <button type="button" class="jcta ghost" data-lj="goto" data-t="jp-plans">Ver planos</button>
+      </div>
+      <small>Assinatura recorrente processada pelo Mercado Pago em ambiente de teste. Cancele a renovação quando quiser.</small>
+    </div>
+    <div class="turbo-stage" aria-label="Ilustração decorativa do Shiqi Turbo">
+      <div class="turbo-orbit orbit-one"></div><div class="turbo-orbit orbit-two"></div>
+      <div class="turbo-star star-one">✦</div><div class="turbo-star star-two">✧</div>
+      <div class="turbo-crystal"><span></span><b>✦</b></div>
+      <div class="turbo-cube"><i></i><b></b><em></em></div>
+      <div class="turbo-mascot"><div class="mascot-ear left"></div><div class="mascot-ear right"></div><div class="mascot-face"><i></i><i></i><b></b></div><div class="mascot-body"></div></div>
+      <div class="turbo-platform"></div><span class="turbo-stage-label">LEVEL UP YOUR SHIQI</span>
+    </div>
+    <div class="turbo-scroll-cue">ROLE PARA DESCOBRIR <span>↓</span></div>
+  </section>
   <h2 class="jp-h" id="jp-news">NOVIDADES</h2>
   <div class="jp-card wide"><div><span class="jlogo sm">COSTA<br>NEON</span><h3>Carregue junto com o seu equipamento</h3><p>Obtenha um projeto exclusivo para assinantes do Turbo.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Ofertas chegam em breve">Desbloquear oferta</button></div><span class="jp-art a1" aria-hidden="true"></span></div>
   <div class="jp-two"><div class="jp-card"><span class="jp-art a2" aria-hidden="true"></span><h3>Dê à Shiqi um novo visual no estilo Costa Neon</h3><p>Assinantes Turbo mantêm o tema por mais tempo. Disponível para todos até 13 de dezembro e para membros Turbo até 20 de fevereiro.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Temas chegam em breve">Experimentar</button></div>
   <div class="jp-card"><span class="jp-art a3" aria-hidden="true"></span><h3>Ganhe mais Pontos com o Turbo</h3><p>Transforme vitórias em megavitórias com recompensas de 1,2x ao assinar o Turbo. Cancele a qualquer momento.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div></div>
-  <h2 class="jp-h" id="jp-best">MELHOR DO TURBO</h2>
-  <div class="jp-card wide"><div><h3>Exiba o seu estilo</h3><p>Adicione um avatar animado, tema de perfil, imagem de faixa e muito mais.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div><span class="jp-art a4" aria-hidden="true"></span></div>
-  <div class="jp-card wide rev"><span class="jp-art a5" aria-hidden="true"></span><div><h3>Torne este lugar o seu espaço</h3><p>Escolha entre mais de 20 temas de cores e ícones de aplicativo personalizados.</p><button type="button" class="mbtn ghost sm" data-lj="soon" data-msg="Em breve">Bora lá!</button></div></div>
-  <div class="jp-two"><div class="jp-card"><span class="jp-art a6" aria-hidden="true"></span><h3>Melhore seu jogo de emojis</h3><p>Empolgue, zoe e mande memes com emojis personalizados em qualquer lugar.</p></div><div class="jp-card"><span class="jp-art a7" aria-hidden="true"></span><h3>Sem limites, pura diversão</h3><p>Envie arquivos maiores e transmita em HD até 4K e 60FPS.</p></div></div>
+  <section class="turbo-benefits" id="jp-best">
+    <div class="turbo-section-head"><span>EXCLUSIVO PARA MEMBROS</span><h2>MAIS DO QUE UMA ASSINATURA.<br><em>É OUTRO NÍVEL.</em></h2><p>Benefícios que acompanham você em toda a Shiqi.</p></div>
+    <div class="turbo-benefit-grid">
+      <article class="turbo-benefit b-purple"><span class="benefit-icon">✦</span><h3>Identidade exclusiva</h3><p>Destaque seu perfil com elementos visuais e vantagens especiais para membros.</p><div class="benefit-orb"></div></article>
+      <article class="turbo-benefit b-blue"><span class="benefit-icon">◇</span><h3>Mais liberdade</h3><p>Uma experiência ampliada para personalizar e aproveitar a comunidade.</p><div class="benefit-orb"></div></article>
+      <article class="turbo-benefit b-pink"><span class="benefit-icon">✧</span><h3>Vantagens contínuas</h3><p>Novos benefícios e novidades preparados para quem faz parte do Turbo.</p><div class="benefit-orb"></div></article>
+    </div>
+  </section>
   <h2 class="jp-h" id="jp-plans">ESCOLHA SEU PLANO</h2>
   <div class="jp-plans">
   <article class="jplan jplan-free"><span class="jplan-kicker">PARA COMEÇAR</span><h3>BÁSICO</h3><p class="jplan-desc">O essencial para participar das comunidades e aproveitar a Shiqi.</p><div class="jplan-price">Grátis <small>para sempre</small></div><ul><li>${ic(I.check, 13, '#1B6B47', 2.6)} Recursos essenciais da Shiqi</li><li>${ic(I.check, 13, '#1B6B47', 2.6)} Acesso a servidores e conversas</li><li>${ic(I.check, 13, '#1B6B47', 2.6)} Chamadas de voz</li></ul><span class="jplan-current">Plano gratuito</span></article>
@@ -426,6 +450,15 @@ function plusHTML() {
   <p class="jp-compare-intro">Veja lado a lado o que está incluído em cada assinatura.</p>
   <div class="jtab-wrap"><div class="jtab" role="table" aria-label="Comparação dos planos Shiqi"><div class="jtr jth2" role="row"><span>Preços e funcionalidades</span><span><b>Básico</b><small>Grátis</small></span><span><b>Turbo Básico</b><small>R$ 8,90/mês</small></span><span class="pop"><i>MAIS COMPLETO</i><b>Turbo</b><small>R$ 24,99/mês</small></span></div>
   ${PLUS_ROWS.map((g) => `<div class="jtg">${g[0]}</div>${g[1].map((r) => `<div class="jtr" role="row"><span>${r[0]}</span><span>${cell(r[1])}</span><span>${cell(r[2])}</span><span class="pop">${cell(r[3])}</span></div>`).join('')}`).join('')}</div></div>
+  <section class="turbo-faq" id="jp-faq">
+    <div class="turbo-section-head"><span>SEM DÚVIDAS</span><h2>PERGUNTAS <em>FREQUENTES</em></h2></div>
+    <div class="turbo-faq-list">
+      <details><summary>O que é o Shiqi Turbo?<i>＋</i></summary><p>É a assinatura premium da Shiqi, criada para ampliar sua experiência com benefícios exclusivos para membros.</p></details>
+      <details><summary>Quais são as formas de pagamento?<i>＋</i></summary><p>A contratação é processada pelo Mercado Pago em ambiente de teste. As opções disponíveis aparecem na etapa segura de pagamento.</p></details>
+      <details><summary>Posso cancelar quando quiser?<i>＋</i></summary><p>Sim. Você pode cancelar a renovação nas configurações da assinatura. O acesso permanece até o fim do período já pago, conforme o status confirmado pelo provedor.</p></details>
+      <details><summary>Quando os benefícios são liberados?<i>＋</i></summary><p>Após a confirmação do pagamento e a atualização da assinatura pelo sistema, os benefícios vinculados ao Turbo ficam disponíveis.</p></details>
+    </div>
+  </section>
   <section class="jp-end"><h2>O QUE VOCÊ ESTÁ ESPERANDO?</h2><div class="jp-b"><button type="button" class="jcta wh" data-lj="subscribe">${ic(I.coin, 14, 'currentColor', 1.8)} Inscrever-se</button><button type="button" class="jcta ghost" data-lj="soon" data-msg="Presentear chega em breve">${ic(I.gift, 14, 'currentColor', 1.8)} Presentear Turbo</button></div></section></div></div>`;
 }
 
