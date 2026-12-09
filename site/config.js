@@ -21,7 +21,7 @@
     window.SQ_CONFIG = {
       SUPABASE_URL: 'https://shmpnhabverirlkgmjat.supabase.co',
       SUPABASE_KEY: 'sb_publishable_hheLtzs5FTCrKYzIneWGog_Vmg24F0W',
-      FN: 'https://shmpnhabverirlkgmjat.supabase.co/functions/v1/auth',
+      FN: '/api/auth',
       CORE_ATTACHMENTS_ENABLED: false,
       ENVIRONMENT: 'preview'
     };
