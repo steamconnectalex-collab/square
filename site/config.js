@@ -1,25 +1,34 @@
-// A configuração de produção é liberada apenas nos domínios oficiais.
-// Apenas publishable keys podem aparecer neste arquivo.
+// Produção e Preview usam projetos Supabase completamente separados.
 (() => {
   'use strict';
   const host = window.location.hostname.toLowerCase();
   const productionHosts = new Set(['shiqi.com.br', 'www.shiqi.com.br']);
-  // Previews do projeto Shiqi podem autenticar no Supabase de produção.
-  // Não habilita o serviço de voz/mídia de produção nesses ambientes.
   const isAuthorizedPreview = /^(?:square-chat|shiqi-parallel)-[a-z0-9-]+-steamconnectalex-9536\.vercel\.app$/.test(host);
 
-  if (productionHosts.has(host) || isAuthorizedPreview) {
+  if (productionHosts.has(host)) {
     window.SQ_CONFIG = {
       SUPABASE_URL: 'https://vjkqyqdabypdylhoupha.supabase.co',
       SUPABASE_KEY: 'sb_publishable_CIp2fqI3eX1NG1vPljxYIw_M-LU2YkA',
       FN: 'https://vjkqyqdabypdylhoupha.supabase.co/functions/v1/auth',
-      ...(productionHosts.has(host) ? { CORE_API_URL: 'https://shiqi-core-production.up.railway.app' } : {}),
-      CORE_ATTACHMENTS_ENABLED: productionHosts.has(host)
+      CORE_API_URL: 'https://shiqi-core-production.up.railway.app',
+      CORE_ATTACHMENTS_ENABLED: true,
+      ENVIRONMENT: 'production'
     };
     return;
   }
 
-  // Fail closed em domínios desconhecidos: não conecta ao banco de produção.
+  if (isAuthorizedPreview) {
+    window.SQ_CONFIG = {
+      SUPABASE_URL: 'https://shmpnhabverirlkgmjat.supabase.co',
+      SUPABASE_KEY: 'sb_publishable_hheLtzs5FTCrKYzIneWGog_Vmg24F0W',
+      FN: 'https://shmpnhabverirlkgmjat.supabase.co/functions/v1/auth',
+      CORE_ATTACHMENTS_ENABLED: false,
+      ENVIRONMENT: 'preview'
+    };
+    return;
+  }
+
+  // Fail closed: hosts desconhecidos nunca recebem configuração de produção.
   window.SQ_CONFIG = {
     ENVIRONMENT_UNCONFIGURED: true,
     CORE_ATTACHMENTS_ENABLED: false
