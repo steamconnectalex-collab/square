@@ -112,7 +112,24 @@ function scopes(p: Provider) {
   if (p === "youtube") return ["https://www.googleapis.com/auth/youtube.readonly"];
   return [];
 }
-async function start(userId: string, p: Provider) {
+function allowedReturnOrigin(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.origin !== value) return null;
+    const host = url.hostname.toLowerCase();
+    const configuredOrigin = new URL(SITE).origin;
+    if (url.origin === configuredOrigin) return url.origin;
+    if (host === "shiqi.com.br" || host === "www.shiqi.com.br") return url.origin;
+    if (/^(?:square-chat|shiqi-parallel)-[a-z0-9-]+-steamconnectalex-9536\.vercel\.app$/.test(host)) return url.origin;
+    return null;
+  } catch {
+    return null;
+  }
+}
+async function start(userId: string, p: Provider, origin: string | null) {
+  const returnOrigin = allowedReturnOrigin(origin);
+  if (!returnOrigin) return fail("Origem não autorizada para iniciar a conexão.", 403);
   if (!configured(p)) return fail("Esta integração ainda não foi configurada.", 503);
   // Token encryption must be ready before any authorization transaction can be created.
   await encryptionKey();
@@ -128,7 +145,7 @@ async function start(userId: string, p: Provider) {
     .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   const verifierCiphertext = p === "steam" ? null : await seal(verifier);
   const { error } = await PRIVATE.from("external_oauth_states").insert({
-    state_hash: stateHash, provider: p, user_id: userId, verifier_ciphertext: verifierCiphertext,
+    state_hash: stateHash, provider: p, user_id: userId, verifier_ciphertext: verifierCiphertext, return_origin: returnOrigin,
     expires_at: new Date(Date.now() + 8 * 60_000).toISOString(),
   });
   if (error) throw new Error("state_create_failed");
@@ -219,8 +236,9 @@ async function callback(req: Request) {
   const url = new URL(req.url);
   const p = provider(url.searchParams.get("provider"));
   const state = url.searchParams.get("state") || "";
-  const go = (result: string, prov = p || "unknown", ticket?: string) => {
-    const target = new URL("/", SITE);
+  const go = (result: string, prov = p || "unknown", ticket?: string, origin = SITE) => {
+    const safeOrigin = allowedReturnOrigin(origin) || new URL(SITE).origin;
+    const target = new URL("/", safeOrigin);
     target.searchParams.set("external_oauth", result);
     target.searchParams.set("provider", prov);
     if (ticket) target.searchParams.set("ticket", ticket);
@@ -232,6 +250,7 @@ async function callback(req: Request) {
   const { data, error } = await ADMIN.rpc("claim_external_oauth_state", { p_state_hash: await sha(state) });
   const row = Array.isArray(data) ? data[0] : data;
   if (error || !row || row.provider !== p) return go("failed", p);
+  const returnOrigin = allowedReturnOrigin(row.return_origin) || new URL(SITE).origin;
   try {
     let identity: { id: string; name: string; avatar: string | null; url: string | null };
     let tokenData: Record<string, unknown> | null = null;
@@ -266,10 +285,10 @@ async function callback(req: Request) {
       token_expires_at: expiry, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
     });
     if (pendingError) throw new Error("pending_connection_save_failed");
-    return go("confirm", p, ticket);
+    return go("confirm", p, ticket, returnOrigin);
   } catch (e) {
     console.error("[external-oauth] callback failed", p, e instanceof Error ? e.message : "unknown");
-    return go("failed", p);
+    return go("failed", p, undefined, returnOrigin);
   }
 }
 async function completePendingConnection(userId: string, ticket: string) {
@@ -376,7 +395,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     if (body.action === "start") {
       const p = provider(body.provider); if (!p) return fail("Integração inválida.");
-      return await start(uid, p);
+      return await start(uid, p, req.headers.get("origin"));
     }
     if (body.action === "complete") {
       const ticket = typeof body.ticket === "string" ? body.ticket : "";
