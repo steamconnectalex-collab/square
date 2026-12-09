@@ -216,7 +216,15 @@ async function callback(req: Request) {
   const url = new URL(req.url);
   const p = provider(url.searchParams.get("provider"));
   const state = url.searchParams.get("state") || "";
-  const go = (result: string, prov = p || "unknown") => Response.redirect(SITE + "/?external_oauth=" + result + "&provider=" + encodeURIComponent(prov), 303);
+  const go = (result: string, prov = p || "unknown", ticket?: string) => {
+    const target = new URL("/", SITE);
+    target.searchParams.set("external_oauth", result);
+    target.searchParams.set("provider", prov);
+    if (ticket) target.searchParams.set("ticket", ticket);
+    return new Response(null, { status: 303, headers: {
+      location: target.toString(), "cache-control": "no-store", "referrer-policy": "no-referrer",
+    } });
+  };
   if (!p || state.length < 32 || url.searchParams.has("error")) return go("failed");
   const { data, error } = await ADMIN.rpc("claim_external_oauth_state", { p_state_hash: await sha(state) });
   const row = Array.isArray(data) ? data[0] : data;
@@ -244,18 +252,39 @@ async function callback(req: Request) {
     const refreshCipher = tokenData?.refresh_token ? await seal(String(tokenData.refresh_token)) : existing?.refresh_token_ciphertext || null;
     const expiry = tokenData?.expires_in ? new Date(Date.now() + Number(tokenData.expires_in) * 1000).toISOString() : null;
     const grantedScopes = typeof tokenData?.scope === "string" ? tokenData.scope.split(" ").filter(Boolean) : scopes(p);
-    const { error: saveError } = await PRIVATE.from("external_connections").upsert({
-      user_id: row.user_id, provider: p, provider_user_id: identity.id, display_name: String(identity.name || p).slice(0, 120),
+    // Do not bind the provider identity during the unauthenticated callback. A short-lived,
+    // one-time ticket can only be redeemed by the same Shiqi user who started this flow.
+    const ticket = random(32);
+    const { error: pendingError } = await PRIVATE.from("external_oauth_pending").insert({
+      ticket_hash: await sha(ticket), user_id: row.user_id, provider: p,
+      provider_user_id: identity.id, display_name: String(identity.name || p).slice(0, 120),
       avatar_url: safeHttps(identity.avatar), profile_url: safeHttps(identity.url), scopes: grantedScopes,
       access_token_ciphertext: accessCipher, refresh_token_ciphertext: refreshCipher,
-      token_expires_at: expiry, updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id,provider" });
-    if (saveError) throw new Error("connection_save_failed");
-    return go("connected", p);
+      token_expires_at: expiry, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+    });
+    if (pendingError) throw new Error("pending_connection_save_failed");
+    return go("confirm", p, ticket);
   } catch (e) {
     console.error("[external-oauth] callback failed", p, e instanceof Error ? e.message : "unknown");
     return go("failed", p);
   }
+}
+async function completePendingConnection(userId: string, ticket: string) {
+  if (typeof ticket !== "string" || ticket.length < 32 || ticket.length > 128) throw new Error("oauth_ticket_invalid");
+  const { data, error } = await ADMIN.rpc("claim_external_oauth_pending", {
+    p_ticket_hash: await sha(ticket), p_user_id: userId,
+  });
+  const row = Array.isArray(data) ? data[0] : data;
+  if (error || !row) throw new Error("oauth_ticket_invalid_or_expired");
+  const { error: saveError } = await PRIVATE.from("external_connections").upsert({
+    user_id: userId, provider: row.provider, provider_user_id: row.provider_user_id,
+    display_name: row.display_name, avatar_url: row.avatar_url, profile_url: row.profile_url,
+    scopes: row.scopes || [], access_token_ciphertext: row.access_token_ciphertext,
+    refresh_token_ciphertext: row.refresh_token_ciphertext, token_expires_at: row.token_expires_at,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "user_id,provider" });
+  if (saveError) throw new Error("connection_save_failed");
+  return { connected: true, provider: row.provider, display_name: row.display_name };
 }
 async function refreshConnection(userId: string, p: Provider) {
   const { data: row, error } = await PRIVATE.from("external_connections")
@@ -345,6 +374,10 @@ Deno.serve(async (req) => {
     if (body.action === "start") {
       const p = provider(body.provider); if (!p) return fail("Integração inválida.");
       return await start(uid, p);
+    }
+    if (body.action === "complete") {
+      const ticket = typeof body.ticket === "string" ? body.ticket : "";
+      return json(await completePendingConnection(uid, ticket));
     }
     if (body.action === "list") {
       await rewrapUserSecrets(uid);
