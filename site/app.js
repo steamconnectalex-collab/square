@@ -100,7 +100,7 @@ const S = {
   lId: '', lPw: '', lShow: false, lTouched: false, lErr: '', lBusy: false, lMfa: false, lCode: '', lRecUse: false, lTotp: false,
   qr: null,
   r: freshR(), pendingEmail: tab.get('sq.pending') || '', v: freshV(), f: freshF(), n: freshN(),
-  ap: null, joinCode: ''
+  ap: null, joinCode: '', previewGuestFailed: false
 };
 let timers = { qrPoll: null, qrClock: null, resend: null };
 
@@ -240,6 +240,11 @@ function stopTimers() {
 }
 function route() {
   stopTimers();
+  if (C && C.ENVIRONMENT === 'preview' && S.previewGuestFailed) {
+    S.view = 'guestUnavailable';
+    render({ top: true });
+    return;
+  }
   const { name, q } = parseHash();
   const authed = !!S.session;
   const pathInvite = !location.hash ? ((location.pathname || '').match(/^\/([A-Za-z0-9]{9})\/?$/) || [])[1] : null;
@@ -317,7 +322,7 @@ function render(o = {}) {
     const key = el.getAttribute('data-scroll-key');
     if (key) snap.scroll['key:' + key] = { top: el.scrollTop, left: el.scrollLeft };
   });
-  const views = { home: homeView, login: loginView, register: registerView, verify: verifyView, forgot: forgotView, forgotSent: forgotSentView, newPass: newPassView, passDone: passDoneView, approve: approveView, app: appView };
+  const views = { home: homeView, login: loginView, register: registerView, verify: verifyView, forgot: forgotView, forgotSent: forgotSentView, newPass: newPassView, passDone: passDoneView, approve: approveView, guestUnavailable: guestUnavailableView, app: appView };
   $root.innerHTML = (views[S.view] || loginView)();
   if (o.top) window.scrollTo(0, 0);
   Object.keys(snap.scroll).forEach((id) => {
@@ -358,6 +363,16 @@ const submitBtn = (busy, text, busyText) => `<button type="submit" class="btn"${
 
 /* ----- home (página inicial; HTML gerado por tools/build-home.js em site/home.js) ----- */
 function homeView() { return window.SQ_HOME || ''; }
+
+function guestUnavailableView() {
+  return shell(`<section class="card" role="alert" aria-labelledby="t-preview-guest">
+    <div class="center">
+      <h1 id="t-preview-guest" class="ttl big">Não foi possível abrir o Preview</h1>
+      <p class="lead">O acesso temporário não conseguiu iniciar. Tente novamente para conectar sua sessão de visitante.</p>
+      <button type="button" class="btn primary" data-act="preview-retry">Tentar novamente</button>
+    </div>
+  </section>`);
+}
 
 /* ----- login ----- */
 function loginView() {
@@ -4536,6 +4551,7 @@ $root.addEventListener('click', (e) => {
   }
   if (!el) return;
   switch (el.dataset.act) {
+    case 'preview-retry': location.reload(); break;
     case 'login-rec': S.lRecUse = !S.lRecUse; S.lCode = ''; render(); break;
     case 'toggle-pw': {
       const input = document.getElementById(el.dataset.target); if (!input) break;
@@ -4692,6 +4708,7 @@ async function ensurePreviewGuestProfile() {
     S.profile = result.profile;
     store.set('sq.profile', S.profile);
   } catch (error) {
+    S.previewGuestFailed = true;
     console.error('[Shiqi Preview] Não foi possível preparar o perfil de visitante:', error);
   }
 }
@@ -4730,10 +4747,12 @@ async function ensurePreviewGuestProfile() {
       if (response.ok && session && session.access_token && session.refresh_token) {
         saveSession({ session, user: authData.user || session.user });
       } else {
+        S.previewGuestFailed = true;
         const reason = authData && (authData.msg || authData.message || authData.error_description || authData.error);
         console.error('[Shiqi Preview] Não foi possível iniciar sessão de visitante:', reason || response.status, result);
       }
     } catch (error) {
+      S.previewGuestFailed = true;
       console.error('[Shiqi Preview] Falha ao iniciar sessão de visitante:', error);
     }
   }
