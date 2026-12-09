@@ -73,7 +73,7 @@ openssl rand -base64 32
 
 Guarde o resultado em um gerenciador de segredos. Cadastre como:
 - `EXTERNAL_OAUTH_ENCRYPTION_KEY` (chave inicial, versão 1)
-- `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION=1`
+- `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION=v1 (a função também aceita `1`)`
 
 Não reutilize senha, chave de API, JWT secret ou chave de outro ambiente. Não coloque o valor no Git, em issue, chat, frontend ou logs. Faça backup seguro antes de ativar: perder a chave torna os tokens já cifrados irrecuperáveis.
 
@@ -111,15 +111,20 @@ supabase secrets set \
   --project-ref vjkqyqdabypdylhoupha
 ```
 
-Não execute o comando acima durante a preparação. O cadastro efetivo de secrets, a aplicação das migrations e a publicação da função são etapas operacionais separadas e precisam de aprovação explícita.
+Não execute o comando acima para sobrescrever os secrets já cadastrados. Twitch, Spotify, Steam realm e a chave de criptografia já foram cadastrados manualmente no projeto de produção conforme confirmação do responsável; os valores não são legíveis por esta integração e, portanto, não foram verificados automaticamente. Google/YouTube permanece pendente. A aplicação das migrations e a publicação da função são etapas operacionais separadas.
 
 ## Checklist antes de ativar
 
-- [ ] Aplicações criadas nos quatro portais (Steam não exige app OAuth).
+- [x] Aplicação Twitch criada e callback registrado.
+- [x] Aplicação Spotify criada e callback registrado.
+- [ ] Google Cloud / YouTube: criação do OAuth Client bloqueada; retomar depois.
+- [x] Steam: realm cadastrado (não exige app OAuth).
 - [ ] Callback idêntico registrado no Twitch, Spotify e Google.
 - [ ] YouTube Data API v3 habilitada e consentimento configurado.
-- [ ] Client IDs e secrets guardados em cofre seguro.
-- [ ] Chave AES-256 gerada e backup seguro confirmado.
+- [x] Credenciais Twitch e Spotify cadastradas como secrets no projeto de produção (confirmado pelo responsável; valores não inspecionados).
+- [ ] Credenciais Google/YouTube pendentes.
+- [x] Chave AES-256 gerada localmente, substituindo a primeira chave não criptograficamente segura, e cadastrada no Supabase (confirmado pelo responsável; backup não verificado).
+- [x] `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION=v1` cadastrado.
 - [ ] Secrets cadastrados no projeto Supabase correto (somente após autorização).
 - [ ] Migrations aplicadas e Edge Function publicada (somente após autorização).
 - [ ] Testes reais de autorização, callback, cancelamento, replay, isolamento de conta, refresh e desconexão concluídos.
@@ -127,4 +132,4 @@ Não execute o comando acima durante a preparação. O cadastro efetivo de secre
 
 ## Estado desta preparação
 
-Este documento apenas organiza o provisionamento externo. Nenhuma aplicação foi criada nos portais dos provedores, nenhum segredo foi gerado ou cadastrado, nenhuma migration foi aplicada e nenhuma integração foi ativada.
+Estado em 9 de dezembro de 2026: Twitch e Spotify foram criados e seus Client ID/Client Secret cadastrados manualmente; `STEAM_OPENID_REALM`, `EXTERNAL_OAUTH_ENCRYPTION_KEY` e `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION=v1` também foram cadastrados. Google/YouTube permanece pendente. O Supabase MCP não permite ler o conteúdo dos secrets, então o cadastro é baseado na confirmação do responsável, não em inspeção dos valores. As migrations OAuth ainda não foram aplicadas e a Edge Function `external-oauth` ainda não foi publicada. Nenhuma conta externa foi conectada nem integração ativada.
