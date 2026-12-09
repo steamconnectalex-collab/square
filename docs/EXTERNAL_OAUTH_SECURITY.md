@@ -57,4 +57,4 @@ O mesmo callback é registrado nos painéis dos provedores quando as credenciais
 
 ## Estado
 
-Esta especificação, a migration, a Edge Function e a interface inicial compõem a primeira implementação da arquitetura. A validação de CI e revisão de segurança ainda são necessárias. Nenhuma credencial foi cadastrada, nenhuma conta foi conectada e nenhuma integração foi ativada.
+A arquitetura foi integrada à `main` pela PR #72 em 9 de dezembro de 2026, após a aprovação dos checks automatizados de CI. A implementação está concluída no repositório; os testes reais com provedores e a ativação operacional continuam pendentes. Nenhuma credencial foi cadastrada, nenhuma conta foi conectada e nenhuma integração foi ativada.
