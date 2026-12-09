@@ -96,6 +96,23 @@ jobs:
       - name: Check external OAuth Edge Function types
         run: deno check supabase/functions/external-oauth/index.ts
 
+
+  external-oauth-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run external OAuth security contract tests
+        run: node tests/external-oauth-contract.test.js
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check external OAuth Edge Function types
+        run: deno check supabase/functions/external-oauth/index.ts
+
   family-db:
     runs-on: ubuntu-latest
     timeout-minutes: 10
