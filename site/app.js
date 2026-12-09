@@ -127,7 +127,7 @@ async function freshToken() {
     if (r.status === 400 || r.status === 401 || r.status === 403) { clearSession(); return null; }
     if (!r.ok) return s.access_token;
     const j = await r.json();
-    S.session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + j.expires_in, user: { id: j.user.id, email: j.user.email } };
+    S.session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + j.expires_in, user: { id: j.user.id, email: j.user.email, is_anonymous: j.user.is_anonymous === true } };
     store.set('sq.session', S.session);
     return j.access_token;
   } catch (e) { return s.access_token; }
@@ -160,7 +160,11 @@ async function validateStoredSession() {
       clearSession();
       return false;
     }
-    S.session.user = Object.assign({}, S.session.user || {}, { id: user.id, email: user.email || (S.session.user && S.session.user.email) || '' });
+    S.session.user = Object.assign({}, S.session.user || {}, {
+      id: user.id,
+      email: user.email || (S.session.user && S.session.user.email) || '',
+      is_anonymous: user.is_anonymous === true
+    });
     store.set('sq.session', S.session);
     return true;
   } catch (e) {
@@ -4678,6 +4682,20 @@ addEventListener('hashchange', route);
 addEventListener('popstate', () => { if (pathRoute()) route(); else if (!location.hash) route(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.view === 'login' && S.qr && S.qr.state === 'ready') qrTick(); });
 
+/* ------------------------------------------------------ Preview guest setup */
+async function ensurePreviewGuestProfile() {
+  if (!C || C.ENVIRONMENT !== 'preview' || !S.session ||
+      !S.session.user || S.session.user.is_anonymous !== true) return;
+  try {
+    const result = await api('/guest/init', {}, S.session.access_token);
+    if (!result || !result.profile) throw new Error('guest_profile_missing');
+    S.profile = Object.assign({}, S.profile || {}, result.profile);
+    store.set('sq.profile', S.profile);
+  } catch (error) {
+    console.error('[Shiqi Preview] Não foi possível preparar o perfil de visitante:', error);
+  }
+}
+
 /* --------------------------------------------------------------- boot */
 /* Apertar para Falar: segure Ctrl direito enquanto estiver numa sala de voz */
 (function ptt() {
@@ -4715,6 +4733,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
     } catch (error) {
       console.error('[Shiqi Preview] Falha ao iniciar sessão de visitante:', error);
     }
+  }
+  if (S.session && C && C.ENVIRONMENT === 'preview') {
+    await ensurePreviewGuestProfile();
   }
   route();
 })();
