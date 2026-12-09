@@ -6,7 +6,7 @@
   const productionHosts = new Set(['shiqi.com.br', 'www.shiqi.com.br']);
   // Previews do projeto Shiqi podem autenticar no Supabase de produção.
   // Não habilita o serviço de voz/mídia de produção nesses ambientes.
-  const isAuthorizedPreview = /^(?:square-chat|shiqi-parallel)-[a-z0-9-]+-steamconnectalex-9536\\.vercel\\.app$/.test(host);
+  const isAuthorizedPreview = /^(?:square-chat|shiqi-parallel)-[a-z0-9-]+-steamconnectalex-9536\.vercel\.app$/.test(host);
 
   if (productionHosts.has(host) || isAuthorizedPreview) {
     window.SQ_CONFIG = {
