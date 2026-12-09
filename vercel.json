@@ -37,10 +37,6 @@
   ],
   "rewrites": [
     {
-      "source": "/api/auth/:path*",
-      "destination": "https://shmpnhabverirlkgmjat.supabase.co/functions/v1/auth/:path*"
-    },
-    {
       "source": "/:code([A-Za-z0-9]{9})",
       "destination": "/"
     },
