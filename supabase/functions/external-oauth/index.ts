@@ -25,7 +25,10 @@ function fail(message: string, status = 400) { return json({ error: message }, s
 function random(bytes = 32) { const b = crypto.getRandomValues(new Uint8Array(bytes)); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, ""); }
 async function sha(value: string) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(value)))].map(x => x.toString(16).padStart(2, "0")).join(""); }
 function activeKeyVersion() {
-  const version = Deno.env.get("EXTERNAL_OAUTH_ACTIVE_KEY_VERSION") ?? "1";
+  const configured = Deno.env.get("EXTERNAL_OAUTH_ACTIVE_KEY_VERSION") ?? "1";
+  // Accept both the documented numeric form ("1") and the already provisioned
+  // prefixed form ("v1"); internally keep the numeric version for key lookup.
+  const version = /^v[1-9][0-9]{0,2}$/.test(configured) ? configured.slice(1) : configured;
   if (!/^[1-9][0-9]{0,2}$/.test(version)) throw new Error("encryption_key_version_invalid");
   return version;
 }
