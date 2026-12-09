@@ -116,7 +116,7 @@ function allowedReturnOrigin(value: string | null): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || url.origin !== value.replace(/\\/$/, "")) return null;
+    if (url.protocol !== "https:" || url.origin !== value) return null;
     const host = url.hostname.toLowerCase();
     const configuredOrigin = new URL(SITE).origin;
     if (url.origin === configuredOrigin) return url.origin;
