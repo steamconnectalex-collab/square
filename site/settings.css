@@ -142,6 +142,9 @@ button.sback:hover,.sclose:hover{background:rgba(29,29,34,.08)}
 .sapps{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 8px}
 .sapp{width:46px;height:46px;border-radius:12px;background:rgba(29,29,34,.06);display:flex;align-items:center;justify-content:center}
 .sapp span{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;font-size:14px;font-weight:700}
+.sapp img{display:block;width:32px;height:32px;object-fit:contain}
+.sapp.has-logo{background:rgba(29,29,34,.04)}
+.sapp.has-logo:hover{background:rgba(29,29,34,.12)}
 .sapp:hover{background:rgba(29,29,34,.12)}
 
 /* ---- sliders ---- */
