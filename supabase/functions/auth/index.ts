@@ -6,7 +6,8 @@ import { MailError, mailConfigured, sendCodeMail, sendMfaEnrolledMail } from "./
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "sb_publishable_CIp2fqI3eX1NG1vPljxYIw_M-LU2YkA";
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+if (!ANON_KEY) throw new Error("Chave pública do projeto não configurada no ambiente Supabase.");
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "https://square-chat-git-preview-isolated-paralelo-steamconnectalex-9536.vercel.app").replace(/\/+$/, "");
 
 const CODE_TTL_MS = 15 * 60_000;
