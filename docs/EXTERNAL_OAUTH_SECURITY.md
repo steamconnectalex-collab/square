@@ -17,12 +17,13 @@ Conexões de contas de usuário com Steam, Twitch, Spotify e YouTube. A conexão
 2. A função confirma o usuário com `auth.getUser(token)`; não confia em IDs enviados pelo navegador.
 3. A função gera estado aleatório de alta entropia, grava somente SHA-256 do estado e vincula-o ao usuário/provedor, com validade curta e uso único.
 4. Para OAuth 2.0, gera PKCE S256 e mantém o verifier apenas no servidor, cifrado em repouso.
-5. O callback público não recebe JWT. Ele aceita somente uma transação pendente válida, consome o estado atomicamente e rejeita replay, expiração, provedor divergente ou callback inválido.
-6. A troca do código e as chamadas de perfil são server-to-server. Client secrets nunca são enviados ao navegador.
-7. Tokens de acesso, renovação e PKCE verifier são cifrados com AES-256-GCM usando chave exclusiva de ambiente. Banco guarda somente ciphertext com prefixo de versão; descriptografia fica restrita à Edge Function. A função aceita chaves versionadas para rotação: cadastrar a nova chave, mudar a versão ativa e manter as chaves antigas disponíveis. Ao abrir a lista de conexões, os tokens e verificadores daquele usuário são recriptografados gradualmente para a versão ativa; só remova uma chave antiga depois de confirmar que não restam registros com seu prefixo.
-8. As tabelas ficam no schema `public` (necessário para o acesso PostgREST usado pela Edge Function), mas com RLS habilitada e todos os privilégios revogados de `anon` e `authenticated`. Somente `service_role` opera nelas; a função RPC de consumo do estado também tem execução revogada para os papéis públicos.
-9. A função oferece ações autenticadas de listar, renovar tokens e desconectar. Refresh tokens rotativos são substituídos de forma cifrada; a renovação nunca devolve tokens ao navegador. Desconectar apaga os dados locais e tenta revogar no Twitch/Google. Spotify não oferece endpoint de revogação de token para este fluxo; a interface orienta a revogação manual no painel do Spotify. Steam OpenID não cria token persistente.
-10. Logs nunca incluem authorization codes, state, access/refresh tokens, client secrets ou respostas integrais de token.
+5. O callback público não recebe JWT. Ele consome o `state` atomicamente, valida a resposta do provedor e **não cria a conexão diretamente**. Em vez disso, guarda a identidade e os tokens cifrados em `external_oauth_pending` por até cinco minutos e redireciona com um ticket aleatório de uso único.
+6. O navegador envia esse ticket à ação `complete` usando o JWT da sessão Shiqi atual. Uma RPC atômica só entrega os dados pendentes se o `user_id` autenticado for exatamente o usuário que iniciou o fluxo; tentativa por outra conta, ticket expirado ou replay falha. Assim, abrir/forçar o callback em outro navegador não vincula a conta externa à conta do iniciador sem a sessão correspondente.
+7. A troca do código e as chamadas de perfil são server-to-server. Client secrets nunca são enviados ao navegador.
+8. Tokens de acesso, renovação e PKCE verifier são cifrados com AES-256-GCM usando chave exclusiva de ambiente. Banco guarda somente ciphertext com prefixo de versão; descriptografia fica restrita à Edge Function. A função aceita chaves versionadas para rotação: cadastrar a nova chave, mudar a versão ativa e manter as chaves antigas disponíveis. Ao abrir a lista de conexões, os tokens e verificadores daquele usuário são recriptografados gradualmente para a versão ativa; só remova uma chave antiga depois de confirmar que não restam registros com seu prefixo.
+9. As tabelas ficam no schema `public` (necessário para o acesso PostgREST usado pela Edge Function), mas com RLS habilitada e todos os privilégios revogados de `anon` e `authenticated`. Somente `service_role` opera nelas; a função RPC de consumo do estado também tem execução revogada para os papéis públicos.
+10. A função oferece ações autenticadas de listar, renovar tokens e desconectar. Refresh tokens rotativos são substituídos de forma cifrada; a renovação nunca devolve tokens ao navegador. Desconectar apaga os dados locais e tenta revogar no Twitch/Google. Spotify não oferece endpoint de revogação de token para este fluxo; a interface orienta a revogação manual no painel do Spotify. Steam OpenID não cria token persistente.
+11. Logs nunca incluem authorization codes, state, access/refresh tokens, client secrets ou respostas integrais de token.
 
 ## Credenciais necessárias — NÃO CADASTRAR NESTA FASE
 
@@ -52,7 +53,7 @@ O mesmo callback é registrado nos painéis dos provedores quando as credenciais
 - Spotify deve começar com leitura mínima (perfil e reprodução atual, se aprovada pelo produto).
 - Twitch deve começar com identidade mínima; não solicitar e-mail se não for necessário.
 - Steam deve validar a assinatura OpenID no servidor; não confiar em SteamID informado pelo cliente.
-- A conexão não deve ser ativada em produção antes de testes de callback, replay, expiração, isolamento entre contas, renovação, desconexão, revogação e rotação de chaves.
+- A conexão não deve ser ativada em produção antes de testes de callback, replay, expiração, isolamento entre contas, confirmação do ticket pela mesma sessão Shiqi, renovação, desconexão, revogação e rotação de chaves.
 
 ## Estado
 
