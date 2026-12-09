@@ -4692,6 +4692,27 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
     const valid = await validateStoredSession();
     if (valid && !S.profile) await loadProfile();
   }
+
+  // Preview-only guest access: never enabled on shiqi.com.br.
+  // Anonymous Supabase Auth gives the app a real JWT/UID, so RLS remains active.
+  if (!S.session && C && C.ENVIRONMENT === 'preview') {
+    try {
+      const response = await fetch(C.SUPABASE_URL + '/auth/v1/signup', {
+        method: 'POST',
+        headers: { apikey: C.SUPABASE_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const result = await response.json().catch(() => ({}));
+      const session = result && (result.session || (result.access_token && result));
+      if (response.ok && session && session.access_token && session.refresh_token) {
+        saveSession({ session, user: result.user || session.user });
+      } else {
+        console.error('[Shiqi Preview] Não foi possível iniciar sessão de visitante:', result && (result.msg || result.message || result.error_description || result.error) || response.status);
+      }
+    } catch (error) {
+      console.error('[Shiqi Preview] Falha ao iniciar sessão de visitante:', error);
+    }
+  }
   route();
 })();
 try { window.matchMedia('(min-width:901px)').addEventListener('change', () => { if (S.view === 'app' && A && (A.vpage || A.voice)) render(); }); } catch (e) { /* navegador antigo */ }
