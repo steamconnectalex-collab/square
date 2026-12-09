@@ -132,8 +132,9 @@ async function profileOf(id: string) {
 // Supabase Auth and only let genuinely anonymous users initialize their own row.
 async function guestInit(req: Request) {
   const authorization = req.headers.get("authorization") || "";
-  const match = /^Bearer\\s+(.+)$/i.exec(authorization);
-  const token = match?.[1]?.trim();
+  const token = authorization.toLowerCase().startsWith("bearer ")
+    ? authorization.slice(7).trim()
+    : "";
   if (!token) throw new HttpError(401, "guest_auth_required", "Sessão de visitante ausente.");
 
   const { data, error } = await anonClient().auth.getUser(token);
