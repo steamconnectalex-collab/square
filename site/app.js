@@ -4689,7 +4689,7 @@ async function ensurePreviewGuestProfile() {
   try {
     const result = await api('/guest/init', {}, S.session.access_token);
     if (!result || !result.profile) throw new Error('guest_profile_missing');
-    S.profile = Object.assign({}, S.profile || {}, result.profile);
+    S.profile = result.profile;
     store.set('sq.profile', S.profile);
   } catch (error) {
     console.error('[Shiqi Preview] Não foi possível preparar o perfil de visitante:', error);
@@ -4714,6 +4714,9 @@ async function ensurePreviewGuestProfile() {
   // Preview-only guest access: never enabled on shiqi.com.br.
   // Anonymous Supabase Auth gives the app a real JWT/UID, so RLS remains active.
   if (!S.session && C && C.ENVIRONMENT === 'preview') {
+    // Do not carry a cached profile from a previous local account into this guest.
+    S.profile = null;
+    store.del('sq.profile');
     try {
       const response = await fetch(C.SUPABASE_URL + '/auth/v1/signup', {
         method: 'POST',
