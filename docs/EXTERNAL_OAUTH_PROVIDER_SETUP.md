@@ -107,11 +107,11 @@ supabase secrets set \
   GOOGLE_OAUTH_CLIENT_SECRET="$GOOGLE_OAUTH_CLIENT_SECRET" \
   STEAM_OPENID_REALM="https://vjkqyqdabypdylhoupha.supabase.co" \
   EXTERNAL_OAUTH_ENCRYPTION_KEY="$EXTERNAL_OAUTH_ENCRYPTION_KEY" \
-  EXTERNAL_OAUTH_ACTIVE_KEY_VERSION="1" \
+  EXTERNAL_OAUTH_ACTIVE_KEY_VERSION="v1" \
   --project-ref vjkqyqdabypdylhoupha
 ```
 
-Não execute o comando acima para sobrescrever os secrets já cadastrados. Twitch, Spotify, Steam realm e a chave de criptografia já foram cadastrados manualmente no projeto de produção conforme confirmação do responsável; os valores não são legíveis por esta integração e, portanto, não foram verificados automaticamente. Google/YouTube permanece pendente. A aplicação das migrations e a publicação da função são etapas operacionais separadas.
+Não execute o comando acima para sobrescrever os secrets já cadastrados. Twitch, Spotify, Steam realm e a chave de criptografia já foram cadastrados manualmente no projeto de produção conforme confirmação do responsável; os valores não são legíveis por esta integração e, portanto, não foram verificados automaticamente. Google/YouTube permanece pendente. As migrations foram aplicadas e a função foi publicada em produção em 9 de dezembro de 2026.
 
 ## Checklist antes de ativar
 
@@ -125,11 +125,12 @@ Não execute o comando acima para sobrescrever os secrets já cadastrados. Twitc
 - [ ] Credenciais Google/YouTube pendentes.
 - [x] Chave AES-256 gerada localmente, substituindo a primeira chave não criptograficamente segura, e cadastrada no Supabase (confirmado pelo responsável; backup não verificado).
 - [x] `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION=v1` cadastrado.
-- [ ] Secrets cadastrados no projeto Supabase correto (somente após autorização).
-- [ ] Migrations aplicadas e Edge Function publicada (somente após autorização).
+- [x] Secrets Twitch/Spotify, Steam realm e chave de criptografia cadastrados no projeto de produção (confirmado pelo responsável; valores não inspecionados).
+- [x] Migrations OAuth aplicadas no projeto de produção em 9 dez 2026.
+- [x] Edge Function `external-oauth` publicada e ACTIVE (versão 1) em 9 dez 2026.
 - [ ] Testes reais de autorização, callback, cancelamento, replay, isolamento de conta, refresh e desconexão concluídos.
 - [ ] Revisão de escopos e consentimento de produto concluída.
 
 ## Estado desta preparação
 
-Estado em 9 de dezembro de 2026: Twitch e Spotify foram criados e seus Client ID/Client Secret cadastrados manualmente; `STEAM_OPENID_REALM`, `EXTERNAL_OAUTH_ENCRYPTION_KEY` e `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION=v1` também foram cadastrados. Google/YouTube permanece pendente. O Supabase MCP não permite ler o conteúdo dos secrets, então o cadastro é baseado na confirmação do responsável, não em inspeção dos valores. As migrations OAuth ainda não foram aplicadas e a Edge Function `external-oauth` ainda não foi publicada. Nenhuma conta externa foi conectada nem integração ativada.
+Estado em 9 de dezembro de 2026: Twitch e Spotify foram criados e seus Client ID/Client Secret cadastrados manualmente; `STEAM_OPENID_REALM`, `EXTERNAL_OAUTH_ENCRYPTION_KEY` e `EXTERNAL_OAUTH_ACTIVE_KEY_VERSION=v1` também foram cadastrados. Google/YouTube permanece pendente. O Supabase MCP não permite ler o conteúdo dos secrets, então o cadastro é baseado na confirmação do responsável, não em inspeção dos valores. As migrations OAuth foram aplicadas e a Edge Function `external-oauth` foi publicada e está ACTIVE (versão 1). Os testes reais com provedores ainda estão pendentes; nenhuma conta externa foi conectada e nenhuma integração foi considerada operacional.
