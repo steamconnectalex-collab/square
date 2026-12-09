@@ -22,7 +22,8 @@
       SUPABASE_URL: 'https://shmpnhabverirlkgmjat.supabase.co',
       SUPABASE_KEY: 'sb_publishable_hheLtzs5FTCrKYzIneWGog_Vmg24F0W',
       FN: '/api/auth',
-      CORE_ATTACHMENTS_ENABLED: false,
+      CORE_API_URL: 'https://shiqi-core-development.up.railway.app',
+      CORE_ATTACHMENTS_ENABLED: true,
       ENVIRONMENT: 'preview'
     };
     return;
