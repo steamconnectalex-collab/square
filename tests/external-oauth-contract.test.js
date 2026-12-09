@@ -6,6 +6,7 @@ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const handler = read('supabase/functions/external-oauth/index.ts');
 const migration = read('supabase/migrations/20261208210000_external_oauth_foundation.sql');
 const csrfMigration = read('supabase/migrations/20261208220000_external_oauth_csrf_confirmation.sql');
+const returnOriginMigration = read('supabase/migrations/20261209130000_external_oauth_return_origin.sql');
 const settings = read('site/settings-pages.js');
 const docs = read('docs/EXTERNAL_OAUTH_SECURITY.md');
 
@@ -51,5 +52,8 @@ assert.match(csrfMigration, /enable row level security/i, 'tabela de conexões p
 assert.match(csrfMigration, /revoke all on public\.external_oauth_pending from public, anon, authenticated/i, 'tickets e tokens pendentes não podem ser lidos por papéis públicos');
 assert.match(csrfMigration, /p\.user_id = p_user_id/i, 'RPC de confirmação deve exigir correspondência do usuário');
 assert.match(csrfMigration, /grant execute on function public\.claim_external_oauth_pending\(text, uuid\) to service_role/i, 'somente o backend pode consumir tickets');
+assert.match(returnOriginMigration, /add column if not exists return_origin text not null/i, 'state OAuth deve armazenar a origem de retorno');
+assert.match(returnOriginMigration, /returns table\(provider text, user_id uuid, verifier_ciphertext text, return_origin text\)/i, 'RPC de state deve retornar a origem armazenada');
+assert.match(returnOriginMigration, /grant execute on function public\.claim_external_oauth_state\(text\) to service_role/i, 'RPC atualizada continua restrita ao backend');
 
 console.log('External OAuth security contracts: OK');
