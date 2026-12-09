@@ -5,7 +5,7 @@
 const UPSTREAM = 'https://shmpnhabverirlkgmjat.supabase.co/functions/v1/auth';
 const PREVIEW_ANON_KEY = 'sb_publishable_hheLtzs5FTCrKYzIneWGog_Vmg24F0W';
 const ALLOWED_PATHS = new Set([
-  'health', 'signup', 'verify', 'resend', 'login', 'login/totp',
+  'health', 'guest/init', 'signup', 'verify', 'resend', 'login', 'login/totp',
   'forgot', 'reset', 'email/change/request', 'email/change/confirm',
   'account/deactivate', 'account/delete', 'mfa/enrolled-notification',
   'mfa/recovery', 'mfa/disable'
