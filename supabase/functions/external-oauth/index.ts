@@ -236,12 +236,15 @@ async function callback(req: Request) {
   const url = new URL(req.url);
   const p = provider(url.searchParams.get("provider"));
   const state = url.searchParams.get("state") || "";
-  const go = (result: string, prov = p || "unknown", ticket?: string, origin = SITE) => {
+  const go = (result: string, prov = p || "unknown", ticket?: string, origin = SITE, accountId?: string) => {
     const safeOrigin = allowedReturnOrigin(origin) || new URL(SITE).origin;
     const target = new URL("/", safeOrigin);
     target.searchParams.set("external_oauth", result);
     target.searchParams.set("provider", prov);
     if (ticket) target.searchParams.set("ticket", ticket);
+    // Carry the initiating Shiqi account identity back to the UI for a fail-closed
+    // session check. The one-time ticket remains bound to this same user in the database.
+    if (accountId) target.searchParams.set("account", accountId);
     return new Response(null, { status: 303, headers: {
       location: target.toString(), "cache-control": "no-store", "referrer-policy": "no-referrer",
     } });
@@ -285,7 +288,7 @@ async function callback(req: Request) {
       token_expires_at: expiry, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
     });
     if (pendingError) throw new Error("pending_connection_save_failed");
-    return go("confirm", p, ticket, returnOrigin);
+    return go("confirm", p, ticket, returnOrigin, row.user_id);
   } catch (e) {
     console.error("[external-oauth] callback failed", p, e instanceof Error ? e.message : "unknown");
     return go("failed", p, undefined, returnOrigin);
