@@ -655,6 +655,61 @@ page({ id: 'activity', label: 'Privacidade nas atividades', title: 'Privacidade 
 const APPS = [['Riot Games', '#D32F2F'], ['Battle.net', '#1D6FD8'], ['Bluesky', '#2E8BF0'], ['Letterboxd', '#3D8F4F'], ['PayPal', '#1A3D8F'], ['Reddit', '#E8480C'], ['Steam', '#1B2838', 'steam'], ['X', '#111'], ['eBay', '#C23A2A'], ['Crunchyroll', '#E8700C'], ['PlayStation', '#1F3FA8'], ['Spotify', '#1DB954', 'spotify'], ['Xbox', '#107C10'], ['Amazon Music', '#25C2D8'], ['Bungie', '#3A4650'], ['Site', '#4A4A5A'], ['Epic Games', '#2A2A32'], ['Facebook', '#1877F2'], ['GitHub', '#24292F'], ['Roblox', '#2A2A32'], ['Twitch', '#7B3FE4', 'twitch'], ['YouTube', '#E02020', 'youtube'], ['Google', '#FFFFFF', 'google']];
 const EXTERNAL_PROVIDERS = { Steam: 'steam', Twitch: 'twitch', Spotify: 'spotify', YouTube: 'youtube' };
 let externalConnections = { owner: '', loading: false, loaded: false, items: [], error: '' };
+let externalOAuthCallbackPromise = null;
+async function handleExternalOAuthCallback() {
+  const callbackUrl = new URL(window.location.href);
+  const callbackResult = callbackUrl.searchParams.get('external_oauth');
+  if (!callbackResult) return false;
+  if (externalOAuthCallbackPromise) return externalOAuthCallbackPromise;
+
+  const a = api(), me = a.me && a.me(), owner = me && me.id;
+  // Aguarda o app carregar a sessão/perfil. O callback fica na URL até haver
+  // uma identidade autenticada para comparar com a conta que iniciou o OAuth.
+  if (!owner || !a.authFetch) return false;
+
+  const callbackProvider = callbackUrl.searchParams.get('provider') || '';
+  const callbackTicket = callbackUrl.searchParams.get('ticket') || '';
+  const callbackAccount = callbackUrl.searchParams.get('account') || '';
+  callbackUrl.searchParams.delete('external_oauth');
+  callbackUrl.searchParams.delete('provider');
+  callbackUrl.searchParams.delete('ticket');
+  callbackUrl.searchParams.delete('account');
+  window.history.replaceState({}, document.title, callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
+
+  externalOAuthCallbackPromise = (async () => {
+    if (callbackResult === 'failed') {
+      toast('Não foi possível confirmar a conexão externa. Tente novamente.');
+      return false;
+    }
+    if (callbackResult !== 'confirm' || !callbackTicket) {
+      throw new Error('O retorno da conexão externa está incompleto. Inicie a conexão novamente.');
+    }
+    // O ticket é de uso único e também está vinculado à mesma conta no servidor.
+    if (!callbackAccount || callbackAccount !== owner) {
+      throw new Error('A conexão voltou para uma sessão Shiqi diferente da que iniciou o processo. Nenhuma conta foi alterada; entre novamente na sua conta original e tente conectar a Steam.');
+    }
+    const completeResponse = await a.authFetch('/functions/v1/external-oauth', {
+      method: 'POST', body: { action: 'complete', ticket: callbackTicket }
+    });
+    const completeData = await completeResponse.json().catch(() => ({}));
+    if (!completeResponse.ok || !completeData.connected) {
+      throw new Error(completeData.error || 'A confirmação precisa ser feita pela mesma conta Shiqi que iniciou a conexão.');
+    }
+    externalConnections.owner = owner;
+    externalConnections.loaded = false;
+    externalConnections.error = '';
+    toast('Conta ' + (callbackProvider || completeData.provider) + ' conectada com sucesso.');
+    return true;
+  })().catch((error) => {
+    externalConnections.owner = owner;
+    externalConnections.error = error.message || 'Não foi possível confirmar a conexão externa.';
+    toast(externalConnections.error);
+    return false;
+  }).finally(() => { externalOAuthCallbackPromise = null; });
+  return externalOAuthCallbackPromise;
+}
+SET.handleExternalOAuthCallback = handleExternalOAuthCallback;
+
 async function loadExternalConnections() {
   const a = api(), me = a.me && a.me(), owner = me && me.id;
   if (!owner) { externalConnections = { owner: '', loading: false, loaded: true, items: [], error: 'Entre na sua conta para consultar as conexões.' }; return; }
@@ -664,38 +719,7 @@ async function loadExternalConnections() {
   externalConnections.loading = true;
   const requestedOwner = owner;
   try {
-    const callbackUrl = new URL(window.location.href);
-    const callbackResult = callbackUrl.searchParams.get('external_oauth');
-    const callbackProvider = callbackUrl.searchParams.get('provider') || '';
-    const callbackTicket = callbackUrl.searchParams.get('ticket') || '';
-    const callbackAccount = callbackUrl.searchParams.get('account') || '';
-    if (callbackResult === 'confirm' && callbackTicket) {
-      // Remove one-time callback data from the address bar before processing it.
-      callbackUrl.searchParams.delete('external_oauth');
-      callbackUrl.searchParams.delete('provider');
-      callbackUrl.searchParams.delete('ticket');
-      callbackUrl.searchParams.delete('account');
-      window.history.replaceState({}, document.title, callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
-      // The callback must return to the exact Shiqi account that started this flow.
-      // This client check is an extra guard; the server independently enforces the
-      // same binding when it redeems the one-time ticket against the authenticated JWT.
-      if (!callbackAccount || callbackAccount !== requestedOwner) {
-        throw new Error('A conexão voltou para uma sessão Shiqi diferente da que iniciou o processo. Nenhuma conta foi alterada; entre novamente na sua conta original e tente conectar a Steam.');
-      }
-      const completeResponse = await a.authFetch('/functions/v1/external-oauth', {
-        method: 'POST', body: { action: 'complete', ticket: callbackTicket }
-      });
-      const completeData = await completeResponse.json().catch(() => ({}));
-      if (!completeResponse.ok || !completeData.connected) {
-        throw new Error(completeData.error || 'A confirmação precisa ser feita pela mesma conta Shiqi que iniciou a conexão.');
-      }
-      toast('Conta ' + (callbackProvider || completeData.provider) + ' conectada com sucesso.');
-    } else if (callbackResult === 'failed') {
-      callbackUrl.searchParams.delete('external_oauth');
-      callbackUrl.searchParams.delete('provider');
-      window.history.replaceState({}, document.title, callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
-      toast('Não foi possível confirmar a conexão externa. Tente novamente.');
-    }
+    await handleExternalOAuthCallback();
     const response = await a.authFetch('/functions/v1/external-oauth', { method: 'POST', body: { action: 'list' } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !Array.isArray(data.connections)) throw new Error(data.error || 'Não foi possível carregar as conexões.');
