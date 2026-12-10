@@ -251,12 +251,23 @@ async function steamCallback(url: URL) {
     const publicProfile = await fetch(profileUrl + "?xml=1", { signal: AbortSignal.timeout(5000) });
     if (publicProfile.ok) {
       const xml = await publicProfile.text();
-      const nameMatch = xml.match(/<steamID>(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))<\\/steamID>/i);
-      const avatarMatch = xml.match(/<avatarFull>(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))<\\/avatarFull>/i);
-      const rawName = (nameMatch?.[1] || nameMatch?.[2] || "").trim();
-      const rawAvatar = (avatarMatch?.[1] || avatarMatch?.[2] || "").trim();
+      const readTag = (tag: string) => {
+        const open = "<" + tag + ">", close = "</" + tag + ">";
+        const start = xml.indexOf(open);
+        if (start < 0) return "";
+        let value = xml.slice(start + open.length);
+        if (value.startsWith("<![CDATA[")) {
+          value = value.slice(9, value.indexOf("]]>") < 0 ? undefined : value.indexOf("]]>"));
+        } else {
+          const end = value.indexOf(close);
+          if (end >= 0) value = value.slice(0, end);
+        }
+        return value.trim();
+      };
+      const rawName = readTag("steamID");
+      const rawAvatar = readTag("avatarFull");
       if (rawName) displayName = rawName.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").slice(0, 120);
-      if (/^https:\\/\\//i.test(rawAvatar)) avatar = rawAvatar;
+      if (rawAvatar.startsWith("https://")) avatar = rawAvatar;
     }
   } catch {
     // A private or temporarily unavailable Steam profile still has a valid stable profile URL.
