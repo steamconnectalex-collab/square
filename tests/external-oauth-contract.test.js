@@ -26,7 +26,7 @@ assert.match(handler, /external_oauth_pending/, 'callback público deve apenas p
 assert.match(handler, /claim_external_oauth_pending/, 'a conclusão deve consumir ticket de uso único no servidor');
 assert.match(handler, /p_user_id: userId/, 'o ticket deve ser vinculado ao usuário autenticado atual');
 assert.match(handler, /body\.action === \"complete\"/, 'a conclusão deve exigir ação autenticada');
-assert.match(handler, /go\(\"confirm\", p, ticket\)/, 'callback deve redirecionar para confirmação autenticada');
+assert.match(handler, /go\("confirm", p, ticket, returnOrigin, row\.user_id\)/, 'callback deve retornar para a origem permitida e vincular a confirmação à conta Shiqi que iniciou o fluxo');
 assert.match(handler, /openid\.claimed_id/, 'SteamID deve vir da asserção OpenID, nunca do cliente');
 assert.match(handler, /access_token_ciphertext/, 'token de acesso deve ser persistido cifrado');
 assert.match(handler, /refresh_token_ciphertext/, 'token de renovação deve ser persistido cifrado');
