@@ -538,6 +538,10 @@ html.pf-high-contrast .gif-picker,html.pf-high-contrast .gif-search input{border
 .pconnection{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;padding:0;border:0;background:transparent;color:inherit}
 .pconnection-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;padding:4px;border:1px solid rgba(29,29,34,.16);border-radius:10px;background:linear-gradient(145deg,#2785bd,#10264d);cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
 .pconnection-icon:hover{transform:translateY(-1px);border-color:rgba(80,130,190,.65);box-shadow:0 2px 8px rgba(20,45,80,.18)}
+.pconnection-icon.provider-steam{background:linear-gradient(145deg,#278fc4,#10264d)}
+.pconnection-icon.provider-twitch{background:linear-gradient(145deg,#a970ff,#5422a5)}
+.pconnection-icon.provider-spotify{background:linear-gradient(145deg,#1ed760,#087d39)}
+.pconnection-icon.provider-youtube{background:linear-gradient(145deg,#ff4b4b,#a50000)}
 .pconnection-icon:focus-visible,.pconnection-name:focus-visible{outline:2px solid var(--accent,#7564c8);outline-offset:3px}
 .pconnection-icon img{display:block;width:100%;height:100%;object-fit:contain}
 .pconnection-name{display:inline-flex;align-items:center;gap:5px;min-height:34px;max-width:130px;padding:0 9px;border:1px solid rgba(29,29,34,.14);border-radius:9px;background:rgba(127,127,140,.08);color:inherit;text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap;transition:background .15s,border-color .15s}
