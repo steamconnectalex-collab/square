@@ -534,13 +534,17 @@ html.pf-high-contrast .gif-picker,html.pf-high-contrast .gif-search input{border
 @media(prefers-reduced-motion:reduce){.gif-result,.gif-message{scroll-behavior:auto;transition:none}}
 
 /* Contas externas no cartão de perfil */
-.pconnections{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
-.pconnection{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;padding:7px 10px;border:1px solid rgba(29,29,34,.12);border-radius:9px;background:rgba(127,127,140,.07);color:inherit;text-decoration:none;transition:background .15s,border-color .15s}
-.pconnection:hover{background:rgba(127,127,140,.14);border-color:rgba(127,127,140,.35)}
-.pconnection img{width:19px;height:19px;object-fit:contain;flex:0 0 19px}
-.pconnection-name{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pconnections{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin:14px 0 4px}
+.pconnection{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;padding:0;border:0;background:transparent;color:inherit}
+.pconnection-icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;padding:4px;border:1px solid rgba(29,29,34,.16);border-radius:10px;background:linear-gradient(145deg,#2785bd,#10264d);cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
+.pconnection-icon:hover{transform:translateY(-1px);border-color:rgba(80,130,190,.65);box-shadow:0 2px 8px rgba(20,45,80,.18)}
+.pconnection-icon:focus-visible,.pconnection-name:focus-visible{outline:2px solid var(--accent,#7564c8);outline-offset:3px}
+.pconnection-icon img{display:block;width:100%;height:100%;object-fit:contain}
+.pconnection-name{display:inline-flex;align-items:center;gap:5px;min-height:34px;max-width:130px;padding:0 9px;border:1px solid rgba(29,29,34,.14);border-radius:9px;background:rgba(127,127,140,.08);color:inherit;text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap;transition:background .15s,border-color .15s}
+.pconnection-name:hover{background:rgba(127,127,140,.16);border-color:rgba(127,127,140,.38)}
 .pconnection-external{font-size:11px;line-height:1;color:var(--soft);margin-left:1px;transform:translateY(-2px)}
 .pconnections-loading{margin:12px 0 4px;font-size:11px;color:var(--soft)}
+@media(prefers-reduced-motion:reduce){.pconnection-icon,.pconnection-name{transition:none}}
 
 
 /* Cartão de perfil expandido: largura preservada, altura quase total e rolagem própria. */
