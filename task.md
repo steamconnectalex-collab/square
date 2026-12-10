@@ -24,7 +24,7 @@
 - [x] Adicionada navegação acessível por botões, indicador da página atual e preservação da posição horizontal durante atualizações.
 - [x] Código enviado à branch preview/isolated-paralelo; deployment Vercel dpl_HZsyRtDqthNbMxSPLbVh42iZesj8 READY e alias estável apontando para ele.
 - [ ] Smoke test/CI do commit dde1a8098b132068faf08ac4ce9d258f0a3228ea (run #433) ainda pendente; validação visual humana no celular também pendente.
-- **Correção Steam implementada no código Preview:** o retorno OAuth agora é processado automaticamente após `loadWorld` carregar a identidade autenticada, sem depender da tela Apps conectados. A validação do ID da conta no cliente e o vínculo/uso único do ticket no servidor foram preservados. Adicionado smoke test com callback simulado para confirmar automaticamente e remover o ticket da URL. Aguardando CI e publicação Preview para testar com novo login Steam; o ticket antigo já expirou e não pode ser reaproveitado.
+- **Correção Steam implementada no código Preview:** o retorno OAuth agora é processado automaticamente após `loadWorld` carregar a identidade autenticada, sem depender da tela Apps conectados. A validação do ID da conta no cliente e o vínculo/uso único do ticket no servidor foram preservados. Adicionado smoke test com callback simulado para confirmar automaticamente e remover o ticket da URL. A primeira CI identificou uma expectativa desatualizada no contrato OAuth (formato antigo do redirecionamento); teste atualizado para exigir a origem permitida e o ID da conta vinculada. Aguardando nova CI; ticket antigo expirou e não pode ser reaproveitado.
 - **Produção:** nenhuma alteração, merge ou deploy.
 - **Produção:** nenhuma alteração, merge ou deploy.
 
