@@ -1544,6 +1544,9 @@ async function loadWorld(paint) {
     });
     w.world = 'ready'; w.werr = '';
     S.profile = Object.assign({}, S.profile, { display_name: w.me.name, username: w.me.user || (S.profile && S.profile.username) });
+    // Processa o retorno OAuth após a sessão e a identidade Shiqi estarem carregadas,
+    // sem depender de o usuário abrir Configurações > Apps conectados.
+    if (window.SQ_SET && typeof window.SQ_SET.handleExternalOAuthCallback === 'function') window.SQ_SET.handleExternalOAuthCallback();
     store.set('sq.profile', S.profile);
     fixSelection();
     presenceExpire();
