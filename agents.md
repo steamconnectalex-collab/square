@@ -24,16 +24,18 @@ A pessoa que está construindo este projeto é **iniciante**. Escreva e explique
    - Ao **surgir algo novo** a fazer: adicione em "O que ainda falta fazer".
    - Antes de adicionar uma tarefa, **procure se ela já existe** no arquivo, para não duplicar nem refazer o que já está feito.
    - Não deixe a atualização para o final: faça no momento em que acontece.
-8. **Envie ao GitHub a cada tarefa concluída.** Depois de concluir uma tarefa (e atualizar o `task.md`), faça `git add -A`, `git commit` e `git push origin main`, sem esperar a pessoa pedir. Assim, se o limite da conta acabar, nada fica preso na sessão e outra conta continua de onde parou. Nunca envie segredos (veja "Regras do projeto"). Se o envio falhar, avise a pessoa em linguagem simples.
+8. **Envie ao GitHub a cada tarefa concluída**, sempre exclusivamente para `preview/isolated-paralelo`. Nunca faça push, commit, merge ou deploy de código na `main`/produção sem autorização explícita do usuário. Nunca envie segredos (veja "Regras do projeto"). Se o envio falhar, avise a pessoa em linguagem simples.
 
 ## 3. Ao encerrar uma sessão
 
 7. **Antes de encerrar (ou se a pessoa disser que vai trocar de conta), envie tudo ao GitHub e registre no `task.md`**, na seção "Registro de sessões": o que foi feito, os problemas encontrados e o próximo passo. Confira também se "Em andamento agora" e "Próximo passo" estão corretos para a próxima IA.
 
-## Produção e sistema visual
+## Ambientes e publicação — regra operacional obrigatória
 
-- A `main` é a linha permanente do Shiqi. O site estático é publicado pelo projeto Vercel `square-chat` em `shiqi.com.br`. O Supabase de produção é o projeto `square` (`vjkqyqdabypdylhoupha`).
-- Antes de publicar, valide localmente com serviços simulados. Preserve autenticação, voz, cobrança, dados e migrações de produção.
+- **Todo desenvolvimento e toda validação devem ocorrer exclusivamente no Preview.** Branch Git: `preview/isolated-paralelo`; Supabase Preview: projeto `Paralelo`, ref `shmpnhabverirlkgmjat`; Vercel Preview: projeto `square-chat`, alias `square-chat-git-preview-isolated-paralelo-steamconnectalex-9536.vercel.app`.
+- **É proibido trabalhar diretamente na produção.** Não alterar `main`, Supabase `square` (`vjkqyqdabypdylhoupha`), domínio `shiqi.com.br`, variáveis ou aliases de produção sem autorização explícita do usuário.
+- Implementar e validar tudo no Preview primeiro. Só promover/mesclar para produção depois de testes aprovados e autorização explícita do usuário.
+- Não copiar usuários, sessões, dados pessoais ou secrets da produção para o Preview. Preserve autenticação, voz, cobrança, dados e migrações de produção.
 - As referências obrigatórias para novas telas são [DESIGN.md](design/reference/DESIGN.md), [tokens.json](design/reference/tokens.json), [theme.css](design/reference/theme.css) e [variables.css](design/reference/variables.css). A implementação compartilhada fica em [site/shiqi-theme.css](site/shiqi-theme.css).
 - Aplique os papéis e a hierarquia das referências à identidade do Shiqi. Use os tokens validados, Plus Jakarta Sans e Inter, e preserve os componentes existentes. Confira contraste, teclado, tema escuro, movimento reduzido e telas pequenas. A cor Fuchsia inválida, os intervalos descritivos e as escalas divergentes dos anexos usam os valores validados do Shiqi.
 
@@ -43,15 +45,15 @@ A pessoa que está construindo este projeto é **iniciante**. Escreva e explique
 - **Não existe etapa de build no site.** Ele é HTML, CSS e JavaScript puros em `site/`. Não adicione frameworks ou ferramentas de build sem a pessoa pedir.
 - **Testes:** depois de mudar o site, rode `node tests/smoke.js` (precisa do Playwright) e confira que tudo passa antes de publicar.
 - **Texto na tela e mensagens de erro para o usuário final:** sempre em português do Brasil.
-- **Publicação:** o site vai para a Vercel (projeto `square-chat`); o backend vai para o Supabase (função `auth`). Depois de publicar, confira no ar e registre no `task.md`.
+- **Publicação:** site e Edge Functions devem ser publicados somente nos ambientes Preview durante o desenvolvimento. Depois de publicar, confira cada camada no ambiente correto e registre no `task.md`.
 
 
 ## Estado operacional atualizado — 2026-12-03
 
-- Repositório principal: `steamconnectalex-collab/square`; branch permanente: `main`; domínio: `shiqi.com.br`; Vercel project: `square-chat`; Supabase principal: projeto `square` (`vjkqyqdabypdylhoupha`).
+- Repositório: `steamconnectalex-collab/square`; branch de desenvolvimento obrigatória: `preview/isolated-paralelo`; domínio oficial de produção: `shiqi.com.br` (não tocar sem autorização); Vercel project: `square-chat`; Supabase Preview: `Paralelo` (`shmpnhabverirlkgmjat`).
 - **Preferência de infraestrutura:** priorize GitHub Actions, Vercel e Supabase. Não crie novos serviços nem dependa de Railway para avançar, pois o usuário pediu para evitar novos custos/limites do Railway. O que já existe pode permanecer.
 - **Documentação obrigatória:** mantenha `task.md`, `README.md` e `agents.md` coerentes. Registre o que foi realmente feito, a data, PR/commit, validação, implantação e pendências. Não marque como validado algo que só foi revisado estaticamente.
-- **Fluxo Git:** trabalhe em branch própria, atualize os documentos, abra PR para `main), aguarde CI aplicável e faça merge quando os checks exigidos estiverem verdes. Não sobrescreva a `main` diretamente nem faça force-push. Depois do merge, confira o commit final e a implantação.
+- **Fluxo Git:** trabalhe exclusivamente na branch `preview/isolated-paralelo`, atualize os documentos e valide no Preview. Não abra PR para `main`, não faça merge para produção e não sobrescreva a `main` sem autorização explícita.
 - **Separação de publicação:** deploy READY da Vercel comprova o frontend daquele commit, não comprova deploy de Supabase Edge Functions, migrations nem serviços externos. Para funções, confira a versão/estado no Supabase; para migrations, confirme aplicação e efeito no banco; para Vercel, confira deployment, target production e aliases.
 - **Mercado Pago:** as alterações dos PRs #19, #20, #21, #25, #26 e #27 foram integradas à `main`. A integração contempla correções do comprador Sandbox, criação automática do usuário de teste, prevenção de assinaturas pendentes/ativas duplicadas, claim atômico/idempotência do webhook e tratamento de recurso 404 do simulador. Não usar credenciais de teste como credenciais live. Não ativar cobrança real nem afirmar que a Edge Function está atualizada sem verificar publicação no Supabase.
 - **Regras de negócio da loja:** itens adquiridos na loja podem ser equipados e permanecer permanentemente mesmo sem Turbo/Turbo Basic; assinaturas não liberam automaticamente todo o catálogo. Não reverter essa decisão sem pedido explícito.
