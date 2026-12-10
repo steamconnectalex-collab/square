@@ -827,6 +827,13 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('sem tempo real, as mensagens ainda chegam (consulta de reserva)', true);
   await page.screenshot({ path: OUT + '/2e-chat.png' });
   // cartão de perfil de outra pessoa
+  // O próprio usuário abre o menu inferior e toca novamente no próprio avatar para ver seu cartão.
+  await page.click('.x-ub .ub-me');
+  await page.waitForSelector('.upop .uav-profile[data-act="profile"][data-id="u1"]');
+  await page.click('.upop .uav-profile');
+  await page.waitForSelector('.pcard');
+  ok('menu do usuário abre o próprio cartão ao tocar no avatar pela segunda vez', (await page.locator('.pcard h3').textContent()).trim().length > 0);
+  await page.click('[data-act="modal-close"]');
   await page.click('#msgs [data-act="profile"][data-id="u2"]');
   await page.waitForSelector('.pcard');
   ok('cartão mostra nome, @usuário e bio', /Marina Rocha/.test(await page.textContent('.pcard')) && /@marina/.test(await page.textContent('.pcard')) && /jogos de plataforma/.test(await page.textContent('.pcard')));
