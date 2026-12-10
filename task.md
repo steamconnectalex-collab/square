@@ -28,6 +28,11 @@
 - **Produção:** nenhuma alteração, merge ou deploy.
 - **Produção:** nenhuma alteração, merge ou deploy.
 
+## Em andamento agora — apresentação compacta das contas conectadas (2026-12-10)
+
+- [ ] Substituir a apresentação em linha dos aplicativos por ícones quadrados com cantos arredondados; ao tocar no ícone, revelar o nome limitado a cinco caracteres e a seta; tocar no nome abre o perfil externo. Apenas um serviço expandido por vez, mantendo os nomes completos acessíveis por leitor de tela/tooltip.
+- [ ] Validar no smoke/CI e no Preview em celular e desktop. Alterações exclusivamente na branch `preview/isolated-paralelo`.
+
 ## Entrega em andamento — contas conectadas no cartão de perfil (2026-12-10)
 
 - [x] Usuário confirmou que Steam OpenID funciona ponta a ponta no celular: abre Steam, autentica, retorna por callback e mantém a mesma conta Shiqi.
