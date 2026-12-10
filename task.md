@@ -28,6 +28,12 @@
 - **Produção:** nenhuma alteração, merge ou deploy.
 - **Produção:** nenhuma alteração, merge ou deploy.
 
+## Em andamento agora — alinhamento do menu do servidor e domínio shiqi.gg (2026-12-10)
+
+- [ ] Corrigir o alinhamento dos itens `.smenu .pi`: textos à esquerda ao lado dos ícones, sem `space-between`; manter o ícone de convidar no extremo direito.
+- [ ] Validar CI/smoke e Preview em celular.
+- [ ] Investigar domínio `shiqi.gg`: está adicionado e verificado no projeto Vercel, porém a configuração DNS retornou `misconfigured: true`; confirmar registros atuais antes de orientar qualquer alteração. Não modificar DNS nem produção sem autorização.
+
 ## Em andamento agora — apresentação compacta das contas conectadas (2026-12-10)
 
 - [x] Implementada a apresentação compacta: ícones em quadrados com cantos arredondados; a Steam usa um SVG quadrado dedicado em azul com o símbolo branco; o toque revela somente os primeiros cinco caracteres e a seta; o nome abre o perfil externo. Apenas um serviço fica expandido por vez e o nome completo permanece disponível no título/descrição acessível.
