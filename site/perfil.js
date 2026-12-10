@@ -234,10 +234,10 @@ function paint() {
   if (!root) return;
   const keep = {}, ae = document.activeElement;
   const act = ae && ae.id && root.contains(ae) ? { id: ae.id, s: typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null } : null;
-  ['pf-scroll', 'pf-lscroll'].forEach((id) => { const e = document.getElementById(id); if (e) keep[id] = e.scrollTop; });
+  ['pf-scroll', 'pf-lscroll'].forEach((id) => { const e = document.getElementById(id); if (e) keep[id] = { top: e.scrollTop, left: e.scrollLeft }; });
   root.innerHTML = `<div class="pback"><div class="pwin${P.collapsed ? ' col' : ''}" role="dialog" aria-modal="true" aria-label="Editar perfil"><button type="button" class="pclose" data-pf="close" aria-label="Fechar">${ic(I.x, 18, '#55555F', 2)}</button>
-  ${P.pv ? '<div class="pf-pvbar" role="status"><span>Modo prévia do Turbo: só você vê, nada é salvo.</span><button type="button" class="plnk" data-pf="pvoff">Sair da prévia</button></div>' : ''}<div class="pcols" id="pf-scroll">${leftHTML()}<div class="pf-rest">${cardHTML()}${rightHTML()}</div></div>${saveBar()}</div>${modalHTML()}${warnHTML()}</div>`;
-  Object.keys(keep).forEach((id) => { const e = document.getElementById(id); if (e) e.scrollTop = keep[id]; });
+  ${P.pv ? '<div class="pf-pvbar" role="status"><span>Modo prévia do Turbo: só você vê, nada é salvo.</span><button type="button" class="plnk" data-pf="pvoff">Sair da prévia</button></div>' : ''}<nav class="pf-mobile-nav" aria-label="Navegação do editor"><button type="button" data-pf="mobile-page" data-page="0" aria-selected="${P.mobilePage === 0}">Editar</button><button type="button" data-pf="mobile-page" data-page="1" aria-selected="${P.mobilePage === 1}">Prévia</button><button type="button" data-pf="mobile-page" data-page="2" aria-selected="${P.mobilePage === 2}">Mural</button></nav><div class="pcols" id="pf-scroll">${leftHTML()}<div class="pf-rest">${cardHTML()}${rightHTML()}</div></div>${saveBar()}</div>${modalHTML()}${warnHTML()}</div>`;
+  Object.keys(keep).forEach((id) => { const e = document.getElementById(id); if (e) { e.scrollTop = keep[id].top; e.scrollLeft = keep[id].left; } });
   if (act) { const e = document.getElementById(act.id); if (e) { e.focus(); if (act.s && e.setSelectionRange) { try { e.setSelectionRange(act.s[0], act.s[1]); } catch (er) { /* tipo sem seleção */ } } } }
   if (P.modal && P.modal.k === 'crop') drawCrop();
 }
@@ -371,6 +371,7 @@ function onClick(e) {
     case 'profmenu': P.profMenu = !P.profMenu; paint(); break;
     case 'collapse': P.collapsed = !P.collapsed; paint(); break;
     case 'tab': P.tab = el.dataset.k; paint(); break;
+    case 'mobile-page': { const scroller = document.getElementById('pf-scroll'), page = Math.max(0, Math.min(2, Number(el.dataset.page) || 0)); if (scroller) scroller.scrollTo({ left: page * scroller.clientWidth, behavior: 'smooth' }); P.mobilePage = page; updateMobileNav(); break; }
     case 'picker': P.picker = !P.picker; paint(); break;
     case 'color': P.accent = el.dataset.c; paint(); break;
     case 'eyedrop': if (window.EyeDropper) { new window.EyeDropper().open().then((r) => { P.accent = r.sRGBHex; paint(); }).catch(() => {}); } else toast('Seu navegador não tem conta-gotas.'); break;
@@ -394,6 +395,8 @@ function onClick(e) {
     default: break;
   }
 }
+function updateMobileNav() { if (!root) return; root.querySelectorAll('.pf-mobile-nav [data-page]').forEach((b) => { b.setAttribute('aria-selected', String(Number(b.dataset.page) === P.mobilePage)); }); }
+function onScroll(e) { const el = e.target; if (!P || !el || el.id !== 'pf-scroll' || window.innerWidth > 640 || !el.clientWidth) return; const page = Math.max(0, Math.min(2, Math.round(el.scrollLeft / el.clientWidth))); if (page !== P.mobilePage) { P.mobilePage = page; updateMobileNav(); } }
 function onInput(e) {
   if (!P) return; const t = e.target, id = t.id;
   if (id === 'pf-name') P.name = t.value; else if (id === 'pf-status') P.status = t.value; else if (id === 'pf-bio') P.bio = t.value;
@@ -453,8 +456,8 @@ function open() {
   if (P) return;
   if (!me().id) { toast('Entre na sua conta para editar o perfil.'); return; }
   root = document.getElementById('perfroot');
-  if (!root) { root = document.createElement('div'); root.id = 'perfroot'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('pointerdown', dragStart); root.addEventListener('keydown', onKey); }
-  P = { tab: 'mural', collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, pv: false, ap: {}, inventory: [], equipped: {}, invLoaded: false, warn: false, x: getX() };
+  if (!root) { root = document.createElement('div'); root.id = 'perfroot'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('pointerdown', dragStart); root.addEventListener('keydown', onKey); root.addEventListener('scroll', onScroll, true); }
+  P = { tab: 'mural', mobilePage: 0, collapsed: false, modal: null, picker: false, profMenu: false, busy: false, err: '', pendingAvatar: null, pendingBlob: null, removeAvatar: false, crop: null, pv: false, ap: {}, inventory: [], equipped: {}, invLoaded: false, warn: false, x: getX() };
   fromMe(); document.body.classList.add('perfil-open'); root.hidden = false; paint();
   loadInventory().then(() => { if (P) paint(); }).catch(() => { if (P) { P.invLoaded = true; paint(); } });
   const c = root.querySelector('.pclose'); if (c) c.focus();
