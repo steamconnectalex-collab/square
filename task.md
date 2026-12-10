@@ -17,6 +17,15 @@
 
 ---
 
+## Entrega em andamento — editor de perfil horizontal no celular (2026-12-10)
+
+- [x] Confirmado que o editor já possui três áreas funcionais: opções de edição, prévia do perfil e mural (widgets/atividade/lista de desejos).
+- [ ] Implementar navegação horizontal por deslize entre Editar, Prévia e Mural apenas em telas de celular; preservar editor desktop/tablet.
+- [ ] Adicionar navegação acessível por botões e manter a posição horizontal ao atualizar a prévia.
+- [ ] Smoke test de viewport móvel e validação visual no Preview.
+- **Diagnóstico Steam:** o site Preview está configurado para o Supabase shmpnhabverirlkgmjat, mas a consulta direta à tabela public.external_connections nesse projeto retornou zero registros. Portanto, o cartão não está apenas escondendo uma conexão existente: não há registro Steam salvo nesse banco Preview. Próximo passo: rastrear a finalização do callback OAuth e o projeto de destino antes de pedir novo login.
+- **Produção:** nenhuma alteração, merge ou deploy.
+
 ## Entrega em andamento — contas conectadas no cartão de perfil (2026-12-10)
 
 - [x] Usuário confirmou que Steam OpenID funciona ponta a ponta no celular: abre Steam, autentica, retorna por callback e mantém a mesma conta Shiqi.
