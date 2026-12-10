@@ -2744,6 +2744,51 @@ function serverAuditDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('pt-BR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
 }
+async function loadProfileExternalConnections(modal) {
+  try {
+    const rows = await sb('/rest/v1/rpc/external_profiles', {
+      method: 'POST',
+      body: { p_ids: [modal.id] }
+    });
+    if (A && A.modal === modal) modal.connections = Array.isArray(rows) ? rows : [];
+  } catch {
+    if (A && A.modal === modal) modal.connectionsError = true;
+  } finally {
+    if (A && A.modal === modal) {
+      modal.connectionsLoading = false;
+      render();
+    }
+  }
+}
+
+function profileExternalConnectionsHTML(modal) {
+  const rows = (modal.connections || []).filter((x) =>
+    ['steam', 'twitch', 'spotify', 'youtube'].includes(x.provider) &&
+    typeof x.display_name === 'string' && typeof x.profile_url === 'string'
+  );
+  if (modal.connectionsLoading) return '<div class="pconnections-loading" role="status">Carregando contas conectadas…</div>';
+  if (!rows.length) return '';
+  return '<div class="pconnections" aria-label="Contas conectadas">' + rows.map((x) => {
+    let href = '';
+    try {
+      const u = new URL(x.profile_url);
+      if (u.protocol === 'https:' && (
+        (x.provider === 'steam' && u.hostname === 'steamcommunity.com') ||
+        (x.provider === 'twitch' && u.hostname === 'www.twitch.tv') ||
+        (x.provider === 'spotify' && u.hostname === 'open.spotify.com') ||
+        (x.provider === 'youtube' && (u.hostname === 'www.youtube.com' || u.hostname === 'youtube.com'))
+      )) href = u.toString();
+    } catch {}
+    if (!href) return '';
+    const label = x.provider.charAt(0).toUpperCase() + x.provider.slice(1);
+    return '<a class="pconnection" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="' +
+      esc(label + ': ' + x.display_name + ' — abrir perfil externo') + '">' +
+      '<img src="/assets/apps/' + esc(x.provider) + '.webp" alt="" loading="lazy" decoding="async">' +
+      '<span class="pconnection-name">' + esc(x.display_name) + '</span>' +
+      '<span class="pconnection-external" aria-hidden="true">↗</span></a>';
+  }).join('') + '</div>';
+}
+
 function modalHTML() {
   const m = A.modal; if (!m) return '';
   if (m.type === 'qs') return qsHTML();
@@ -2995,6 +3040,7 @@ function modalHTML() {
         <div class="pu">${p.user ? '@' + esc(p.user) : ''}</div>
         ${p.status ? `<div class="pst">${esc(p.status)}</div>` : ''}
         <p class="pbio${p.bio ? '' : ' none'}">${p.bio ? esc(p.bio) : 'Esta pessoa ainda não escreveu uma bio.'}</p>
+        ${profileExternalConnectionsHTML(m)}
         <dl class="pmeta"><div><dt>Membro desde</dt><dd>${esc(since)}</dd></div></dl>
         ${SPV('dev_mode', false) ? `<button type="button" class="lnk" data-act="copy-id" data-id="${esc(p.id)}">Copiar ID do usuário</button>` : ''}
       </div></div>`;
@@ -3658,7 +3704,12 @@ function modalAct(act, el, ev) {
     }
     case 'm-pub': if (A.modal) { A.modal.pub = !A.modal.pub; render(); focusModal(); } return true;
     case 'explore-join': { const m = A.modal; if (!m || m.busy) return true; m.busy = true; m.err = ''; render(); const id = el.dataset.id; rpc('join_public_server', { p_server: id }).then(async () => { await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); }).catch((e) => { m.busy = false; m.err = errText(e); if (A.modal === m) render(); }); return true; }
-    case 'profile': A.modal = { type: 'profile', id: el.dataset.id }; render(); return true;
+    case 'profile': {
+      const modal = A.modal = { type: 'profile', id: el.dataset.id, connections: [], connectionsLoading: true };
+      render();
+      loadProfileExternalConnections(modal);
+      return true;
+    }
     case 'edit-profile': A.modal = null; render(); if (window.SQ_PERFIL) window.SQ_PERFIL.open(); return true;
     case 'fr-add': friendAct('add', '', el.dataset.user); return true;
     case 'fr-accept': friendAct('accept', el.dataset.id); return true;
