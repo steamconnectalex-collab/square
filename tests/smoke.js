@@ -62,12 +62,12 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { externalProfiles: [{ user_id: 'u2', provider: 'steam', display_name: 'MarinaSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000000', avatar_url: null }], events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], auditCalls: [], auditLogs: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { externalProfiles: [{ user_id: 'u1', provider: 'steam', display_name: 'TesterSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000001', avatar_url: null }, { user_id: 'u2', provider: 'steam', display_name: 'MarinaSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000000', avatar_url: null }], events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], auditCalls: [], auditLogs: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     giftInbox: [{ id: 'gift-1', item_id: 'neo-d0', item_type: 'decor', item_title: 'Sakura Néon', approved_at: '2026-12-08T12:00:00.000Z', sender_username: 'marina', sender_display_name: 'Marina Rocha' }],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
       { id: 'u3', username: 'pedro', display_name: 'Pedro Alves', bio: '', status_text: '', accent: '#6FB3A0', last_seen: null, created_at: '2026-11-12T10:00:00Z' },
-      { id: 'u2', username: 'marina', display_name: 'Marina Rocha', bio: 'Gosto de jogos de plataforma.', status_text: 'Jogando', accent: '#E58FB0', last_seen: new Date().toISOString(), created_at: '2026-11-10T10:00:00Z' }
+      { id: 'u2', username: 'marina', display_name: 'Marina Rocha', bio: 'Gosto de jogos de plataforma.\\nMeu site: https://example.com/perfil.', status_text: 'Jogando', accent: '#E58FB0', last_seen: new Date().toISOString(), created_at: '2026-11-10T10:00:00Z' }
     ] };
   const rest = (req, url, body, send) => {
     const path = url.pathname.replace('/rest/v1/', ''), q = url.searchParams, m = req.method();
@@ -833,10 +833,16 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.click('.upop .uav-profile');
   await page.waitForSelector('.pcard');
   ok('menu do usuário abre o próprio cartão ao tocar no avatar pela segunda vez', (await page.locator('.pcard h3').textContent()).trim().length > 0);
+  await page.waitForSelector('.profile-modal .pconnection[href^="https://steamcommunity.com/profiles/"]');
+  ok('cartão próprio exibe a Steam conectada', /TesterSteam/.test(await page.locator('.profile-modal .pconnection').textContent()));
+  ok('cartão próprio reserva uma área para insígnias reais', /Insígnias/.test(await page.locator('.profile-modal').textContent()));
+  const profileModalBox = await page.locator('.profile-modal').boundingBox();
+  ok('cartão de perfil ocupa quase toda a altura disponível', !!profileModalBox && profileModalBox.height >= 700);
   await page.click('[data-act="modal-close"]');
   await page.click('#msgs [data-act="profile"][data-id="u2"]');
   await page.waitForSelector('.pcard');
   ok('cartão mostra nome, @usuário e bio', /Marina Rocha/.test(await page.textContent('.pcard')) && /@marina/.test(await page.textContent('.pcard')) && /jogos de plataforma/.test(await page.textContent('.pcard')));
+  ok('links HTTPS da bio viram links externos seguros', await page.locator('.pcard .pbio a[href="https://example.com/perfil"]').count() === 1 && await page.locator('.pcard .pbio a').getAttribute('rel') === 'noopener noreferrer');
   await page.screenshot({ path: OUT + '/2f-cartao.png' });
   await page.click('[data-act="modal-close"]');
   ok('fechar o cartão', (await page.locator('.modal').count()) === 0);
