@@ -1422,6 +1422,14 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   ok('abrir a conversa apaga a bolinha', true);
   await page.click('.x-ph [data-act="profile"]');
   await page.waitForSelector('.blink');
+  const steamIcon = page.locator('.pconnection-icon[data-provider="steam"]');
+  await page.waitForSelector('.pconnection-icon[data-provider="steam"]');
+  ok('cartão de perfil mostra a Steam inicialmente apenas como ícone quadrado', (await page.locator('.pconnection-name').count()) === 0 && await steamIcon.isVisible());
+  await steamIcon.click();
+  const steamName = page.locator('.pconnection-name');
+  ok('tocar no ícone revela até cinco caracteres e mantém o link externo', (await steamName.textContent()) === 'Teste' && (await steamName.getAttribute('href')).startsWith('https://steamcommunity.com/'));
+  await steamIcon.click();
+  ok('tocar novamente no ícone recolhe o nome', (await page.locator('.pconnection-name').count()) === 0);
   await page.click('.blink');
   await page.waitForSelector('.modal:has-text("Bloquear pessoa")');
   await page.click('[data-act="modal-submit"]');
