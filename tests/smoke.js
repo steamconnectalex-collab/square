@@ -62,7 +62,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], auditCalls: [], auditLogs: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { externalProfiles: [{ user_id: 'u2', provider: 'steam', display_name: 'MarinaSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000000', avatar_url: null }], events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], auditCalls: [], auditLogs: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     giftInbox: [{ id: 'gift-1', item_id: 'neo-d0', item_type: 'decor', item_title: 'Sakura Néon', approved_at: '2026-12-08T12:00:00.000Z', sender_username: 'marina', sender_display_name: 'Marina Rocha' }],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
@@ -104,6 +104,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
         return send(200, rows.slice(0, Number(body.p_limit || 50)));
       }
       if (fn === 'profiles_full') return send(200, world.profiles.filter((x) => (body.p_ids || []).includes(x.id)).map((x) => ({ id: x.id, bio: x.bio || '', status_text: x.status_text || '', accent: x.accent || '#9D8CCF', created_at: x.created_at || null, profile_updated_at: null })));
+      if (fn === 'external_profiles') return send(200, (world.externalProfiles || []).filter((x) => (body.p_ids || []).includes(x.user_id)));
       if (fn === 'create_server') {
         const id = 'srv' + world.nextId++;
         world.servers.push({ id, name: body.p_name, description: '', owner_id: 'u1', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_public: false });
@@ -1317,6 +1318,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForSelector('#msgs');
   await page.click('#msgs [data-act="profile"][data-id="u2"]');
   await page.waitForSelector('.pcard');
+  await page.waitForSelector('.pconnection[href^="https://steamcommunity.com/profiles/"]');
+  const steamProfileLink = page.locator('.pconnection');
+  ok('cartão de perfil mostra a Steam conectada com nome e link externo seguro', /MarinaSteam/.test(await steamProfileLink.textContent()) && await steamProfileLink.getAttribute('target') === '_blank' && /steam\\.webp$/.test(await steamProfileLink.locator('img').getAttribute('src')) && /noopener noreferrer/.test(await steamProfileLink.getAttribute('rel')));
   ok('cartão de pedido enviado oferece cancelar', /Cancelar pedido/.test(await page.textContent('.mfoot')));
   await page.click('[data-act="modal-close"]');
   // Marina aceita (chega pelo tempo real)
