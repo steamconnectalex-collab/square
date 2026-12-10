@@ -20,10 +20,12 @@
 ## Entrega em andamento — editor de perfil horizontal no celular (2026-12-10)
 
 - [x] Confirmado que o editor já possui três áreas funcionais: opções de edição, prévia do perfil e mural (widgets/atividade/lista de desejos).
-- [ ] Implementar navegação horizontal por deslize entre Editar, Prévia e Mural apenas em telas de celular; preservar editor desktop/tablet.
-- [ ] Adicionar navegação acessível por botões e manter a posição horizontal ao atualizar a prévia.
-- [ ] Smoke test de viewport móvel e validação visual no Preview.
-- **Diagnóstico Steam:** o site Preview está configurado para o Supabase shmpnhabverirlkgmjat, mas a consulta direta à tabela public.external_connections nesse projeto retornou zero registros. Portanto, o cartão não está apenas escondendo uma conexão existente: não há registro Steam salvo nesse banco Preview. Próximo passo: rastrear a finalização do callback OAuth e o projeto de destino antes de pedir novo login.
+- [x] Implementada navegação horizontal por deslize entre Editar, Prévia e Mural apenas em telas de até 640px; desktop e tablets preservam o layout existente.
+- [x] Adicionada navegação acessível por botões, indicador da página atual e preservação da posição horizontal durante atualizações.
+- [x] Código enviado à branch preview/isolated-paralelo; deployment Vercel dpl_HZsyRtDqthNbMxSPLbVh42iZesj8 READY e alias estável apontando para ele.
+- [ ] Smoke test/CI do commit dde1a8098b132068faf08ac4ce9d258f0a3228ea (run #433) ainda pendente; validação visual humana no celular também pendente.
+- **Diagnóstico Steam:** o Preview aponta corretamente para o Supabase shmpnhabverirlkgmjat. A tabela public.external_connections está vazia. Os logs mostram que o callback Steam foi validado e criou um registro temporário em public.external_oauth_pending às 15:02:17 UTC, mas não há chamada POST da ação complete; o ticket temporário expirou às 15:07:16 UTC. Assim, a etapa que confirma o ticket e grava em external_connections não foi executada. Não pedir novo login até corrigir/verificar por que o cliente não está processando o retorno OAuth.
+- **Produção:** nenhuma alteração, merge ou deploy.
 - **Produção:** nenhuma alteração, merge ou deploy.
 
 ## Entrega em andamento — contas conectadas no cartão de perfil (2026-12-10)
