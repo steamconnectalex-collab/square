@@ -30,8 +30,8 @@
 
 ## Em andamento agora — alinhamento do menu do servidor e domínio shiqi.gg (2026-12-10)
 
-- [ ] Corrigir o alinhamento dos itens `.smenu .pi`: textos à esquerda ao lado dos ícones, sem `space-between`; manter o ícone de convidar no extremo direito.
-- [ ] Validar CI/smoke e Preview em celular.
+- [x] Corrigido `.smenu .pi`: textos alinhados à esquerda ao lado dos ícones; o ícone de convidar permanece no extremo direito.
+- [ ] Validar CI/smoke e Preview em celular após o commit `90e483f6c280c873bf917af87e08a12cf70d2a4c`.
 - [ ] Investigar domínio `shiqi.gg`: está adicionado e verificado no projeto Vercel, porém a configuração DNS retornou `misconfigured: true`; confirmar registros atuais antes de orientar qualquer alteração. Não modificar DNS nem produção sem autorização.
 
 ## Em andamento agora — apresentação compacta das contas conectadas (2026-12-10)
