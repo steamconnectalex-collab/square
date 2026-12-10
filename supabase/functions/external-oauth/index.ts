@@ -129,8 +129,17 @@ function allowedReturnOrigin(value: string | null): string | null {
 }
 async function start(userId: string, p: Provider, origin: string | null) {
   const returnOrigin = allowedReturnOrigin(origin);
+  const providerConfigured = configured(p);
+  const steamRealm = p === "steam" ? Deno.env.get("STEAM_OPENID_REALM") : undefined;
+  console.info("[external-oauth] start diagnostic", JSON.stringify({
+    provider: p,
+    originAllowed: !!returnOrigin,
+    providerConfigured,
+    steamRealmConfigured: p === "steam" ? !!steamRealm : undefined,
+    steamRealmMatchesCallback: p === "steam" && steamRealm ? steamRealm === new URL(CALLBACK).origin : undefined,
+  }));
   if (!returnOrigin) return fail("Origem não autorizada para iniciar a conexão.", 403);
-  if (!configured(p)) return fail("Esta integração ainda não foi configurada.", 503);
+  if (!providerConfigured) return fail("Esta integração ainda não foi configurada.", 503);
   // Steam OpenID does not issue OAuth tokens or PKCE verifiers, so it must not
   // depend on the token-encryption secret. Other providers still require the key.
   if (p !== "steam") await encryptionKey();
