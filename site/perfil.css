@@ -241,3 +241,12 @@ body.perfil-open{overflow:hidden}
 }
 .pvpl{display:inline-block;position:relative;width:60px;height:22px;margin:0 0 4px 8px;vertical-align:middle;border-radius:6px;overflow:hidden}
 .pvpl .ja{position:absolute;inset:0}
+
+/* Contas externas exibidas no cartão público do perfil */
+.pconnections{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.pconnection{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;padding:7px 10px;border:1px solid var(--border,#34343d);border-radius:9px;background:rgba(255,255,255,.035);color:inherit;text-decoration:none;transition:background .15s,border-color .15s}
+.pconnection:hover{background:rgba(255,255,255,.085);border-color:rgba(255,255,255,.2)}
+.pconnection img{width:19px;height:19px;object-fit:contain;flex:0 0 19px}
+.pconnection-name{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pconnection-external{font-size:11px;line-height:1;color:var(--muted,#9999a5);margin-left:1px;transform:translateY(-2px)}
+.pconnections-loading{margin:12px 0 4px;font-size:11px;color:var(--muted,#9999a5)}
