@@ -62,7 +62,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   let qrPolls = 0;
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
-  const world = { externalProfiles: [{ user_id: 'u1', provider: 'steam', display_name: 'TesterSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000001', avatar_url: null }, { user_id: 'u2', provider: 'steam', display_name: 'MarinaSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000000', avatar_url: null }], events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], auditCalls: [], auditLogs: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
+  const world = { externalProfiles: [{ user_id: 'u1', provider: 'steam', display_name: 'TesterSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000001', avatar_url: null }, { user_id: 'u2', provider: 'steam', display_name: 'MarinaSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000000', avatar_url: null }], events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], externalOauthCompleteCalls: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], auditCalls: [], auditLogs: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
     giftInbox: [{ id: 'gift-1', item_id: 'neo-d0', item_type: 'decor', item_title: 'Sakura Néon', approved_at: '2026-12-08T12:00:00.000Z', sender_username: 'marina', sender_display_name: 'Marina Rocha' }],
     profiles: [
       { id: 'u1', username: 'tester', display_name: 'Tester Um', bio: '', status_text: '', accent: '#9D8CCF', last_seen: null, created_at: '2026-11-16T10:00:00Z' },
@@ -378,6 +378,10 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
       case '/functions/v1/mercadopago':
         if (body.action === 'shop_gift_inbox') return send(200, { gifts: world.giftInbox });
         return send(200, { items: [] });
+      case '/functions/v1/external-oauth':
+        if (body.action === 'complete') { world.externalOauthCompleteCalls.push(body); return send(200, { connected: true, provider: 'steam', display_name: 'TesterSteam' }); }
+        if (body.action === 'list') return send(200, { connections: [{ provider: 'steam', display_name: 'TesterSteam' }] });
+        return send(400, { error: 'invalid_action' });
       case '/functions/v1/gif-search':
         return send(200, { gifs: [{ id: 'gif-1', title: 'Raposa dançando', url: 'https://media.giphy.com/media/test/giphy.gif', still_url: 'https://media.giphy.com/media/test/200_s.gif' }] });
       default:
@@ -1600,7 +1604,21 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   const appr = calls.find((c) => c[1] === '/qr/approve');
   ok('aprovação enviou id e segredo', appr && appr[2].id && appr[2].approve_secret === 'abc' && appr[2].decision === 'approve');
 
-  // 10. mobile
+  // 10. retorno OAuth: confirmar o ticket após o boot, sem abrir Configurações > Apps conectados.
+  const oauthPage = await ctx.newPage();
+  const oauthTicket = 't'.repeat(64);
+  await oauthPage.addInitScript((s) => {
+    localStorage.setItem('sq.session', JSON.stringify(s));
+    localStorage.setItem('sq.profile', JSON.stringify({ username: 'tester', display_name: 'Tester Um' }));
+  }, session);
+  await oauthPage.goto(base + '/?external_oauth=confirm&provider=steam&ticket=' + oauthTicket + '&account=u1');
+  await oauthPage.waitForFunction(() => (document.getElementById('toast')?.textContent || '').includes('conectada com sucesso'), { timeout: 7000 });
+  const oauthComplete = world.externalOauthCompleteCalls.find((x) => x.ticket === oauthTicket);
+  ok('retorno Steam confirma ticket automaticamente após carregar a conta, sem abrir Apps conectados', !!oauthComplete && oauthComplete.action === 'complete');
+  ok('ticket OAuth é removido da barra de endereço depois de iniciar a confirmação', !/external_oauth|ticket=|account=u1/.test(oauthPage.url()));
+  await oauthPage.close();
+
+  // 11. mobile
   await page.evaluate(() => { localStorage.clear(); });
   const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await m.route('**/*', (r) => (r.request().url().startsWith('http://localhost:3100') ? r.continue() : r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"id":"56c06bd4-0010-4975-9206-096939283ab0","poll_secret":"p","ttl":120,"url":"https://square-chat.vercel.app/#qr?id=x&s=y"}' })));
