@@ -949,6 +949,18 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', n
   await page.waitForSelector('.upop');
   await page.click('.upop .pgrp [data-act="edit-profile"]');
   await page.waitForSelector('#perfroot .pwin');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(120);
+  ok('editor no celular apresenta três painéis navegáveis horizontalmente', (await page.locator('#perfroot .pf-mobile-nav button').count()) === 3 && await page.evaluate(() => { const e = document.getElementById('pf-scroll'); return e.scrollWidth >= e.clientWidth * 2.9 && e.scrollHeight <= e.clientHeight + 2; }));
+  await page.click('#perfroot .pf-mobile-nav [data-page="1"]');
+  await page.waitForFunction(() => { const e = document.getElementById('pf-scroll'); return e.scrollLeft >= e.clientWidth * 0.8 && document.querySelector('.pf-mobile-nav [data-page="1"]').getAttribute('aria-selected') === 'true'; });
+  ok('editor no celular navega para a prévia do perfil', true);
+  await page.click('#perfroot .pf-mobile-nav [data-page="2"]');
+  await page.waitForFunction(() => { const e = document.getElementById('pf-scroll'); return e.scrollLeft >= e.clientWidth * 1.8 && document.querySelector('.pf-mobile-nav [data-page="2"]').getAttribute('aria-selected') === 'true'; });
+  ok('editor no celular navega para o mural', true);
+  await page.click('#perfroot .pf-mobile-nav [data-page="0"]');
+  await page.waitForFunction(() => document.getElementById('pf-scroll').scrollLeft < 8);
+  await page.setViewportSize({ width: 1440, height: 900 });
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   await page.waitForTimeout(150);
   ok('editor de perfil abre com os blocos das fotos', /Placa de identificação/.test(await page.textContent('#perfroot')) && /Avatar e decorações/.test(await page.textContent('#perfroot')) && /Cor da faixa/.test(await page.textContent('#perfroot')) && /Efeitos de perfil e molduras/.test(await page.textContent('#perfroot')) && /Mural/.test(await page.textContent('#perfroot')) && /Membro desde/.test(await page.textContent('#perfroot')));
