@@ -2762,7 +2762,7 @@ async function loadProfileExternalConnections(modal) {
 }
 
 function profileBioHTML(value) {
-  const parts = String(value || '').split(/(https:\/\/[^\\s<]+)/gi);
+  const parts = String(value || '').split(/(https:\/\/[^\s<]+)/gi);
   return parts.map((part) => {
     if (!/^https:\/\//i.test(part)) return esc(part);
     const trailing = (part.match(/[),.!?;:]+$/) || [''])[0];
