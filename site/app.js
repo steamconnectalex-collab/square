@@ -2801,7 +2801,7 @@ function profileExternalConnectionsHTML(modal) {
     const shortName = Array.from(x.display_name).slice(0, 5).join('');
     return '<div class="pconnection' + (expanded ? ' expanded' : '') + '">' +
       '<button type="button" class="pconnection-icon" data-act="profile-connection-toggle" data-provider="' + esc(x.provider) + '" aria-expanded="' + expanded + '" aria-label="' + esc((expanded ? 'Ocultar' : 'Mostrar') + ' nome da conta ' + label) + '">' +
-      '<img src="/assets/apps/' + esc(x.provider) + '.webp" alt="" loading="lazy" decoding="async"></button>' +
+      '<img src="/assets/apps/' + (x.provider === 'steam' ? 'steam-square.svg' : esc(x.provider) + '.webp') + '" alt="" loading="lazy" decoding="async"></button>' +
       (expanded ? '<a class="pconnection-name" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.display_name) + '" aria-label="' + esc(label + ': ' + x.display_name + ' — abrir perfil externo') + '">' + esc(shortName) + '<span class="pconnection-external" aria-hidden="true">↗</span></a>' : '') +
       '</div>';
   }).join('') + '</div></section>';
