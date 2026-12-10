@@ -31,8 +31,8 @@
 ## Em andamento agora — alinhamento do menu do servidor e domínio shiqi.gg (2026-12-10)
 
 - [x] Corrigido `.smenu .pi`: textos alinhados à esquerda ao lado dos ícones; o ícone de convidar permanece no extremo direito.
-- [ ] Validar CI/smoke e Preview em celular após o commit `90e483f6c280c873bf917af87e08a12cf70d2a4c`.
-- [ ] Investigar domínio `shiqi.gg`: está adicionado e verificado no projeto Vercel, porém a configuração DNS retornou `misconfigured: true`; confirmar registros atuais antes de orientar qualquer alteração. Não modificar DNS nem produção sem autorização.
+- [ ] CI/smoke: run #457 (`90e483f6c280c873bf917af87e08a12cf70d2a4c`) em andamento; run #458 (`cab0fa3a3203f0311e988771dd809ffe49d6f955`) pendente. Frontend Preview deployment `dpl_5ZLc6gRrtHFe8wdKF8VHcS3NoGJi` READY; alias estável da branch atualizado. Falta conferir visualmente no celular.
+- [x] Auditoria Vercel `shiqi.gg`: domínio externo já adicionado ao projeto e `verified: true`, mas DNS retorna `misconfigured: true`; nameservers atuais `b3.share-dns.net` e `a3.share-dns.com`, sem DNS Zone na Vercel. Disponibilidade de compra retornou `false` (já registrado/indisponível). Domínio está associado sem `gitBranch`, portanto a associação é padrão do projeto e não foi alterada. Valores Vercel recomendados: A `@` → `216.198.79.1` (alternativa `64.29.17.1` ou `76.76.21.21`), CNAME `www` → `459d5dd4f98e02cc.vercel-dns-017.com.`. Aguardando confirmação do usuário sobre o painel DNS/registrador antes de qualquer modificação.
 
 ## Em andamento agora — apresentação compacta das contas conectadas (2026-12-10)
 
