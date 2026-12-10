@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-08 (Presentes e GIFs integrados no código; ativação externa pendente)
+> Última atualização: 2026-12-10 (Steam OpenID validado pelo usuário; exibição de contas conectadas no cartão de perfil implementada no Preview, aguardando validação visual/funcional)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -12,11 +12,24 @@
 - [x] **4. Web Push:** PR #66 integrada à `main` pelo merge commit `8c0f72de6210f8cc5360cf68b3aed17e149f1612`; CI, smoke, Edge Function type-check e PostgreSQL aprovados. Ativação ainda depende dos secrets VAPID, aplicação da migration e publicação da Edge Function/site, sem execução nesta etapa.
 - [x] **5. Filtros de conteúdo:** PR #67 integrada à `main` pelo merge commit `5c41ab4d4ff025ed3cb0ccb0f4fd2abc6f451f94`; classificação manual de anexos, opções mostrar/borrar/bloquear por categoria e contexto, proteção etária no cliente e no banco, filtro local de spam sem serviço pago. CI, smoke/browser, contratos e PostgreSQL aprovados. A migration ainda não foi aplicada ao Supabase; sem publicação de produção.
 - [x] **6. Presentes e GIFs:** PR #69 integrada à `main` pelo merge commit `62068d85bcc12da174bef076b8c8fa78f99a3892` (inventário, caixa de presentes e seletor GIPHY); PR #70 integrada pelo merge commit `ab6ac7c420384b0f35f26c261737adb5c181d202` (CSP do CDN GIPHY nos dois arquivos Vercel, origem CORS de produção e atalho de presente do chat para a Loja). O inventário lista presentes após pagamento aprovado; a entrega é automática no inventário. O seletor oferece busca/tendências GIPHY, classificação PG-13, validação do CDN, atribuição e respeito à preferência de animação. CI, smoke/browser, contratos e Deno type-check aprovados. Ativação pendente: adicionar secret `GIPHY_API_KEY`, publicar Edge Function `gif-search` com JWT obrigatório e republicar `mercadopago` para disponibilizar a caixa de presentes. Nenhum deploy foi feito.
-- [ ] **7. Integrações externas:** implementar conexões seguras para Steam (OpenID 2.0), Twitch, Spotify e YouTube (OAuth 2.0); seguir as três fases obrigatórias: arquitetura completa → cadastro de credenciais → ativação.
+- [ ] **7. Integrações externas:** estrutura segura implementada; Steam OpenID 2.0 conectado e validado manualmente pelo usuário no Preview em 2026-12-10. No Preview, o cartão de perfil agora consulta e exibe identidades externas (Steam/Twitch/Spotify/YouTube) respeitando `profile_share`, com links HTTPS permitidos e abertura em nova aba. Pendente: validação visual/funcional do cartão; conexão real de Twitch, Spotify e YouTube; concluir as demais integrações.
 - [ ] **8. Validação geral:** executar testes integrados e funcionais de ponta a ponta, registrando o que exige contas reais.
 
 ---
 
+## Entrega em andamento — contas conectadas no cartão de perfil (2026-12-10)
+
+- [x] Usuário confirmou que Steam OpenID funciona ponta a ponta no celular: abre Steam, autentica, retorna por callback e mantém a mesma conta Shiqi.
+- [x] Migration `20261210150700_external_profiles_public_view.sql` criada e aplicada somente no Supabase Preview. RPC `public.external_profiles(uuid[])` retorna apenas nome, provedor, avatar, URL pública e data de conexão; nunca retorna tokens. Respeita a mesma regra `profile_share` e a exigência de perfil ativo/servidor compartilhado usada pelo `profiles_full`.
+- [x] Cartão de perfil consulta as integrações permitidas e apresenta ícones oficiais, nome externo e indicador ↗; links aceitos apenas em HTTPS e domínios oficiais por provedor, com `target=_blank` e `rel=noopener noreferrer`.
+- [x] Steam: callback busca nome público/avatar pelo XML público da Steam sem exigir API key. A ação de listagem atualiza conexões antigas cujo nome ainda era `Steam <SteamID64>`.
+- [x] Edge Function `external-oauth` publicada no Supabase Preview, versão 12 ACTIVE.
+- [x] Frontend Preview: deployments Vercel READY; alias estável do Preview atualizado para o deployment mais recente da branch.
+- [ ] Executar `node tests/smoke.js`/CI no ambiente de desenvolvimento; o teste automatizado foi atualizado para cobrir o cartão Steam, mas ainda não foi executado nesta sessão.
+- [ ] Usuário validar no celular o cartão de perfil, nome Steam e abertura do link externo.
+- **Produção:** nenhuma alteração, merge ou deploy foi feito.
+
+---
 ## Auditoria de continuidade — 2026-12-07
 
 - [x] PR #43, #44 e #45 integradas à `main`; PR #44 aplicada no Supabase e PR #45 publicada na Vercel. A Central da Família ainda precisa de teste funcional com duas contas reais.
