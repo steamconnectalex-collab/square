@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-10 (Steam OpenID validado pelo usuário; exibição de contas conectadas no cartão de perfil implementada no Preview, aguardando validação visual/funcional)
+> Última atualização: 2026-12-10 (contas conectadas compactadas no cartão; testes adicionados, validação CI/Preview pendente)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -30,8 +30,8 @@
 
 ## Em andamento agora — apresentação compacta das contas conectadas (2026-12-10)
 
-- [ ] Substituir a apresentação em linha dos aplicativos por ícones quadrados com cantos arredondados; ao tocar no ícone, revelar o nome limitado a cinco caracteres e a seta; tocar no nome abre o perfil externo. Apenas um serviço expandido por vez, mantendo os nomes completos acessíveis por leitor de tela/tooltip.
-- [ ] Validar no smoke/CI e no Preview em celular e desktop. Alterações exclusivamente na branch `preview/isolated-paralelo`.
+- [x] Implementada a apresentação compacta: ícones em quadrados com cantos arredondados; o toque revela somente os primeiros cinco caracteres e a seta; o nome abre o perfil externo. Apenas um serviço fica expandido por vez e o nome completo permanece disponível no título/descrição acessível.
+- [ ] Validar o smoke/CI e conferir visualmente no Preview em celular e desktop. Alterações exclusivamente na branch `preview/isolated-paralelo`.
 
 ## Entrega em andamento — contas conectadas no cartão de perfil (2026-12-10)
 
