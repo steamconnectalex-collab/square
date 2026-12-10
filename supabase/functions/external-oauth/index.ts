@@ -93,7 +93,9 @@ function configured(p: Provider) {
   if (p === "twitch") return !!(Deno.env.get("TWITCH_CLIENT_ID") && Deno.env.get("TWITCH_CLIENT_SECRET"));
   if (p === "spotify") return !!(Deno.env.get("SPOTIFY_CLIENT_ID") && Deno.env.get("SPOTIFY_CLIENT_SECRET"));
   if (p === "youtube") return !!(Deno.env.get("GOOGLE_OAUTH_CLIENT_ID") && Deno.env.get("GOOGLE_OAUTH_CLIENT_SECRET"));
-  return !!Deno.env.get("STEAM_OPENID_REALM");
+  // Steam OpenID has no client secret. Derive its realm from the trusted callback URL
+  // so Preview and Production use their own Supabase project origin without manual secrets.
+  return new URL(CALLBACK).protocol === "https:";
 }
 function provider(v: unknown): Provider | null { return providers.includes(v as Provider) ? v as Provider : null; }
 function safeHttps(value: unknown) {
@@ -130,7 +132,7 @@ function allowedReturnOrigin(value: string | null): string | null {
 async function start(userId: string, p: Provider, origin: string | null) {
   const returnOrigin = allowedReturnOrigin(origin);
   const providerConfigured = configured(p);
-  const steamRealm = p === "steam" ? Deno.env.get("STEAM_OPENID_REALM") : undefined;
+  const steamRealm = p === "steam" ? new URL(CALLBACK).origin : undefined;
   console.info("[external-oauth] start diagnostic", JSON.stringify({
     provider: p,
     originAllowed: !!returnOrigin,
@@ -161,7 +163,7 @@ async function start(userId: string, p: Provider, origin: string | null) {
   if (error) throw new Error("state_create_failed");
   let target: URL;
   if (p === "steam") {
-    const realm = Deno.env.get("STEAM_OPENID_REALM")!;
+    const realm = new URL(CALLBACK).origin;
     if (!realm.startsWith("https://") || realm !== new URL(CALLBACK).origin) throw new Error("steam_realm_invalid");
     const returnTo = CALLBACK + "?provider=steam&state=" + encodeURIComponent(state);
     target = new URL("https://steamcommunity.com/openid/login");
