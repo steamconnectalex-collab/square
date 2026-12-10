@@ -2761,14 +2761,27 @@ async function loadProfileExternalConnections(modal) {
   }
 }
 
+function profileBioHTML(value) {
+  const parts = String(value || '').split(/(https:\/\/[^\\s<]+)/gi);
+  return parts.map((part) => {
+    if (!/^https:\/\//i.test(part)) return esc(part);
+    const trailing = (part.match(/[),.!?;:]+$/) || [''])[0];
+    const candidate = trailing ? part.slice(0, -trailing.length) : part;
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === 'https:' && !url.username && !url.password) return '<a href="' + esc(url.toString()) + '" target="_blank" rel="noopener noreferrer">' + esc(candidate) + '</a>' + esc(trailing);
+    } catch {}
+    return esc(part);
+  }).join('');
+}
 function profileExternalConnectionsHTML(modal) {
   const rows = (modal.connections || []).filter((x) =>
     ['steam', 'twitch', 'spotify', 'youtube'].includes(x.provider) &&
     typeof x.display_name === 'string' && typeof x.profile_url === 'string'
   );
-  if (modal.connectionsLoading) return '<div class="pconnections-loading" role="status">Carregando contas conectadas…</div>';
-  if (!rows.length) return '';
-  return '<div class="pconnections" aria-label="Contas conectadas">' + rows.map((x) => {
+  if (modal.connectionsLoading) return '<section class="psection"><h4>Aplicativos conectados</h4><div class="pconnections-loading" role="status">Carregando contas conectadas…</div></section>';
+  if (!rows.length) return modal.id === myId() ? '<section class="psection"><h4>Aplicativos conectados</h4><p class="pempty">Nenhum aplicativo conectado foi encontrado.</p></section>' : '';
+  return '<section class="psection"><h4>Aplicativos conectados</h4><div class="pconnections" aria-label="Contas conectadas">' + rows.map((x) => {
     let href = '';
     try {
       const u = new URL(x.profile_url);
@@ -2786,7 +2799,7 @@ function profileExternalConnectionsHTML(modal) {
       '<img src="/assets/apps/' + esc(x.provider) + '.webp" alt="" loading="lazy" decoding="async">' +
       '<span class="pconnection-name">' + esc(x.display_name) + '</span>' +
       '<span class="pconnection-external" aria-hidden="true">↗</span></a>';
-  }).join('') + '</div>';
+  }).join('') + '</div></section>';
 }
 
 function modalHTML() {
@@ -3039,8 +3052,9 @@ function modalHTML() {
         <h3>${esc(p.name)}${p.on ? '<i class="pon" title="Online"></i>' : ''}</h3>
         <div class="pu">${p.user ? '@' + esc(p.user) : ''}</div>
         ${p.status ? `<div class="pst">${esc(p.status)}</div>` : ''}
-        <p class="pbio${p.bio ? '' : ' none'}">${p.bio ? esc(p.bio) : 'Esta pessoa ainda não escreveu uma bio.'}</p>
+        <section class="psection pabout"><h4>Sobre mim</h4><p class="pbio${p.bio ? '' : ' none'}">${p.bio ? profileBioHTML(p.bio) : 'Esta pessoa ainda não escreveu uma bio.'}</p></section>
         ${profileExternalConnectionsHTML(m)}
+        <section class="psection"><h4>Insígnias</h4><div class="pempty">As insígnias conquistadas aparecerão aqui.</div></section>
         <dl class="pmeta"><div><dt>Membro desde</dt><dd>${esc(since)}</dd></div></dl>
         ${SPV('dev_mode', false) ? `<button type="button" class="lnk" data-act="copy-id" data-id="${esc(p.id)}">Copiar ID do usuário</button>` : ''}
       </div></div>`;
@@ -3127,7 +3141,7 @@ function modalHTML() {
   const roleEditorFooter = m.type === 'server-role-edit'
     ? `<button type="button" class="mbtn ghost" data-act="server-role-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar cargo'}</button>`
     : null;
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
