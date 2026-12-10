@@ -129,6 +129,11 @@
 - [x] Confirmado que existe um comprador Sandbox em `billing_test_accounts`; a função usa esse e-mail automaticamente quando `MERCADOPAGO_TEST_PAYER_EMAIL` não está definido. A variável é apenas uma substituição opcional, não um bloqueio.
 - [ ] Validar o botão de assinatura ponta a ponta com comprador e uma sessão autenticada do Shiqi. A senha do comprador fica no painel do Mercado Pago Developers e não é armazenada no banco; nenhuma cobrança real deve ser iniciada.
 
+## Em andamento agora (2026-12-10)
+
+- [x] **Cartão do próprio perfil:** no menu do usuário no canto inferior esquerdo, o avatar interno agora é clicável e abre o próprio cartão (incluindo as conexões externas). O primeiro toque continua abrindo o menu normalmente; o segundo toque no avatar dentro do menu abre o cartão.
+- [x] **Perfil próprio nas mensagens:** os nomes e avatares de autores já usam a ação de perfil com o ID do autor; como `findPerson(myId())` resolve para `A.me`, o clique no próprio nome/avatares das mensagens abre o mesmo cartão. Incluído teste automatizado do acesso pelo menu.
+- [ ] Executar smoke/CI e validar no Preview em celular e desktop. Nenhuma alteração na produção.
 ## Em andamento agora (2026-12-08)
 - [~] **Integrações externas — arquitetura OAuth segura:** branch `feat/secure-external-oauth-foundation`. Primeira implementação criada: migration com tabelas isoladas por RLS e privilégios apenas para `service_role`, consumo atômico de state de uso único, Edge Function com validação de sessão no servidor, PKCE S256 para Spotify/YouTube, Steam OpenID verificado no endpoint oficial, criptografia AES-256-GCM dos tokens e tela inicial de conexão/desconexão. Nenhuma credencial cadastrada, migration aplicada, conta conectada ou integração ativada. Pendente: revisão de segurança, completar/validar fluxo e refresh/revogação, testes Deno/contratos/CI e PR. Só depois de arquitetura aprovada começa cadastro de credenciais.
 - [x] **Filtros de conteúdo:** PR #67 integrada pelo merge commit `5c41ab4d4ff025ed3cb0ccb0f4fd2abc6f451f94`; CI `Shiqi CI` e `Site smoke tests` aprovados no commit `5afba2c5e35b7243f6bd75a314be51d8dbba2041`. O estado de Vercel do preview foi aprovado; nenhuma publicação manual em produção, aplicação de migration ou deploy Supabase foi feita.
@@ -358,6 +363,11 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 
 ---
 
+### 2026-12-10 — Cartão do próprio perfil
+- Implementado no Preview: segundo toque no avatar dentro do menu inferior esquerdo abre o cartão do próprio usuário; o primeiro toque no botão inferior segue abrindo o menu. O cartão reutiliza a tela de perfil existente e carrega conexões externas como no perfil de terceiros.
+- Nomes e avatares nas mensagens já apontavam para a ação `profile`; confirmado que `findPerson(myId())` retorna `A.me`, portanto o próprio cartão também abre ao clicar no nome/avatar nas mensagens.
+- Atualizados `site/app.js`, `site/shell.css` e `tests/smoke.js`; teste cobre o fluxo de abrir menu e tocar no avatar próprio.
+- **Pendente:** executar smoke/CI e conferir o fluxo no Preview em celular e desktop. Produção não foi alterada.
 ## Registro de sessões
 
 ### 2026-11-16
