@@ -242,7 +242,26 @@ async function steamCallback(url: URL) {
   const body = await response.text();
   if (!response.ok || !/^is_valid:true\s*$/m.test(body)) throw new Error("steam_assertion_invalid");
   const steamId = match[1];
-  return { id: steamId, name: "Steam " + steamId, avatar: null, url: "https://steamcommunity.com/profiles/" + steamId };
+  const profileUrl = "https://steamcommunity.com/profiles/" + steamId;
+  let displayName = "Steam " + steamId;
+  let avatar: string | null = null;
+  // Steam OpenID returns the immutable SteamID64, not the public persona name.
+  // Read only the public community profile XML; no API key or additional OAuth scope is needed.
+  try {
+    const publicProfile = await fetch(profileUrl + "?xml=1", { signal: AbortSignal.timeout(5000) });
+    if (publicProfile.ok) {
+      const xml = await publicProfile.text();
+      const nameMatch = xml.match(/<steamID>(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))<\\/steamID>/i);
+      const avatarMatch = xml.match(/<avatarFull>(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))<\\/avatarFull>/i);
+      const rawName = (nameMatch?.[1] || nameMatch?.[2] || "").trim();
+      const rawAvatar = (avatarMatch?.[1] || avatarMatch?.[2] || "").trim();
+      if (rawName) displayName = rawName.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").slice(0, 120);
+      if (/^https:\\/\\//i.test(rawAvatar)) avatar = rawAvatar;
+    }
+  } catch {
+    // A private or temporarily unavailable Steam profile still has a valid stable profile URL.
+  }
+  return { id: steamId, name: displayName, avatar, url: profileUrl };
 }
 async function callback(req: Request) {
   const url = new URL(req.url);
