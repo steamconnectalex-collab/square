@@ -395,10 +395,12 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return fail("Método não permitido.", 405);
   const uid = await userId(req);
   if (!uid) return fail("Sua sessão expirou. Entre novamente.", 401);
+  let actionStage = "parse_request";
   try {
     const body = await req.json().catch(() => ({}));
     if (body.action === "start") {
       const p = provider(body.provider); if (!p) return fail("Integração inválida.");
+      actionStage = "start:" + p;
       return await start(uid, p, req.headers.get("origin"));
     }
     if (body.action === "complete") {
@@ -429,7 +431,9 @@ Deno.serve(async (req) => {
     }
     return fail("Ação inválida.");
   } catch (e) {
-    console.error("[external-oauth] request failed", e instanceof Error ? e.message : "unknown");
+    // Diagnostic only: stage and sanitized error code; never log tokens, secrets, state, or user data.
+    const errorCode = e instanceof Error ? e.message.slice(0, 100) : "unknown";
+    console.error("[external-oauth] request failed", actionStage, errorCode);
     return fail("Não foi possível concluir a operação. Tente novamente.", 503);
   }
 });
