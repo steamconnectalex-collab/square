@@ -123,6 +123,11 @@ body.perfil-open{overflow:hidden}
 .pwi b{padding:6px 10px 0;font-size:12.5px}
 .pwi .jpr{padding:0 10px;font-size:12px}
 
+/* Navegação horizontal do editor em celulares. */
+.pf-mobile-nav{display:none;flex:none;align-items:center;gap:6px;padding:9px 56px 9px 12px;background:rgba(236,236,244,.94);border-bottom:1px solid rgba(29,29,34,.08)}
+.pf-mobile-nav button{flex:1;min-width:0;height:36px;border-radius:10px;background:transparent;color:var(--muted);font-size:13px;font-weight:800}
+.pf-mobile-nav button[aria-selected="true"]{background:#3B3B96;color:#fff}
+
 /* barra de salvar */
 .pf-save{position:absolute;left:16px;right:16px;bottom:14px;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 18px;border-radius:14px;background:var(--ink);color:#fff;box-shadow:0 10px 30px rgba(20,20,40,.4)}
 .pf-save>span{flex:1;font-size:14px;font-weight:600}
@@ -219,6 +224,18 @@ body.perfil-open{overflow:hidden}
   .pback{padding:0}
   .pwin{height:100%;border-radius:0}
   .pwin .pclose{top:10px;right:10px}
+  .pf-mobile-nav{display:flex}
+  .pcols{display:flex;flex:1 1 auto;flex-flow:row nowrap;width:100%;min-height:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none}
+  .pcols::-webkit-scrollbar{display:none;width:0;height:0}
+  .pf-left{flex:0 0 100%;width:100%;height:100%;min-width:0;overflow:hidden;scroll-snap-align:start}
+  .pf-rest{display:flex;flex:0 0 200%;width:200%;height:100%;min-width:0}
+  .pf-rest>.pf-mid,.pf-rest>.pf-right{flex:0 0 50%;width:50%;height:100%;min-width:0;overflow-x:hidden;overflow-y:auto;scroll-snap-align:start;overscroll-behavior:contain}
+  .pf-left,.pf-ls,.pf-mid,.pf-right{min-height:0}
+  .pf-ls{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+  .pwin.col .pf-ls{display:flex}
+  .pf-mid{padding:16px 14px 100px}
+  .pf-right{padding:16px 14px 100px}
+  .ptabs{margin-top:28px;gap:12px;flex-wrap:wrap}
   .pwg{grid-template-columns:1fr}
   .pm{border-radius:16px}
   .pimg{height:150px}
