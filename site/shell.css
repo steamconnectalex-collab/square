@@ -921,3 +921,8 @@ html[data-side="roomy"] .x-cs .dmr { min-height: 52px; padding-block: 7px; gap: 
 html[data-side="roomy"] .x-cs .chn { height: 42px; font-size: 15px; }
 html[data-side="roomy"] .x-cs .xvu { padding-block: 6px; font-size: 13.5px; }
 html[data-side="roomy"] .x-cs .sech .sect { padding-block: 6px; }
+
+/* A foto no menu do usuário abre o próprio cartão de perfil. */
+.uav-profile{display:inline-flex;flex:0 0 auto;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;line-height:0}
+.uav-profile:focus-visible{outline:3px solid var(--accent,#9D8CCF);outline-offset:4px}
+.uav-profile:hover{filter:brightness(.96)}
