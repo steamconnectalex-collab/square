@@ -24,7 +24,7 @@
 - [x] Adicionada navegação acessível por botões, indicador da página atual e preservação da posição horizontal durante atualizações.
 - [x] Código enviado à branch preview/isolated-paralelo; deployment Vercel dpl_HZsyRtDqthNbMxSPLbVh42iZesj8 READY e alias estável apontando para ele.
 - [ ] Smoke test/CI do commit dde1a8098b132068faf08ac4ce9d258f0a3228ea (run #433) ainda pendente; validação visual humana no celular também pendente.
-- **Diagnóstico Steam:** o Preview aponta corretamente para o Supabase shmpnhabverirlkgmjat. A tabela public.external_connections está vazia. Os logs mostram que o callback Steam foi validado e criou um registro temporário em public.external_oauth_pending às 15:02:17 UTC, mas não há chamada POST da ação complete; o ticket temporário expirou às 15:07:16 UTC. Assim, a etapa que confirma o ticket e grava em external_connections não foi executada. Não pedir novo login até corrigir/verificar por que o cliente não está processando o retorno OAuth.
+- **Em andamento — correção Steam:** o Preview aponta corretamente para o Supabase shmpnhabverirlkgmjat. O callback cria o ticket temporário, mas o cliente só processava `external_oauth=confirm` ao abrir Configurações → Apps conectados. Como o callback redireciona para a raiz do site, essa tela não era aberta automaticamente; o ticket expirava sem ser confirmado. Corrigir para processar após a sessão e o perfil Shiqi estarem carregados, independentemente da tela.
 - **Produção:** nenhuma alteração, merge ou deploy.
 - **Produção:** nenhuma alteração, merge ou deploy.
 
