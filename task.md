@@ -24,7 +24,7 @@
 - [x] Adicionada navegação acessível por botões, indicador da página atual e preservação da posição horizontal durante atualizações.
 - [x] Código enviado à branch preview/isolated-paralelo; deployment Vercel dpl_HZsyRtDqthNbMxSPLbVh42iZesj8 READY e alias estável apontando para ele.
 - [ ] Smoke test/CI do commit dde1a8098b132068faf08ac4ce9d258f0a3228ea (run #433) ainda pendente; validação visual humana no celular também pendente.
-- **Em andamento — correção Steam:** o Preview aponta corretamente para o Supabase shmpnhabverirlkgmjat. O callback cria o ticket temporário, mas o cliente só processava `external_oauth=confirm` ao abrir Configurações → Apps conectados. Como o callback redireciona para a raiz do site, essa tela não era aberta automaticamente; o ticket expirava sem ser confirmado. Corrigir para processar após a sessão e o perfil Shiqi estarem carregados, independentemente da tela.
+- **Correção Steam implementada no código Preview:** o retorno OAuth agora é processado automaticamente após `loadWorld` carregar a identidade autenticada, sem depender da tela Apps conectados. A validação do ID da conta no cliente e o vínculo/uso único do ticket no servidor foram preservados. Adicionado smoke test com callback simulado para confirmar automaticamente e remover o ticket da URL. Aguardando CI e publicação Preview para testar com novo login Steam; o ticket antigo já expirou e não pode ser reaproveitado.
 - **Produção:** nenhuma alteração, merge ou deploy.
 - **Produção:** nenhuma alteração, merge ou deploy.
 
