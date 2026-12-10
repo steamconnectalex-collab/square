@@ -31,7 +31,7 @@
 ## Em andamento agora — apresentação compacta das contas conectadas (2026-12-10)
 
 - [x] Implementada a apresentação compacta: ícones em quadrados com cantos arredondados; a Steam usa um SVG quadrado dedicado em azul com o símbolo branco; o toque revela somente os primeiros cinco caracteres e a seta; o nome abre o perfil externo. Apenas um serviço fica expandido por vez e o nome completo permanece disponível no título/descrição acessível.
-- [ ] Aguardar o smoke/CI do commit `ae5fa44491e2a13c8521a7fc64173018b2f9df65` e conferir visualmente no Preview em celular e desktop. Alterações exclusivamente na branch `preview/isolated-paralelo`.
+- [ ] Aguardar o smoke/CI do commit `ae5fa44491e2a13c8521a7fc64173018b2f9df65` (run #447, ainda pendente) e conferir visualmente no Preview em celular e desktop. Frontend Vercel `dpl_AowJqbaEYGtaw7rDngEmvPCzvvd2` está READY no target Preview; alias estável da branch permanece ativo. Alterações exclusivamente na branch `preview/isolated-paralelo`.
 
 ## Entrega em andamento — contas conectadas no cartão de perfil (2026-12-10)
 
