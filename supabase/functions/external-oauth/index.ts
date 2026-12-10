@@ -131,8 +131,9 @@ async function start(userId: string, p: Provider, origin: string | null) {
   const returnOrigin = allowedReturnOrigin(origin);
   if (!returnOrigin) return fail("Origem não autorizada para iniciar a conexão.", 403);
   if (!configured(p)) return fail("Esta integração ainda não foi configurada.", 503);
-  // Token encryption must be ready before any authorization transaction can be created.
-  await encryptionKey();
+  // Steam OpenID does not issue OAuth tokens or PKCE verifiers, so it must not
+  // depend on the token-encryption secret. Other providers still require the key.
+  if (p !== "steam") await encryptionKey();
   const { data: recent, error: rateError } = await PRIVATE.from("external_oauth_states").select("state_hash")
     .eq("user_id", userId).gte("created_at", new Date(Date.now() - 60_000).toISOString()).limit(5);
   if (rateError) throw new Error("state_rate_check_failed");
