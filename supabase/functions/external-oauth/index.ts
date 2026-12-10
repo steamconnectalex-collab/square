@@ -226,6 +226,38 @@ async function profile(p: Provider, token: string) {
   const x = data.items?.[0]; if (!x?.id) throw new Error("provider_identity_missing");
   return { id: String(x.id), name: String(x.snippet?.title || "YouTube"), avatar: x.snippet?.thumbnails?.default?.url || null, url: "https://www.youtube.com/channel/" + encodeURIComponent(x.id) };
 }
+async function steamPublicProfile(steamId: string) {
+  const profileUrl = "https://steamcommunity.com/profiles/" + steamId;
+  let displayName = "Steam " + steamId;
+  let avatar: string | null = null;
+  try {
+    const response = await fetch(profileUrl + "?xml=1", { signal: AbortSignal.timeout(5000) });
+    if (response.ok) {
+      const xml = await response.text();
+      const readTag = (tag: string) => {
+        const open = "<" + tag + ">", close = "</" + tag + ">";
+        const start = xml.indexOf(open);
+        if (start < 0) return "";
+        let value = xml.slice(start + open.length);
+        if (value.startsWith("<![CDATA[")) {
+          const finish = value.indexOf("]]>");
+          value = value.slice(9, finish < 0 ? undefined : finish);
+        } else {
+          const finish = value.indexOf(close);
+          if (finish >= 0) value = value.slice(0, finish);
+        }
+        return value.trim();
+      };
+      const rawName = readTag("steamID");
+      const rawAvatar = readTag("avatarFull");
+      if (rawName) displayName = rawName.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").slice(0, 120);
+      if (rawAvatar.startsWith("https://")) avatar = rawAvatar;
+    }
+  } catch {
+    // Private/unavailable profile: keep the stable SteamID profile link.
+  }
+  return { id: steamId, name: displayName, avatar, url: profileUrl };
+}
 async function steamCallback(url: URL) {
   const claimed = url.searchParams.get("openid.claimed_id") || "";
   const identity = url.searchParams.get("openid.identity") || "";
@@ -241,38 +273,7 @@ async function steamCallback(url: URL) {
   const response = await fetch("https://steamcommunity.com/openid/login", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: params, signal: AbortSignal.timeout(8000) });
   const body = await response.text();
   if (!response.ok || !/^is_valid:true\s*$/m.test(body)) throw new Error("steam_assertion_invalid");
-  const steamId = match[1];
-  const profileUrl = "https://steamcommunity.com/profiles/" + steamId;
-  let displayName = "Steam " + steamId;
-  let avatar: string | null = null;
-  // Steam OpenID returns the immutable SteamID64, not the public persona name.
-  // Read only the public community profile XML; no API key or additional OAuth scope is needed.
-  try {
-    const publicProfile = await fetch(profileUrl + "?xml=1", { signal: AbortSignal.timeout(5000) });
-    if (publicProfile.ok) {
-      const xml = await publicProfile.text();
-      const readTag = (tag: string) => {
-        const open = "<" + tag + ">", close = "</" + tag + ">";
-        const start = xml.indexOf(open);
-        if (start < 0) return "";
-        let value = xml.slice(start + open.length);
-        if (value.startsWith("<![CDATA[")) {
-          value = value.slice(9, value.indexOf("]]>") < 0 ? undefined : value.indexOf("]]>"));
-        } else {
-          const end = value.indexOf(close);
-          if (end >= 0) value = value.slice(0, end);
-        }
-        return value.trim();
-      };
-      const rawName = readTag("steamID");
-      const rawAvatar = readTag("avatarFull");
-      if (rawName) displayName = rawName.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").slice(0, 120);
-      if (rawAvatar.startsWith("https://")) avatar = rawAvatar;
-    }
-  } catch {
-    // A private or temporarily unavailable Steam profile still has a valid stable profile URL.
-  }
-  return { id: steamId, name: displayName, avatar, url: profileUrl };
+  return await steamPublicProfile(match[1]);
 }
 async function callback(req: Request) {
   const url = new URL(req.url);
@@ -454,7 +455,24 @@ Deno.serve(async (req) => {
         .select("provider,provider_user_id,display_name,avatar_url,profile_url,scopes,connected_at")
         .eq("user_id", uid).order("connected_at", { ascending: false });
       if (error) throw new Error("connection_list_failed");
-      return json({ connections: data || [] });
+      const connections = data || [];
+      // Upgrade older Steam rows created before persona-name lookup was added.
+      for (const item of connections) {
+        if (item.provider !== "steam" || item.display_name !== "Steam " + item.provider_user_id) continue;
+        const publicProfile = await steamPublicProfile(item.provider_user_id);
+        if (publicProfile.name !== item.display_name) {
+          const saved = await PRIVATE.from("external_connections").update({
+            display_name: publicProfile.name, avatar_url: safeHttps(publicProfile.avatar),
+            profile_url: publicProfile.url, updated_at: new Date().toISOString(),
+          }).eq("user_id", uid).eq("provider", "steam");
+          if (!saved.error) {
+            item.display_name = publicProfile.name;
+            item.avatar_url = safeHttps(publicProfile.avatar);
+            item.profile_url = publicProfile.url;
+          }
+        }
+      }
+      return json({ connections });
     }
     if (body.action === "refresh") {
       const p = provider(body.provider); if (!p || p === "steam") return fail("Integração inválida.");
