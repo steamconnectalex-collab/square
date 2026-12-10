@@ -3916,7 +3916,7 @@ function userPopHTML() {
   const row = (key, icon, label, fly, lead) => `<div class="pi-w"><button type="button" class="pi" data-act="pop-sub" data-sub="${key}" aria-expanded="${sub === key}">${lead || ic(icon, 18, '#33333A', 1.7)}<span class="tx"><b>${label}</b></span>${ic(D.chevR, 14, '#55555F', 2.2)}</button>${sub === key ? fly : ''}</div>`;
   return `<div class="pop upop" data-scroll-key="user-menu" role="menu" aria-label="Seu perfil">
   <div class="ubanner" style="background:${esc(me.accent || '#9D8CCF')}"></div>
-  <div class="uav">${xAv(me, 'xl')}<button type="button" class="think" data-act="edit-profile">${ic(D.plus, 14, '#33333A', 2)}<span>${me.status ? esc(me.status) : 'O que você tem lido?'}</span></button></div>
+  <div class="uav"><button type="button" class="uav-profile" data-act="profile" data-id="${esc(myId())}" aria-label="Visualizar meu perfil" title="Visualizar meu perfil">${xAv(me, 'xl')}</button><button type="button" class="think" data-act="edit-profile">${ic(D.plus, 14, '#33333A', 2)}<span>${me.status ? esc(me.status) : 'O que você tem lido?'}</span></button></div>
   <div class="uname"><b>${esc(displayName())}</b><small>${esc(me.user || '')}</small></div>
   <div class="pgrp"><button type="button" class="pi" data-act="edit-profile">${ic(D.edit, 18, '#33333A', 1.7)}<span class="tx"><b>Editar perfil</b></span></button>
     ${row('status', 0, PRES[pr], statusFly, `<i class="sd ${sdCls(me)} stat"></i>`)}
