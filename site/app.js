@@ -2797,11 +2797,13 @@ function profileExternalConnectionsHTML(modal) {
     } catch {}
     if (!href) return '';
     const label = x.provider.charAt(0).toUpperCase() + x.provider.slice(1);
-    return '<a class="pconnection" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" aria-label="' +
-      esc(label + ': ' + x.display_name + ' — abrir perfil externo') + '">' +
-      '<img src="/assets/apps/' + esc(x.provider) + '.webp" alt="" loading="lazy" decoding="async">' +
-      '<span class="pconnection-name">' + esc(x.display_name) + '</span>' +
-      '<span class="pconnection-external" aria-hidden="true">↗</span></a>';
+    const expanded = modal.expandedConnectionProvider === x.provider;
+    const shortName = Array.from(x.display_name).slice(0, 5).join('');
+    return '<div class="pconnection' + (expanded ? ' expanded' : '') + '">' +
+      '<button type="button" class="pconnection-icon" data-act="profile-connection-toggle" data-provider="' + esc(x.provider) + '" aria-expanded="' + expanded + '" aria-label="' + esc((expanded ? 'Ocultar' : 'Mostrar') + ' nome da conta ' + label) + '">' +
+      '<img src="/assets/apps/' + esc(x.provider) + '.webp" alt="" loading="lazy" decoding="async"></button>' +
+      (expanded ? '<a class="pconnection-name" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.display_name) + '" aria-label="' + esc(label + ': ' + x.display_name + ' — abrir perfil externo') + '">' + esc(shortName) + '<span class="pconnection-external" aria-hidden="true">↗</span></a>' : '') +
+      '</div>';
   }).join('') + '</div></section>';
 }
 
@@ -3721,6 +3723,15 @@ function modalAct(act, el, ev) {
     }
     case 'm-pub': if (A.modal) { A.modal.pub = !A.modal.pub; render(); focusModal(); } return true;
     case 'explore-join': { const m = A.modal; if (!m || m.busy) return true; m.busy = true; m.err = ''; render(); const id = el.dataset.id; rpc('join_public_server', { p_server: id }).then(async () => { await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); }).catch((e) => { m.busy = false; m.err = errText(e); if (A.modal === m) render(); }); return true; }
+    case 'profile-connection-toggle': {
+      const m = A.modal;
+      if (m && m.type === 'profile') {
+        const provider = String(el.dataset.provider || '');
+        m.expandedConnectionProvider = m.expandedConnectionProvider === provider ? '' : provider;
+        render();
+      }
+      return true;
+    }
     case 'profile': {
       const modal = A.modal = { type: 'profile', id: el.dataset.id, connections: [], connectionsLoading: true };
       render();
