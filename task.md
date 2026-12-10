@@ -29,7 +29,19 @@
 - [ ] Usuário validar no celular o cartão de perfil, nome Steam e abertura do link externo.
 - **Produção:** nenhuma alteração, merge ou deploy foi feito.
 
+## Entrega em andamento — expansão do cartão de perfil (2026-12-10)
+
+- [x] Modal do cartão expandido verticalmente, mantendo a largura atual e rolagem interna independente, com cabeçalho e ações preservados.
+- [x] Bio renderiza links HTTPS clicáveis com validação de protocolo e abertura segura em nova aba.
+- [x] Área visual de aplicativos conectados com estado de carregamento e estado vazio para o próprio perfil; Steam coberta por smoke test.
+- [x] Área de insígnias adicionada como estrutura vazia, sem inventar conquistas.
+- [ ] Executar smoke/CI e conferir o resultado visual no Preview em celular e desktop.
+- [ ] Investigar e corrigir eventual retorno vazio da RPC de contas conectadas no perfil real do usuário.
+- [ ] Implementar catálogo e concessão real de insígnias após definir quais ações/conquistas da Shiqi devem gerar cada distintivo.
+- **Produção:** nenhuma alteração, merge ou deploy.
+
 ---
+
 ## Auditoria de continuidade — 2026-12-07
 
 - [x] PR #43, #44 e #45 integradas à `main`; PR #44 aplicada no Supabase e PR #45 publicada na Vercel. A Central da Família ainda precisa de teste funcional com duas contas reais.
