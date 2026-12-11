@@ -30,8 +30,10 @@
 
 ## Em andamento agora — popovers de áudio sobre a área do chat (2026-12-11)
 
-- [x] Tentativa anterior de elevar `z-index` não resolveu. Nova inspeção identificou que os submenus `.fly` dos dispositivos eram posicionados fora do popover `.dpop`, mas o próprio popover é uma área rolável com `overflow-x:hidden`/`overflow-y:auto`, recortando os submenus; além disso, a camada do painel esquerdo precisa prevalecer sobre a área principal.
-- [ ] Corrigir os submenus de áudio para expandirem dentro do próprio popover (sem ultrapassar a área rolável), reforçar a camada do painel esquerdo acima do chat e cobrir ambos com smoke/CI. Não alterar produção.
+- [x] Causa corrigida sem alterar a direção: a regra geral `.x .pop` aplicava `overflow-x:hidden`, recortando o submenu absoluto que deveria abrir para a direita sobre o chat.
+- [x] Removida a alteração incorreta que colocava o submenu em `position:static` (e o empilhava verticalmente). O popover de áudio preserva a posição original acima da barra inferior; o submenu continua absoluto à direita. O recorte horizontal foi removido somente nos popovers de áudio, mantendo rolagem própria na lista de dispositivos.
+- [x] Camada do painel lateral fica acima da área principal sem deslocar o menu; smoke atualizado para verificar posição original, abertura à direita e ausência de recorte.
+- [ ] Aguardar CI e Preview do commit `b6696adc911d191e1638737f939f39a60720f77d`; teste visual no dispositivo do usuário permanece pendente. Produção intocada.
 
 ## Em andamento agora — alinhamento do menu do servidor e domínio shiqi.gg (2026-12-10)
 
