@@ -18,7 +18,7 @@
 .x-bd{flex:1 1 auto;min-height:0;display:flex}
 
 /* ---- lado esquerdo: trilho + coluna + barra do usuário ---- */
-.x-left{position:relative;z-index:40;flex:none;width:324px;display:flex;flex-direction:column;min-height:0}
+.x-left{position:relative;z-index:1000;flex:none;width:324px;display:flex;flex-direction:column;min-height:0}
 .x-lt{flex:1 1 auto;min-height:0;display:flex}
 .x-rail{flex:none;width:68px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 10px;overflow-y:auto;scrollbar-width:none}
 .x-rail::-webkit-scrollbar{display:none}
@@ -149,6 +149,15 @@
 /* microfone / fone */
 .pop.dpop{z-index:80;right:0;bottom:calc(100% + 8px);left:auto;width:min(284px,100%);padding:8px}
 .pop.dpop .pi.two{padding:8px 10px}
+/* Os submenus de áudio ficam no fluxo do próprio popover rolável.
+   Evita que overflow-x/y do menu corte a lista de dispositivos. */
+.pop.dpop .pi-w>.fly{
+  position:static;inset:auto;z-index:auto;display:block;
+  width:100%;min-width:0;max-height:min(220px,38dvh);
+  margin:4px 0 8px;padding:4px;overflow:auto;
+  border:0;border-radius:10px;background:rgba(29,29,34,.045);
+  box-shadow:none;
+}
 .vol{padding:6px 10px 10px;display:flex;flex-direction:column;gap:10px}
 .vol b{font-size:14px;font-weight:700}
 .xr{-webkit-appearance:none;appearance:none;width:100%;height:8px;margin:0;border-radius:4px;background:linear-gradient(to right,var(--accent) var(--v,100%),rgba(29,29,34,.16) var(--v,100%));outline:0;cursor:pointer}
@@ -178,7 +187,7 @@
 .ugg{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center}
 
 /* ---- área principal ---- */
-.x-main{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;border-radius:18px 0 0 0;background:rgba(255,255,255,.74);-webkit-backdrop-filter:blur(26px) saturate(1.3);backdrop-filter:blur(26px) saturate(1.3);border:1px solid rgba(255,255,255,.9);border-right:0;border-bottom:0;box-shadow:inset 0 0 0 1px rgba(29,29,34,.05)}
+.x-main{position:relative;z-index:0;flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;border-radius:18px 0 0 0;background:rgba(255,255,255,.74);-webkit-backdrop-filter:blur(26px) saturate(1.3);backdrop-filter:blur(26px) saturate(1.3);border:1px solid rgba(255,255,255,.9);border-right:0;border-bottom:0;box-shadow:inset 0 0 0 1px rgba(29,29,34,.05)}
 .x-ph{flex:none;display:flex;align-items:center;gap:6px;min-height:48px;padding:0 14px;border-bottom:1px solid rgba(29,29,34,.08);overflow:visible}
 .x-ph .pt{display:flex;align-items:center;gap:10px;margin-right:2px;min-width:0}
 .x-ph h1{margin:0;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -329,7 +338,7 @@
 @media (max-width:900px){
   .x-burger{display:flex}
   .x-tt{max-width:56%}
-  .x-left{position:fixed;z-index:80;left:0;top:0;bottom:0;width:min(90vw,360px);background:#F1F1F6;transform:translateX(-105%);transition:transform .22s ease;box-shadow:none}
+  .x-left{position:fixed;z-index:1000;left:0;top:0;bottom:0;width:min(90vw,360px);background:#F1F1F6;transform:translateX(-105%);transition:transform .22s ease;box-shadow:none}
   .x-left.open{transform:none;box-shadow:0 0 60px rgba(29,29,34,.35)}
   .x-bk{display:block;position:fixed;inset:0;z-index:49;background:rgba(29,29,34,.4)}
   .x-col{border-radius:0}
