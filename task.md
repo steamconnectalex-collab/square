@@ -35,7 +35,7 @@
 - [x] Identidade Shiqi aplicada ao cabeçalho, navegação, conteúdo, prévia, formulários, cartões de upload, controles de cor e rodapé de todas as abas gerais, com layout responsivo e áreas de rolagem independentes.
 - [x] Adicionada a preferência opcional `liquid_glass` em Aparência e confirmada a persistência da escolha; a primeira versão ativava a classe, mas aplicava materiais discretos a poucas camadas.
 - [x] Corrigida a cobertura visual após o relato de que nada mudava: agora o material alcança a superfície principal do chat, trilho e coluna de servidores, barra inferior, cabeçalhos, menus, janela de configurações, cartão de perfil, Loja e páginas públicas. Alto contraste e transparência reduzida prevalecem.
-- [x] Smoke passou a comparar estilos calculados do chat, trilho e janela de configurações com a opção ligada e a conferir a restauração ao desligar.
+- [x] Smoke agora liga e desliga a preferência pelo próprio botão em Aparência e compara os estilos calculados do chat, trilho, janela e navegação das configurações, além de conferir a restauração ao desligar.
 - [x] Após o primeiro smoke apontar que a asserção da Steam ainda procurava o link antigo sempre visível, o teste foi atualizado para a experiência compacta atual: ícone recolhido, toque revela nome de até cinco caracteres e link seguro, segundo toque recolhe novamente.
 - [ ] Reexecutar `node tests/smoke.js`/CI após a atualização do contrato Steam e conferir visualmente no Preview em desktop e celular; não declarar validado até o resultado real.
 - **Produção:** nenhuma alteração, merge ou deploy autorizado.
