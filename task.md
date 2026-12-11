@@ -30,8 +30,8 @@
 
 ## Em andamento agora — popovers de áudio sobre a área do chat (2026-12-11)
 
-- [x] Elevada a camada da navegação lateral (`.x-left`), da barra inferior (`.x-ubw`), dos popovers (`.dpop`) e dos submenus (`.fly`); coluna lateral permite overflow visível. No mobile, `.x-left` usa z-index 80 para ficar acima do chat.
-- [ ] CI #464 (`11559e01eae05528f011a5617ea0f606e90ff419`) em andamento; Vercel Preview deployment `dpl_4FjoCjBGzUxxxcTFByyoocU4MMso` READY e alias estável atualizado. Falta validação visual do usuário em viewport estreita. Produção intocada.
+- [x] Tentativa anterior de elevar `z-index` não resolveu. Nova inspeção identificou que os submenus `.fly` dos dispositivos eram posicionados fora do popover `.dpop`, mas o próprio popover é uma área rolável com `overflow-x:hidden`/`overflow-y:auto`, recortando os submenus; além disso, a camada do painel esquerdo precisa prevalecer sobre a área principal.
+- [ ] Corrigir os submenus de áudio para expandirem dentro do próprio popover (sem ultrapassar a área rolável), reforçar a camada do painel esquerdo acima do chat e cobrir ambos com smoke/CI. Não alterar produção.
 
 ## Em andamento agora — alinhamento do menu do servidor e domínio shiqi.gg (2026-12-10)
 
