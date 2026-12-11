@@ -28,6 +28,15 @@
 - **Produção:** nenhuma alteração, merge ou deploy.
 - **Produção:** nenhuma alteração, merge ou deploy.
 
+## Em andamento agora — configurações do servidor em página inteira e tema Liquid Glass (2026-12-10)
+
+- [ ] Auditoria da navegação/modal atual, estado de retorno e arquitetura global de temas; referências obrigatórias: `design/reference/*` e `site/shiqi-theme.css`.
+- [ ] Implementar configurações do servidor em página inteira, restaurando tela, canal/servidor, painel e posições de rolagem anteriores ao fechar.
+- [ ] Aplicar identidade visual Shiqi às abas gerais e Aparência das configurações do servidor, preservando todas as funções e permissões existentes.
+- [ ] Adicionar tema Liquid Glass opcional nas configurações de Aparência e aplicá-lo de forma consistente ao site, com fallback de contraste, transparência reduzida e movimento reduzido.
+- [ ] Adicionar testes de navegação/retorno, persistência da preferência e cobertura visual/responsiva; rodar `node tests/smoke.js` e CI antes de publicar Preview.
+- **Produção:** nenhuma alteração, merge ou deploy autorizado.
+
 ## Em andamento agora — popovers de áudio sobre a área do chat (2026-12-11)
 
 - [x] Causa corrigida sem alterar a direção: a regra geral `.x .pop` aplicava `overflow-x:hidden`, recortando o submenu absoluto que deveria abrir para a direita sobre o chat.
