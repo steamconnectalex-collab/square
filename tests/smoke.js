@@ -848,8 +848,13 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('.upop .uav-profile');
   await page.waitForSelector('.pcard');
   ok('menu do usuário abre o próprio cartão ao tocar no avatar pela segunda vez', (await page.locator('.pcard h3').textContent()).trim().length > 0);
-  await page.waitForSelector('.profile-modal .pconnection[href^="https://steamcommunity.com/profiles/"]');
-  ok('cartão próprio exibe a Steam conectada', /TesterSteam/.test(await page.locator('.profile-modal .pconnection').textContent()));
+  await page.waitForSelector('.profile-modal .pconnection-icon[data-provider="steam"]');
+  ok('cartão próprio exibe o ícone quadrado da Steam inicialmente recolhido', await page.locator('.profile-modal .pconnection-icon[data-provider="steam"]').getAttribute('aria-expanded') === 'false' && await page.locator('.profile-modal .pconnection-name').count() === 0);
+  await page.click('.profile-modal .pconnection-icon[data-provider="steam"]');
+  await page.waitForSelector('.profile-modal .pconnection-name[href^="https://steamcommunity.com/profiles/"]');
+  ok('toque no ícone revela somente os cinco primeiros caracteres e o link externo', (await page.locator('.profile-modal .pconnection-name').innerText()).trim().startsWith('Teste') && await page.locator('.profile-modal .pconnection-name').getAttribute('href') === 'https://steamcommunity.com/profiles/76561198000000001' && await page.locator('.profile-modal .pconnection-name').getAttribute('rel') === 'noopener noreferrer');
+  await page.click('.profile-modal .pconnection-icon[data-provider="steam"]');
+  ok('segundo toque recolhe o nome da conta Steam', await page.locator('.profile-modal .pconnection-icon[data-provider="steam"]').getAttribute('aria-expanded') === 'false' && await page.locator('.profile-modal .pconnection-name').count() === 0);
   ok('cartão próprio reserva uma área para insígnias reais', /Insígnias/.test(await page.locator('.profile-modal').textContent()));
   const profileModalBox = await page.locator('.profile-modal').boundingBox();
   ok('cartão de perfil ocupa quase toda a altura disponível', !!profileModalBox && profileModalBox.height >= 700);
