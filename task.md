@@ -28,6 +28,11 @@
 - **Produção:** nenhuma alteração, merge ou deploy.
 - **Produção:** nenhuma alteração, merge ou deploy.
 
+## Em andamento agora — popovers de áudio sobre a área do chat (2026-12-11)
+
+- [ ] Corrigir a camada de empilhamento dos popovers de entrada/saída para que menus e submenus apareçam por cima da área principal do chat, sem corte na lateral.
+- [ ] Validar no smoke/CI e no Preview em viewport estreita; não alterar produção.
+
 ## Em andamento agora — alinhamento do menu do servidor e domínio shiqi.gg (2026-12-10)
 
 - [x] Corrigido `.smenu .pi`: textos alinhados à esquerda ao lado dos ícones; o ícone de convidar permanece no extremo direito.
