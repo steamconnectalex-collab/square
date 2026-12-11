@@ -44,7 +44,8 @@ assert.match(migration, /revoke all on public\.external_connections from public,
 assert.match(migration, /revoke all on public\.external_oauth_states from public, anon, authenticated/i, 'estados OAuth não podem ser acessados diretamente pelos papéis públicos');
 assert.match(migration, /grant all on public\.external_connections to service_role/i, 'somente o backend privilegiado deve operar as conexões');
 assert.match(migration, /grant execute on function public\.claim_external_oauth_state\(text\) to service_role/i, 'consumo atômico do state deve ser restrito ao backend');
-assert.match(docs, /Nenhuma credencial foi cadastrada/, 'documentação deve registrar que a etapa de credenciais não foi iniciada');
+assert.match(docs, /Twitch, Spotify, Steam realm e a chave de criptografia foram cadastrados conforme confirmação do responsável/, 'documentação deve refletir o cadastro confirmado sem expor os valores secretos');
+assert.match(docs, /Google\/YouTube permanece pendente/, 'documentação deve manter explícito o provedor ainda não configurado');
 
 assert.match(settings, /action: 'complete', ticket: callbackTicket/, 'frontend deve confirmar com a sessão Shiqi atual');
 assert.match(settings, /history\.replaceState/, 'ticket temporário deve ser removido da URL após tentativa de confirmação');
