@@ -28,10 +28,12 @@ const server = http.createServer((req, res) => {
 const results = [];
 const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', name, extra]); };
 const shellCss = fs.readFileSync(path.join(ROOT, 'shell.css'), 'utf8');
-ok('painel lateral fica acima da área principal do chat', /\.x-left\{position:relative;z-index:1000;/.test(shellCss) && /\.x-main\{position:relative;z-index:0;/.test(shellCss));
-ok('barra inferior e popover de áudio preservam camada superior', /\.x-ubw\{[^}]*z-index:70;/.test(shellCss) && /\.pop\.dpop\{z-index:80;/.test(shellCss));
-ok('submenus de entrada e saída expandem dentro do popover sem serem recortados', /\.pop\.dpop \.pi-w>\.fly\{[\s\S]*?position:static;[\s\S]*?display:block;/.test(shellCss));
-ok('painel lateral móvel fica acima do chat', /@media \(max-width:900px\)[\s\S]*?\.x-left\{position:fixed;z-index:1000;/.test(shellCss));
+const audioPopRule = shellCss.match(/\.x \.pop\.dpop\s*\{([^}]*)\}/);
+const audioFlyRule = shellCss.match(/\.x \.pop\.dpop \.pi-w>\.fly\s*\{([^}]*)\}/);
+ok('menu de áudio conserva seu posicionamento original acima da barra inferior', /\.pop\.dpop\{[^}]*bottom:calc\(100% \+ 8px\)/.test(shellCss));
+ok('coluna lateral fica acima da área de chat sem reposicionar o menu', /\.x-left\{position:relative;z-index:40;/.test(shellCss) && /\.x-main\{position:relative;z-index:0;/.test(shellCss));
+ok('popovers de áudio não são recortados pelo overflow geral', !!audioPopRule && /overflow:visible/.test(audioPopRule[1]) && /max-height:none/.test(audioPopRule[1]));
+ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyRule && /position:absolute/.test(audioFlyRule[1]) && /left:calc\(100% \+ 8px\)/.test(audioFlyRule[1]) && /right:auto/.test(audioFlyRule[1]) && !/position:static/.test(audioFlyRule[1]));
 
 (async () => {
   await new Promise((r) => server.listen(3100, r));
