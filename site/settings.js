@@ -167,6 +167,7 @@ function applyAll() {
   const reduce = !!P('reduce_motion') || (P('sync_motion') && mq && mq.matches);
   root.classList.toggle('pf-reduce', !!reduce);
   root.classList.toggle('pf-high-contrast', !!P('high_contrast'));
+  root.classList.toggle('pf-liquid-glass', !!P('liquid_glass'));
   root.classList.toggle('pf-compact', P('chat_display') === 'compact');
   root.classList.toggle('pf-noav', !P('show_avatars') || P('chat_display') === 'compact');
   root.classList.toggle('pf-noatt', !P('msg_attach'));

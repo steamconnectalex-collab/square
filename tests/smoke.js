@@ -768,6 +768,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.screenshot({ path: OUT + '/dark-app.png' });
   await page.evaluate(() => window.SQ_SET.setP('theme', 'light'));
   ok('tema claro remove o filtro', (await page.evaluate(() => document.documentElement.style.filter)) === '');
+  await page.evaluate(() => window.SQ_SET.setP('liquid_glass', true));
+  ok('Liquid Glass ativa a camada visual global', await page.evaluate(() => document.documentElement.classList.contains('pf-liquid-glass')));
+  await page.evaluate(() => window.SQ_SET.setP('liquid_glass', false));
+  ok('Liquid Glass pode ser desativado sem alterar o tema de cor', await page.evaluate(() => !document.documentElement.classList.contains('pf-liquid-glass') && document.documentElement.dataset.theme === 'light'));
   // mensagem de outra pessoa chega pelo tempo real (WebSocket)
   await page.waitForFunction(() => true);
   for (let i = 0; i < 40 && !wsIn.some((j) => j.event === 'phx_join'); i++) await page.waitForTimeout(100);
@@ -875,8 +879,15 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   // configurações gerais, identidade, prévia em tempo real e persistência
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-settings"]');
-  await page.waitForSelector('.server-settings-modal');
-  ok('configurações do servidor abrem em painel próprio', await page.locator('.server-settings-layout').count() === 1 && await page.locator('[data-section="overview"].active').count() === 1);
+  await page.waitForSelector('.server-settings-page');
+  const settingsBounds = await page.locator('.server-settings-page').boundingBox();
+  ok('configurações do servidor ocupam a página inteira', !!settingsBounds && settingsBounds.x <= 1 && settingsBounds.y <= 1 && Math.abs(settingsBounds.width - (await page.evaluate(() => innerWidth))) < 2 && Math.abs(settingsBounds.height - (await page.evaluate(() => innerHeight))) < 2 && await page.locator('[data-section="overview"].active').count() === 1);
+  await page.click('.server-settings-page [data-act="modal-close"]');
+  await page.waitForSelector('.server-settings-page', { state: 'detached' });
+  ok('fechar configurações retorna ao servidor e ao chat anterior', await page.locator('.x-main').count() === 1 && await page.locator('#msgs').count() === 1);
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-settings"]');
+  await page.waitForSelector('.server-settings-page');
   await page.fill('#mf-name', 'Nome temporário');
   await page.fill('#mf-description', 'Descrição temporária');
   ok('prévia do servidor acompanha nome e descrição antes de salvar', await page.locator('.server-preview-identity b').innerText() === 'Nome temporário' && await page.locator('.server-preview-description').innerText() === 'Descrição temporária');
@@ -902,20 +913,20 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#mf-server-games', 'Minecraft, Valorant');
   ok('prévia dinâmica reflete características e jogos selecionados', await page.locator('.server-preview-tags span').count() === 2 && await page.locator('.server-preview-games span').count() === 2);
   await page.click('[data-act="server-settings-public"]');
-  await page.click('.server-settings-modal [data-act="modal-submit"]');
-  await page.waitForSelector('.server-settings-modal', { state: 'detached' });
+  await page.click('.server-settings-page [data-act="modal-submit"]');
+  await page.waitForSelector('.server-settings-page', { state: 'detached' });
   const savedServer = world.servers.find((x) => x.id === srvId);
   ok('perfil completo é salvo numa única RPC e persiste todos os campos', world.serverSettingsCalls.length === 1 && world.serverSettingsCalls[0].p_name === 'Clube do Teste Atualizado' && world.serverSettingsCalls[0].p_description === 'Uma comunidade para jogar e conversar.' && world.serverSettingsCalls[0].p_is_public === false && savedServer.description === 'Uma comunidade para jogar e conversar.' && savedServer.tags.join(',') === 'Amizade,Competitivo' && savedServer.games.join(',') === 'Minecraft,Valorant' && savedServer.accent_color === '#6655cc' && savedServer.icon_path && savedServer.banner_path);
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-settings"]');
-  await page.waitForSelector('.server-settings-modal');
+  await page.waitForSelector('.server-settings-page');
   await page.click('[data-act="server-settings-tab"][data-section="community"]');
   ok('retornar às configurações recarrega os dados persistidos', await page.inputValue('#mf-server-tags') === 'Amizade, Competitivo' && await page.inputValue('#mf-server-games') === 'Minecraft, Valorant');
   await page.click('[data-act="server-settings-tab"][data-section="overview"]');
   await page.fill('#mf-name', 'Rascunho preservado após erro');
   world.failProfileSave = true;
-  await page.click('.server-settings-modal [data-act="modal-submit"]');
-  await page.waitForSelector('.server-settings-modal .merr');
+  await page.click('.server-settings-page [data-act="modal-submit"]');
+  await page.waitForSelector('.server-settings-page .merr');
   ok('falha do backend preserva rascunho e prévia local', await page.inputValue('#mf-name') === 'Rascunho preservado após erro' && await page.locator('.server-preview-identity b').innerText() === 'Rascunho preservado após erro' && world.servers.find((x) => x.id === srvId).name === 'Clube do Teste Atualizado');
   world.failProfileSave = false;
   await page.click('[data-act="server-settings-reset"]');
@@ -952,8 +963,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="server-settings"]');
   await page.click('[data-act="server-settings-tab"][data-section="danger"]');
   await page.fill('#mf-confirm-server', 'nome incorreto');
-  await page.click('.server-settings-modal [data-act="modal-submit"]');
-  ok('zona de perigo exige o nome exato e bloqueia confirmação inválida', world.serverDeletes.length === 0 && /nome do servidor/i.test(await page.textContent('.server-settings-modal .merr')));
+  await page.click('.server-settings-page [data-act="modal-submit"]');
+  ok('zona de perigo exige o nome exato e bloqueia confirmação inválida', world.serverDeletes.length === 0 && /nome do servidor/i.test(await page.textContent('.server-settings-page .merr')));
   await page.keyboard.press('Escape');
   // editar o próprio perfil
   await page.click('.ub-me');

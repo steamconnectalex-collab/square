@@ -30,11 +30,12 @@
 
 ## Em andamento agora — configurações do servidor em página inteira e tema Liquid Glass (2026-12-10)
 
-- [ ] Auditoria da navegação/modal atual, estado de retorno e arquitetura global de temas; referências obrigatórias: `design/reference/*` e `site/shiqi-theme.css`.
-- [ ] Implementar configurações do servidor em página inteira, restaurando tela, canal/servidor, painel e posições de rolagem anteriores ao fechar.
-- [ ] Aplicar identidade visual Shiqi às abas gerais e Aparência das configurações do servidor, preservando todas as funções e permissões existentes.
-- [ ] Adicionar tema Liquid Glass opcional nas configurações de Aparência e aplicá-lo de forma consistente ao site, com fallback de contraste, transparência reduzida e movimento reduzido.
-- [ ] Adicionar testes de navegação/retorno, persistência da preferência e cobertura visual/responsiva; rodar `node tests/smoke.js` e CI antes de publicar Preview.
+- [x] Auditoria da navegação atual, das abas e do sistema de preferências de tema; reutilizadas as referências visuais obrigatórias e a folha compartilhada `site/shiqi-theme.css`.
+- [x] Configurações do servidor convertidas em página inteira. O estado do servidor/canal permanece na memória; ao fechar ou salvar, a tela anterior é renderizada novamente e as posições de rolagem e foco elegíveis são restauradas.
+- [x] Identidade Shiqi aplicada ao cabeçalho, navegação, conteúdo, prévia, formulários, cartões de upload, controles de cor e rodapé de todas as abas gerais, com layout responsivo e áreas de rolagem independentes.
+- [x] Adicionada a preferência opcional `liquid_glass` em Aparência. O material é aplicado às camadas de navegação, barras, menus e painéis; usa fallback sem blur para alto contraste, preferência de transparência reduzida e ausência de animações quando movimento reduzido é solicitado.
+- [x] Smoke atualizado para cobrir página inteira, fechamento com retorno ao servidor/chat e ativação/desativação do Liquid Glass.
+- [ ] Executar `node tests/smoke.js`/CI e conferir visualmente no Preview em desktop e celular; não declarar validado até o resultado real.
 - **Produção:** nenhuma alteração, merge ou deploy autorizado.
 
 ## Em andamento agora — popovers de áudio sobre a área do chat (2026-12-11)

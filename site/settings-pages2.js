@@ -70,6 +70,8 @@ page({ id: 'look', label: 'Aparência', title: 'Aparência', kw: 'tema ícone me
     const compact = P('chat_display') === 'compact';
     return `${h2('lk-theme', 'Tema')}
 ${rd('theme', '', '', [['light', 'Claro', 'O visual da Shiqi.'], ['dark', 'Escuro', 'Fundo escuro, mais confortável à noite.'], ['auto', 'Automático', 'Acompanha o tema do seu aparelho.']])}
+${tg('liquid_glass', 'Tema Liquid Glass', 'Use superfícies translúcidas com desfoque suave na navegação, nos menus e nos painéis da Shiqi.')}
+<div class="liquid-glass-setting-preview" aria-hidden="true"><div class="liquid-glass-preview-orb"></div><div class="liquid-glass-preview-window"><span></span><span></span><i></i></div><b>Uma interface mais leve e translúcida</b></div>
 ${tg('sync_theme', 'Sincronizar tema em meus dispositivos', '')}
 ${tg('theme_others', 'Aplicar tema aos perfis de outros usuários', '')}
 <p class="srel">Configurações relacionadas</p>

@@ -305,6 +305,8 @@ function route() {
 }
 
 /* ------------------------------------------------------------- render */
+let pendingAppReturn = null;
+
 function render(o = {}) {
   const ae = document.activeElement;
   const msgs = document.getElementById('msgs');
@@ -322,6 +324,11 @@ function render(o = {}) {
     const key = el.getAttribute('data-scroll-key');
     if (key) snap.scroll['key:' + key] = { top: el.scrollTop, left: el.scrollLeft };
   });
+  if (pendingAppReturn && S.view === 'app') {
+    Object.assign(snap.scroll, pendingAppReturn.scroll || {});
+    if (!snap.id && pendingAppReturn.focusId) snap.id = pendingAppReturn.focusId;
+    pendingAppReturn = null;
+  }
   const views = { home: homeView, login: loginView, register: registerView, verify: verifyView, forgot: forgotView, forgotSent: forgotSentView, newPass: newPassView, passDone: passDoneView, approve: approveView, guestUnavailable: guestUnavailableView, app: appView };
   $root.innerHTML = (views[S.view] || loginView)();
   if (o.top) window.scrollTo(0, 0);
@@ -3146,6 +3153,24 @@ function modalHTML() {
   const roleEditorFooter = m.type === 'server-role-edit'
     ? `<button type="button" class="mbtn ghost" data-act="server-role-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar cargo'}</button>`
     : null;
+  if (m.type === 'server-settings') {
+    const server = curServer();
+    const badge = server && server.iconPath
+      ? '<img src="' + esc(serverAssetUrl(server.iconPath)) + '" alt="">'
+      : '<span>' + esc((server && server.name || 'S').slice(0, 1).toUpperCase()) + '</span>';
+    const actions = settingsFooter || (showSubmit
+      ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.section === 'danger' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>`
+      : foot);
+    return `<main class="server-settings-page" role="dialog" aria-modal="true" aria-label="Configurações do servidor">
+      <header class="server-settings-page-head">
+        <button type="button" class="server-settings-back" data-act="modal-close"><span aria-hidden="true">←</span> Voltar ao servidor</button>
+        <div class="server-settings-page-brand"><span class="server-settings-page-icon">${badge}</span><div><small>SHIQI · SERVIDOR</small><h1>Configurações</h1><p>${esc(server ? server.name : '')}</p></div></div>
+        <span class="server-settings-page-mark">CONFIGURAÇÕES DO SERVIDOR</span>
+      </header>
+      <section class="server-settings-page-main">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</section>
+      <footer class="server-settings-page-foot">${actions}</footer>
+    </main>`;
+  }
   return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
@@ -3283,12 +3308,26 @@ function cleanupServerSettingsUploads(modal, keepPaths) {
   modal.iconPreviewUrl = '';
   modal.bannerPreviewUrl = '';
 }
+function captureAppReturnState() {
+  const scroll = {};
+  ['msgs', 'sscroll', 'mlist', 'flist', 'lj'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) scroll[id] = { top: el.scrollTop, left: el.scrollLeft };
+  });
+  $root.querySelectorAll('[data-scroll-key]').forEach((el) => {
+    const key = el.getAttribute('data-scroll-key');
+    if (key) scroll['key:' + key] = { top: el.scrollTop, left: el.scrollLeft };
+  });
+  const active = document.activeElement;
+  return { scroll, focusId: active && active.id && $root.contains(active) ? active.id : null };
+}
 function closeModal() {
   const modal = A.modal;
   const wasExplore = modal && modal.type === 'srv' && modal.mode === 'explore';
   if (modal && modal.type === 'server-settings') {
     const saved = modal.persisted || modal.original || {};
     cleanupServerSettingsUploads(modal, [saved.iconPath, saved.bannerPath]);
+    pendingAppReturn = modal.returnState || null;
   }
   A.modal = null;
   if (wasExplore && location.pathname === '/explorar') setAppPath('friends');
@@ -3475,7 +3514,10 @@ async function modalSubmit() {
       await loadWorld(() => {});
       if (original.iconPath && original.iconPath !== d.iconPath) storageCall('DELETE', original.iconPath, undefined, undefined, 'server-assets').catch(() => {});
       if (original.bannerPath && original.bannerPath !== d.bannerPath && original.bannerPath !== original.iconPath) storageCall('DELETE', original.bannerPath, undefined, undefined, 'server-assets').catch(() => {});
-      if (A.modal === m) A.modal = null;
+      if (A.modal === m) {
+        pendingAppReturn = m.returnState || null;
+        A.modal = null;
+      }
       render(); toast('Configurações do servidor salvas');
     });
   }
@@ -4162,6 +4204,7 @@ function appView() {
   const panelHTML = panel ? `<div class="panel" data-scroll-key="side-panel" role="dialog" aria-label="${panel.title}"><div class="ph"><span>${panel.title}</span><button type="button" class="hov sq" data-act="close-panel" aria-label="Fechar painel">${ic(D.close, 16, '#55555F', 1.8)}</button></div>
     ${A.panel === 'search' ? searchPanelHTML() : A.panel === 'mentions' ? mentionsPanelHTML() : A.panel === 'notif' ? (A.incoming.length ? A.incoming.map(reqRow).join('') : '<div class="it"><span>Nada por aqui ainda.</span></div>') + '<button type="button" class="it res" data-act="mentions-open"><b>Ver menções</b><span>Mensagens em que citaram você</span></button>' : panel.items.length ? panel.items.map((it) => `<div class="it"><b>${esc(it.t)}</b><span>${esc(it.s)}</span></div>`).join('') : '<div class="it"><span>Nada por aqui ainda.</span></div>'}</div>` : '';
   markCur();
+  if (A.modal && A.modal.type === 'server-settings') return modalHTML();
   const ready = A.world === 'ready', v = A.view;
   let page;
   if (A.world === 'loading') page = skMain();
@@ -4318,8 +4361,9 @@ function shellAct(act, el, ev) {
       const server = curServer();
       if (!server || !serverCan('manage_server', server)) { toast('Você não tem permissão para gerenciar este servidor.'); return true; }
       const snapshot = serverProfileSnapshot(server);
+      const returnState = captureAppReturnState();
       A.pop = null;
-      A.modal = { type: 'server-settings', original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, assetUploadTokens: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '' };
+      A.modal = { type: 'server-settings', original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, assetUploadTokens: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '', returnState };
       render(); return true;
     }
     case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
