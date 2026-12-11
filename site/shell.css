@@ -18,7 +18,7 @@
 .x-bd{flex:1 1 auto;min-height:0;display:flex}
 
 /* ---- lado esquerdo: trilho + coluna + barra do usuário ---- */
-.x-left{position:relative;z-index:5;flex:none;width:324px;display:flex;flex-direction:column;min-height:0}
+.x-left{position:relative;z-index:40;flex:none;width:324px;display:flex;flex-direction:column;min-height:0}
 .x-lt{flex:1 1 auto;min-height:0;display:flex}
 .x-rail{flex:none;width:68px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px 0 10px;overflow-y:auto;scrollbar-width:none}
 .x-rail::-webkit-scrollbar{display:none}
@@ -34,7 +34,7 @@
 .rt .udot{position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;box-shadow:0 0 0 2.5px #F4F4F8}
 .rsep{flex:none;width:28px;height:2px;border-radius:2px;background:rgba(29,29,34,.14)}
 
-.x-col{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;border-radius:18px 0 0 0;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(26px) saturate(1.3);backdrop-filter:blur(26px) saturate(1.3);border:1px solid rgba(255,255,255,.85);border-right:0;border-bottom:0;box-shadow:inset 0 0 0 1px rgba(29,29,34,.05)}
+.x-col{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow:visible;border-radius:18px 0 0 0;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(26px) saturate(1.3);backdrop-filter:blur(26px) saturate(1.3);border:1px solid rgba(255,255,255,.85);border-right:0;border-bottom:0;box-shadow:inset 0 0 0 1px rgba(29,29,34,.05)}
 .x-cs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 8px 10px;display:flex;flex-direction:column;gap:2px}
 .qfind{width:100%;flex:none;height:34px;margin:0 0 8px;padding:0 10px;border-radius:10px;background:rgba(29,29,34,.07);font-size:12.5px;font-weight:600;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qfind:hover{background:rgba(29,29,34,.11)}
@@ -112,7 +112,7 @@
 .pi.two{min-height:50px}
 .pi.two small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .smenu .pi{justify-content:flex-start;text-align:left}.smenu .pi>svg{flex:none}.smenu .pi[data-act="nav"]>svg{margin-left:auto}
-.fly{position:absolute;z-index:31;left:calc(100% + 8px);top:-6px;min-width:250px;padding:6px;border-radius:14px;background:#fff;border:1px solid rgba(29,29,34,.08);box-shadow:0 20px 50px rgba(40,40,70,.22)}
+.fly{position:absolute;z-index:81;left:calc(100% + 8px);top:-6px;min-width:250px;padding:6px;border-radius:14px;background:#fff;border:1px solid rgba(29,29,34,.08);box-shadow:0 20px 50px rgba(40,40,70,.22)}
 .fly.fly2{display:none;top:auto;bottom:-6px;min-width:190px}
 .pi-w:hover>.fly2,.pi-w:focus-within>.fly2{display:block}
 .fly.fl-l{left:auto;right:calc(100% + 8px)}
@@ -147,7 +147,7 @@
 .cur2{cursor:default}
 
 /* microfone / fone */
-.pop.dpop{right:0;bottom:calc(100% + 8px);left:auto;width:min(284px,100%);padding:8px}
+.pop.dpop{z-index:80;right:0;bottom:calc(100% + 8px);left:auto;width:min(284px,100%);padding:8px}
 .pop.dpop .pi.two{padding:8px 10px}
 .vol{padding:6px 10px 10px;display:flex;flex-direction:column;gap:10px}
 .vol b{font-size:14px;font-weight:700}
@@ -157,7 +157,7 @@
 
 /* ---- barra do usuário ---- */
 /* barra do usuário presa ao fim da coluna esquerda (acompanha o zoom e o tamanho da janela) */
-.x-ubw{position:relative;flex:none;z-index:6;margin:0;border-radius:0 0 0 0;border-width:1px 0 0 0;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);border:1px solid rgba(255,255,255,.9);box-shadow:0 14px 34px rgba(40,40,70,.16),0 0 0 1px rgba(29,29,34,.05);--ring:#fff}
+.x-ubw{position:relative;flex:none;z-index:70;margin:0;border-radius:0 0 0 0;border-width:1px 0 0 0;background:rgba(255,255,255,.88);-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);border:1px solid rgba(255,255,255,.9);box-shadow:0 14px 34px rgba(40,40,70,.16),0 0 0 1px rgba(29,29,34,.05);--ring:#fff}
 .x-ubw .vbar{margin:6px 6px 0}
 .x-ub{position:relative;display:flex;align-items:center;gap:2px;padding:7px 8px}
 .x-ub .xav{--ring:#fff}
@@ -329,7 +329,7 @@
 @media (max-width:900px){
   .x-burger{display:flex}
   .x-tt{max-width:56%}
-  .x-left{position:fixed;z-index:50;left:0;top:0;bottom:0;width:min(90vw,360px);background:#F1F1F6;transform:translateX(-105%);transition:transform .22s ease;box-shadow:none}
+  .x-left{position:fixed;z-index:80;left:0;top:0;bottom:0;width:min(90vw,360px);background:#F1F1F6;transform:translateX(-105%);transition:transform .22s ease;box-shadow:none}
   .x-left.open{transform:none;box-shadow:0 0 60px rgba(29,29,34,.35)}
   .x-bk{display:block;position:fixed;inset:0;z-index:49;background:rgba(29,29,34,.4)}
   .x-col{border-radius:0}
