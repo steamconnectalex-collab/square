@@ -768,10 +768,20 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.screenshot({ path: OUT + '/dark-app.png' });
   await page.evaluate(() => window.SQ_SET.setP('theme', 'light'));
   ok('tema claro remove o filtro', (await page.evaluate(() => document.documentElement.style.filter)) === '');
+  const glassBefore = await page.evaluate(() => getComputedStyle(document.querySelector('.x-main')).backgroundImage);
   await page.evaluate(() => window.SQ_SET.setP('liquid_glass', true));
   ok('Liquid Glass ativa a camada visual global', await page.evaluate(() => document.documentElement.classList.contains('pf-liquid-glass')));
+  ok('Liquid Glass altera de verdade o material do chat, navegação e configurações', await page.evaluate(() => {
+    const main = getComputedStyle(document.querySelector('.x-main'));
+    const rail = getComputedStyle(document.querySelector('.x-rail'));
+    const settings = getComputedStyle(document.querySelector('.set'));
+    return main.backgroundImage.includes('linear-gradient') &&
+      main.backdropFilter.includes('blur(36px)') &&
+      rail.backgroundImage.includes('linear-gradient') &&
+      settings.backdropFilter.includes('blur(38px)');
+  }));
   await page.evaluate(() => window.SQ_SET.setP('liquid_glass', false));
-  ok('Liquid Glass pode ser desativado sem alterar o tema de cor', await page.evaluate(() => !document.documentElement.classList.contains('pf-liquid-glass') && document.documentElement.dataset.theme === 'light'));
+  ok('Liquid Glass pode ser desativado e restaura o material anterior', await page.evaluate((before) => !document.documentElement.classList.contains('pf-liquid-glass') && document.documentElement.dataset.theme === 'light' && getComputedStyle(document.querySelector('.x-main')).backgroundImage === before, glassBefore));
   // mensagem de outra pessoa chega pelo tempo real (WebSocket)
   await page.waitForFunction(() => true);
   for (let i = 0; i < 40 && !wsIn.some((j) => j.event === 'phx_join'); i++) await page.waitForTimeout(100);

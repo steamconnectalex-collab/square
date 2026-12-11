@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-10 (contas conectadas compactadas no cartão; testes adicionados, validação CI/Preview pendente)
+> Última atualização: 2026-12-11 (correção da aplicação visual do Liquid Glass em andamento)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -33,8 +33,9 @@
 - [x] Auditoria da navegação atual, das abas e do sistema de preferências de tema; reutilizadas as referências visuais obrigatórias e a folha compartilhada `site/shiqi-theme.css`.
 - [x] Configurações do servidor convertidas em página inteira. O estado do servidor/canal permanece na memória; ao fechar ou salvar, a tela anterior é renderizada novamente e as posições de rolagem e foco elegíveis são restauradas.
 - [x] Identidade Shiqi aplicada ao cabeçalho, navegação, conteúdo, prévia, formulários, cartões de upload, controles de cor e rodapé de todas as abas gerais, com layout responsivo e áreas de rolagem independentes.
-- [x] Adicionada a preferência opcional `liquid_glass` em Aparência. O material é aplicado às camadas de navegação, barras, menus e painéis; usa fallback sem blur para alto contraste, preferência de transparência reduzida e ausência de animações quando movimento reduzido é solicitado.
-- [x] Smoke atualizado para cobrir página inteira, fechamento com retorno ao servidor/chat e ativação/desativação do Liquid Glass.
+- [x] Adicionada a preferência opcional `liquid_glass` em Aparência e confirmada a persistência da escolha; a primeira versão ativava a classe, mas aplicava materiais discretos a poucas camadas.
+- [x] Corrigida a cobertura visual após o relato de que nada mudava: agora o material alcança a superfície principal do chat, trilho e coluna de servidores, barra inferior, cabeçalhos, menus, janela de configurações, cartão de perfil, Loja e páginas públicas. Alto contraste e transparência reduzida prevalecem.
+- [x] Smoke passou a comparar estilos calculados do chat, trilho e janela de configurações com a opção ligada e a conferir a restauração ao desligar.
 - [x] Após o primeiro smoke apontar que a asserção da Steam ainda procurava o link antigo sempre visível, o teste foi atualizado para a experiência compacta atual: ícone recolhido, toque revela nome de até cinco caracteres e link seguro, segundo toque recolhe novamente.
 - [ ] Reexecutar `node tests/smoke.js`/CI após a atualização do contrato Steam e conferir visualmente no Preview em desktop e celular; não declarar validado até o resultado real.
 - **Produção:** nenhuma alteração, merge ou deploy autorizado.
