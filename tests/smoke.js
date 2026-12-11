@@ -29,7 +29,7 @@ const results = [];
 const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', name, extra]); };
 const shellCss = fs.readFileSync(path.join(ROOT, 'shell.css'), 'utf8');
 ok('camada da navegação lateral fica acima do chat', /\.x-left\{[^}]*z-index:40;/.test(shellCss));
-ok('barra inferior e popovers de áudio têm camadas superiores', /\.x-ubw\{[^}]*z-index:70;/.test(shellCss) && /\.pop\\.dpop\{z-index:80;/.test(shellCss) && /\.fly\{position:absolute;z-index:81;/.test(shellCss));
+ok('barra inferior e popovers de áudio têm camadas superiores', /\.x-ubw\{[^}]*z-index:70;/.test(shellCss) && /\.pop\.dpop\{z-index:80;/.test(shellCss) && /\.fly\{position:absolute;z-index:81;/.test(shellCss));
 ok('menu lateral móvel fica acima da área principal', /@media\s*\(max-width:900px\)[\s\\S]*?\.x-left\{position:fixed;z-index:80;/.test(shellCss));
 
 (async () => {
