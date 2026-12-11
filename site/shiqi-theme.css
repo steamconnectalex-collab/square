@@ -462,7 +462,7 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .server-settings-page-brand h1{margin:0;color:#28233f;font-size:clamp(18px,2vw,23px);font-weight:800;line-height:1.12}
 .server-settings-page-brand p{margin:4px 0 0;color:#726b8e;font-size:12px;overflow-wrap:anywhere}
 .server-settings-page-mark{justify-self:end;color:#9a91b2;font-size:10px;font-weight:800;letter-spacing:.13em}
-.server-settings-page-main{display:flex;min-width:0;min-height:0;overflow:hidden}
+.server-settings-page-main{display:block;position:relative;min-width:0;min-height:0;overflow:hidden}
 .server-settings-page .server-settings-layout{display:grid;grid-template-columns:208px minmax(0,1fr) 276px;grid-template-rows:minmax(0,1fr);flex:none;width:100%;height:100%;min-height:0;overflow:hidden;gap:0}
 .server-settings-page .server-settings-nav{min-width:0;min-height:0;padding:26px 16px;overflow-y:auto;overflow-x:hidden;background:var(--shiqi-sidebar);border-right:1px solid var(--shiqi-divider);gap:6px}
 .server-settings-page .server-settings-nav-title{padding:0 12px 12px;color:#938ba8;font-size:10px;letter-spacing:.14em}
@@ -543,3 +543,33 @@ html.pf-high-contrast.pf-liquid-glass :is(.x,.set,.mback,.server-settings-page) 
  html.pf-liquid-glass :is(.x,.set,.mback,.server-settings-page) *,html.pf-liquid-glass :is(.x,.set,.mback,.server-settings-page) *::before,html.pf-liquid-glass :is(.x,.set,.mback,.server-settings-page) *::after{transition:none!important;animation:none!important}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.pf-liquid-glass{--liquid-glass-surface:rgba(255,255,255,.94)}}
+
+
+/* Prévia de vidro na escolha de Aparência */
+.liquid-glass-setting-preview{
+  position:relative;display:flex;align-items:flex-end;min-height:132px;margin:14px 0 20px;padding:14px;
+  overflow:hidden;border:1px solid #dcd5ef;border-radius:18px;
+  background:linear-gradient(125deg,#ded6fa 0%,#e7eefe 48%,#d8edf2 100%);
+}
+.liquid-glass-preview-orb{position:absolute;width:120px;height:120px;right:12%;top:-48px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffffffde,#a990df99 44%,#6f84c766 74%,transparent 75%);filter:blur(1px)}
+.liquid-glass-preview-window{
+  position:absolute;left:14px;right:14px;top:13px;height:68px;display:flex;align-items:center;gap:8px;
+  padding:10px 12px;border:1px solid #ffffffb8;border-radius:13px;background:#ffffff80;
+  box-shadow:0 8px 22px #46356d18;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)
+}
+.liquid-glass-preview-window span{width:9px;height:9px;border-radius:50%;background:#8b7bd0}
+.liquid-glass-preview-window span:nth-child(2){background:#9abacb}
+.liquid-glass-preview-window i{height:8px;flex:1;margin-left:10px;border-radius:99px;background:linear-gradient(90deg,#b7acd9,#d9e4f0 68%,transparent)}
+.liquid-glass-setting-preview>b{position:relative;z-index:1;padding:7px 11px;border:1px solid #ffffffa8;border-radius:10px;background:#ffffff9c;color:#51476f;font-size:11px;font-weight:750;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.server-settings-page-main>.merr{position:absolute;right:16px;bottom:12px;z-index:7;max-width:min(520px,calc(100% - 32px));box-shadow:0 8px 24px #251d401c}
+
+/* Liquid Glass também acompanha as páginas de acesso, perfil, loja e home. */
+html.pf-liquid-glass :is(.home header,.home footer,.au .card,.set .sbox,.pwin .pf-left,.pwin .pf-right,.lj .jtab,.lj .jt){
+  background-color:var(--liquid-glass-surface);border-color:var(--liquid-glass-border);
+  -webkit-backdrop-filter:saturate(155%) blur(20px);backdrop-filter:saturate(155%) blur(20px);
+  box-shadow:var(--liquid-glass-shadow)
+}
+html.pf-liquid-glass .au .card{background-color:rgba(255,255,255,.82)}
+@media(prefers-reduced-transparency:reduce){
+  .liquid-glass-preview-window,.liquid-glass-setting-preview>b{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.94)}
+}
