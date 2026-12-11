@@ -28,9 +28,10 @@ const server = http.createServer((req, res) => {
 const results = [];
 const ok = (name, cond, extra = '') => { results.push([cond ? 'OK  ' : 'FAIL', name, extra]); };
 const shellCss = fs.readFileSync(path.join(ROOT, 'shell.css'), 'utf8');
-ok('camada da navegação lateral fica acima do chat', /\.x-left\{[^}]*z-index:40;/.test(shellCss));
-ok('barra inferior e popovers de áudio têm camadas superiores', /\.x-ubw\{[^}]*z-index:70;/.test(shellCss) && /\.pop\.dpop\{z-index:80;/.test(shellCss) && /\.fly\{position:absolute;z-index:81;/.test(shellCss));
-ok('menu lateral móvel fica acima da área principal', /@media\s*\(max-width:900px\)[\s\\S]*?\.x-left\{position:fixed;z-index:80;/.test(shellCss));
+ok('painel lateral fica acima da área principal do chat', /\.x-left\\{position:relative;z-index:1000;/.test(shellCss) && /\.x-main\\{position:relative;z-index:0;/.test(shellCss));
+ok('barra inferior e popover de áudio preservam camada superior', /\.x-ubw\\{[^}]*z-index:70;/.test(shellCss) && /\.pop\\.dpop\\{z-index:80;/.test(shellCss));
+ok('submenus de entrada e saída expandem dentro do popover sem serem recortados', /\.pop\\.dpop \.pi-w>\.fly\\{[\\s\\S]*?position:static;[\\s\\S]*?display:block;/.test(shellCss));
+ok('painel lateral móvel fica acima do chat', /@media \\(max-width:900px\\)[\\s\\S]*?\.x-left\\{position:fixed;z-index:1000;/.test(shellCss));
 
 (async () => {
   await new Promise((r) => server.listen(3100, r));
