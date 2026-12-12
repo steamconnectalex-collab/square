@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-12 (integração dos guias ECC no Preview)
+> Última atualização: 2026-12-12 (hook e MCP do ECC no Preview)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -503,3 +503,9 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Commit `af9aab02` em `preview/isolated-paralelo`. Nove guias do ECC 2.2.3 e licença MIT incorporados ao repositório.
 - Validação local com Codex app-server, método skills/list. Os nove guias apareceram habilitados, sem erros. Metadados YAML e git diff --check aprovados.
 - Mudança exclusiva de documentação e guias. Sem alterações no aplicativo, migrações ou Edge Functions. CI e deploy não verificados. Uso interativo em nova sessão ainda não testado.
+
+## 2026-12-12 — Hook e MCP do ECC 2.2.3
+
+- Configuração de projeto em preview/isolated-paralelo. O hook SessionStart retornou JSON válido em execução direta. Codex o detectou como pendente de confiança local.
+- MCP chrome-devtools 1.10.1 habilitado em projeto confiável. Foram listadas 30 ferramentas. O teste list_pages retornou about:blank usando Chromium temporário com caminho explícito. Chrome estável ausente no ambiente padrão.
+- Sem mudança no app, banco ou funções. CI e deploy não verificados. Pendente aprovação do hook e teste em nova sessão no computador de uso.

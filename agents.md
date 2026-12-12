@@ -79,3 +79,5 @@ Nunca diga apenas “foi para produção” quando somente uma dessas camadas fo
 Consulte o arquivo `.agents/skills/<nome>/SKILL.md` conforme a tarefa. Para interface e acessibilidade, use `frontend-patterns` e `frontend-a11y`. Para APIs e dados, use `api-design`, `backend-patterns` e `postgres-patterns`. Para revisão, testes e validação, use `coding-standards`, `security-review`, `e2e-testing` e `verification-loop`.
 
 As regras do Shiqi e a arquitetura existente têm prioridade sobre os exemplos. Confira quais comandos e dependências existem no projeto antes de executar testes. Preserve o frontend estático e valide alterações no Preview. Os exemplos de outros frameworks e agentes externos são opcionais.
+
+O hook SessionStart e o MCP chrome-devtools estão configurados em `.codex`. Confira a aprovação local do hook e a disponibilidade do navegador antes de afirmar que estão ativos. Use o perfil temporário apenas com dados de teste no Preview.

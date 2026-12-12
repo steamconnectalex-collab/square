@@ -49,4 +49,12 @@ Nenhum segredo deve ser versionado. Exemplos de nomes de variáveis (não seus v
 
 Os nove guias em [`.agents/skills`](.agents/skills) estão disponíveis ao abrir esta branch no Codex. Por exemplo, peça “Use $frontend-a11y para revisar a navegação por teclado no menu do servidor”. Veja a seleção por tarefa em [agents.md](agents.md).
 
-Origem [ECC 2.2.3](https://github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53), sob [licença MIT](.agents/LICENSE-ECC). Foram copiados os arquivos SKILL.md de .agents/skills e, para frontend-a11y e postgres-patterns, de skills. A atualização é manual. A integração não instala hooks, servidores MCP ou o plugin global.
+Origem [ECC 2.2.3](https://github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53), sob [licença MIT](.agents/LICENSE-ECC). Foram copiados os arquivos SKILL.md de .agents/skills e, para frontend-a11y e postgres-patterns, de skills. A atualização é manual. A integração é local ao projeto e dispensa a instalação global do plugin.
+
+### Início de sessão e Chrome DevTools
+
+Abra o Codex na raiz do repositório com Node.js 22.12+ e npm disponíveis. Revise o projeto e o comando `node .codex/session.cjs` antes de aprovar o hook em `/hooks`. Reinicie a sessão. A aprovação pertence ao usuário de cada ambiente.
+
+O hook SessionStart usa o bootstrap e as dependências do ECC 2.2.3 em `.codex/ecc/scripts` (mesma revisão e licença MIT acima). O adaptador substitui a descoberta do diretório do plugin e separa os dados locais em `~/.shiqi-ecc`. Não instala hooks do Claude.
+
+Confira `chrome-devtools` com `codex mcp list`. O primeiro uso requer acesso ao npm. O servidor usa Chrome estável instalado localmente, em modo headless e com perfil temporário. Para outro executável, adicione o argumento `--executablePath` seguido do caminho local em uma configuração privada. Não versione caminhos pessoais ou credenciais. Teste pedindo ao Codex para listar as páginas. Use apenas páginas de teste do Preview.
