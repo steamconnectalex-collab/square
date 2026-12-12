@@ -81,3 +81,5 @@ Consulte o arquivo `.agents/skills/<nome>/SKILL.md` conforme a tarefa. Para inte
 As regras do Shiqi e a arquitetura existente têm prioridade sobre os exemplos. Confira quais comandos e dependências existem no projeto antes de executar testes. Preserve o frontend estático e valide alterações no Preview. Os exemplos de outros frameworks e agentes externos são opcionais.
 
 O hook SessionStart e o MCP chrome-devtools estão configurados em `.codex`. Confira a aprovação local do hook e a disponibilidade do navegador antes de afirmar que estão ativos. Use o perfil temporário apenas com dados de teste no Preview.
+
+Para trabalhar com projetos de design, use o MCP `open-design` configurado na raiz do Shiqi. Confira a conexão com `node .codex/check-open-design.mjs`. Preserve os projetos locais do usuário e mantenha arquivos de dados e credenciais fora do Git.

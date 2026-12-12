@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-12 (hook e MCP do ECC no Preview)
+> Última atualização: 2026-12-12 (OpenDesign MCP no Preview)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -509,3 +509,9 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Configuração de projeto em preview/isolated-paralelo. O hook SessionStart retornou JSON válido em execução direta. Codex o detectou como pendente de confiança local.
 - MCP chrome-devtools 1.10.1 habilitado em projeto confiável. Foram listadas 30 ferramentas. O teste list_pages retornou about:blank usando Chromium temporário com caminho explícito. Chrome estável ausente no ambiente padrão.
 - Sem mudança no app, banco ou funções. CI e deploy não verificados. Pendente aprovação do hook e teste em nova sessão no computador de uso.
+
+## 2026-12-12 — OpenDesign MCP no Preview
+
+- Configuração de projeto e instalador automático do OpenDesign 0.27.4. O Chrome DevTools e o hook ECC permanecem configurados.
+- Linux x64, Node 24.24.0. Download da revisão verificado no GitHub. Compilação limpa com espelho Git local da mesma revisão. Codex listou os dois servidores habilitados. Duas execuções do teste MCP encontraram 22 ferramentas e confirmaram list_projects. Windows ainda sem teste.
+- Sem alterações no site, banco do Shiqi ou funções. CI e deploy não verificados. A integração fica no Git e os dados do OpenDesign ficam no computador.

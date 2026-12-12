@@ -58,3 +58,11 @@ Abra o Codex na raiz do repositório com Node.js 22.12+ e npm disponíveis. Revi
 O hook SessionStart usa o bootstrap e as dependências do ECC 2.2.3 em `.codex/ecc/scripts` (mesma revisão e licença MIT acima). O adaptador substitui a descoberta do diretório do plugin e separa os dados locais em `~/.shiqi-ecc`. Não instala hooks do Claude.
 
 Confira `chrome-devtools` com `codex mcp list`. O primeiro uso requer acesso ao npm. O servidor usa Chrome estável instalado localmente, em modo headless e com perfil temporário. Para outro executável, adicione o argumento `--executablePath` seguido do caminho local em uma configuração privada. Não versione caminhos pessoais ou credenciais. Teste pedindo ao Codex para listar as páginas. Use apenas páginas de teste do Preview.
+
+### OpenDesign no Codex
+
+Abra a raiz do repositório como projeto confiável no Codex. A configuração em `.codex/config.toml` registra `open-design` e mantém `chrome-devtools`. O Codex inicia o OpenDesign automaticamente. A primeira execução baixa e compila o [OpenDesign 0.27.4](https://github.com/nexu-io/open-design/tree/5898d2fe6b4fe3696dac5b813a52a2ddeabbff45) com Git, Node.js 24, npm e pnpm 10.33.2 local. Reserve alguns minutos e espaço para o código e as dependências. É preciso acesso ao GitHub e ao npm. Se não houver binário do SQLite, a compilação requer Python e ferramentas C++ compatíveis com node-gyp.
+
+O instalador verifica a revisão pelo Git, usa o lockfile congelado e carrega tsx pelo Node na compilação de packages/release. O código compilado fica em `~/.shiqi/open-design`. Os projetos ficam em `~/.shiqi/open-design/data`, separados por usuário do sistema operacional e locais a cada máquina. Uma sessão descartável pode perder esses dados. O Git preserva a integração. O serviço escuta apenas em 127.0.0.1, em porta dinâmica, e encerra com o cliente MCP.
+
+Para conferir, execute `codex mcp list` e `node .codex/check-open-design.mjs` na raiz. O teste abre uma sessão MCP, lista ferramentas e consulta os projetos sem exibir seus dados. Se o cliente já registrou uma instância global com o mesmo nome, confira a origem com `codex mcp get open-design`. A configuração deste projeto usa `node .codex/open-design.mjs`.
