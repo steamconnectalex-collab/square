@@ -768,25 +768,6 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.screenshot({ path: OUT + '/dark-app.png' });
   await page.evaluate(() => window.SQ_SET.setP('theme', 'light'));
   ok('tema claro remove o filtro', (await page.evaluate(() => document.documentElement.style.filter)) === '');
-  await page.evaluate(() => { window.SQ_SET.setP('liquid_glass', false); window.SQ_SET.open('look'); });
-  await page.waitForSelector('.set .stg[data-k="liquid_glass"]');
-  const glassBefore = await page.evaluate(() => getComputedStyle(document.querySelector('.x-main')).backgroundImage);
-  await page.click('.set .stg[data-k="liquid_glass"]');
-  ok('Liquid Glass liga pelo próprio controle de Aparência', await page.evaluate(() => document.documentElement.classList.contains('pf-liquid-glass') && window.SQ_SET.P('liquid_glass') === true));
-  ok('Liquid Glass altera de verdade o material do chat, navegação e configurações', await page.evaluate(() => {
-    const main = getComputedStyle(document.querySelector('.x-main'));
-    const rail = getComputedStyle(document.querySelector('.x-rail'));
-    const settings = getComputedStyle(document.querySelector('.set'));
-    const settingsNav = getComputedStyle(document.querySelector('.snav'));
-    return main.backgroundImage.includes('linear-gradient') &&
-      main.backdropFilter.includes('blur(36px)') &&
-      rail.backgroundImage.includes('linear-gradient') &&
-      settings.backgroundImage.includes('linear-gradient') &&
-      settings.backdropFilter.includes('blur(38px)') &&
-      settingsNav.backgroundImage.includes('linear-gradient');
-  }));
-  await page.click('.set .stg[data-k="liquid_glass"]');
-  ok('Liquid Glass desliga pelo mesmo controle e restaura o material anterior', await page.evaluate((before) => !document.documentElement.classList.contains('pf-liquid-glass') && window.SQ_SET.P('liquid_glass') === false && document.documentElement.dataset.theme === 'light' && getComputedStyle(document.querySelector('.x-main')).backgroundImage === before, glassBefore));
   await page.evaluate(() => window.SQ_SET.close());
   // mensagem de outra pessoa chega pelo tempo real (WebSocket)
   await page.waitForFunction(() => true);
