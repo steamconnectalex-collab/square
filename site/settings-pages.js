@@ -21,7 +21,7 @@ Object.assign(SET.def, {
   in_device: 'default', out_device: 'default', out_vol: 100, input_profile: 'custom', sens: 40, noise: 'standard', echo: true, ptt: false, auto_gain: true, adv_vad: true, warn_switch: true,
   transmit_preview: true, join_server: 'all', join_sound: 'none', fx_vol: 100, fx_mute: true, fx_unmute: true, fx_deaf: true, fx_undeaf: true, fx_join: true, fx_leave: true, fx_cam_on: true, fx_cam_off: true, fx_disconnect: true,
   // aparência
-  theme: 'light', sync_theme: true, theme_others: false, liquid_glass: false, app_icon: 0, msg_links: true, msg_upload: true, msg_attach: true, msg_react: true, spoilers: 'click', threads_split: true, show_avatars: true, fav_servers: false,
+  theme: 'light', sync_theme: true, theme_others: false, app_icon: 0, msg_links: true, msg_upload: true, msg_attach: true, msg_react: true, spoilers: 'click', threads_split: true, show_avatars: true, fav_servers: false,
   send_btn: false, search_scope: 'selected', streamer: false, s_hide_personal: true, s_hide_invite: true, s_mute_sfx: true, s_mute_notif: true,
   // acessibilidade
   chat_fs: 14, zoom: 80, side_density: 'default', chat_display: 'default', group_gap: 8, saturation: 100, high_contrast: false, reduce_motion: false, sync_motion: true, notif_ms: 3, play_gifs: true, play_emoji: true, stickers: 'always', tts_rate: 1, img_desc: false, plain_input: false,
