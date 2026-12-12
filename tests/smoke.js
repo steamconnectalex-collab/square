@@ -1271,23 +1271,28 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="close-panel"]');
   // reações
   await page.waitForSelector('#msgs .bub', { timeout: 5000 });
-  const message = page.locator('#msgs [data-message-id]').first();
-  const mid = await message.getAttribute('data-message-id');
-  const bubbleHeight = await message.locator('.bub').evaluate((bubble) => bubble.offsetHeight);
-  await message.locator('.bub').click({ button: 'right' });
+  // Fixar o ID antes de rolar: a paginação pode trocar o primeiro elemento.
+  const mid = await page.locator('#msgs .msg-row[data-message-id]:has(.bub:not(.image-only)):not(:has(.att))').first().getAttribute('data-message-id');
+  const message = page.locator(`#msgs .msg-row[data-message-id="${mid}"]`);
+  const bubble = message.locator('.bub');
+  await bubble.scrollIntoViewIfNeeded();
+  const before = await bubble.evaluate(node => node.getBoundingClientRect().height);
+  await bubble.click({ button: 'right' });
   await page.click('#sq-context-menu [data-act="rx"][data-e="👍"]');
-  await page.waitForSelector('#msgs .rxc.on', { timeout: 5000 });
+  const chip = message.locator('.message-reactions .rxc.on[data-e="👍"]');
+  await chip.waitFor({ timeout: 5000 });
+  const layout = await chip.evaluate(button => {
+    const reaction = button.getBoundingClientRect();
+    const box = button.closest('.msg-content').querySelector('.bub').getBoundingClientRect();
+    return {height: box.height, gap: reaction.top - box.bottom, offset: reaction.left - box.left};
+  });
   ok('reação abaixo da mensagem não altera a altura do balão e fica alinhada à esquerda',
-    await message.locator('.bub').evaluate((bubble, height) => {
-      const reactions = bubble.parentElement.querySelector('.message-reactions, .image-reactions');
-      return bubble.offsetHeight === height && !!reactions &&
-        getComputedStyle(reactions).display === 'flex' &&
-        getComputedStyle(reactions).justifyContent === 'flex-start';
-    }, bubbleHeight));
-  ok('reagir a uma mensagem mostra o contador e chama o banco', /👍\s*1/.test(await page.textContent('#msgs .rxc.on')) && world.rxCalls.some((c) => String(c[0]) === mid && c[1] === '👍'));
-  await page.locator('#msgs .rxc.on').evaluate((el) => el.click());
-  await page.waitForFunction(() => !document.querySelector('#msgs .rxc'), null, { timeout: 5000 });
-  ok('clicar de novo na reação a remove', true);
+    Math.abs(before - layout.height) < 0.5 && layout.gap >= 0 && layout.gap <= 8 && Math.abs(layout.offset) < 1,
+    JSON.stringify({before, ...layout}));
+  ok('reagir a uma mensagem mostra o contador e chama o banco', /👍\s*1/.test(await chip.textContent()) && world.rxCalls.some(c => String(c[0]) === mid && c[1] === '👍'));
+  await chip.click();
+  await chip.waitFor({state: 'detached', timeout: 5000});
+  ok('clicar de novo na reação a remove', await message.locator('.rxc').count() === 0);
   // tópicos
   await message.locator('.bub').click({ button: 'right' });
   await page.click('#sq-context-menu [data-act="thread-open"]');

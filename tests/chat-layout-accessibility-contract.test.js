@@ -29,4 +29,8 @@ assert.match(app, /'image-reactions'/, 'reações de imagens devem ser renderiza
 assert.match(theme, /\.x-chat \.image-reactions \{[^}]*justify-content: flex-start;/, 'reações de imagens devem alinhar no canto inferior esquerdo');
 assert.match(theme, /\.x-chat \.message-reactions \{[^}]*justify-content: flex-start;/, 'reações de mensagens devem alinhar abaixo do balão à esquerda');
 
+
+const reactionList = theme.match(/\.x-chat \.rxs\s*\{([^}]*)\}/);
+assert.ok(reactionList, 'a lista de reações deve ter layout próprio');
+assert.doesNotMatch(reactionList[1], /position:\s*(absolute|fixed)|transform:\s*translate/, 'reações devem permanecer no fluxo abaixo do conteúdo');
 console.log('Chat layout and accessibility preferences contracts: OK');

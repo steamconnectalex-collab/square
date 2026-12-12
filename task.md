@@ -523,3 +523,8 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Local em Linux com Chromium e serviços simulados. 312 verificações aprovadas em cada fator de escala do navegador (1, 1.25 e 1.5), 21 contratos JS e 6 testes SQL em PostgreSQL 17.12 isolado. O teste de voz cobre troca de sessão e saída tardia do dispositivo anterior.
 - Supabase Preview conferido em leitura. 73 nomes de migração correspondem ao repositório. Funções ativas auth v6, external-oauth v12, web-push v4 e mercadopago v1. gif-search continua pendente. Nenhuma alteração de banco ou função nesta entrega.
 - Conferir CI Windows, implantação Vercel e validação com dois aparelhos reais antes da promoção. Nenhuma autorização de produção nesta etapa.
+
+### Reações no chat e validação de c33a94a
+
+- A Vercel publicou o Preview dpl_DGvTtZFfaHK5VbjqoVmpQSTgECtH. As rotas /app e /download responderam 200. GitHub Actions aprovou os grupos de banco, mas falhou na verificação de reação em Windows e Ubuntu.
+- A regra antiga deslocava os botões de reação para a lateral. A lista agora ocupa o fluxo abaixo da mensagem ou imagem. O teste mantém o mesmo ID durante a rolagem e mede posição do botão visível, espaço vertical e altura do balão. Verificar a nova rodada do CI antes de promover.

@@ -353,17 +353,11 @@ html.pf-noav .x-chat .msg-follow { padding-left: 5px; }
 .x-chat .att { display: flex; max-width: min(100%, 420px); }
 .x-chat .att :is(img, canvas) { max-width: 100%; max-height: 300px; }
 .x-chat .rxs {
-  position: absolute;
-  z-index: 1;
-  right: calc(100% + 4px);
-  top: 50%;
-  transform: translateY(-50%);
   display: flex;
-  flex-wrap: nowrap;
-  width: max-content;
-  max-width: min(100px, 22vw);
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
   margin: 0;
 }
 .msg-quick {
