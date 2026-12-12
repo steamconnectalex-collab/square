@@ -53,8 +53,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   const atlasResponse = await fetch('http://127.0.0.1:3100/assets/shop/marvel-rivals-atlas.b64.txt');
   const servedAtlas = (await atlasResponse.text()).trim();
   ok('Servidor do site entrega o atlas de imagens da loja', atlasResponse.ok && servedAtlas === atlasText);
-  const browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, permissions: ['microphone'] });
+  const channel = process.env.SHIQI_BROWSER || undefined;
+  const deviceScaleFactor = Number(process.env.SHIQI_SCALE || 1);
+  const browser = await chromium.launch({ channel, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor, permissions: ['microphone'] });
   const page = await ctx.newPage();
   await page.addInitScript(() => {
     const nativePrompt = window.prompt.bind(window);
@@ -242,13 +244,23 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       if (fn === 'list_bans') return send(200, world.bans);
       if (fn === 'unban_member') { world.bans = world.bans.filter((b) => b.user_id !== body.p_user); return send(204, null); }
       if (fn === 'can_speak_in_channel') return send(200, true);
-      if (fn === 'voice_set_state_session') { world.vstate = body; world.voice.forEach((r) => { if (r.user_id === 'u1' && r.session_id === body.p_session) Object.assign(r, { muted: !!body.p_muted || !!body.p_deafened, deafened: !!body.p_deafened, video: !!body.p_video, screen: !!body.p_screen }); }); return send(204, null); }
+      if (fn === 'voice_set_state_session') {
+        const member = world.voice.find(r => r.user_id === 'u1' && r.session_id === body.p_session);
+        if (!body.p_session || !member) return send(409, { message: 'voice_session_replaced' });
+        world.vstate = body;
+        (world.vcalls ||= []).push(body);
+        Object.assign(member, {
+          muted: !!body.p_muted || !!body.p_deafened, deafened: !!body.p_deafened,
+          video: !!body.p_video, screen: !!body.p_screen
+        });
+        return send(204, null);
+      }
       if (fn === 'voice_join_session') { world.voice = [{ channel_id: body.p_channel, user_id: 'u1', session_id: body.p_session, seen_at: new Date().toISOString() }]; return send(204, null); }
       if (fn === 'voice_ping_session') { const row = world.voice.find((r) => r.user_id === 'u1' && r.session_id === body.p_session); if (!row) return send(409, { message: 'voice_session_replaced' }); row.seen_at = new Date().toISOString(); return send(204, null); }
       if (fn === 'voice_leave_session') { world.voice = world.voice.filter((r) => r.session_id !== body.p_session); return send(204, null); }
       if (fn === 'voice_join') { world.voice = [{ channel_id: body.p_channel, user_id: 'u1', seen_at: new Date().toISOString() }]; return send(204, null); }
       if (fn === 'voice_ping') return send(204, null);
-      if (fn === 'voice_set_state') { world.vstate = body; world.vcalls = (world.vcalls || []).concat([body]); world.voice.forEach((r) => { if (r.user_id === 'u1') Object.assign(r, { muted: !!body.p_muted || !!body.p_deafened, deafened: !!body.p_deafened, video: !!body.p_video, screen: !!body.p_screen }); }); return send(204, null); }
+      if (fn === 'voice_set_state') { world.vstate = body; world.voice.forEach((r) => { if (r.user_id === 'u1') Object.assign(r, { muted: !!body.p_muted || !!body.p_deafened, deafened: !!body.p_deafened, video: !!body.p_video, screen: !!body.p_screen }); }); return send(204, null); }
       if (fn === 'voice_leave') { world.voice = []; return send(204, null); }
       if (fn === 'create_event') { world.events.push({ id: 'ev' + (world.events.length + 1), title: body.p_title, description: body.p_description, place: body.p_place, starts_at: body.p_starts }); return send(200, 'ev1'); }
       if (fn === 'toggle_event_interest') { const i = world.interest.findIndex((x) => x.event_id === body.p_event); if (i >= 0) { world.interest.splice(i, 1); return send(200, false); } world.interest.push({ event_id: body.p_event, user_id: 'u1' }); return send(200, true); }
@@ -488,6 +500,20 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('sem amigos: a lista convida a adicionar', /ainda não tem amigos/.test(await page.textContent('#flist')));
   await page.waitForTimeout(600);
   await page.screenshot({ path: OUT + '/2-app.png' });
+  const desktop = page.viewportSize();
+  ok('escala do navegador aplicada', await page.evaluate(() => devicePixelRatio) === deviceScaleFactor);
+  for (const width of [320, 360, 390, 768, 1024, 1280, 1366, 1536, 1920]) {
+    await page.setViewportSize({width, height: 800});
+    const layout = await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const center = r => r.x + r.width / 2;
+      return Math.abs(center(box('.fempty')) - center(box('.fempty .hcta button'))) < 2 &&
+        (innerWidth > 390 || !box('.x-ph .fpt').width) &&
+        [...document.querySelectorAll('.x-ph .ftab')].every(b => b.scrollWidth <= b.clientWidth + 1);
+    });
+    ok(width + 'px: ação centralizada e abas de Amigos sem corte', layout);
+  }
+  await page.setViewportSize(desktop);
   // páginas Loja / Missões / Shiqi oficial
   await page.click('.cn:has-text("Loja")');
   await page.waitForSelector('.lj-h');
@@ -517,13 +543,32 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('.ub-me'); await page.click('.upop [data-sub="acct"]');
   ok('Mudar de conta mostra a conta atual e Gerenciar contas', /Gerenciar contas/.test(await page.textContent('.upop .fly')));
   await page.keyboard.press('Escape'); await page.click('.x-tt'); 
+  async function checkFlyout(device) {
+    const trigger = page.locator('.dpop [data-sub="' + device + '"]');
+    await trigger.hover();
+    const fly = page.locator('.dpop .fly');
+    if (!await fly.count()) await trigger.click();
+    await fly.waitFor({timeout: 4000});
+    await page.waitForFunction(() => {
+      const fly = document.querySelector('.dpop .fly');
+      if (!fly) return false;
+      const r = fly.getBoundingClientRect();
+      return fly.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    }, null, {timeout: 4000});
+    ok(device + ': submenu acessível à direita e acima da conversa', await fly.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.left >= el.parentElement.getBoundingClientRect().right - 1 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+    }));
+  }
   // microfone e fone: menus
   await page.click('.ugc >> nth=0');
   await page.waitForSelector('.dpop.mic');
+  await checkFlyout('indev');
   const micTxt = await page.textContent('.dpop.mic');
   ok('menu do microfone tem tudo das fotos', ['Dispositivo de entrada', 'Perfil de entrada', 'Volume de entrada', 'Configurações de voz'].every((t) => micTxt.includes(t)));
   await page.click('.ugc >> nth=1');
   await page.waitForSelector('.dpop.head');
+  await checkFlyout('outdev');
   const headTxt = await page.textContent('.dpop.head');
   ok('menu do fone tem saída, volume e Configurações de voz', ['Dispositivo de saída', 'Volume de saída', 'Configurações de voz'].every((t) => headTxt.includes(t)));
   await page.click('.dpop.head [data-act="open-settings"]');
@@ -734,16 +779,19 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     await follow.locator('.msg-clock').evaluate(el => getComputedStyle(el).opacity === '1') &&
     await follow.locator('.msg-quick').evaluate(el => getComputedStyle(el).opacity === '1'));
   ok('aplicativo usa escala padrão de 80%', await page.locator('#root').evaluate((root) => Number(getComputedStyle(root).zoom) === .8));
-  ok('mensagens recebidas ficam alinhadas à direita', await page.locator('#msgs .min[data-message-id]').first().evaluate((row) => {
+  const alignedLeft = row => {
     const bubble = row.querySelector('.bub').getBoundingClientRect();
-    return bubble.right > row.getBoundingClientRect().left + row.getBoundingClientRect().width / 2;
-  }));
+    return bubble.left - row.getBoundingClientRect().left < 80;
+  };
+  ok('mensagens recebidas ficam à esquerda', await page.locator('#msgs .min[data-message-id]').first().evaluate(alignedLeft));
+
   await page.click('#msg');
   ok('clique no campo de mensagem fica sem contorno', await page.locator('#msg').evaluate((input) => getComputedStyle(input).outlineStyle === 'none'));
   await page.fill('#msg', 'Olá, mundo real');
   await page.press('#msg', 'Enter');
   await page.waitForFunction(() => /Olá, mundo real/.test(document.getElementById('msgs').textContent), null, { timeout: 5000 }).catch(async () => { console.log('DEBUG msgs:', await page.textContent('#msgs'), '| erros:', errors.join(' | ')); });
   ok('mensagem enviada aparece no chat e foi gravada', world.messages.some((m) => m.content === 'Olá, mundo real'));
+  ok('mensagens enviadas ficam à esquerda', await page.locator('#msgs .mout').filter({hasText:'Olá, mundo real'}).last().evaluate(alignedLeft));
   ok('primeiro envio de outro dia tem separador',
     await page.locator('#msgs .msg-divider[aria-label="Data"] + .mout').filter({ hasText: 'Olá, mundo real' }).count() === 1);
   ok('chat mostra o botão de mensagens mais antigas', (await page.locator('#msgs .older').count()) === 1 && !/antiga 0\b/.test(await page.textContent('#msgs')));
@@ -871,7 +919,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('canal novo aparece na lista', world.channels.some((c) => c.name === 'Avisos' && c.kind === 'text'));
   // convite
   await page.click('[data-act="nav"][data-k="invite"] >> nth=0');
-  await page.waitForSelector('.invite-main-modal #mf-link');
+  await page.waitForFunction(() => document.querySelector('.invite-main-modal #mf-link')?.value?.startsWith('https://'), null, { timeout: 5000 });
   ok('atalho gera automaticamente link curto de nove caracteres', (await page.inputValue('#mf-link')) === 'https://shiqi.gg/aBc123DeF');
   ok('modal principal separa edição avançada do link', await page.locator('[data-act="invite-edit"]').count() === 1);
   await page.click('[data-act="invite-edit"]');
@@ -1040,7 +1088,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('#perfroot [data-pf="wgsave"]');
   ok('widget do mural guarda o texto', /Meu jogo de corrida/.test(await page.textContent('#perfroot .pwg')));
   await page.click('#perfroot [data-pf="tab"][data-k="act"]');
-  ok('aba Atividade mostra a explicação', /nenhuma atividade/.test(await page.textContent('#perfroot')));
+  ok('aba Atividade mostra a explicação', /publicação automática de jogos e músicas/.test(await page.textContent('#perfroot')));
   await page.click('#perfroot [data-pf="tab"][data-k="wish"]');
   ok('aba Lista de desejos vazia leva à Loja', /lista de desejos está vazia/.test(await page.textContent('#perfroot')));
   await page.click('#perfroot [data-pf="tab"][data-k="mural"]');
@@ -1068,9 +1116,15 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('.x-rail .rt.home');
   await page.click('.cn:has-text("Loja")');
   await page.waitForSelector('#lj .jhero');
-  const art = page.locator('#lj .jtrack .shop-art').first();
-  await art.evaluate((img) => img.decode());
-  ok('catálogo carrega arte original do produto', await art.evaluate((img) => img.naturalWidth > 0));
+  // A loja pode redesenhar o carrossel durante a carga. Verifique a imagem atual.
+  await page.waitForFunction(() => {
+    const img = document.querySelector('#lj .jtrack .shop-art');
+    return img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0;
+  }, null, { timeout: 8000 });
+  ok('catálogo carrega arte original do produto', await page.locator('#lj .jtrack .shop-art').first().evaluate(async img => {
+    await img.decode();
+    return img.naturalWidth > 0 && img.naturalHeight > 0;
+  }));
   ok('Loja abre em Destaques com faixa e carrossel', (await page.locator('#lj .jtrack .jt').count()) >= 4 && /Encontre seu estilo/.test(await page.textContent('#lj')));
   await page.screenshot({ path: OUT + '/4a-loja.png' });
   await page.click('.lj-h [data-lj="dd"][data-k="browse"]');
@@ -1078,7 +1132,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('#lj .jside');
   ok('Navegar filtra por tipo (molduras)', (await page.locator('#lj .jt').count()) > 0 && /Tipo de item/.test(await page.textContent('#lj')));
   await page.screenshot({ path: OUT + '/4b-navegar.png' });
-  await page.click('#lj [data-lj="page"][data-n="2"] >> nth=0').catch(() => {});
+  const secondPage = page.locator('#lj [data-lj="page"][data-n="2"]').first();
+  if (await secondPage.isVisible() && await secondPage.isEnabled()) await secondPage.click();
   await page.click('.lj-h [data-lj="tab"][data-k="points"]');
   await page.waitForSelector('#lj .jpt-hero');
   ok('Loja de Pontos mostra itens exclusivos', (await page.locator('#lj .jx').count()) >= 8);
@@ -1299,7 +1354,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="mute"] >> nth=0');
   ok('silenciar microfone durante a chamada', (await page.locator('[data-act="mute"]').first().getAttribute('aria-pressed')) === 'true');
   await page.click('[data-act="mute"] >> nth=0');
-  ok('mudo na chamada é enviado ao banco (voice_set_state)', (world.vcalls || []).some((c) => c.p_muted === true));
+  ok('mudo enviado à sessão de voz ativa', (world.vcalls || []).some(c => c.p_muted === true && c.p_session === world.voice.find(r => r.user_id === 'u1')?.session_id));
   // câmera: liga, avisa o banco e mostra o vídeo no bloco
   await page.click('.vp.call [data-act="vcam"]');
   await page.waitForSelector('.vp.call .vt video', { timeout: 8000 });
@@ -1367,9 +1422,18 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('#msgs');
   await page.click('#msgs [data-act="profile"][data-id="u2"]');
   await page.waitForSelector('.pcard');
-  await page.waitForSelector('.pconnection[href^="https://steamcommunity.com/profiles/"]');
-  const steamProfileLink = page.locator('.pconnection');
-  ok('cartão de perfil mostra a Steam conectada com nome e link externo seguro', /MarinaSteam/.test(await steamProfileLink.textContent()) && await steamProfileLink.getAttribute('target') === '_blank' && /steam\\.webp$/.test(await steamProfileLink.locator('img').getAttribute('src')) && /noopener noreferrer/.test(await steamProfileLink.getAttribute('rel')));
+  const steamIcon = page.locator('.pcard .pconnection-icon[data-provider="steam"]');
+  await steamIcon.waitFor();
+  const steamName = page.locator('.pcard .pconnection-name');
+  ok('Steam começa recolhida com o ícone quadrado', await steamName.count() === 0 && (await steamIcon.locator('img').getAttribute('src')).endsWith('/steam-square.svg'));
+  await steamIcon.click();
+  await steamName.waitFor();
+  ok('perfil da Marina revela só o prefixo e abre o perfil público correto', (await steamName.textContent()).replace('↗','').trim() === 'Marin' &&
+    await steamName.getAttribute('title') === 'MarinaSteam' && await steamName.getAttribute('href') === 'https://steamcommunity.com/profiles/76561198000000000' &&
+    await steamName.getAttribute('target') === '_blank' && await steamName.getAttribute('rel') === 'noopener noreferrer');
+  await steamIcon.click();
+  ok('segundo toque oculta a conexão', await steamName.count() === 0);
+
   ok('cartão de pedido enviado oferece cancelar', /Cancelar pedido/.test(await page.textContent('.mfoot')));
   await page.click('[data-act="modal-close"]');
   // Marina aceita (chega pelo tempo real)
@@ -1442,14 +1506,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('abrir a conversa apaga a bolinha', true);
   await page.click('.x-ph [data-act="profile"]');
   await page.waitForSelector('.blink');
-  const steamIcon = page.locator('.pconnection-icon[data-provider="steam"]');
-  await page.waitForSelector('.pconnection-icon[data-provider="steam"]');
-  ok('cartão de perfil mostra a Steam inicialmente apenas como ícone quadrado', (await page.locator('.pconnection-name').count()) === 0 && await steamIcon.isVisible() && (await steamIcon.locator('img').getAttribute('src')).endsWith('/steam-square.svg'));
-  await steamIcon.click();
-  const steamName = page.locator('.pconnection-name');
-  ok('tocar no ícone revela até cinco caracteres e mantém o link externo', (await steamName.textContent()) === 'Teste' && (await steamName.getAttribute('href')).startsWith('https://steamcommunity.com/'));
-  await steamIcon.click();
-  ok('tocar novamente no ícone recolhe o nome', (await page.locator('.pconnection-name').count()) === 0);
+  ok('perfil sem Steam não herda a conexão de outro usuário', await page.locator('.pcard .pconnection-icon[data-provider="steam"], .pcard .pconnection-name').count() === 0);
+
   await page.click('.blink');
   await page.waitForSelector('.modal:has-text("Bloquear pessoa")');
   await page.click('[data-act="modal-submit"]');
@@ -1487,6 +1545,19 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#sset-q', 'senha');
   ok('busca filtra o menu', (await page.locator('#setroot .snavb:not(.out)').count()) <= 3 && /Conta/.test(await page.textContent('#setroot .snavl')));
   await page.fill('#sset-q', '');
+  await page.click('#setroot [data-sa="page"][data-id="apps"]');
+  const connection = page.locator('.connection-row').first();
+  await connection.waitFor();
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({width,height:800});
+    ok(width + 'px: nome da Steam abaixo do botão sem sobreposição', await connection.evaluate(row => {
+      const name = row.querySelector('.sav').getBoundingClientRect();
+      const button = row.querySelector('button');
+      return name.top >= button.getBoundingClientRect().bottom && button.scrollWidth <= button.clientWidth + 1 &&
+        row.scrollWidth <= row.clientWidth + 1;
+    }));
+  }
+  await page.setViewportSize(desktop);
   await page.click('#setroot [data-sa="page"][data-id="access"]');
   await page.click('#setroot [data-k="chat_display"][data-v="compact"]');
   ok('Acessibilidade: modo compacto muda a tela na hora', await page.evaluate(() => document.documentElement.classList.contains('pf-compact')));
@@ -1639,7 +1710,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     localStorage.setItem('sq.session', JSON.stringify(s));
     localStorage.setItem('sq.profile', JSON.stringify({ username: 'tester', display_name: 'Tester Um' }));
   }, session);
-  await oauthPage.goto(base + '/?external_oauth=confirm&provider=steam&ticket=' + oauthTicket + '&account=u1');
+  await oauthPage.goto(base + '?external_oauth=confirm&provider=steam&ticket=' + oauthTicket + '&account=u1');
   await oauthPage.waitForFunction(() => (document.getElementById('toast')?.textContent || '').includes('conectada com sucesso'), { timeout: 7000 });
   const oauthComplete = world.externalOauthCompleteCalls.find((x) => x.ticket === oauthTicket);
   ok('retorno Steam confirma ticket automaticamente após carregar a conta, sem abrir Apps conectados', !!oauthComplete && oauthComplete.action === 'complete');
@@ -1651,6 +1722,14 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await m.route('**/*', (r) => (r.request().url().startsWith('http://localhost:3100') ? r.continue() : r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"id":"56c06bd4-0010-4975-9206-096939283ab0","poll_secret":"p","ttl":120,"url":"https://square-chat.vercel.app/#qr?id=x&s=y"}' })));
   const mp = await m.newPage();
+  await mp.goto(base + 'download');
+  for (const width of [320, 360, 390]) {
+    await mp.setViewportSize({width,height:844});
+    ok(width + 'px: cartão de download sem rolagem lateral', await mp.evaluate(() => {
+      const box = document.querySelector('main .c').getBoundingClientRect();
+      return document.documentElement.scrollWidth <= innerWidth && box.left >= 0 && box.right <= innerWidth;
+    }));
+  }
   await mp.goto(base);
   await mp.waitForSelector('.home h1');
   const homeOverflow = await mp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -1664,6 +1743,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
 
   console.log(results.map((r) => r.join('  ')).join('\n'));
   console.log('erros de página:', errors.length ? errors.join(' | ') : 'nenhum');
+  if (results.some(([status]) => status === 'FAIL') || errors.length) process.exitCode = 1;
   await browser.close();
   server.close();
 })().catch((e) => { console.error('ERRO NO TESTE', e); process.exit(1); });

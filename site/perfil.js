@@ -106,7 +106,7 @@ function rightHTML() {
     <div class="pwg">${WIDGETS.map((k) => `<button type="button" class="pw${w[k[0]] ? ' has' : ''}" data-pf="widget" data-k="${k[0]}"><span class="pwa">${w[k[0]] ? '' : ic(I.plus, 14, '#1D1D22', 2.4)}</span><b>${esc(w[k[0]] || k[1])}</b>${w[k[0]] ? `<small>${esc(k[1])}</small>` : ''}</button>`).join('')}</div>
     <button type="button" class="mbtn ghost sm" data-pf="soon" data-msg="A biblioteca completa de widgets chega em breve">Ver todos os widgets</button>`;
   } else if (t === 'act') {
-    body = `<h3>Atividade ainda não disponível</h3><p>A Shiqi ainda não conecta contas externas nem publica automaticamente jogos ou músicas no perfil. Assim que essa integração estiver pronta, você poderá escolher o que compartilhar.</p>`;
+    body = `<h3>Atividade ainda não disponível</h3><p>Você pode vincular contas em Apps conectados. A publicação automática de jogos e músicas no perfil ainda não está disponível.</p>`;
   } else {
     const S = shop(), ids = (() => { try { return JSON.parse(localStorage.getItem('sq.wish.' + uid()) || '[]') || []; } catch (e) { return []; } })();
     const items = S ? ids.map(S.byId).filter(Boolean) : [];

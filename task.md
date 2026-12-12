@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-12 (OpenDesign MCP no Preview)
+> Última atualização: 2026-12-12 (correções da auditoria visual e técnica)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -515,3 +515,11 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Configuração de projeto e instalador automático do OpenDesign 0.27.4. O Chrome DevTools e o hook ECC permanecem configurados.
 - Linux x64, Node 24.24.0. Download da revisão verificado no GitHub. Compilação limpa com espelho Git local da mesma revisão. Codex listou os dois servidores habilitados. Duas execuções do teste MCP encontraram 22 ferramentas e confirmaram list_projects. Windows ainda sem teste.
 - Sem alterações no site, banco do Shiqi ou funções. CI e deploy não verificados. A integração fica no Git e os dados do OpenDesign ficam no computador.
+
+## 2026-12-12 — Auditoria técnica e visual do Preview
+
+- Base d4ce1bf. Centralização em Amigos, título duplicado no celular, nome da conexão em linha própria, largura do download e texto de Atividade. Comparação de telas no OpenDesign e revisão pelos guias ECC.
+- Ajustes na validação de Steam com e sem vínculo, sessão de voz, alinhamento do chat, carregamento de imagem e espera do convite. O processo falha quando há FAIL ou erro de página. Novas verificações de geometria e dos submenus de áudio. O teste SQL de convites agora cria os papéis e a tabela mínima de perfis antes de usá-los.
+- Local em Linux com Chromium e serviços simulados. 312 verificações aprovadas em cada fator de escala do navegador (1, 1.25 e 1.5), 21 contratos JS e 6 testes SQL em PostgreSQL 17.12 isolado. O teste de voz cobre troca de sessão e saída tardia do dispositivo anterior.
+- Supabase Preview conferido em leitura. 73 nomes de migração correspondem ao repositório. Funções ativas auth v6, external-oauth v12, web-push v4 e mercadopago v1. gif-search continua pendente. Nenhuma alteração de banco ou função nesta entrega.
+- Conferir CI Windows, implantação Vercel e validação com dois aparelhos reais antes da promoção. Nenhuma autorização de produção nesta etapa.

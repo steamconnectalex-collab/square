@@ -1,0 +1,32 @@
+name: Shiqi Windows Preview
+on:
+  push:
+    branches: [preview/isolated-paralelo]
+    paths: ['site/**', 'tests/**', '.github/workflows/windows-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shiqi-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        browser: [chrome, msedge]
+        scale: ['1', '1.25', '1.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright
+      - name: Run the browser suite with simulated services
+        env:
+          SHIQI_BROWSER: ${{ matrix.browser }}
+          SHIQI_SCALE: ${{ matrix.scale }}
+        run: node tests/smoke.js

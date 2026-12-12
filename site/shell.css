@@ -223,6 +223,7 @@
 .rb:hover{background:rgba(29,29,34,.14)}
 .fempty{padding:48px 12px;text-align:center;color:var(--muted)}
 .hcta{margin-top:14px}
+.fempty .hcta{justify-content:center}
 
 /* adicionar amigo */
 .af{flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:96px;max-width:900px}
@@ -337,7 +338,7 @@
   .x-ph{padding:0 10px;overflow-x:auto;scrollbar-width:none}
   .x-ph::-webkit-scrollbar{display:none}
   .xsearch{display:none}
-  .fpt,.fpt+.dotsep{display:none}
+  .x-ph .fpt,.fpt+.dotsep{display:none}
   .x-pm{padding:12px 14px 0}
   .x-chat .msgs{padding:12px 12px 6px}
   .x-chat .comp{margin:6px 10px 12px}

@@ -83,3 +83,7 @@ As regras do Shiqi e a arquitetura existente têm prioridade sobre os exemplos. 
 O hook SessionStart e o MCP chrome-devtools estão configurados em `.codex`. Confira a aprovação local do hook e a disponibilidade do navegador antes de afirmar que estão ativos. Use o perfil temporário apenas com dados de teste no Preview.
 
 Para trabalhar com projetos de design, use o MCP `open-design` configurado na raiz do Shiqi. Confira a conexão com `node .codex/check-open-design.mjs`. Preserve os projetos locais do usuário e mantenha arquivos de dados e credenciais fora do Git.
+
+## Validação visual do Preview
+
+O ambiente de referência é Windows. Registre separadamente o sistema operacional, navegador, escala e resultado das execuções. Em Amigos, verifique o título, as abas e o botão do estado vazio. Em Apps conectados, verifique nomes extensos e o botão Desconectar. Confira os submenus de áudio por interação e a largura do cartão de download. Trate qualquer FAIL ou erro de página inesperado como falha da suíte.

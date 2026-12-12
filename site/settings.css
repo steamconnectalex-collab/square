@@ -289,6 +289,10 @@ html.pf-hide-personal .semail{filter:blur(6px)}
   .sinner{padding:28px 18px 100px}
   .sal{min-width:0}
   .srow.acct{flex-wrap:wrap}
+  .srow.connection-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
+  .connection-row .sal{overflow-wrap:anywhere}
+  .connection-row .sav{grid-row:2;grid-column:1/-1;text-align:left}
+  .connection-row .sbtn{grid-area:1/2}
   .stabs2{grid-template-columns:1fr}
   .stabl{flex-direction:row;border-left:0;border-bottom:2px solid rgba(29,29,34,.12);margin-bottom:6px}
   .stab2{margin:0 0 -2px;border-left:0;border-bottom:2px solid transparent}

@@ -1,6 +1,12 @@
 \set ON_ERROR_STOP on
 begin;
 
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin; end if;
+end $$;
+
 create schema if not exists auth;
 create schema if not exists private;
 create schema if not exists extensions;
@@ -48,13 +54,8 @@ drop table if exists public.server_members cascade;
 drop table if exists public.channels cascade;
 drop table if exists public.servers cascade;
 
-do $$ begin
-  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
-  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
-  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin; end if;
-end $$;
-
 create table if not exists auth.users (id uuid primary key);
+create table if not exists public.profiles (id uuid primary key, username text, display_name text);
 create or replace function auth.uid()
 returns uuid language sql stable
 as $authuid$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $authuid$;

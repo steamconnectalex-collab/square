@@ -66,3 +66,14 @@ Abra a raiz do repositório como projeto confiável no Codex. A configuração e
 O instalador verifica a revisão pelo Git, usa o lockfile congelado e carrega tsx pelo Node na compilação de packages/release. O código compilado fica em `~/.shiqi/open-design`. Os projetos ficam em `~/.shiqi/open-design/data`, separados por usuário do sistema operacional e locais a cada máquina. Uma sessão descartável pode perder esses dados. O Git preserva a integração. O serviço escuta apenas em 127.0.0.1, em porta dinâmica, e encerra com o cliente MCP.
 
 Para conferir, execute `codex mcp list` e `node .codex/check-open-design.mjs` na raiz. O teste abre uma sessão MCP, lista ferramentas e consulta os projetos sem exibir seus dados. Se o cliente já registrou uma instância global com o mesmo nome, confira a origem com `codex mcp get open-design`. A configuração deste projeto usa `node .codex/open-design.mjs`.
+
+### Validação visual do Preview no Windows
+
+Na raiz, com Node 22 e Chrome ou Edge instalado, execute no PowerShell o exemplo abaixo. Use `chrome` ou `msedge` e os fatores de escala de navegador `1`, `1.25` e `1.5`. A suíte usa serviços simulados e grava capturas em tests/out. O fator do navegador não modifica a escala do monitor no Windows.
+
+```powershell
+npm install --no-save --no-package-lock playwright
+$env:SHIQI_BROWSER = 'msedge'
+$env:SHIQI_SCALE = '1.25'
+node tests/smoke.js
+```
