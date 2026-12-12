@@ -73,3 +73,9 @@ Ao registrar uma entrega, separar explicitamente:
 6. Teste funcional humano ainda pendente.
 
 Nunca diga apenas “foi para produção” quando somente uma dessas camadas foi atualizada. Explique em português do Brasil, sem jargão desnecessário.
+
+## Guias ECC no Codex
+
+Consulte o arquivo `.agents/skills/<nome>/SKILL.md` conforme a tarefa. Para interface e acessibilidade, use `frontend-patterns` e `frontend-a11y`. Para APIs e dados, use `api-design`, `backend-patterns` e `postgres-patterns`. Para revisão, testes e validação, use `coding-standards`, `security-review`, `e2e-testing` e `verification-loop`.
+
+As regras do Shiqi e a arquitetura existente têm prioridade sobre os exemplos. Confira quais comandos e dependências existem no projeto antes de executar testes. Preserve o frontend estático e valide alterações no Preview. Os exemplos de outros frameworks e agentes externos são opcionais.

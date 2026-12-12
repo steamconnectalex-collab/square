@@ -44,3 +44,9 @@ Consulte `task.md` para detalhes, decisões, migrações, PRs, validações e pe
 ## Segredos
 
 Nenhum segredo deve ser versionado. Exemplos de nomes de variáveis (não seus valores): `RESEND_API_KEY`, `RESEND_FROM`, `SITE_URL`, `MERCADOPAGO_ACCESS_TOKEN_TEST`, `MERCADOPAGO_WEBHOOK_SECRET_TEST` e demais credenciais. Guarde-os somente no gerenciador de segredos do serviço correspondente. Nunca copie valores secretos para documentação, logs ou PRs.
+
+## Guias do ECC para o Codex
+
+Os nove guias em [`.agents/skills`](.agents/skills) estão disponíveis ao abrir esta branch no Codex. Por exemplo, peça “Use $frontend-a11y para revisar a navegação por teclado no menu do servidor”. Veja a seleção por tarefa em [agents.md](agents.md).
+
+Origem [ECC 2.2.3](https://github.com/affaan-m/ECC/tree/4adeee6732a12d1540f49a4d50a38ce8c97f9a53), sob [licença MIT](.agents/LICENSE-ECC). Foram copiados os arquivos SKILL.md de .agents/skills e, para frontend-a11y e postgres-patterns, de skills. A atualização é manual. A integração não instala hooks, servidores MCP ou o plugin global.
