@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-11 (correção da aplicação visual do Liquid Glass em andamento)
+> Última atualização: 2026-12-12 (remoção do recurso Liquid Glass a pedido do usuário)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -28,16 +28,14 @@
 - **Produção:** nenhuma alteração, merge ou deploy.
 - **Produção:** nenhuma alteração, merge ou deploy.
 
-## Em andamento agora — configurações do servidor em página inteira e tema Liquid Glass (2026-12-10)
+## Configurações do servidor em página inteira (2026-12-10)
 
 - [x] Auditoria da navegação atual, das abas e do sistema de preferências de tema; reutilizadas as referências visuais obrigatórias e a folha compartilhada `site/shiqi-theme.css`.
 - [x] Configurações do servidor convertidas em página inteira. O estado do servidor/canal permanece na memória; ao fechar ou salvar, a tela anterior é renderizada novamente e as posições de rolagem e foco elegíveis são restauradas.
 - [x] Identidade Shiqi aplicada ao cabeçalho, navegação, conteúdo, prévia, formulários, cartões de upload, controles de cor e rodapé de todas as abas gerais, com layout responsivo e áreas de rolagem independentes.
-- [x] Adicionada a preferência opcional `liquid_glass` em Aparência e confirmada a persistência da escolha; a primeira versão ativava a classe, mas aplicava materiais discretos a poucas camadas.
-- [x] Corrigida a cobertura visual após o relato de que nada mudava: agora o material alcança a superfície principal do chat, trilho e coluna de servidores, barra inferior, cabeçalhos, menus, janela de configurações, cartão de perfil, Loja e páginas públicas. Alto contraste e transparência reduzida prevalecem.
-- [x] Smoke agora liga e desliga a preferência pelo próprio botão em Aparência e compara os estilos calculados do chat, trilho, janela e navegação das configurações, além de conferir a restauração ao desligar.
 - [x] Após o primeiro smoke apontar que a asserção da Steam ainda procurava o link antigo sempre visível, o teste foi atualizado para a experiência compacta atual: ícone recolhido, toque revela nome de até cinco caracteres e link seguro, segundo toque recolhe novamente.
-- [ ] Reexecutar `node tests/smoke.js`/CI após a atualização do contrato Steam e conferir visualmente no Preview em desktop e celular; não declarar validado até o resultado real.
+- [x] A pedido do usuário em 2026-12-12, o recurso Liquid Glass foi removido: controle, preferência padrão, classe de ativação, estilos exclusivos e verificações exclusivas no smoke. As configurações do servidor e os demais estilos compartilhados foram preservados.
+- [ ] Reexecutar smoke/CI após a remoção e conferir o Preview em desktop e celular; não declarar validado até o resultado real.
 - **Produção:** nenhuma alteração, merge ou deploy autorizado.
 
 ## Em andamento agora — popovers de áudio sobre a área do chat (2026-12-11)
@@ -492,3 +490,10 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - [ ] **Web Push — ativação de ambiente:** migration `20261208190000_web_push_subscriptions.sql` e Edge Function `web-push` estão versionadas na branch `feat/web-push-background-notifications`; não foram aplicadas/deployadas no projeto Supabase/Vercel. Configurar `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` e `APP_ORIGINS` como secrets antes da ativação.
 
 - [x] **Revisão de segurança Web Push:** envio não depende mais da assinatura do dispositivo remetente; notificações por cargo só atingem membros daquele cargo; ledger privado impede replay por par mensagem/destinatário e permite retomada de falhas ou leases expiradas.
+
+
+### 2026-12-12 — Remoção do Liquid Glass
+- **Solicitado:** rollback completo do recurso Liquid Glass porque o usuário não gostou do resultado.
+- **Escopo:** remover a opção de Aparência, o valor padrão persistido no cliente, a classe CSS global, todos os estilos e prévia exclusivos, e as asserções do smoke. Preservar configurações do servidor em página inteira e demais estilos/correções compartilhados.
+- **Ambiente:** somente `preview/isolated-paralelo`; nenhuma alteração em `main`, produção ou Supabase.
+- **Validação:** pendente após o commit de remoção.
