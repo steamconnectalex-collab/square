@@ -173,8 +173,16 @@ Em **Configurações do servidor → AutoMod avançado**, quem pode gerenciar o 
 
 ## Reincidência do AutoMod no Preview
 
-Em **Configurações do servidor → Punições progressivas**, o proprietário pode escolher uma advertência a cada 2, 3, 5 ou 10 bloqueios em 24 horas. A opção começa desligada. Os bloqueios de todas as regras avançadas do servidor contam juntos por membro, inclusive edições. A proteção automática básica permanece independente. O contador guarda horários, sem armazenar o conteúdo bloqueado.
+Em **Configurações do servidor → Punições progressivas**, o proprietário pode escolher uma advertência a cada 2, 3, 5 ou 10 bloqueios em 24 horas. A opção começa desligada. Os bloqueios de todas as regras avançadas do servidor contam juntos por membro, inclusive edições. A proteção automática básica permanece independente. O contador guarda horários. O registro de infrações mantém uma cópia limitada do texto bloqueado.
 
 Tentativas dentro de 10 segundos da última tentativa contabilizada não aumentam o contador. Ao emitir uma advertência, o AutoMod reinicia a contagem de bloqueios. O proprietário e quem pode gerenciar o servidor ou moderar membros continuam sujeitos aos filtros, mas não recebem medidas automáticas. As isenções de canais e cargos continuam valendo.
 
 Advertências automáticas entram no mesmo histórico, contam para o silenciamento configurado e admitem recurso. O AutoMod nunca aplica banimento. Uma próxima advertência manual que alcance ou ultrapasse o limite de banimento continua exigindo permissão e confirmação. Alterar as configurações de punições progressivas reinicia as contagens sem apagar o histórico.
+
+## Infrações do AutoMod no Preview
+
+Na **Central de moderação → Infrações do AutoMod**, busque por nome de membro, usuário, canal ou regra. Filtre por termos, links ou ocorrências com punição. A lista mostra 20 ocorrências por página, da mais recente à mais antiga. A consulta exige permissão para moderar, acesso atual ao canal e posição superior à do autor.
+
+Cada envio ou edição bloqueada pelas regras avançadas registra as regras acionadas, o resultado e até 4.000 caracteres do texto. O texto fica recolhido até a abertura. Anexos e mensagens diretas ficam fora do registro. A contagem por pessoa considera tentativas nas 24 horas anteriores incluindo a atual e reenvios em canais visíveis. A progressão de punições usa seu próprio contador.
+
+A janela de consulta é de 30 dias a partir da implantação. Registros vencidos são removidos fisicamente no próximo bloqueio. A exclusão de um canal também exclui suas ocorrências.

@@ -889,3 +889,14 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .am-escalation{padding:14px;background:#faf9ff;border:1px solid #e3ddfa;border-radius:12px}
 .am-escalation small{margin-top:8px}
 .am-escalation select{max-width:100%}
+
+.incident-modal .incident-help{margin:0;font-size:13px;color:#605675;line-height:1.5}
+.incident-search{display:grid;grid-template-columns:1fr auto auto;gap:8px}
+.incident-search input,.incident-search select{min-width:0;padding:10px;border:1px solid #d9d3ec;background:#faf9ff;color:#30264a;border-radius:10px;font-size:14px}
+.incident-modal .report-list{scrollbar-width:thin;overflow:auto;overscroll-behavior:contain}
+.incident-modal summary{cursor:pointer;color:#563ab0;padding:8px 0;font-weight:600}
+.incident-tags{display:flex;flex-wrap:wrap;gap:5px}
+.incident-tags span{background:#eee9ff;color:#56388f;border-radius:8px;padding:5px 8px;font-size:12px;overflow-wrap:anywhere}
+.incident-modal .mod-panel article p{margin:10px 0 0}
+.incident-modal :focus-visible{outline:2px solid #7356cd;outline-offset:-2px}
+@media(max-width:480px){.incident-search{grid-template-columns:1fr auto}.incident-search input{grid-column:1/-1;font-size:16px}.incident-modal .mbody{padding:12px}.incident-modal .mfoot button{padding:0 9px}}

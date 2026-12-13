@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (reincidência do AutoMod no Preview)
+> Última atualização: 2026-12-13 (histórico de infrações do AutoMod no Preview)
+
+## 2026-12-13 — Infrações do AutoMod no Preview
+
+- Central com busca, filtros, resultados, contagem de tentativas e evidência textual recolhida. Janela de 30 dias e remoção física no próximo bloqueio.
+- Migração 20261213170841 aplicada no Supabase Preview. Testes transacionais com rollback para acesso de moderador, canal privado, múltiplas regras, edições e progressão. Sem alteração de Edge Functions ou produção.
+- Revisão pelos padrões da central, guias ECC e captura de 360 px. Teste local em Chromium Linux 100% com serviços simulados. Acompanhar Windows e Vercel pelo commit.
 
 ## 2026-12-13 — Reincidência do AutoMod no Preview
 

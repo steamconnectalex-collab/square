@@ -971,7 +971,7 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
-  automod_block:'Mensagem bloqueada pelo AutoMod. Revise o texto e os links.',
+  automod_block:'Mensagem bloqueada pelo AutoMod. A moderação pode consultar o texto.',
   automod_term:'Esta mensagem contém um termo bloqueado pelo servidor.',
   automod_link:'Este link não é permitido neste servidor.',
   automod_invalid:'Confira os termos, domínios, canais e cargos selecionados.',
@@ -3314,6 +3314,40 @@ function statsHTML(m){
       <div aria-hidden="true"><i style="width:${100*(p.measures+p.reviews)/peak}%"></i></div></article>`).join('')||'<p>Sem ações da equipe neste período.</p>'}
     <p>Inclui hoje, no horário de Brasília. Decisões são análises concluídas de denúncias e recursos. Punições incluem medidas posteriormente revogadas.</p>`;
 }
+async function openIncidents(parent,search='',kind='all',pages=[null]){
+  const m=A.modal={type:'incidents',parent,serverId:parent.serverId,search,kind,pages};
+  render();
+  try{
+    m.rows=await rpc('automod_history',{p_server:m.serverId,p_before:pages.at(-1),p_search:search,p_kind:kind});
+  }catch(e){m.err=errText(e);}
+  if(A?.modal!==m) return;
+  render();
+  $root.querySelector('.incident-modal .mbody')?.scrollTo(0,0);
+  $root.querySelector('#incident-search')?.focus({preventScroll:true});
+}
+function incidentsHTML(m){
+  const s=curServer();
+  if(!s||s.id!==m.serverId||!serverCan('moderate_members',s)) return 'Acesso indisponível.';
+  const kinds={all:'Todos',term:'Termos',link:'Links',penalty:'Com punição'};
+  const causes={term:'Termo',link:'Link',both:'Termo e link'};
+  const labels={blocked:'Bloqueada',counted:'Contabilizada',repeat:'Reenvio ignorado',warn:'Advertência',mute:'Advertência e silenciamento'};
+  const loading=!m.rows&&!m.err;
+  return `<p class="incident-help">Últimos 30 dias · A contagem inclui reenvios nos canais que você pode consultar. Nem toda tentativa gera punição.</p>
+    <div class="incident-search">
+      <input type="search" maxlength="80" aria-label="Buscar membro, canal ou regra" placeholder="Membro, canal ou regra" id="incident-search" value="${esc(m.search)}" ${loading?'disabled':''}>
+      <select aria-label="Filtrar infrações" id="incident-kind" ${loading?'disabled':''}>${Object.entries(kinds).map(([key,name])=>`<option value="${key}" ${m.kind===key?'selected':''}>${name}</option>`).join('')}</select>
+      <button type="button" class="mbtn" data-act="incident-search" ${loading?'disabled':''}>Buscar</button>
+    </div>
+    <section class="report-list mod-panel" data-scroll-key="incidents">
+      ${loading?'<p role="status">Consultando bloqueios…</p>':m.err?'':m.rows.slice(0,20).map(row=>`<article>
+        <small>#${esc(row.channel)} · ${new Date(row.happened).toLocaleString('pt-BR')} · ${row.edited?'Edição':'Envio'}</small>
+        <h3>${esc(row.name)} ${row.username?'@'+esc(row.username):''}</h3>
+        <div class="incident-tags">${row.matches.map(x=>`<span>${causes[x.kind]} · ${esc(x.name)}</span>`).join('')}</div>
+        <p><b>${labels[row.outcome]}</b> · ${row.attempts} ${row.attempts===1?'tentativa':'tentativas'} em 24 h</p>
+        <details><summary>Ver mensagem bloqueada</summary><blockquote dir="auto">${esc(row.evidence)}</blockquote>${row.shortened?'<small>Exibindo os primeiros 4.000 caracteres.</small>':''}</details>
+      </article>`).join('')||'<p role="status">Nenhuma infração encontrada.</p>'}
+    </section>`;
+}
 async function loadCenter(m,returnId) {
   m.items=null; m.err=''; A.modal=m; render();
   document.getElementById('center-query')?.focus();
@@ -3725,6 +3759,12 @@ function modalHTML(m = A.modal) {
     title='Denúncias';
     body=reportsHTML(m);
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Voltar à central</button>';
+  } else if(m.type==='incidents'){
+    title='Infrações do AutoMod';
+    body=incidentsHTML(m);
+    foot=(m.pages.length>1?'<button class="mbtn ghost" data-act="incident-prev">Anterior</button>':'')+
+      (m.rows?.length>20?'<button class="mbtn" data-act="incident-next">Próxima</button>':'')+
+      '<button class="mbtn ghost" data-act="modal-close">Voltar à central</button>';
   } else if(m.type==='mod-stats'){
     title='Estatísticas de moderação';
     body=statsHTML(m);
@@ -3733,6 +3773,7 @@ function modalHTML(m = A.modal) {
     title='Central de moderação';
     body=`<div class="mc-toolbar"><input id="center-query" type="search" aria-label="Buscar membro" placeholder="Nome ou usuário" value="${esc(m.memberQuery)}">
       <button type="button" class="mbtn ghost" data-act="center-refresh" ${!m.items&&!m.err?'disabled':''}>Atualizar</button></div>
+      <button type="button" class="stats-entry" data-act="incident-open">Infrações do AutoMod <span aria-hidden="true">→</span></button>
       ${canSeeStats(curServer())?'<button type="button" class="stats-entry" data-act="stats-open">Estatísticas de moderação <span aria-hidden="true">→</span></button>':''}
       <div id="mc-content">${centerContent(m)}</div>`;
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
@@ -3821,7 +3862,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !(m.type==='incidents'||(m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -3848,7 +3889,7 @@ function modalHTML(m = A.modal) {
       <footer class="server-settings-page-foot"><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>Alterações não salvas</span>${actions}</footer>
     </main>`;
   }
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type==='mod-stats' ? ' moderation-modal stats-modal' : m.type==='mod-inbox' ? ' moderation-modal reports-modal inbox-modal' : m.type==='appeals' ? ' moderation-modal appeals-modal '+(m.item?'report-form':'reports-modal') : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'progression' ? ' moderation-modal progression-modal' : m.type==='automod' ? ' moderation-modal am-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type==='incidents' ? ' moderation-modal reports-modal incident-modal' : m.type==='mod-stats' ? ' moderation-modal stats-modal' : m.type==='mod-inbox' ? ' moderation-modal reports-modal inbox-modal' : m.type==='appeals' ? ' moderation-modal appeals-modal '+(m.item?'report-form':'reports-modal') : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'progression' ? ' moderation-modal progression-modal' : m.type==='automod' ? ' moderation-modal am-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' || (m.type === 'channel-permissions' && m.tab === 'delete') ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
@@ -4019,6 +4060,10 @@ function closeModal(discard = false) {
       return;
     }
     if(modal.parent){ loadCenter(modal.parent); return; }
+  }
+  if(modal?.type==='incidents'){
+    A.modal=modal.parent; render();
+    $root.querySelector('[data-act="incident-open"]')?.focus(); return;
   }
   if(modal?.type==='mod-stats'){
     A.modal=modal.parent; render();
@@ -4651,6 +4696,20 @@ function modalAct(act, el, ev) {
           A.modal={type:act,id:r.id,serverId:s.id,parent:m,text:r.evidence,reason:r.reason,note:'',decision:'resolved'};
           render(); focusModal();
         }
+      }
+      return true;
+    }
+    case 'incident-open':
+    case 'incident-next':
+    case 'incident-prev':
+    case 'incident-search': {
+      const m=A.modal,s=curServer();
+      if(!s||s.id!==m?.serverId||!serverCan('moderate_members',s)) return true;
+      if(act==='incident-open'&&m.type==='moderation-center') openIncidents(m);
+      else if(m.type==='incidents'){
+        if(act==='incident-search') openIncidents(m.parent,document.getElementById('incident-search').value.trim(),document.getElementById('incident-kind').value);
+        if(act==='incident-next'&&m.rows?.length>20) openIncidents(m.parent,m.search,m.kind,[...m.pages,m.rows[19].id]);
+        if(act==='incident-prev'&&m.pages.length>1) openIncidents(m.parent,m.search,m.kind,m.pages.slice(0,-1));
       }
       return true;
     }
@@ -5783,6 +5842,7 @@ $root.addEventListener('keydown', (e) => {
   if (e.target.id === 'msg' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); }
   if (e.target.id === 'gif-query' && e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('[data-act="gif-search"]'); if (b) b.click(); }
   if (e.target.id === 'af-user' && e.key === 'Enter') { e.preventDefault(); afSend(); }
+  if(e.target.id==='incident-search'&&e.key==='Enter'){e.preventDefault();$root.querySelector('[data-act="incident-search"]')?.click();return;}
   if (e.target.id === 'qs-in' && e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('#qsres .qr'); if (b) b.click(); }
   if (e.target.matches && e.target.matches('.server-audit-search-input') && e.key === 'Enter') { e.preventDefault(); const m = A && A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); }
   if (e.target.matches && e.target.matches('.modal input[data-mf]') && e.key === 'Enter') { e.preventDefault(); modalSubmit(); }

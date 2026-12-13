@@ -212,6 +212,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         if(body.p_changes) Object.assign(world.guard,body.p_changes);
         return send(200,world.guard);
       }
+      if(fn==='automod_history'){
+        const row={id:41,name:'Marina Rocha',username:'marina',channel:'geral',happened:new Date().toISOString(),edited:true,evidence:'<b>conteúdo bloqueado</b>',matches:[{kind:'term',name:'Divulgação'}],attempts:3,outcome:'warn'};
+        return send(200,body.p_search==='ausente'||body.p_kind==='link'?[]:body.p_before?[row]:Array.from({length:21},(_,i)=>({...row,id:62-i})));
+      }
       if(fn==='moderation_stats'){
         const days=Array.from({length:body.p_days},(_,i)=>({day:new Date(Date.UTC(2026,11,13-body.p_days+i+1)).toISOString().slice(0,10),reports:i%4,appeals:0,reviews:i%2,warnings:i%3,mutes:0,bans:0}));
         return send(200,{days,staff:[{name:'Equipe de teste',reviews:days.reduce((n,d)=>n+d.reviews,0),measures:days.reduce((n,d)=>n+d.warnings,0)}]});
@@ -1111,6 +1115,23 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   // configurações gerais, identidade, prévia em tempo real e persistência
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="moderation-center"]');
+  await page.click('[data-act="incident-open"]');
+  await page.waitForSelector('.incident-modal article');
+  ok('infrações paginadas e evidência recolhida',await page.locator('.incident-modal article').count()===20 && await page.locator('.incident-modal blockquote').first().isHidden());
+  await page.locator('.incident-modal summary').first().click();
+  ok('evidência mostrada como texto',await page.locator('.incident-modal blockquote').first().innerText()==='<b>conteúdo bloqueado</b>');
+  const logSize=page.viewportSize();
+  await page.setViewportSize({width:360,height:740});
+  await page.screenshot({path:OUT+'/incidents.png'});
+  ok('infrações cabem no celular',await page.locator('.incident-modal .mbody').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.setViewportSize(logSize);
+  await page.click('[data-act="incident-next"]');
+  await page.waitForSelector('.incident-modal article');
+  ok('segunda página de infrações',await page.locator('.incident-modal article').count()===1);
+  await page.fill('#incident-search','ausente');
+  await page.press('#incident-search','Enter');
+  await page.waitForSelector('.incident-modal :text("Nenhuma infração encontrada.")');
+  await page.keyboard.press('Escape');
   await page.click('[data-act="stats-open"]');
   await page.waitForSelector('#metric-reports');
   ok('painel abre com 30 dias',await page.locator('.stats-bars i').count()===30);

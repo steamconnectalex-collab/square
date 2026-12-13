@@ -123,3 +123,5 @@ Em Estatísticas, valide isolamento do servidor, permissões de moderação e au
 Ao alterar o AutoMod, testar criação, edição, pausa, reativação, exclusão e conflitos de versão. Conferir filtros de domínio, termos, isenções de canal e cargo e a independência da proteção automática com dados sintéticos e rollback.
 
 Nos testes de reincidência do AutoMod, verificar janela de 24 horas, reenvios em 10 segundos, bloqueio de edições sem alterar o original, advertência, silenciamento e ausência de banimento autônomo. Usar contas sintéticas com rollback.
+
+Nas infrações, verificar perda de acesso ao canal, hierarquia, edição sem publicação, múltiplas regras por ocorrência, contagem de reenvios, paginação e exibição segura de texto. Nunca usar mensagens reais nos testes.

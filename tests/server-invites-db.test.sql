@@ -1781,4 +1781,47 @@ begin
  or (select count(*) from public.server_audit_logs where server_id=s and details->>'automod'='true')<>4
  then raise exception 'ban threshold'; end if;
 end $test$;
+\ir ../supabase/migrations/20261213170841_automod_incident_log.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); ch uuid:=gen_random_uuid(); mid bigint; rows jsonb; mod_id uuid:=gen_random_uuid(); role_id uuid;
+begin
+ insert into auth.users(id) values(a),(b);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Teste',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member');
+ insert into public.channels(id,server_id,name,kind) values(ch,s,'Texto','text');
+ perform public.automod_settings(s,'{"name":"Termos","terms":["vedado"],"enabled":true,"domains":[],"links":"off","roles":[],"channels":[],"skip_channels":[],"skip_roles":[]}');
+ perform public.automod_settings(s,'{"name":"Sites","terms":[],"enabled":true,"domains":[],"links":"allow","roles":[],"channels":[],"skip_channels":[],"skip_roles":[]}');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ insert into public.messages(channel_id,author_id,content) values(ch,b,'original') returning id into mid;
+ update public.messages set content='vedado https://example.org' where id=mid;
+ begin
+  perform public.automod_history(s);
+  raise exception 'leak';
+ exception when others then if sqlerrm<>'missing_permission:moderate_members' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ rows:=public.automod_history(s,null,'Sites','link');
+ if jsonb_array_length(rows)<>1 or jsonb_array_length(rows#>'{0,matches}')<>2 or rows#>>'{0,edited}'<>'true' or
+ not exists(select from public.messages where id=mid and content='original') then raise exception 'bad history %',rows; end if;
+ perform public.warning_settings(s,'{"days":7,"auto_every":2,"minutes":15,"mute_at":1,"ban_at":0}');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ insert into public.messages(channel_id,author_id,content) values(ch,b,'vedado'),(ch,b,'vedado');
+ update private.automod_strikes set last_hit=now()-interval '1 minute' where server_id=s;
+ insert into public.messages(channel_id,author_id,content) values(ch,b,'vedado');
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ rows:=public.automod_history(s);
+ if rows#>>'{0,outcome}' is distinct from 'mute' or rows#>>'{1,outcome}' is distinct from 'repeat'
+ or rows#>>'{2,outcome}' is distinct from 'counted' or rows#>>'{0,attempts}' is distinct from '4'
+ or jsonb_array_length(public.automod_history(s,null,'','penalty'))<>1 then raise exception 'bad counts %',rows; end if;
+ insert into auth.users(id) values(mod_id);
+ insert into public.server_members(server_id,user_id,role) values(s,mod_id,'member');
+ role_id:=public.create_server_role_full(s,'Equipe','#5544AA',array['moderate_members'],'solid','','#5544AA','#CCAAFF');
+ perform public.assign_server_role(s,mod_id,role_id,true);
+ perform set_config('request.jwt.claim.sub',mod_id::text,true);
+ if jsonb_array_length(public.automod_history(s))<>4 then raise exception 'moderator access'; end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform public.manage_channel_settings(s,'channel',ch,'save','{"name":"Privado","restricted":true}');
+ perform set_config('request.jwt.claim.sub',mod_id::text,true);
+ if public.automod_history(s)<>'[]'::jsonb then raise exception 'private channel leak'; end if;
+end $test$;
 rollback;
