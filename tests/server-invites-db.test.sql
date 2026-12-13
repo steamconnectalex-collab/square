@@ -1422,4 +1422,54 @@ begin
  if (select count(*) from public.server_audit_logs where server_id=s and action in ('member.warn','member.mute','member.unmute'))<>4 then raise exception 'audit missing'; end if;
 end $test$;
 
+alter table public.server_members add column if not exists joined_at timestamptz not null default now();
+\ir ../supabase/migrations/20261213114949_automatic_server_protection.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); u uuid;
+begin
+ insert into auth.users(id) values(a),(b);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Teste',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member');
+ insert into public.channels(id,server_id,name,kind) values(t,s,'Geral','text'),(v,s,'Outro','text');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ begin
+  perform public.server_guard_settings(s,'{"surge":false}');
+  raise exception 'member accepted';
+ exception when others then if sqlerrm<>'missing_permission:manage_server' then raise; end if; end;
+ insert into public.messages(channel_id,author_id,content) values(t,b,'Exemplo'),(v,b,' exemplo ');
+ begin
+  insert into public.messages(channel_id,author_id,content) values(t,b,'EXEMPLO');
+  raise exception 'duplicate accepted';
+ exception when others then if sqlerrm<>'guard_repeats' then raise; end if; end;
+ begin
+  insert into public.messages(channel_id,author_id,content) values(t,b,'@a @b @c @d @e @f');
+  raise exception 'mentions accepted';
+ exception when others then if sqlerrm<>'guard_mentions' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ for i in 1..9 loop
+  u:=gen_random_uuid(); insert into auth.users(id) values(u);
+  insert into public.server_members(server_id,user_id,role) values(s,u,'member');
+ end loop;
+ u:=gen_random_uuid(); insert into auth.users(id) values(u);
+ begin
+  insert into public.server_members(server_id,user_id,role) values(s,u,'member');
+  raise exception 'surge accepted';
+ exception when others then if sqlerrm<>'guard_surge' then raise; end if; end;
+ perform public.server_guard_settings(s,'{"pause":true}');
+ begin
+  insert into public.server_members(server_id,user_id,role) values(s,u,'member');
+  raise exception 'paused accepted';
+ exception when others then if sqlerrm<>'guard_paused' then raise; end if; end;
+ perform public.server_guard_settings(s,'{"pause":false,"repeats":false}');
+ insert into public.server_members(server_id,user_id,role) values(s,u,'member');
+ insert into public.messages(channel_id,author_id,content) values(t,b,'EXEMPLO');
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ insert into public.messages(channel_id,author_id,content) values(t,u,'https://example.org/1'),(v,u,'https://example.org/2');
+ begin
+  insert into public.messages(channel_id,author_id,content) values(t,u,'www.example.org');
+  raise exception 'links accepted';
+ exception when others then if sqlerrm<>'guard_links' then raise; end if; end;
+end $test$;
+
 rollback;

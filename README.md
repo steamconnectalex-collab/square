@@ -111,3 +111,11 @@ Em Cargos, conceda **Advertir e silenciar membros** a um cargo acima do membro q
 Em Membros ou no perfil do servidor, selecione **Moderar**. Informe o motivo e confirme. O silenciamento restringe mensagens e fala no servidor por 5 ou 15 minutos, 1 ou 6 horas, 1 ou 7 dias. A leitura e a escuta continuam disponíveis. A sala de voz atualiza a permissão na próxima verificação da chamada. Após o término, o usuário pode reativar o microfone.
 
 O menu **Meus avisos** mostra as últimas 50 medidas. O aplicativo verifica novidades ao entrar no servidor e a cada minuto enquanto ele está visível. A auditoria registra a ação sem incluir o motivo.
+
+## Proteção automática no Preview
+
+Em **Configurações do servidor → Proteção automática**, quem pode gerenciar o servidor pode desativar cada regra ou pausar novas entradas por 15 minutos. Salvar registra a alteração na auditoria. É possível retomar as entradas antes do prazo.
+
+Por padrão, o banco bloqueia a terceira cópia do mesmo texto em 30 segundos por autor no servidor, mesmo entre canais de texto. Ignora diferenças de espaços e maiúsculas. Também bloqueia mensagens com seis ou mais menções com @. Nos primeiros dez minutos de participação, cada membro pode enviar até duas mensagens com links por minuto (HTTP, HTTPS ou www).
+
+São permitidas dez entradas em 30 segundos por servidor, incluindo reentradas. Quem já está no servidor mantém o acesso durante uma pausa. As regras limitam ações e não aplicam banimentos.

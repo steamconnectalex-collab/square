@@ -775,3 +775,21 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .mod-panel article{border-top:1px solid #e8e4f4;padding-top:12px;font-size:14px}
 .mod-panel h3,.mod-panel article p{font-size:14px;margin:6px 0}
 .moderation-modal .mfoot{flex-wrap:wrap;gap:6px}
+
+.guard-panel{font-size:14px;line-height:1.45}
+.guard-panel>p{margin:0 0 12px;color:#62587a}
+.guard-panel [role=switch]{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;gap:16px;padding:14px 0;color:#30264a;border-top:1px solid #e9e4f5}
+.guard-panel small{display:block;font-size:13px;color:#655c79;margin-top:4px}
+.guard-panel i{flex:none;background:#ccc7d8;border-radius:20px;width:40px;padding:3px}
+.guard-panel i:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:white}
+.guard-panel [aria-checked=true] i{background:#6549c9}
+.guard-panel [aria-checked=true] i:before{transform:translateX(16px)}
+.guard-panel section{background:#f3efff;padding:15px;border-radius:14px}
+.guard-panel section button{margin-top:10px;white-space:normal;height:auto;min-height:40px}
+.guard-panel section button[aria-pressed=true]{background:#6549c9;color:white}
+.guard-panel :focus-visible{outline:2px solid #7153d6;outline-offset:2px}
+.guard-modal .mfoot{flex-wrap:wrap;gap:6px}
+@media(max-width:480px){
+  .guard-panel [role=switch]{padding:10px 0}
+  .guard-panel section{padding:12px}
+}

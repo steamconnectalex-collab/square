@@ -971,6 +971,11 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
+  guard_repeats:'Mensagem repetida. Aguarde 30 segundos.',
+  guard_links:'Você acabou de entrar. Aguarde um minuto antes de enviar mais links.',
+  guard_mentions:'Use no máximo cinco menções por mensagem neste servidor.',
+  guard_paused:'O servidor pausou novas entradas temporariamente. Tente novamente mais tarde.',
+  guard_surge:'Muitas pessoas entrando agora. Tente novamente em 30 segundos.',
   invalid_moderation:'A medida mudou ou expirou. Reabra o histórico.',
   'missing_permission:moderate_members':'Você não tem permissão para moderar membros.',
   channel_slow_mode:'Modo lento ativo. Aguarde o intervalo do canal antes de enviar outra mensagem.',
@@ -2814,6 +2819,8 @@ function serverAuditActionLabel(action) {
 function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if (action === 'server.updated') {
+    if(d.guard) return [...guardRules,['pause','Pausa de entradas']].filter(([id])=>id in d.guard)
+      .map(([id,label])=>label+(d.guard[id]?' · ativado':' · desativado')).join(' / ');
     const names = { owner_id:'propriedade', name:'nome', description:'descrição', is_public:'visibilidade', icon_path:'ícone', banner_path:'banner', accent_color:'cor principal', gradient_start:'início do gradiente', gradient_end:'fim do gradiente', tags:'características', games:'jogos' };
     const fields = Array.isArray(d.changed_fields) ? d.changed_fields.map((x) => names[x] || x) : [];
     return fields.length ? 'Alterações: ' + fields.join(', ') : 'Dados do servidor atualizados';
@@ -2893,7 +2900,7 @@ function profileExternalConnectionsHTML(modal) {
 
 const settingsIcons = () => ({
   overview: D.grid, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
-  invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
+  guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
   ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
 });
 const settingIcon = key => ic(settingsIcons()[key] || D.gear, 17, 'currentColor');
@@ -2945,7 +2952,29 @@ function ownershipHTML(m, s) {
     <button type="button" class="mbtn danger" data-act="transfer-owner" ${m.busy || !eligible.length ? 'disabled' : ''}>Transferir propriedade</button>`;
 }
 
+const guardRules = [
+  ['repeats','Mensagens repetidas','Bloquear a terceira cópia do mesmo texto em 30 segundos, mesmo em outro canal.'],
+  ['mentions','Menções em massa','Bloquear mensagens com seis ou mais menções com @.'],
+  ['links','Links de recém-chegados','Nos primeiros 10 minutos, permitir até duas mensagens com links por minuto.'],
+  ['surge','Picos de entrada','Permitir até 10 novas entradas a cada 30 segundos.']
+];
+function guardHTML(m) {
+  if(!m.rules) return m.err?'':'<p role="status">Carregando proteções…</p>';
+  const until=m.rules.pause_until;
+  const paused=Date.parse(until)>Date.now();
+  return `<div class="guard-panel">
+    <p>As regras valem para este servidor. Nenhuma delas expulsa ou bane membros.</p>
+    ${guardRules.map(([id,label,hint])=>`<button type="button" role="switch" data-act="guard-switch" data-rule="${id}"
+      aria-checked="${!!m.rules[id]}" ${m.busy?'disabled':''}>
+      <span><strong>${label}</strong><small>${hint}</small></span><i aria-hidden="true"></i></button>`).join('')}
+    <section><strong>${paused?'Entradas pausadas até '+new Date(until).toLocaleTimeString('pt-BR'):'Novas entradas'}</strong>
+      <small>Os membros atuais continuam com acesso. O ajuste entra em vigor ao salvar.</small>
+      <button type="button" class="mbtn ghost" data-act="guard-switch" data-rule="pause" aria-pressed="${m.pause!==null}" ${m.busy?'disabled':''}>
+        ${m.pause!==null?'Desfazer · '+(m.pause?'pausa de 15 min':'retomada'):paused?'Retomar entradas':'Pausar por 15 minutos'}</button>
+    </section></div>`;
+}
 const settingsTools = [
+  ['guard','Proteção automática','manage_server'],
   ['server-roles', 'Cargos', 'manage_roles'],
   ['audit-log', 'Registro de auditoria', 'view_audit_log'],
   ['bans', 'Banimentos', 'ban_members']
@@ -3344,6 +3373,9 @@ function modalHTML(m = A.modal) {
       }
       if (rel !== 'me' && rel !== 'blocked') foot = `<button type="button" class="blink" data-act="fr-block" data-id="${p.id}"${dis}>Bloquear</button>` + foot;
     }
+  } else if (m.type === 'guard') {
+    title='Proteção automática'; label='Salvar proteção'; body=guardHTML(m);
+    foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
   } else if (m.type === 'moderation') {
     title=m.self?'Meus avisos':'Moderar · '+m.name;
     body=moderationHTML(m);
@@ -3417,7 +3449,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !((m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -3444,7 +3476,7 @@ function modalHTML(m = A.modal) {
       <footer class="server-settings-page-foot"><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>Alterações não salvas</span>${actions}</footer>
     </main>`;
   }
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' || (m.type === 'channel-permissions' && m.tab === 'delete') ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
@@ -3839,6 +3871,15 @@ async function modalSubmit() {
       A.modal = null; render();
     });
   }
+  if (m.type==='guard') {
+    if (!m.rules || m.serverId!==curServer()?.id) return;
+    const changes={...m.changes};
+    if(m.pause!==null) changes.pause=m.pause;
+    return run(async()=>{
+      if(Object.keys(changes).length) await rpc('server_guard_settings',{p_server:m.serverId,p_changes:changes});
+      m.busy=false; closeModal(); toast('Proteção atualizada');
+    });
+  }
   if (m.type==='moderation') {
     const s=curServer();
     if(m.self || !m.history || !s || s.id!==m.serverId) return;
@@ -4029,6 +4070,27 @@ function modalAct(act, el, ev) {
         m[previewKey] = ''; m.draft[key] = ''; if (m.assetErrors) m.assetErrors[kind] = false; if (m.assetUploadTokens) delete m.assetUploadTokens[kind];
         render();
       }
+      return true;
+    }
+    case 'guard': {
+      const s=curServer();
+      if(!s || !serverCan('manage_server',s)) return true;
+      const m=A.modal={type:'guard',serverId:s.id,changes:{},pause:null};
+      render();
+      rpc('server_guard_settings',{p_server:s.id}).then(r=>{
+        if(A.modal===m){m.rules={...r};m.initial=r;render();}
+      }).catch(e=>{if(A.modal===m)modalErr(errText(e));});
+      return true;
+    }
+    case 'guard-switch': {
+      const m=A.modal,id=el.dataset.rule;
+      if(m?.type!=='guard'||!m.rules||m.busy) return true;
+      if(id==='pause') m.pause=m.pause===null?!(Date.parse(m.rules.pause_until)>Date.now()):null;
+      else if(guardRules.some(([key])=>key===id)){
+        m.rules[id]=!m.rules[id];
+        if(m.initial[id]===m.rules[id]) delete m.changes[id]; else m.changes[id]=m.rules[id];
+      }
+      render(); const control=$root.querySelector('.guard-panel [data-rule="'+id+'"]'); control?.scrollIntoView({block:"nearest"}); control?.focus({preventScroll:true});
       return true;
     }
     case 'my-notices': openModeration(myId()); return true;

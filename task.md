@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (canais e categorias no Preview)
+> Última atualização: 2026-12-13 (proteção automática no Preview)
+
+## 2026-12-13 — Proteção automática de servidores no Preview
+
+- Filtros de repetição, menções, links de novos membros e picos de entrada. Pausa de 15 minutos com retomada antecipada e auditoria.
+- Migração 20261213114949 aplicada somente no Preview. Testes transacionais com contas sintéticas passaram. Revisão com ECC e OpenDesign. Acompanhar testes de interface no Windows pelo GitHub Actions.
 
 ## 2026-12-13 — Cargos e moderação no Preview
 

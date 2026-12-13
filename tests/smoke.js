@@ -201,6 +201,11 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       }
       if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
       if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
+      if (fn === 'server_guard_settings') {
+        world.guard ||= {repeats:true,mentions:true,links:true,surge:true};
+        if(body.p_changes) Object.assign(world.guard,body.p_changes);
+        return send(200,world.guard);
+      }
       if (fn === 'latest_member_notice') return send(200,null);
       if (fn === 'member_moderation_history') return send(200,{items:world.cases||[],until:world.until});
       if (fn === 'moderate_server_member') {
@@ -1071,6 +1076,22 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.setViewportSize(beforeSettings);
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
+  const guardButton=page.locator('[data-tool="guard"]');
+  await guardButton.click();
+  await page.click('[data-rule="links"]');
+  await page.keyboard.press('Escape');
+  ok('cancelar proteção não grava a mudança',world.guard.links);
+  await guardButton.click();
+  await page.click('[data-rule="mentions"]');
+  await page.click('[data-rule="pause"]');
+  const guardViewport=page.viewportSize();
+  await page.setViewportSize({width:360,height:760});
+  await page.screenshot({path:OUT+'/guard.png'});
+  ok('proteção cabe no celular',await page.locator('.guard-modal .mbody').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await page.setViewportSize(guardViewport);
+  await page.click('.guard-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.guard-modal',{state:'detached'});
+  ok('salvar proteção altera apenas as escolhas',world.guard.pause && !world.guard.mentions && world.guard.links && world.guard.surge);
   await settingsTab('members');
   await page.click('[data-member="u2"] [data-tool="moderation"]');
   for(const measure of ['warn','mute','unmute']){
