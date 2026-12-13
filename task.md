@@ -7,6 +7,7 @@
 ## 2026-12-13 — Reincidência do AutoMod no Preview
 
 - Após falhas intermitentes no salvamento de descrição do canal e do nome de regra, o foco inicial passou a ser síncrono. Testes adicionais conferem valores antes de salvar. Revalidar Chrome e Edge nas três escalas.
+- Chromium Linux 125% passou 453 verificações. No Chrome Windows a medição de reação retornou altura zero durante atualização do chat. O teste agora localiza e mede os elementos juntos, preservando as tolerâncias.
 
 - O proprietário pode ativar advertências por bloqueios em 24 horas. Silenciamento pela configuração progressiva, banimento somente manual. Rascunhos preservados em bloqueios.
 - Migração 20261213164220 registrada e verificada no Supabase Preview. Testes com rollback cobrem reenvios, expiração, edição, auditoria, permissões, silenciamento e ausência de banimento automático. Nenhuma alteração nas Edge Functions ou produção.

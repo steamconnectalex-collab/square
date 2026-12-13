@@ -1828,11 +1828,19 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('#sq-context-menu [data-act="rx"][data-e="👍"]');
   const chip = message.locator('.message-reactions .rxc.on[data-e="👍"]');
   await chip.waitFor({ timeout: 5000 });
-  const layout = await chip.evaluate(button => {
+  // A atualização do chat pode substituir o nó entre waitFor e evaluate.
+  // Localizar e medir os dois elementos na mesma execução do navegador.
+  const measured = await page.waitForFunction(id => {
+    const row = document.querySelector('#msgs .msg-row[data-message-id="'+CSS.escape(id)+'"]');
+    const button = row?.querySelector('.message-reactions .rxc.on[data-e="👍"]');
+    if (!button) return false;
     const reaction = button.getBoundingClientRect();
     const box = button.closest('.msg-content').querySelector('.bub').getBoundingClientRect();
+    if (!box.height || !reaction.height) return false;
     return {height: box.height, gap: reaction.top - box.bottom, offset: reaction.left - box.left};
-  });
+  }, mid, {timeout:5000});
+  const layout = await measured.jsonValue();
+  await measured.dispose();
   ok('reação abaixo da mensagem não altera a altura do balão e fica alinhada à esquerda',
     Math.abs(before - layout.height) < 0.5 && layout.gap >= 0 && layout.gap <= 8 && Math.abs(layout.offset) < 1,
     JSON.stringify({before, ...layout}));
