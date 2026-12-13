@@ -1179,7 +1179,85 @@ function safeGiphyUrl(value) {
       !url.username && !url.password && !url.port && url.pathname.startsWith('/media/') ? url.toString() : '';
   } catch (error) { return ''; }
 }
+function serverEmotes(s,force=false) {
+  if(!s || !A) return [];
+  const session=A;
+  let cache=session.emoteCache;
+  if(cache?.id!==s.id) cache=session.emoteCache={id:s.id,items:[]};
+  if(force || (!cache.loading && (!cache.until || cache.until<Date.now()))){
+    const request=cache.request=(cache.request||0)+1;
+    cache.loading=true;
+    rpc('list_server_emotes',{p_server:s.id}).then(items=>{
+      if(request!==cache.request) return;
+      cache.items=Array.isArray(items)?items:[];
+      cache.failed=false;
+    }).catch(()=>{
+      if(request===cache.request){cache.items=[];cache.failed=true;}
+    }).finally(()=>{
+      if(request!==cache.request) return;
+      cache.loading=false; cache.until=Date.now()+60000;
+      if(A===session && A.emoteCache===cache && curServer()?.id===s.id) render();
+    });
+  }
+  return cache.items;
+}
+function emoteImage(e,large=false){
+  if(e.mime==='image/gif' && (SPV('play_gifs')===false || (e.kind==='sticker' && SPV('stickers')==='never'))) return ':'+esc(e.name)+':';
+  return `<img class="server-emote${large?' large':''}" src="data:${esc(e.mime)};base64,${esc(e.data)}" alt=":${esc(e.name)}:" loading="lazy">`;
+}
+function emotePicker(kind){
+  if(A.view!=='server') return '';
+  return serverEmotes(curServer()).filter(e=>e.kind===kind).map(e=>
+    `<button type="button" class="hov" data-act="${kind}" data-ch="${kind==='emoji'?':'+esc(e.name)+':':'custom-'+esc(e.id)}" aria-label="${esc(e.name)}">${emoteImage(e)}</button>`).join('');
+}
+function emoteSettings(m,s){
+  const items=serverEmotes(s);
+  if(A.emoteCache.loading) return '<h3>Emojis e figurinhas</h3><p role="status">Carregando…</p>';
+  return `<h3>Emojis e figurinhas</h3><p class="mnote">PNG, WebP ou GIF de até 128 KB. Use de 2 a 24 letras sem acentos, números ou sublinhados.</p>
+    <div class="srv-admin-filters"><div class="mf"><label for="emote-name">Nome</label><input id="emote-name" maxlength="24" placeholder="Ex.: festa" data-app-bind="m:emoteName" value="${esc(m.emoteName||'')}"></div>
+    <div class="mf"><label for="emote-kind">Tipo</label><select id="emote-kind" data-app-bind="m:emoteKind"><option value="emoji">Emoji</option><option value="sticker" ${m.emoteKind==='sticker'?'selected':''}>Figurinha</option></select></div></div>
+    <label class="mbtn emote-upload">${m.busy?'Enviando…':'Enviar imagem'}<input type="file" id="emote-file" accept="image/png,image/gif,image/webp" ${m.busy?'disabled':''}></label>
+    ${A.emoteCache.failed?'<p role="alert">Não foi possível carregar os itens. <button type="button" data-act="emote-retry">Tentar novamente</button></p>':['emoji','sticker'].map(kind=>{
+      const rows=items.filter(e=>e.kind===kind);
+      return `<h4>${kind==='emoji'?'Emojis':'Figurinhas'} · ${rows.length} / ${kind==='emoji'?20:10}</h4>
+        ${rows.map(e=>`<div class="srv-admin-row emote-row">${emoteImage(e)}<strong>${esc(e.name)}</strong><button type="button" class="mbtn ghost" data-act="emote-delete" data-id="${esc(e.id)}" ${m.busy?'disabled':''}>Excluir</button></div>`).join('')||'<p class="mnote">Nenhum item adicionado.</p>'}`;
+    }).join('')}`;
+}
+async function changeEmote(file,id){
+  const m=A.modal,s=curServer();
+  if(m?.section!=='emotes'||m.busy||s?.id!==m.serverId||!serverCan('manage_server',s)) return;
+  let data={id};
+  if(file){
+    const name=(m.emoteName||'').trim().toLowerCase(),kind=m.emoteKind||'emoji';
+    if(!/^[a-z0-9_]{2,24}$/.test(name)) return modalErr('Informe um nome válido antes de enviar.');
+    if(!['image/png','image/webp','image/gif'].includes(file.type)||file.size>131072) return modalErr('Use PNG, WebP ou GIF de até 128 KB.');
+    if(serverEmotes(s).some(e=>e.kind===kind&&e.name===name)) return modalErr('Este nome já está em uso.');
+    data={name,kind,mime:file.type};
+  }else{
+    const item=serverEmotes(s).find(e=>e.id===id);
+    if(!item||!window.confirm('Excluir “'+item.name+'” deste servidor?')) return;
+  }
+  m.busy=true;m.err='';render();
+  try{
+    if(file){
+      const image=await createImageBitmap(file);
+      image.close();
+      data.data=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result.split(',')[1]);
+        reader.onerror=reject;reader.readAsDataURL(file);
+      });
+    }
+    await rpc('manage_server_emote',{p_server:s.id,p_action:file?'add':'delete',p_data:data});
+    if(A.modal===m){m.emoteName='';serverEmotes(s,true);toast(file?'Imagem adicionada':'Item excluído');}
+  }catch(e){m.err=e.name==='InvalidStateError'?'Não foi possível abrir a imagem.':errText(e);}
+  finally{m.busy=false;if(A.modal===m)render();}
+}
 function msgBody(m) {
+  if(A?.view==='server' && /^::sticker::custom-/.test(m.text||'')){
+    const item=serverEmotes(curServer()).find(e=>e.kind==='sticker' && '::sticker::custom-'+e.id===m.text);
+    return item?emoteImage(item,true):'Figurinha indisponível';
+  }
   if (/^::gif::/.test(m.text || '')) {
     let gif = {};
     try { gif = JSON.parse(String(m.text).slice(7)); } catch (error) { return '<span class="spamn">GIF inválido.</span>'; }
@@ -1236,6 +1314,13 @@ function msgBody(m) {
         : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${src}${dimensions}${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
       if (SPV2('img_desc') && m.alt) img += `<small class="altd">${esc(m.alt)}</small>`;
     }
+  }
+  if(A?.view==='server' && /:[a-z0-9_]{2,24}:/.test(t)){
+    const items=serverEmotes(curServer()).filter(e=>e.kind==='emoji');
+    t=t.replace(/<[^>]*>|:([a-z0-9_]{2,24}):/g,(match,name)=>{
+      const item=name&&items.find(e=>e.name===name);
+      return item?emoteImage(item):match;
+    });
   }
   return t + img;
 }
@@ -2856,8 +2941,8 @@ async function loadGifSearch(query) {
 }
 function composerHTML(ok, ph) {
   return `      <div class="comp">
-        ${A.stickerOpen ? `<div class="emoji stkp" role="group" aria-label="Escolher figurinha">${STICKERS.map((e) => `<button type="button" class="hov" data-act="sticker" data-ch="${e[0]}" aria-label="Enviar figurinha ${e[1]}">${e[0]}</button>`).join('')}</div>` : ''}
-        ${A.emojiOpen ? `<div class="emoji" role="group" aria-label="Escolher emoji">${EMOJIS.map((e) => `<button type="button" class="hov" data-act="emoji" data-ch="${e[0]}" aria-label="Inserir emoji ${e[1]}">${e[0]}</button>`).join('')}</div>` : ''}
+        ${A.stickerOpen ? `<div class="emoji stkp" role="group" aria-label="Escolher figurinha">${emotePicker('sticker')}${STICKERS.map((e) => `<button type="button" class="hov" data-act="sticker" data-ch="${e[0]}" aria-label="Enviar figurinha ${e[1]}">${e[0]}</button>`).join('')}</div>` : ''}
+        ${A.emojiOpen ? `<div class="emoji" role="group" aria-label="Escolher emoji">${emotePicker('emoji')}${EMOJIS.map((e) => `<button type="button" class="hov" data-act="emoji" data-ch="${e[0]}" aria-label="Inserir emoji ${e[1]}">${e[0]}</button>`).join('')}</div>` : ''}
         ${A.gifOpen ? gifPickerHTML() : ''}
         <div class="typing" id="typing" aria-live="polite"></div>
         <div class="cbar${SPV('plain_input', false) ? ' plain' : ''}">
@@ -2912,6 +2997,7 @@ function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if(d.automod===true) return 'AutoMod · reincidência';
   if (action === 'server.updated') {
+    if(d.emote) return (d.kind==='emoji'?'Emoji':'Figurinha')+' · '+(d.emote==='add'?'Adição':'Exclusão');
     if(d.mute_at!=null) return 'Punições progressivas · '+d.days+' dias · Silenciar: '+(d.mute_at?d.mute_at+' avisos por '+d.minutes+' min':'desativado')+' · Banir: '+(d.ban_at||'desativado')+' · AutoMod: '+(d.auto_every?d.auto_every+' bloqueios em 24 h':'desativado');
     if(d.automod) return 'AutoMod · '+({create:'Regra criada',update:'Regra alterada',delete:'Regra excluída'}[d.automod]||'Regras atualizadas');
     if(d.guard) return [...guardRules,['pause','Pausa de entradas']].filter(([id])=>id in d.guard)
@@ -3039,7 +3125,7 @@ function profileExternalConnectionsHTML(modal) {
 }
 
 const settingsIcons = () => ({
-  overview: D.grid, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
+  overview: D.grid, emotes:D.spark, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
   'moderation-center':D.shield, progression:D.shield,automod:D.shield,guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
   ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
 });
@@ -3710,13 +3796,14 @@ function modalHTML(m = A.modal) {
       ['overview', 'Visão geral'],
       ['appearance', 'Aparência'],
       ['community', 'Características'],
+      ...(serverCan('manage_server',s)?[['emotes','Emojis e figurinhas']]:[]),
       ['members', 'Membros'],
       ...(serverCan('manage_invites', s) ? [['invites','Convites']] : []),
       ...(serverCan('manage_channels', s) ? [['permissions', 'Canais e permissões']] : [])
     ];
     title = 'Configurações do servidor';
     label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
-    const admin = ['members', 'permissions','invites','ownership'].includes(section);
+    const admin = ['emotes','members', 'permissions','invites','ownership'].includes(section);
     body = `<div class="server-settings-layout${admin || section === 'danger' ? ' no-preview' : ''}">
       <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">${m.invitesOnly ? 'Administração' : 'Identidade'}</span>
@@ -3756,7 +3843,7 @@ function modalHTML(m = A.modal) {
             <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
             <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
-        ` : section === 'invites' ? inviteAdminHTML(m, s)
+        ` : section === 'emotes' ? emoteSettings(m,s) : section === 'invites' ? inviteAdminHTML(m, s)
           : section === 'ownership' && s.mine ? ownershipHTML(m, s)
           : admin ? settingsAdminHTML(s, m) : `
           <div class="server-settings-danger">
@@ -4114,7 +4201,7 @@ function modalHTML(m = A.modal) {
     const badge = server && server.iconPath
       ? '<img src="' + esc(serverAssetUrl(server.iconPath)) + '" alt="">'
       : '<span>' + esc((server && server.name || 'S').slice(0, 1).toUpperCase()) + '</span>';
-    const actions = ['ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
+    const actions = ['emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
       ? '<span class="server-settings-footer-spacer"></span><button type="button" class="mbtn" data-act="modal-close">Concluir</button>'
       : settingsFooter || (showSubmit
       ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.section === 'danger' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>`
@@ -4519,7 +4606,7 @@ async function modalSubmit() {
       });
     }
     if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Há uma imagem que ainda não foi enviada. Tente selecionar o arquivo novamente.');
-    if (['ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
+    if (['emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
     const d = serverSettingsDraftValues(m);
     d.name = String(d.name || '').trim();
     d.description = String(d.description || '').trim();
@@ -4736,12 +4823,14 @@ function modalAct(act, el, ev) {
     case 'audit-more': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading && m.hasMore) loadServerAuditLog(m, false); return true; }
     case 'members-start': case 'members-cancel': case 'members-add': case 'members-remove':
     case 'members-nick': case 'members-save': memberOperation(act,el); return true;
+    case 'emote-delete': changeEmote(null,el.dataset.id); return true;
+    case 'emote-retry': serverEmotes(curServer(),true); return true;
     case 'server-settings-tab': {
       const m = A.modal, section = el.dataset.section, s = curServer();
       if (m?.type !== 'server-settings' || m.busy || !s || m.serverId !== s.id) return true;
       if (m.invitesOnly && section !== 'invites') return true;
       if (['overview','appearance','community','members'].includes(section) ||
-          (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
+          (section === 'emotes' && serverCan('manage_server',s)) || (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
           (section === 'permissions' && serverCan('manage_channels', s)) || (section === 'danger' && s.mine)) {
         m.nickId=''; m.picked=null; m.batchRole=''; m.section = section; m.err = ''; m.confirmName = ''; m.recipient = ''; m.revokeCode = '';
         if (section === 'invites') refreshInvites(m); else render();
@@ -6044,6 +6133,7 @@ $root.addEventListener('input', (e) => {
     else if (t.dataset.appBind.startsWith('m:')) {
       if (A.modal) {
         const m = A.modal, field = t.dataset.appBind.slice(2);
+        if(m.type==='server-settings' && (field==='emoteName'||field==='emoteKind')){m[field]=t.value;return;}
         if (m.type === 'server-settings' && m.draft) {
           if (updateServerConfirmation(m,field,t.value)) return;
           m.draft[field] = t.value;
@@ -6140,6 +6230,7 @@ $root.addEventListener('change', (e) => {
   if (t.hasAttribute('data-audit-filter') && A.modal && A.modal.type === 'audit-log') {
     const m = A.modal; m.auditAction = t.value; if (!m.loading) loadServerAuditLog(m, true); return;
   }
+  if(t.id==='emote-file' && t.files?.length){changeEmote(t.files[0]);return;}
   if (t.dataset.serverAsset && A.modal && A.modal.type === 'server-settings') {
     uploadServerAsset(t);
     return;

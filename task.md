@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — gerenciamento de convites no Preview
+> Última atualização em 2026-12-13 — emojis e figurinhas no Preview
+
+## 2026-12-13 — Emojis e figurinhas do servidor
+
+- Configurações e seletores do chat. Gerenciar servidor permite adicionar e excluir itens. Limites iniciais de 20 emojis e 10 figurinhas de até 128 KB cada. PNG, GIF e WebP em tabela privada. Lista por servidor sob demanda, cache de 60 segundos. Emoji por nome e figurinha por ID. Auditoria sem conteúdo binário.
+- Migração 20261213215411 aplicada ao Preview. tests/server-emotes-preview.sql executado com rollback. ECC, briefing multiplataforma OpenDesign e captura de 375 px. Onze testes server*.js e 501 verificações em Chromium Linux 100% com serviços simulados, incluindo envio no chat. Pendentes celular físico, Windows e moderação em duas sessões reais.
 
 ## 2026-12-13 — Convites no Preview
 

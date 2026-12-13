@@ -86,6 +86,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     if (path === 'server_permission_overrides') return send(200, world.overrides.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
+      if(fn==='list_server_emotes') return send(200,world.emotes||[]);
+      if(fn==='manage_server_emote'){world.emotes=world.emotes||[];if(body.p_action==='add') world.emotes.push({...body.p_data,id:body.p_data.kind});else world.emotes=world.emotes.filter(e=>e.id!==body.p_data.id);return send(204,null);}
       if (fn === 'list_server_audit_log') {
         world.auditCalls.push(body);
         if (!world.auditLogs.length) {
@@ -1350,6 +1352,32 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.setViewportSize(beforeSettings);
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
+  await settingsTab('emotes');
+  await page.waitForSelector('#emote-name');
+  await page.fill('#emote-name','teste');
+  await page.setInputFiles('#emote-file',{name:'grande.png',mimeType:'image/png',buffer:Buffer.alloc(131073)});
+  ok('bloqueia arquivo acima de 128 KB',await page.locator('.server-settings-page .merr').innerText().then(t=>t.includes('128 KB')));
+  await page.waitForSelector('.server-settings-content h4');
+  for(const kind of ['emoji','sticker']){
+    await page.fill('#emote-name','festa');
+    await page.selectOption('#emote-kind',kind);
+    await page.setInputFiles('#emote-file',{name:'teste.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64')});
+    await page.waitForSelector('[data-act="emote-delete"][data-id="'+kind+'"]',{timeout:5000}).catch(async e=>{console.log(errors,await page.locator('.server-settings-page-main').innerText());throw e;});
+  }
+  ok('emoji e figurinha personalizados carregados',await page.locator('.srv-admin-row .server-emote').count()===2);
+  const emSize=page.viewportSize();
+  await page.setViewportSize({width:375,height:812});
+  await page.screenshot({path:OUT+'/emotes.png'});
+  ok('emojis cabem no celular',await page.locator('.server-settings-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  await page.setViewportSize(emSize);
+  page.once('dialog',d=>d.accept());
+  await page.click('[data-act="emote-delete"][data-id="sticker"]');
+  await page.waitForFunction(()=>document.querySelectorAll('.srv-admin-row .server-emote').length===1);
+  await page.selectOption('#emote-kind','sticker');
+  await page.fill('#emote-name','festa');
+  await page.setInputFiles('#emote-file',{name:'teste.gif',mimeType:'image/gif',buffer:Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==','base64')});
+  await page.waitForSelector('[data-act="emote-delete"][data-id="sticker"]');
+  await settingsTab('overview');
   await page.click('[data-tool="progression"]');
   ok('punições opcionais começam desligadas',await page.inputValue('#rule-mute_at')==='0' && await page.inputValue('#rule-ban_at')==='0');
   ok('reincidência desligada inicialmente',await page.inputValue('#rule-auto_every')==='0');
@@ -2055,6 +2083,14 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForFunction(() => /1 pessoa interessada/.test(document.querySelector('.evrow').textContent), null, { timeout: 5000 });
   ok('"Tenho interesse" conta uma pessoa', true);
   await page.click('.modal [data-act="modal-close"]');
+  await page.click('[data-act="emoji-toggle"]');
+  await page.click('[data-ch=":festa:"]',{timeout:5000});
+  await page.press('#msg','Enter');
+  await page.waitForSelector('#msgs img.server-emote',{timeout:5000});
+  await page.click('[data-act="sticker-toggle"]');
+  await page.click('[data-ch="custom-sticker"]',{timeout:5000});
+  await page.waitForSelector('#msgs img.server-emote.large',{timeout:5000});
+  ok('emoji e figurinha do servidor no chat',await page.locator('#msgs img.server-emote').count()>=2);
   // figurinhas
   await page.click('[data-act="sticker-toggle"]');
   await page.click('.stkp [data-act="sticker"][data-ch="🦊"]');
