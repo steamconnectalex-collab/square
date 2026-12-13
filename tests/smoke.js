@@ -86,6 +86,14 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     if (path === 'server_permission_overrides') return send(200, world.overrides.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
+      if(fn==='server_hooks_admin'){
+        const op=body.p_action;
+        if(op==='list') return send(200,world.hook?[world.hook]:[]);
+        if(op==='create') world.hook={name:body.p_name,id:'h1',enabled:true,events:[{body:'<img> teste',at:new Date().toISOString()}]};
+        if(op==='pause'||op==='resume') world.hook.enabled=op==='resume';
+        if(op==='delete') world.hook=null;
+        return send(200,{secret:['rotate','create'].includes(op)?'synthetic-'+op:null});
+      }
       if(fn==='list_server_emotes') return send(200,world.emotes||[]);
       if(fn==='manage_server_emote'){world.emotes=world.emotes||[];if(body.p_action==='add') world.emotes.push({...body.p_data,id:body.p_data.kind});else world.emotes=world.emotes.filter(e=>e.id!==body.p_data.id);return send(204,null);}
       if (fn === 'list_server_audit_log') {
@@ -1352,6 +1360,30 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.setViewportSize(beforeSettings);
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
+  await settingsTab('hooks');
+  await page.fill('#hook-name','Agenda');
+  const hookClick=op=>page.click('[data-operation="'+op+'"]:enabled',{timeout:5000});
+  await hookClick('create');
+  await page.waitForSelector('.hook-secret',{timeout:5000});
+  await page.click('[data-act="hook-hide"]');
+  await hookClick('pause');
+  await page.waitForSelector('[data-operation="resume"]',{timeout:5000});
+  ok('webhook pausado e chave oculta',!world.hook.enabled && !(await page.locator('.hook-secret').count()));
+  await hookClick('resume');
+  page.once('dialog',d=>d.accept());
+  await hookClick('rotate');
+  await page.waitForSelector('.hook-secret',{timeout:5000});
+  ok('troca chave',await page.innerText('.hook-secret')==='synthetic-rotate');
+  await page.click('[data-act="hook-hide"]');
+  const hookSize=page.viewportSize();
+  await page.setViewportSize({width:375,height:812});
+  await page.click('.srv-admin-row .hook-help summary');
+  ok('evento é texto e cabe no celular',await page.locator('.server-settings-content').evaluate(n=>n.innerText.includes('<img> teste')&&n.scrollWidth<=n.clientWidth+1));
+  await page.screenshot({path:OUT+'/hooks.png'});
+  await page.setViewportSize(hookSize);
+  page.once('dialog',d=>d.accept());
+  await hookClick('delete');
+  await page.waitForFunction(()=>!document.querySelector('[data-operation="rotate"]'));
   await settingsTab('emotes');
   await page.waitForSelector('#emote-name');
   await page.fill('#emote-name','teste');

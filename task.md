@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — emojis e figurinhas no Preview
+> Última atualização em 2026-12-13 — webhooks de entrada no Preview
+
+## 2026-12-13 — Integrações no Preview
+
+- Webhooks de entrada em área administrativa privada para manage_server. Até 10 por servidor, dez últimos eventos por webhook, 1.000 caracteres e intervalo de cinco segundos. Chave exibida na criação ou troca. Sem publicação em canal ou execução de bots.
+- Migração 20261213220832 aplicada ao Preview. tests/hooks-preview.sql executado com rollback sob anon e authenticated. ECC e OpenDesign verificados, briefing multiplataforma e revisão a 375 px. Onze testes server*.js e 504 verificações em Chromium Linux com serviços simulados. Pendente envio HTTP externo, Windows, celular físico e moderação com duas sessões reais.
 
 ## 2026-12-13 — Emojis e figurinhas do servidor
 

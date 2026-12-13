@@ -961,3 +961,8 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .emote-upload:focus-within{outline:2px solid #6844cb;outline-offset:3px}
 .comp .emoji{max-height:35vh;overflow-y:auto;overscroll-behavior:contain}
 .server-settings-page .emote-row strong{flex-basis:85px}
+
+.hook-help,.hook-secret{flex:1 1 100%;min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+.hook-help summary{padding:10px 0;color:#5943a7;font-weight:700;cursor:pointer}
+.hook-help code,.hook-secret{display:block;background:#f4f1ff;border-radius:8px;padding:10px;margin:8px 0;user-select:all}
+.hook-help p{white-space:pre-wrap}

@@ -1210,6 +1210,47 @@ function emotePicker(kind){
   return serverEmotes(curServer()).filter(e=>e.kind===kind).map(e=>
     `<button type="button" class="hov" data-act="${kind}" data-ch="${kind==='emoji'?':'+esc(e.name)+':':'custom-'+esc(e.id)}" aria-label="${esc(e.name)}">${emoteImage(e)}</button>`).join('');
 }
+const hookLabels={create:'Criar webhook',pause:'Pausar',resume:'Reativar',rotate:'Trocar chave',delete:'Excluir',list:'Atualizar'};
+function hooksHTML(m,s){
+  if(!serverCan('manage_server',s)||m.serverId!==s.id) return '';
+  const button=(action,id='')=>`<button type="button" class="mbtn ${action==='create'?'':'ghost'}" data-act="hook-action" data-operation="${action}" data-id="${esc(id)}" ${m.busy?'disabled':''}>${hookLabels[action]}</button>`;
+  return `<h3>Integrações</h3><p class="mnote">Webhooks de entrada recebem texto privado para gestores. Cada webhook mantém os 10 últimos eventos. Não envie dados sensíveis.</p>
+    <details class="hook-help"><summary>Como enviar eventos</summary>
+    <p>Envie um POST com Content-Type application/json e o cabeçalho apikey indicado abaixo. Use a chave secreta somente no corpo, em um serviço de confiança.</p>
+    <code>${esc(C.SUPABASE_URL)}/rest/v1/rpc/receive_server_hook</code>
+    <code>apikey: ${esc(C.SUPABASE_KEY)}</code>
+    <code>{"p_token":"SUA_CHAVE_SECRETA","p_text":"Teste"}</code>
+    <p>Até 1.000 caracteres por evento e um envio a cada 5 segundos. Clique em Atualizar para consultar as entregas.</p></details>
+    ${m.hookSecret?`<div class="ch-warning"><b>Chave de ${esc(m.hookTitle)}</b><p>Guarde agora. Não será possível consultá-la novamente.</p>
+    <code class="hook-secret">${esc(m.hookSecret)}</code><button type="button" class="mbtn" data-act="hook-hide">Já guardei</button></div>`:''}
+    <div class="mf"><label for="hook-name">Nome do webhook</label><input id="hook-name" maxlength="40" placeholder="Ex.: Avisos de eventos" data-app-bind="m:hookName" value="${esc(m.hookName||'')}" ${m.busy?'disabled':''}></div>
+    <div class="invite-tools">${button('create')}${button('list')}</div>
+    ${m.busy?'<p role="status">Atualizando…</p>':''}
+    ${(m.hooks||[]).map(h=>`<div class="srv-admin-row"><strong>${esc(h.name)}<small>${h.enabled?'Ativo':'Pausado'}</small></strong>
+    ${button(h.enabled?'pause':'resume',h.id)}${button('rotate',h.id)}${button('delete',h.id)}
+    <details class="hook-help"><summary>Entregas recentes (${h.events.length})</summary>
+    ${h.events.map(e=>`<p><small>${serverAuditDate(e.at)}</small>${esc(e.body)}</p>`).join('')||'Nenhuma entrega.'}</details></div>`).join('')||(!m.busy&&!m.err?'<p>Nenhum webhook criado.</p>':'')}`;
+}
+async function hookAction(m,action,id){
+  const s=curServer();
+  if(!s||m?.section!=='hooks'||m.serverId!==s.id||m.busy||!serverCan('manage_server',s)) return;
+  const name=(m.hookName||'').trim(),item=m.hooks?.find(h=>h.id===id);
+  if(action==='create' && (name.length<2||m.hooks?.some(h=>h.name===name))) return modalErr('Escolha um nome disponível com pelo menos 2 caracteres.');
+  if(action==='create' && m.hooks?.length>=10) return modalErr('Limite de 10 webhooks por servidor.');
+  if(['delete','rotate'].includes(action)&&(!item||!window.confirm(hookLabels[action]+' — '+item.name+'? A chave anterior deixará de funcionar.'+(action==='delete'?' O histórico será apagado.':'')))) return;
+  if(m.hookSecret && action!=='list' && !window.confirm('A chave exibida será ocultada. Continuar?')) return;
+  m.busy=true;m.err='';render();
+  try{
+    if(action!=='list'){
+      const result=await rpc('server_hooks_admin',{p_server:s.id,p_action:action,p_id:id||null,p_name:action==='create'?name:null});
+      m.hookSecret=result.secret;m.hookTitle=item?.name||name;
+      if(action==='create') m.hookName='';
+      m.hooks=null;
+    }
+    m.hooks=await rpc('server_hooks_admin',{p_server:s.id,p_action:'list'});
+  }catch(e){m.err=errText(e);}
+  finally{m.busy=false;if(A?.modal===m)render();}
+}
 function emoteSettings(m,s){
   const items=serverEmotes(s);
   if(A.emoteCache.loading) return '<h3>Emojis e figurinhas</h3><p role="status">Carregando…</p>';
@@ -2997,6 +3038,7 @@ function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if(d.automod===true) return 'AutoMod · reincidência';
   if (action === 'server.updated') {
+    if(d.hook) return 'Webhook · '+({create:'Criado',pause:'Pausado',resume:'Reativado',rotate:'Chave substituída',delete:'Excluído'}[d.hook]||'Atualizado');
     if(d.emote) return (d.kind==='emoji'?'Emoji':'Figurinha')+' · '+(d.emote==='add'?'Adição':'Exclusão');
     if(d.mute_at!=null) return 'Punições progressivas · '+d.days+' dias · Silenciar: '+(d.mute_at?d.mute_at+' avisos por '+d.minutes+' min':'desativado')+' · Banir: '+(d.ban_at||'desativado')+' · AutoMod: '+(d.auto_every?d.auto_every+' bloqueios em 24 h':'desativado');
     if(d.automod) return 'AutoMod · '+({create:'Regra criada',update:'Regra alterada',delete:'Regra excluída'}[d.automod]||'Regras atualizadas');
@@ -3125,7 +3167,7 @@ function profileExternalConnectionsHTML(modal) {
 }
 
 const settingsIcons = () => ({
-  overview: D.grid, emotes:D.spark, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
+  overview: D.grid, hooks:D.gear, emotes:D.spark, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
   'moderation-center':D.shield, progression:D.shield,automod:D.shield,guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
   ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
 });
@@ -3796,14 +3838,14 @@ function modalHTML(m = A.modal) {
       ['overview', 'Visão geral'],
       ['appearance', 'Aparência'],
       ['community', 'Características'],
-      ...(serverCan('manage_server',s)?[['emotes','Emojis e figurinhas']]:[]),
+      ...(serverCan('manage_server',s)?[['emotes','Emojis e figurinhas'],['hooks','Integrações']]:[]),
       ['members', 'Membros'],
       ...(serverCan('manage_invites', s) ? [['invites','Convites']] : []),
       ...(serverCan('manage_channels', s) ? [['permissions', 'Canais e permissões']] : [])
     ];
     title = 'Configurações do servidor';
     label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
-    const admin = ['emotes','members', 'permissions','invites','ownership'].includes(section);
+    const admin = ['hooks','emotes','members', 'permissions','invites','ownership'].includes(section);
     body = `<div class="server-settings-layout${admin || section === 'danger' ? ' no-preview' : ''}">
       <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">${m.invitesOnly ? 'Administração' : 'Identidade'}</span>
@@ -3843,7 +3885,7 @@ function modalHTML(m = A.modal) {
             <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
             <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
-        ` : section === 'emotes' ? emoteSettings(m,s) : section === 'invites' ? inviteAdminHTML(m, s)
+        ` : section === 'hooks' ? hooksHTML(m,s) : section === 'emotes' ? emoteSettings(m,s) : section === 'invites' ? inviteAdminHTML(m, s)
           : section === 'ownership' && s.mine ? ownershipHTML(m, s)
           : admin ? settingsAdminHTML(s, m) : `
           <div class="server-settings-danger">
@@ -4201,7 +4243,7 @@ function modalHTML(m = A.modal) {
     const badge = server && server.iconPath
       ? '<img src="' + esc(serverAssetUrl(server.iconPath)) + '" alt="">'
       : '<span>' + esc((server && server.name || 'S').slice(0, 1).toUpperCase()) + '</span>';
-    const actions = ['emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
+    const actions = ['hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
       ? '<span class="server-settings-footer-spacer"></span><button type="button" class="mbtn" data-act="modal-close">Concluir</button>'
       : settingsFooter || (showSubmit
       ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.section === 'danger' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>`
@@ -4606,7 +4648,7 @@ async function modalSubmit() {
       });
     }
     if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Há uma imagem que ainda não foi enviada. Tente selecionar o arquivo novamente.');
-    if (['emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
+    if (['hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
     const d = serverSettingsDraftValues(m);
     d.name = String(d.name || '').trim();
     d.description = String(d.description || '').trim();
@@ -4823,6 +4865,8 @@ function modalAct(act, el, ev) {
     case 'audit-more': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading && m.hasMore) loadServerAuditLog(m, false); return true; }
     case 'members-start': case 'members-cancel': case 'members-add': case 'members-remove':
     case 'members-nick': case 'members-save': memberOperation(act,el); return true;
+    case 'hook-action': hookAction(A.modal,el.dataset.operation,el.dataset.id); return true;
+    case 'hook-hide': A.modal.hookSecret=null; render(); return true;
     case 'emote-delete': changeEmote(null,el.dataset.id); return true;
     case 'emote-retry': serverEmotes(curServer(),true); return true;
     case 'server-settings-tab': {
@@ -4830,10 +4874,12 @@ function modalAct(act, el, ev) {
       if (m?.type !== 'server-settings' || m.busy || !s || m.serverId !== s.id) return true;
       if (m.invitesOnly && section !== 'invites') return true;
       if (['overview','appearance','community','members'].includes(section) ||
-          (section === 'emotes' && serverCan('manage_server',s)) || (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
+          (['hooks','emotes'].includes(section) && serverCan('manage_server',s)) || (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
           (section === 'permissions' && serverCan('manage_channels', s)) || (section === 'danger' && s.mine)) {
         m.nickId=''; m.picked=null; m.batchRole=''; m.section = section; m.err = ''; m.confirmName = ''; m.recipient = ''; m.revokeCode = '';
-        if (section === 'invites') refreshInvites(m); else render();
+        m.hookSecret=null; m.hooks=null;
+        if(section==='hooks') hookAction(m,'list');
+        else if (section === 'invites') refreshInvites(m); else render();
         $root.querySelector('.server-settings-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
         const content = $root.querySelector('.server-settings-content');
         if (content) content.scrollTop = 0;
@@ -6133,7 +6179,7 @@ $root.addEventListener('input', (e) => {
     else if (t.dataset.appBind.startsWith('m:')) {
       if (A.modal) {
         const m = A.modal, field = t.dataset.appBind.slice(2);
-        if(m.type==='server-settings' && (field==='emoteName'||field==='emoteKind')){m[field]=t.value;return;}
+        if(m.type==='server-settings' && (field==='hookName'||field==='emoteName'||field==='emoteKind')){m[field]=t.value;return;}
         if (m.type === 'server-settings' && m.draft) {
           if (updateServerConfirmation(m,field,t.value)) return;
           m.draft[field] = t.value;
