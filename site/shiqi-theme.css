@@ -945,3 +945,10 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
  .audit-diff section div{display:block}
  .audit-diff section span{display:block}
 }
+
+.invite-tools{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 14px}
+.invite-tools .mbtn{min-height:44px}
+.invite-tools .mbtn:disabled{opacity:.55}
+.invite-pick{display:grid;place-items:center;min-width:36px;min-height:44px;cursor:pointer}
+.invite-pick input{width:19px;height:19px;accent-color:#6844cb}
+#invite-results summary{cursor:pointer;color:#5943a7;font-size:13px;padding:7px 0}

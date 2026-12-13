@@ -3044,26 +3044,43 @@ const settingsIcons = () => ({
   ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
 });
 const settingIcon = key => ic(settingsIcons()[key] || D.gear, 17, 'currentColor');
+const inviteLabels={active:'Ativo', expired:'Expirado', exhausted:'Limite atingido'};
 function inviteAdminHTML(m, s) {
-  const labels = {active:'Ativo', expired:'Expirado', exhausted:'Limite atingido'};
-  return `<h3>Convites</h3><p class="mnote">Acompanhe o uso dos links. Revogar um convite impede novas entradas por ele.</p>
-    <button class="mbtn ghost" type="button" data-act="invites-refresh" ${m.busy ? 'disabled' : ''}>Atualizar lista</button>
-    ${!m.links ? '<p role="status">' + (m.err ? 'Lista indisponível.' : 'Carregando…') + '</p>' :
-      !m.links.length ? '<p class="mnote">Nenhum convite encontrado.</p>' :
-      m.links.map(link => {
-        const channel = s.voice.find(c => c.id === link.voice_channel_id);
-        const expiry = link.expires_at ? new Date(link.expires_at).toLocaleString('pt-BR') : 'Sem vencimento';
-        const confirming = m.revokeCode === link.code;
-        return `<div class="srv-admin-row"><strong>shiqi.gg/${esc(link.code)}
-          <small>${esc(labels[link.state])} · Usos ${Number(link.uses)} / ${link.max_uses || '∞'} · ${expiry}</small>
-          <small>${channel ? esc(channel.name) : 'Servidor'}${link.temporary ? ' · Associação temporária' : ''}</small></strong>
-          ${confirming ? '<button type="button" class="mbtn ghost" data-act="invite-cancel-revoke">Cancelar</button>' : ''}
-          <button type="button" class="mbtn ${confirming ? 'danger' : 'ghost'}" data-act="invite-revoke" data-code="${esc(link.code)}" ${m.busy ? 'disabled' : ''}>${confirming ? 'Confirmar revogação' : 'Revogar'}</button></div>`;
-      }).join('')}`;
+  const labels=inviteLabels;
+  const selected=m.inviteCodes||[];
+  return `<h3>Convites</h3><p class="mnote">Revogar um convite impede novas entradas por ele. Alterar filtros limpa a seleção.</p>
+    <div class="srv-admin-filters">
+      <div class="mf"><label for="invite-search">Buscar convite</label><input type="search" id="invite-search" placeholder="Código, criador ou canal" value="${esc(m.inviteSearch||'')}"></div>
+      <div class="mf"><label for="invite-state">Estado</label><select id="invite-state"><option value="">Todos</option>${Object.entries(labels).map(([k,v])=>`<option value="${k}" ${m.inviteState===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    </div>
+    <div class="invite-tools"><button class="mbtn ghost" type="button" data-act="invites-refresh" ${m.busy?'disabled':''}>Atualizar lista</button>
+    <button class="mbtn danger" type="button" data-act="invite-batch" ${m.busy||!selected.length?'disabled':''}>Revogar seleção (${selected.length})</button></div>
+    <section id="invite-results">${inviteResults(m,s,labels)}</section>`;
+}
+function inviteResults(m,s,labels) {
+  if(!m.links) return '<p role="status">'+(m.err?'Lista indisponível.':'Carregando…')+'</p>';
+  const query=memberText(m.inviteSearch).trim();
+  const rows=m.links.map(link=>{
+    const author=s.byId?.[link.created_by];
+    const creator=author?author.name+(author.user?' · @'+author.user:''):'Criador indisponível';
+    const channel=link.voice_channel_id?(s.voice.find(c=>c.id===link.voice_channel_id)?.name||'Canal de voz'):'Servidor';
+    if((m.inviteState && m.inviteState!==link.state)||!memberText([link.code,creator,channel].join(' ')).includes(query)) return '';
+    const confirming=m.revokeCode===link.code;
+    return `<div class="srv-admin-row">
+      <label class="invite-pick"><input type="checkbox" data-invite-pick="${esc(link.code)}" aria-label="Selecionar ${esc(link.code)}" ${m.inviteCodes?.includes(link.code)?'checked':''} ${m.busy?'disabled':''}></label>
+      <strong>shiqi.gg/${esc(link.code)}
+      <small>${esc(labels[link.state])} · Usos ${Number(link.uses)} / ${link.max_uses||'∞'} · ${link.expires_at?'Vencimento '+serverAuditDate(link.expires_at):'Sem vencimento'}</small>
+      <small>${esc(creator)}${link.created_at?' · '+serverAuditDate(link.created_at):''}</small>
+      <small>${esc(channel)}${link.temporary?' · Associação temporária':''}</small>
+      ${link.uses?`<details><summary>Usos recentes</summary>${link.recent?.length?link.recent.map(t=>`<small>${serverAuditDate(t)}</small>`).join(''):'Sem horários registrados.'}<small>Até 10 entradas desde a ativação do histórico.</small></details>`:''}</strong>
+      ${confirming?'<button type="button" class="mbtn ghost" data-act="invite-cancel-revoke">Cancelar</button>':''}
+      <button type="button" class="mbtn ${confirming?'danger':'ghost'}" data-act="invite-revoke" data-code="${esc(link.code)}" ${m.busy?'disabled':''}>${confirming?'Confirmar revogação':'Revogar'}</button></div>`;
+  }).join('');
+  return rows||'<p class="mnote" role="status">Nenhum convite encontrado.</p>';
 }
 async function refreshInvites(m) {
   const request = m.inviteRequest = (m.inviteRequest || 0) + 1;
-  m.revokeCode = ''; m.links = null; m.err = ''; render();
+  m.inviteCodes=[]; m.revokeCode = ''; m.links = null; m.err = ''; render();
   try {
     const rows = await rpc('list_server_invites', {p_server:m.serverId});
     if (request === m.inviteRequest) m.links = rows || [];
@@ -4734,12 +4751,22 @@ function modalAct(act, el, ev) {
       }
       return true;
     }
+    case 'invite-batch':
     case 'invites-refresh':
     case 'invite-cancel-revoke':
     case 'invite-revoke': {
       const m = A.modal, s = curServer(), code = el.dataset.code;
       if (m?.type !== 'server-settings' || m.busy || m.section !== 'invites' || m.serverId !== s?.id || !serverCan('manage_invites',s)) return true;
-      if (act === 'invites-refresh') refreshInvites(m);
+      if(act==='invite-batch'){
+        const codes=m.inviteCodes?.slice()||[];
+        if(!codes.length||codes.length>50||!codes.every(c=>m.links?.some(l=>l.code===c))) return true;
+        if(!window.confirm('Revogar '+codes.length+' convite(s)? Esta ação é permanente.\n'+codes.join(', '))) return true;
+        m.busy=true; m.err=''; render();
+        rpc('revoke_server_invites_batch',{p_server:s.id,p_codes:codes}).then(()=>{
+          m.busy=false;
+          if(A.modal===m){ refreshInvites(m); toast('Convites revogados'); }
+        }).catch(e=>{m.busy=false;if(A.modal===m) modalErr(errText(e));});
+      } else if (act === 'invites-refresh') refreshInvites(m);
       else if (act === 'invite-cancel-revoke') { m.revokeCode = ''; render(); }
       else if (m.links?.some(link => link.code === code)) {
         if (m.revokeCode !== code) { m.revokeCode = code; render(); return true; }
@@ -5960,6 +5987,23 @@ $root.addEventListener('input', (e) => {
       document.getElementById('batch-total').textContent=m.picked.length+' de 50 selecionados';
       if(t.dataset.pick) return;
     }
+  }
+  if(A?.modal?.type==='server-settings' && A.modal.section==='invites' && (t.dataset.invitePick||t.id==='invite-search'||t.id==='invite-state')){
+    const m=A.modal;
+    if(t.dataset.invitePick){
+      const codes=new Set(m.inviteCodes||[]);
+      if(t.checked) codes.add(t.dataset.invitePick); else codes.delete(t.dataset.invitePick);
+      if(codes.size>50){t.checked=false;toast('Selecione até 50 convites.');return;}
+      m.inviteCodes=[...codes];
+    } else {
+      m[t.id==='invite-search'?'inviteSearch':'inviteState']=t.value;
+      m.inviteCodes=[]; m.revokeCode='';
+      document.getElementById('invite-results').innerHTML=inviteResults(m,curServer(),inviteLabels);
+    }
+    const button=$root.querySelector('[data-act="invite-batch"]');
+    button.disabled=m.busy||!m.inviteCodes.length;
+    button.textContent='Revogar seleção ('+m.inviteCodes.length+')';
+    return;
   }
   if (A?.modal?.type === 'server-settings' && ['member-query','member-role','member-sort'].includes(t.id)) {
     const s = curServer();

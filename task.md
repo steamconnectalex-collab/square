@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — auditoria administrativa no Preview
+> Última atualização em 2026-12-13 — gerenciamento de convites no Preview
+
+## 2026-12-13 — Convites no Preview
+
+- Busca por código, criador ou canal, filtro por estado e revogação de até 50 links com confirmação. Criadores identificados pela lista de membros. Até dez horários por convite desde a ativação, sem nomes dos participantes. Histórico removido com o link.
+- Migração 20261213214839 aplicada ao Preview. tests/invite-admin-preview.sql executado com rollback para permissões, reentrada, limite, atomicidade e auditoria sem códigos. ECC e briefing multiplataforma OpenDesign, captura de 375 px. Onze testes server*.js e 497 verificações em Chromium Linux 100% com serviços simulados. Pendentes Windows, celular físico e moderação em duas sessões reais.
 
 ## 2026-12-13 — Registro de auditoria administrativo
 

@@ -137,7 +137,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         world.serverSettingsCalls.push(body);
         return send(204, null);
       }
-      if (fn === 'list_server_invites') return send(200,world.revoked ? [] : [{code:'Ab23Cd456',uses:1,max_uses:2,state:'active'}]);
+      if(fn==='revoke_server_invites_batch'){world.batchInvites=body;return send(204,null);}
+      if(fn==='list_server_invites') return send(200,world.revoked?[]:[{code:'Ab23Cd456',created_by:'u1',uses:1,max_uses:2,state:'active',recent:['2026-12-10T12:00:00Z']},...(world.batchInvites?[]:['ZZ1234567','XX1234567'].map(code=>({code,uses:0,state:'expired'})))]);
       if (fn === 'revoke_server_invite') { world.revoked = body; return send(204,null); }
       if (fn === 'transfer_server_ownership') { world.transfer = body; return send(403,{message:'owner_required'}); }
       if (fn === 'delete_server') {
@@ -1294,6 +1295,29 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.screenshot({path:OUT + '/server-home.png'});
   const openAdmin = name => page.click('[data-section="' + name + '"]');
   await openAdmin('invites');
+  await page.waitForSelector('[data-invite-pick]');
+  await page.fill('#invite-search','tester');
+  ok('filtra por criador',await page.locator('[data-invite-pick]').count()===1);
+  await page.click('#invite-results summary');
+  ok('mostra horários de uso',await page.locator('#invite-results details').innerText().then(t=>t.includes('2026')));
+  await page.check('[data-invite-pick]');
+  await page.fill('#invite-search','');
+  await page.selectOption('#invite-state','expired');
+  ok('filtro limpa seleção',await page.isDisabled('[data-act="invite-batch"]'));
+  await page.setViewportSize({width:375,height:812});
+  await page.locator('[data-invite-pick]').first().check();
+  await page.locator('[data-invite-pick]').last().check();
+  await page.screenshot({path:OUT+'/invite-admin.png'});
+  ok('convites cabem no celular',await page.locator('.server-settings-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  page.once('dialog',d=>d.dismiss());
+  await page.click('[data-act="invite-batch"]');
+  ok('cancelamento sem revogação',!world.batchInvites);
+  page.once('dialog',d=>d.accept());
+  await page.click('[data-act="invite-batch"]');
+  await page.waitForSelector('#invite-results .mnote');
+  ok('revogação em lote',world.batchInvites?.p_codes.length===2);
+  await page.selectOption('#invite-state','');
+  await page.setViewportSize({width:1366,height:610});
   await page.click('[data-act="invite-revoke"]');
   await page.click('[data-act="invite-cancel-revoke"]');
   ok('cancelar mantém o convite', !world.revoked);
