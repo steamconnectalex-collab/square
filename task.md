@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — auditoria da moderação no Preview
+> Última atualização em 2026-12-13 — prévia de canais por cargo no Preview
+
+## 2026-12-13 — Cargos e permissões
+
+- Conferidos hierarquia, setas, estilos, emoji, atribuições, regras por categoria e canal, sincronização e proteções de hierarquia existentes. A lista do editor mostra membros e a atribuição fica no perfil.
+- Em Cargos, quem gerencia cargos e canais pode simular os canais carregados para @everyone e um cargo salvo. A prévia local ignora exceções pessoais e silenciamentos. Não altera autorização nem mostra mensagens.
+- Revisão com guias ECC e referência visual local. OpenDesign não confirmado nesta sessão. Nove testes server*.js passaram. Pendente executar smoke.js com Chromium funcional, validar em celular e desktop e concluir moderação com duas sessões antes de produção.
 
 ## 2026-12-13 — Auditoria da central
 

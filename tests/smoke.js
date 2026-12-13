@@ -767,6 +767,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-roles"]');
   await page.waitForSelector('.server-roles-modal .server-roles-list');
+  await page.selectOption("#role-access-select", { label: "@everyone" });
+  ok("prévia do cargo base lista canais", await page.locator("#role-access-result li").count() > 0);
   await page.click('[data-act="server-role-new"]');
   await page.fill('#mf-role-name', 'Moderador');
   await page.locator('#mf-role-color').fill('#7755cc');

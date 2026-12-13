@@ -1483,6 +1483,43 @@ const serverCanManageRole = (server, role) => {
 };
 const serverRoleLabel = (permission) => (SERVER_ROLE_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
 const channelPermissionLabel = (permission) => (CHANNEL_PERMISSION_OPTIONS.find((x) => x[0] === permission) || [permission, permission])[1];
+function roleAccessHTML(server, id) {
+  if (!id) return '';
+  const base = server.roles.find(r => r.is_default);
+  const role = server.roles.find(r => r.id === id);
+  if (!role || !base || !server.rulesLoaded || !serverCan('manage_channels', server) || !serverCan('manage_roles', server))
+    return '<p class="mnote">Não foi possível consultar as regras dos canais.</p>';
+  const permissions = new Set([...base.permissions, ...role.permissions]);
+  const rules = new Map();
+  for (const row of server.overrides) {
+    if (row.target_type === 'everyone' || (!role.is_default && row.target_type === 'role' && row.target_id === id))
+      rules.set([row.scope_type,row.scope_id,row.target_type].join('/'), row);
+  }
+  const categories = new Map(server.categories.map(c => [c.id,c.name]));
+  const channels = [...server.text, ...server.voice];
+  const visible = [];
+  for (const channel of channels) {
+    const allowed = key => {
+      if (permissions.has('administrator') || (key === 'view_channel' && permissions.has('manage_channels'))) return true;
+      let value = true;
+      for (const scope of ['category/'+channel.category_id, 'channel/'+channel.id]) {
+        for (const target of ['everyone','role']) {
+          const rule = rules.get(scope+'/'+target);
+          if (rule?.deny_permissions?.includes(key)) value = false;
+          if (rule?.allow_permissions?.includes(key)) value = true;
+        }
+      }
+      return value;
+    };
+    if (!allowed('view_channel')) continue;
+    const access = channel.kind === 'text'
+      ? (allowed('send_messages') ? 'Pode enviar' : 'Só leitura')
+      : (!allowed('connect') ? 'Sem entrada' : allowed('speak') ? 'Pode falar' : 'Só ouvir');
+    const category = categories.get(channel.category_id);
+    visible.push(`<li><span>${category ? esc(category)+' / ' : ''}${channel.kind === 'text' ? '#' : 'Voz · '}${esc(channel.name)}</span><strong>${access}</strong></li>`);
+  }
+  return `<p class="mnote">${visible.length} de ${channels.length} canais visíveis · Cargo selecionado e @everyone, sem exceções pessoais ou silenciamentos.</p><ul>${visible.join('')}</ul>`;
+}
 function hydrateChannelPermissionEditor(m, server = curServer()) {
   if (!m || !server) return;
   const row = (server.overrides || []).find((o) =>
@@ -1558,7 +1595,7 @@ async function loadWorld(paint) {
       sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,style,icon,gradient_start,gradient_end,created_at&order=position.desc')
         .catch(() => sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => [])),
       sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => []),
-      sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => [])
+      sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => null)
     ]);
     const other = (f) => (f.user_a === myId() ? f.user_b : f.user_a);
     const ids = Array.from(new Set(mem.map((m) => m.user_id).concat(fr.map(other), blk.map((b) => b.blocked), dmm.map((m) => m.user_id), [myId()])));
@@ -1604,7 +1641,7 @@ async function loadWorld(paint) {
       const roles = roleRows.filter((r) => r.server_id === s.id).slice().sort((a, b) => b.position - a.position)
         .map((r) => Object.assign({ style: 'solid', icon: '', gradient_start: r.color || '#99AAB5', gradient_end: r.color || '#99AAB5' }, r));
       const assignments = memberRoleRows.filter((r) => r.server_id === s.id);
-      const overrides = overrideRows.filter((r) => r.server_id === s.id);
+      const overrides = (overrideRows || []).filter((r) => r.server_id === s.id);
       const people = mem.filter((m) => m.server_id === s.id).map((m) => {
         const roleIds = assignments.filter((a) => a.user_id === m.user_id).map((a) => a.role_id);
         const assignedRoles = roles.filter((r) => !r.is_default && roleIds.includes(r.id));
@@ -1629,7 +1666,7 @@ async function loadWorld(paint) {
         tags: Array.isArray(s.tags) ? s.tags : [], games: Array.isArray(s.games) ? s.games : [],
         owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length,
         ini: srvIni(s.name), tile: s.icon_path ? 'url(' + JSON.stringify(serverAssetUrl(s.icon_path)) + ') center/cover no-repeat' : 'linear-gradient(135deg,' + (s.gradient_start || '#D9CDF2') + ',' + (s.gradient_end || '#9D8CCF') + ')',
-        text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, overrides, byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
+        text: chan('text'), voice: chan('voice'), categories, roles, roleAssignments: assignments, overrides, rulesLoaded: Array.isArray(overrideRows), byId, online: people.filter((p) => p.on).sort(by), offline: people.filter((p) => !p.on).sort(by)
       };
     });
     w.world = 'ready'; w.werr = '';
@@ -3561,6 +3598,11 @@ function modalHTML(m = A.modal) {
       <p class="mnote">Os cargos mais altos têm prioridade. Arraste os cargos que você pode gerenciar para reorganizar. O proprietário e cargos acima do seu nível não podem ser movidos.</p>
       <label class="server-roles-search"><span>Buscar cargo</span><input type="search" data-app-bind="m:roleQuery" value="${esc(m.roleQuery || '')}" placeholder="Nome ou permissão"></label>
       <div class="server-roles-items" data-scroll-key="server-roles-items">
+      ${canManage && serverCan('manage_channels', srv) ? `<section class="role-access mf">
+        <label for="role-access-select">Ver canais como cargo</label>
+        <select id="role-access-select"><option value="">Selecionar cargo</option>${displayRoles.map(r => `<option value="${esc(r.id)}" ${m.accessRole === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
+        <div id="role-access-result" aria-live="polite">${roleAccessHTML(srv, m.accessRole)}</div>
+      </section>` : ''}
       ${displayRoles.length ? displayRoles.map((r) => {
         const editable = serverCanManageRole(srv, r);
         const summary = (r.permissions || []).map(serverRoleLabel).join(' · ');
@@ -5803,6 +5845,11 @@ $root.addEventListener('wheel', (e) => {
 }, { passive: false });
 $root.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.id === 'role-access-select' && A.modal?.type === 'server-roles' && curServer()) {
+    A.modal.accessRole = t.value;
+    document.getElementById('role-access-result').innerHTML = roleAccessHTML(curServer(), t.value);
+    return;
+  }
   if (t.hasAttribute('data-audit-filter') && A.modal && A.modal.type === 'audit-log') {
     const m = A.modal; m.auditAction = t.value; if (!m.loading) loadServerAuditLog(m, true); return;
   }

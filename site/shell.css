@@ -949,3 +949,9 @@ html[data-side="roomy"] .x-cs .sech .sect { padding-block: 6px; }
   margin:0;
   overflow:auto;
 }
+
+.role-access.mf{margin:0 0 12px;min-width:0}
+.role-access select{width:100%;max-width:100%}
+.role-access ul{list-style:none;margin:0;padding:0}
+.role-access li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:8px 0;font-size:13px;overflow-wrap:anywhere}
+.role-access strong{color:var(--muted);font-weight:500}
