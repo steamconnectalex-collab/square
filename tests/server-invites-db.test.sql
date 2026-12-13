@@ -1398,6 +1398,7 @@ alter table public.server_members add column if not exists joined_at timestamptz
 \ir ../supabase/migrations/20261213164220_automod_progressive_warnings.sql
 \ir ../supabase/migrations/20261213170841_automod_incident_log.sql
 \ir ../supabase/migrations/20261213181027_server_member_nicknames_and_batch_roles.sql
+\ir ../supabase/migrations/20261213182024_duplicate_category_channels.sql
 
 do $test$
 declare other_server uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); r uuid;

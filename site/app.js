@@ -995,6 +995,7 @@ const ERRS = {
   'missing_permission:moderate_members':'Você não tem permissão para moderar membros.',
   channel_slow_mode:'Modo lento ativo. Aguarde o intervalo do canal antes de enviar outra mensagem.',
   channel_voice_limit:'Essa sala atingiu o limite de participantes.',
+  category_channels_changed:'A lista de canais mudou. Atualize o servidor e revise a cópia.',
   category_not_empty:'Mova os canais antes de excluir a categoria.',
   channel_confirmation:'Digite o nome exato para confirmar.',
   voice_in_use:'A sala ainda tem participantes.',
@@ -3426,11 +3427,25 @@ function memberActions(s, id) {
     ['mod', 'ban', 'Banir', 'ban_members']
   ].filter(([, , , permission]) => serverCan(permission, s));
 }
+function channelRulesLabel(server,channel,counts) {
+  if (!server.rulesLoaded) return 'Permissões indisponíveis';
+  const n = counts.get(channel.id) || 0;
+  if (n) return n === 1 ? '1 exceção local' : n+' exceções locais';
+  return channel.category_id ? 'Sincronizado com a categoria' : 'Sem exceções locais';
+}
+function channelRuleCounts(server) {
+  const counts = new Map();
+  for(const rule of server.overrides || []) {
+    if(rule.scope_type==='channel') counts.set(rule.scope_id,(counts.get(rule.scope_id)||0)+1);
+  }
+  return counts;
+}
 function channelListHTML(s) {
+  const counts=channelRuleCounts(s);
   const group = (items, label, scope) => !items.length ? '' : `<section class="channel-group"><h4>${esc(label)}</h4>
     ${items.map((item,i) => `<div class="srv-admin-row" draggable="true" data-sort-scope="${scope}" data-sort-id="${esc(item.id)}">
       <span aria-hidden="true" class="sort-grip">⠿</span>
-      <strong>${esc(item.icon || '')} ${esc(item.name)}<small>${esc(item.description || '')}</small></strong>
+      <strong>${esc(item.icon || '')} ${esc(item.name)}<small>${esc([item.description,scope==='channel'?channelRulesLabel(s,item,counts):''].filter(Boolean).join(' · '))}</small></strong>
       <div class="sort-actions">${[-1,1].map(n => `<button type="button" aria-label="${n<0?'Subir':'Descer'} ${esc(item.name)}" data-act="channel-move" data-target="${esc(items[i+n]?.id || '')}" ${items[i+n]?'':'disabled'}>${n<0?'↑':'↓'}</button>`).join('')}</div>
       <button type="button" class="mbtn ghost" data-act="settings-tool" data-tool="channel-permissions" data-scope="${scope}" data-id="${esc(item.id)}">Configurar</button></div>`).join('')}</section>`;
   return '<h3>Canais e permissões</h3><p class="mnote">Arraste os itens do mesmo grupo ou use as setas. Para trocar de categoria, abra Configurar.</p>' +
@@ -3452,7 +3467,19 @@ async function moveChannel(row, target) {
 function channelConfigHTML(m,s) {
   const category=m.scopeType==='category', noun=category?'categoria':'canal';
   const select=(key,label,options)=>`<div class="mf"><label for="ch-${key}">${label}</label><select id="ch-${key}" data-app-bind="m:${key}">${options.map(([id,text])=>`<option value="${esc(String(id))}" ${String(m[key])===String(id)?'selected':''}>${esc(String(text))}</option>`).join('')}</select></div>`;
-  if(m.tab==='duplicate') return `<p class="mnote">A cópia inclui configurações e permissões, sem mensagens ou canais filhos.</p>${mField('ch-copy','Nome da cópia','copyName',m.copyName,{max:30})}`;
+  if(m.tab==='duplicate') {
+    const children=category?[...s.text,...s.voice].filter(c=>c.category_id===m.scopeId):[];
+    if (m.copyChildren && (children.length!==m.copyIds.length || children.some(c=>!m.copyIds.includes(c.id)))) {
+      return '<p class="ch-warning">A lista de canais mudou. Reabra a categoria para revisar a cópia.</p>';
+    }
+    const text=children.filter(c=>c.kind==='text').length;
+    const options=children.length ? `<div class="ch-access">
+      <div><strong>Incluir canais</strong><small>${text} de texto · ${children.length-text} de voz</small></div>
+      <button type="button" class="mtog${m.copyChildren?' on':''}" data-act="ch-children" aria-pressed="${!!m.copyChildren}" aria-label="Incluir canais"><i></i></button></div>
+      ${m.copyChildren?`<ul class="ch-copy-list" aria-label="Canais incluídos">${children.map(c=>`<li>${c.kind==='voice'?'Voz · ':'# '}${esc(c.name)}</li>`).join('')}</ul>`:''}`:'';
+    return `${mField('ch-copy','Nome da cópia','copyName',m.copyName,{max:30})}${options}
+      <p class="mnote">${category&&!m.copyChildren?'A nova categoria ficará vazia, com as configurações e permissões da original.':'A cópia mantém as configurações e permissões, sem mensagens, convites ou participantes.'}</p>`;
+  }
   if(m.tab==='delete') return `<div class="ch-warning"><b>Exclusão permanente</b><p>${category?'Mova os canais para outra categoria antes de excluir.':'O histórico e os convites de voz deste canal serão removidos.'}</p>Digite <b>${esc(m.scopeName)}</b> para confirmar.</div>${mField('ch-confirm','Confirmar nome','confirmation',m.confirmation,{max:30})}`;
   return `<div class="ch-name">${mField('ch-icon','Ícone','icon',m.icon,{max:12,ph:'🌙'})}${mField('ch-name','Nome','name',m.name,{max:30})}</div>
     ${mField('ch-description','Descrição','description',m.description,{area:true,max:300,ph:'Para que serve este espaço?'})}
@@ -3805,7 +3832,10 @@ function modalHTML(m = A.modal) {
       <p class="channel-permission-note">As permissões são verificadas novamente pelo banco. Ocultar um canal também bloqueia a leitura de mensagens e a entrada na sala de voz.</p>
     </div>`;
     const tabs = [['save','Geral'],['permissions','Permissões'],['duplicate','Duplicar'],['delete','Excluir']];
-    const sync = m.originalCategory ? '<button type="button" class="mbtn ghost" data-act="ch-sync">Sincronizar com a categoria</button>' : '';
+    const counts=channelRuleCounts(srv);
+    const sync = m.originalCategory && srv.rulesLoaded && counts.has(m.scopeId)
+      ? '<button type="button" class="mbtn ghost" data-act="ch-sync">Sincronizar com a categoria</button>' : '';
+    if(m.scopeType==='channel') body=`<p class="mnote" role="status">${esc(channelRulesLabel(srv,{id:m.scopeId,category_id:m.originalCategory},counts))}</p>`+body;
     body = `<nav class="ch-tabs" aria-label="Configurações">${tabs.map(([id,text])=>
       `<button type="button" data-act="ch-tab" data-tab="${id}" aria-pressed="${m.tab===id}">${text}</button>`).join('')}</nav>
       <section class="ch-panel">${m.tab==='permissions'?body+sync:channelConfigHTML(m,srv)}</section>`;
@@ -4325,14 +4355,20 @@ async function modalSubmit() {
         icon:m.icon.trim(),category:m.category,slow:Number(m.slow),capacity:Number(m.capacity),confirm:m.confirmation};
       if (m.tab!=='delete' && !data.name) return modalErr('Informe o nome.');
       if (m.tab==='delete' && m.confirmation!==m.scopeName) return modalErr('Digite o nome exato para confirmar.');
-      if (m.tab==='save' && m.restricted!==m.initialPrivate) data.restricted=m.restricted;
+      if (m.tab==='save' && m.restricted!==m.initialPrivate) {
+        if (!s.rulesLoaded) return modalErr('Atualize o servidor para carregar as permissões antes de alterar o acesso.');
+        data.restricted=m.restricted;
+      }
       if (m.tab==='save' && m.originalCategory!==m.category && !window.confirm('Mudar a categoria altera as permissões herdadas e pode ampliar o acesso. Continuar?')) return;
       return run(async()=>{
-        await rpc('manage_channel_settings',{p_server:s.id,p_scope:m.scopeType,p_id:m.scopeId,p_action:m.tab,p_data:data});
+        if(m.tab==='duplicate' && m.scopeType==='category' && m.copyChildren){
+          await rpc('duplicate_category_channels',{p_server:s.id,p_category:m.scopeId,p_name:data.name,p_expected:m.copyIds});
+        } else await rpc('manage_channel_settings',{p_server:s.id,p_scope:m.scopeType,p_id:m.scopeId,p_action:m.tab,p_data:data});
         await loadWorld(()=>{});
         if (A.modal===m) { A.modal=null; render(); toast({save:'Alterações salvas',delete:'Exclusão concluída',duplicate:'Cópia criada'}[m.tab]); }
       });
     }
+    if (!s.rulesLoaded) return modalErr('Atualize o servidor para carregar as permissões antes de salvar.');
     if (m.targetType !== 'everyone' && !m.targetId) return modalErr('Selecione o cargo ou membro que receberá esta regra.');
     if ((m.allow || []).some((key) => (m.deny || []).includes(key))) return modalErr('Uma permissão não pode ser permitida e negada ao mesmo tempo.');
     return run(async () => {
@@ -4924,18 +4960,25 @@ function modalAct(act, el, ev) {
       moveChannel(row,Array.from(row.parentElement.children).find(n=>n.dataset.sortId===el.dataset.target));
       return true;
     }
+    case 'ch-children':
     case 'ch-private':
     case 'ch-tab':
     case 'ch-sync': {
       const m=A.modal,s=curServer();
       if(m?.type!=='channel-permissions' || m.busy || !s || m.serverId!==s.id || !serverCan('manage_channels',s)) return true;
       m.err='';
+      if(act==='ch-children' && m.tab==='duplicate' && m.scopeType==='category'){
+        m.copyChildren=!m.copyChildren;
+        m.copyIds=m.copyChildren?[...s.text,...s.voice].filter(c=>c.category_id===m.scopeId).map(c=>c.id):[];
+        render();
+        $root.querySelector('[data-act="ch-children"]')?.focus({preventScroll:true});
+      }
       if(act==='ch-private') { m.restricted=!m.restricted; render(); }
       if(act==='ch-tab') {
         m.tab=el.dataset.tab; m.confirmation=''; render();
         const panel=$root.querySelector('.channel-permissions-modal .mbody'); if(panel) panel.scrollTop=0;
       }
-      if(act==='ch-sync' && m.originalCategory && window.confirm('Remover todas as exceções deste canal e herdar as permissões da categoria? Isso pode alterar quem tem acesso.')) {
+      if(act==='ch-sync' && m.originalCategory && window.confirm('Remover as exceções locais de “'+m.scopeName+'” e herdar as permissões da categoria? Isso pode alterar quem tem acesso.')) {
         m.busy=true; render();
         rpc('manage_channel_settings',{p_server:s.id,p_scope:'channel',p_id:m.scopeId,p_action:'sync',p_data:{}})
           .then(async()=>{ await loadWorld(()=>{}); if(A.modal===m){ openChannelPermissionEditor('channel',m.scopeId); toast('Permissões sincronizadas'); } })
@@ -4999,7 +5042,7 @@ function modalAct(act, el, ev) {
       if (k === 'chan') {
         const s = curServer(); if (!s) return true;
         if (!serverCan('manage_channels', s)) { toast('Você não tem permissão para gerenciar canais.'); return true; }
-        A.modal = { type: 'chan', kind: el.dataset.kind === 'voice' ? 'voice' : 'text', name: '', categoryId: '', err: '', busy: false };
+        A.modal = { type: 'chan', kind: el.dataset.kind === 'voice' ? 'voice' : 'text', name: '', categoryId: s.categories.find(c=>c.id===el.dataset.category)?.id || '', err: '', busy: false };
       } else if (el.dataset.mode !== 'join' && el.dataset.mode !== 'explore') A.modal = { type: 'srvnew', step: 'start', tpl: '', kind: '', name: '', pub: false, err: '', busy: false };
       else A.modal = { type: 'srv', mode: el.dataset.mode === 'join' ? 'join' : 'explore', name: '', code: '', pub: false, list: null, err: '', busy: false };
       render(); focusModal(); if (A.modal.type === 'srv' && A.modal.mode === 'explore') loadExplore(); return true;
@@ -5231,7 +5274,7 @@ function dmColHTML() {
 }
 function srvColHTML(s) {
   const cs = A.csec;
-  const plus = (label, kind) => (s.mine ? `<button type="button" class="hov sq" data-act="modal-open" data-k="chan" data-kind="${kind}" aria-label="${label}" title="${label}">${ic(D.plus, 16, '#55555F', 2)}</button>` : '');
+  const plus = (label, kind, category='') => (serverCan('manage_channels',s) ? `<button type="button" class="hov sq" data-act="modal-open" data-k="chan" data-kind="${kind}" data-category="${esc(category)}" aria-label="${esc(label)}" title="${esc(label)}">${ic(D.plus, 16, '#55555F', 2)}</button>` : '');
   const sec = (key, label, kind, add) => `<div class="sech"><button type="button" class="sect" data-act="csec" data-k="${key}" aria-expanded="${!cs[key]}">${label}${ic(cs[key] ? D.chevR : D.down, 12, '#55555F', 2.4)}</button>${plus(add, kind)}</div>`;
   const nav = (act, icon, label, extra = '') => `<button type="button" class="cn" data-act="${act}" ${extra}>${ic(icon, 20, '#33333A', 1.6)}<span>${label}</span></button>`;
   const channelList = (kind) => {
@@ -5240,7 +5283,7 @@ function srvColHTML(s) {
     return buckets.map((cat) => {
       const channels = list.filter((c) => (c.category_id || null) === cat.id);
       if (!channels.length && (cat.id === null || kind === 'voice')) return '';
-      const heading = cat.id ? `<div class="srv-category-label"><span title="${esc(cat.description || cat.name)}">${esc(cat.icon || '')} ${esc(cat.name)}</span>${serverCan('manage_channels', s) ? `<button type="button" class="hov sq" data-act="channel-permissions" data-scope="category" data-id="${cat.id}" aria-label="Permissões da categoria ${esc(cat.name)}" title="Permissões da categoria">${ic(D.gear, 14, '#55555F', 1.7)}</button>` : ''}</div>` : '';
+      const heading = cat.id ? `<div class="srv-category-label"><span title="${esc(cat.description || cat.name)}">${esc(cat.icon || '')} ${esc(cat.name)}</span>${plus('Criar canal em '+cat.name,kind,cat.id)}${serverCan('manage_channels', s) ? `<button type="button" class="hov sq" data-act="channel-permissions" data-scope="category" data-id="${cat.id}" aria-label="Permissões da categoria ${esc(cat.name)}" title="Permissões da categoria">${ic(D.gear, 14, '#55555F', 1.7)}</button>` : ''}</div>` : '';
       const rows = channels.map((c) => {
         if (kind === 'text') {
           const on = A.channel === c.id;

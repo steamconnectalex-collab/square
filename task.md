@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — gestão de membros no Preview
+> Última atualização em 2026-12-13 — canais e categorias no Preview
+
+## 2026-12-13 — Canais e categorias
+
+- Cópia vazia por padrão ou com canais de texto e voz, configurações e permissões. Sem mensagens, convites ou sessões. Lista de canais conferida na transação. Status de herança e contagem de exceções locais, atalho por categoria para quem gerencia canais. Arrastar e setas continuam organizando dentro do grupo. Para mudar de categoria, use Configurar.
+- Migração 20261213182024 aplicada ao Preview. tests/category-copy-preview.sql executado com rollback para permissões, cópia vazia e completa, auditoria, alteração da lista e sincronização isolada. ECC e briefing multiplataforma OpenDesign, revisão de captura em 375 px. Dez testes server*.js e 486 verificações em Chromium Linux a 100% com serviços simulados, sem erros de página. Windows, celular físico e moderação em duas sessões reais continuam pendentes.
 
 ## 2026-12-13 — Apelidos e cargos em lote
 

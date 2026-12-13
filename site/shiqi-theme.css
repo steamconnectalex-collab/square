@@ -925,3 +925,8 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
   .server-settings-page [data-act="members-nick"]{grid-column:1/-1}
   .server-settings-page .member-batch .mbtn{min-height:44px;flex:1 1 auto}
 }
+
+.ch-copy-list{list-style:none;margin:10px 0;padding:0 14px;max-height:min(26vh,220px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ab9ce7 transparent;color:#564098;font-size:14px}
+.ch-copy-list li{padding:7px 0;overflow-wrap:anywhere}
+.ch-copy-list li+li{border-top:1px solid var(--shiqi-divider)}
+.srv-category-label>span{flex:1 1 auto}

@@ -281,6 +281,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         if(body.p_action==='unmute') world.until=null;
         return send(204,null);
       }
+      if(fn==='duplicate_category_channels'){
+        world.copyRequest=body;
+        world.categories.push({id:'copy-group',server_id:body.p_server,name:body.p_name,position:10});
+        world.channels.push(...world.channels.filter(c=>body.p_expected.includes(c.id)).map(c=>({...c,id:'new-'+c.id,category_id:'copy-group'})));
+        return send(200,'copy-group');
+      }
       if (fn === 'manage_channel_settings') {
         const {p_scope,p_id,p_action,p_data} = body;
         const rows=p_scope==='category'?world.categories:world.channels;
@@ -319,6 +325,9 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       if (fn === 'create_server_category') {
         const id = 'cat' + world.nextId++;
         world.categories.push({ id, server_id: body.p_server, name: body.p_name, position: world.categories.length });
+        if(body.p_name==='Privado') world.channels.push(
+          {id:'copy-t',name:'Avisos',kind:'text',server_id:body.p_server,category_id:id,position:20},
+          {id:'copy-v',name:'Reunião',kind:'voice',server_id:body.p_server,category_id:id,position:21});
         return send(200, id);
       }
       if (fn === 'update_server_name') {
@@ -926,7 +935,25 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('categoria privada indica a restrição',await page.locator('[data-act="ch-private"]').getAttribute('aria-pressed')==='true');
   await page.click('[data-act="ch-private"]');
   await page.screenshot({path:OUT+'/category-mobile.png'});
+  await page.click('[data-tab="duplicate"]');
+  ok('categoria inicia sem copiar canais',await page.locator('[data-act="ch-children"]').getAttribute('aria-pressed')==='false');
+  await page.fill('#ch-copy','Grupo completo');
+  await page.click('[data-act="ch-children"]');
+  ok('lista de cópia mostra texto e voz',await page.locator('.ch-copy-list li').count()===2);
+  ok('cópia cabe em 375 px',await page.locator('.ch-panel').evaluate(p=>p.scrollWidth<=p.clientWidth+1));
+  await page.screenshot({path:OUT+'/category-copy.png'});
+  await submitChannel();
+  ok('cópia envia apenas os filhos previstos',world.copyRequest?.p_name==='Grupo completo' && world.copyRequest.p_expected.slice().sort().join(',')==='copy-t,copy-v');
   await page.setViewportSize(channelViewport);
+  await page.locator('.srv-category-label [data-k="chan"][data-kind="voice"]').first().click();
+  ok('atalho de voz seleciona a categoria de origem',await page.inputValue('#mf-category')===world.copyRequest?.p_category &&
+    await page.locator('[data-mode="voice"]').getAttribute('aria-selected')==='true');
+  await page.keyboard.press('Escape');
+  await gear('copy-t');
+  await page.click('[data-tab="permissions"]');
+  ok('canal herdado sem sincronização redundante',await page.locator('.ch-panel').innerText().then(t=>t.includes('Sincronizado com a categoria')) && await page.locator('[data-act="ch-sync"]').count()===0);
+  await page.keyboard.press('Escape');
+  await page.locator('.x-col .srv-category-label [data-act="channel-permissions"][data-scope="category"]').first().click();
   await page.click('[data-act="ch-tab"][data-tab="permissions"]');
   await page.waitForSelector('.channel-permissions-modal .channel-permission-option');
   await page.click('.channel-permission-option[data-permission="view_channel"]');
