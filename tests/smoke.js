@@ -200,6 +200,17 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         return send(204, null);
       }
       if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
+      if(fn==='set_member_nickname'){
+        world.members.find(p=>p.server_id===body.p_server && p.user_id===body.p_user).nickname=body.p_name;
+        return send(204,null);
+      }
+      if(fn==='assign_server_role_batch'){
+        for(const user_id of body.p_users){
+          world.serverMemberRoles=world.serverMemberRoles.filter(r=>r.user_id!==user_id||r.role_id!==body.p_role||r.server_id!==body.p_server);
+          if(body.p_assign) world.serverMemberRoles.push({server_id:body.p_server,user_id,role_id:body.p_role});
+        }
+        return send(204,null);
+      }
       if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
       if(fn==='automod_settings'){
         world.am ||= [];
@@ -1389,6 +1400,28 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     ok('moderação '+measure,world.cases[0].action===measure);
   }
   await page.keyboard.press('Escape');
+  const memberRow=page.locator('[data-member="u2"]');
+  for(const nick of ['Apelido local','']){
+    await memberRow.locator('[data-act="members-nick"]').click();
+    await page.fill('#member-nick',nick);
+    await page.click('[data-act="members-save"]');
+    await page.waitForSelector('#member-nick',{state:'detached',timeout:5000});
+    ok('apelido local '+(nick?'salvo':'removido'),(await memberRow.innerText()).includes('Apelido local')===!!nick);
+  }
+  for(const action of ['add','remove']){
+    await page.click('[data-act="members-start"]');
+    await page.selectOption('#batch-role',role.id);
+    ok('proprietário fora do lote',await page.locator('[data-pick="u1"]').count()===0);
+    await page.check('[data-pick="u2"]');
+    await page.fill('#member-query','Marina');
+    ok('alterar busca limpa seleção',!(await page.isChecked('[data-pick="u2"]')));
+    await page.fill('#member-query','');
+    await page.check('[data-pick="u2"]');
+    page.once('dialog',d=>d.accept());
+    await page.click('[data-act="members-'+action+'"]');
+    await page.waitForSelector('#batch-role',{state:'detached',timeout:5000});
+    ok('cargo em lote '+action,world.serverMemberRoles.some(r=>r.user_id==='u2'&&r.role_id===role.id)===(action==='add'));
+  }
   await page.selectOption("#member-sort","recent");
   ok("entrada recente primeiro", await page.locator("[data-member]").first().getAttribute("data-member")==="u2");
   await page.selectOption("#member-sort","rank");
@@ -1414,6 +1447,19 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.setViewportSize({width: 375, height: 812});
   await page.screenshot({ path: OUT + '/server-members-mobile.png' });
   ok('gestão de membros cabe no celular', await page.locator('.server-settings-content').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.click('[data-act="members-start"]');
+  await page.selectOption('#batch-role',role.id);
+  await page.check('[data-pick="u2"]');
+  await page.screenshot({path:OUT+'/member-batch-mobile.png'});
+  ok('lote cabe no celular',await page.locator('.server-settings-content').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  page.once('dialog',d=>d.dismiss());
+  await page.click('[data-act="members-add"]');
+  ok('cancelar confirmação preserva seleção sem gravar',await page.isChecked('[data-pick="u2"]')&&!world.serverMemberRoles.some(r=>r.role_id===role.id&&r.user_id==='u2'));
+  await page.click('[data-act="members-cancel"]');
+  await memberRow.locator('[data-act="members-nick"]').click();
+  await page.fill('#member-nick','Teste local');
+  ok('editor de apelido cabe no celular',await page.locator('.server-settings-content').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await page.click('[data-act="members-cancel"]');
   await page.setViewportSize(originalViewport);
   await settingsTab('permissions');
   world.bans.push({user_id:'u-test', display_name:'Pessoa de teste', username:'teste'});

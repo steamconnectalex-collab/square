@@ -4,6 +4,12 @@
 >
 > Última atualização em 2026-12-13 — gestão de membros no Preview
 
+## 2026-12-13 — Apelidos e cargos em lote
+
+- Migração 20261213181027 aplicada ao Supabase Preview. Apelido local na administração, lista lateral e chat do servidor. Gerenciar servidor permite editar membros inferiores, exceto o próprio usuário e o proprietário. Perfil global preservado. Histórico individual já disponível em Moderar.
+- Lotes de até 50 membros com confirmação e limpeza ao filtrar. A RPC reutiliza a validação individual em transação única. Auditoria por alteração, sem armazenar o apelido no registro. Teste tests/server-members-preview.sql executado no Preview com usuários sintéticos e rollback, inclusive permissões, isolamento, hierarquia e falha parcial.
+- ECC para acessibilidade e PostgreSQL. Briefing multiplataforma do OpenDesign e revisão de captura de 375 px. Dez testes server*.js e 479 verificações no Chromium Linux 100%, serviços simulados, sem erros de página. Permanecem os testes de moderação com duas sessões reais, celular físico e Windows.
+
 ## 2026-12-13 — Membros no Preview
 
 - Reutilizados filtros, hierarquia e ações individuais. Busca por @usuário ou nome sem acentos, filtro sem cargo adicional, contagem, data de entrada e ordenação por nome, entrada ou hierarquia. Ações em duas colunas no celular.

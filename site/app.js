@@ -1586,7 +1586,7 @@ async function loadWorld(paint) {
         .catch(() => sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc')
           .catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'))),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id,icon,description,slow_seconds,voice_limit&server_id=not.is.null&order=position.asc,id.asc'),
-      sb('/rest/v1/server_members?select=server_id,user_id,role,temporary_membership,joined_at'),
+      sb('/rest/v1/server_members?select=server_id,user_id,role,temporary_membership,joined_at,nickname'),
       sb('/rest/v1/server_categories?select=id,server_id,name,position,icon,description&order=position.asc,id.asc'),
       sb('/rest/v1/friendships?select=user_a,user_b,requester,status,note,created_at'),
       sb('/rest/v1/channels?select=id&kind=eq.dm'),
@@ -1648,7 +1648,7 @@ async function loadWorld(paint) {
         const inherited = roles.filter((r) => r.is_default);
         const p = person(P[m.user_id], m.user_id, m.role);
         return Object.assign(p, {
-          roleIds, joinedAt: Date.parse(m.joined_at), temporary: !!m.temporary_membership,
+          roleIds, nickname:m.nickname || '', joinedAt: Date.parse(m.joined_at), temporary: !!m.temporary_membership,
           serverRoles: assignedRoles,
           roleNames: assignedRoles.map((r) => r.name),
           roleBadges: assignedRoles.map((r) => ({ name: r.name, color: r.color, style: r.style, icon: r.icon, gradient_start: r.gradient_start, gradient_end: r.gradient_end })),
@@ -2738,11 +2738,11 @@ function afterJoin(id, msg) {
 function membersListHTML() {
   const srv = curServer(); if (!srv) return '';
   const q = (A.search || '').trim().toLowerCase();
-  const match = (p) => !q || p.name.toLowerCase().indexOf(q) !== -1;
+  const match = (p) => !q || [p.name,p.nickname].some(n=>n?.toLowerCase().includes(q));
   const on = srv.online.filter(match), off = srv.offline.filter(match);
   const plural = (n) => (n === 1 ? ' membro' : ' membros');
   const row = (p, offline) => `<div class="mrow${offline ? ' off' : ''}"><button type="button" class="pf" data-act="profile" data-id="${p.id}" aria-label="Ver perfil de ${esc(p.name)}" style="background:${p.g}">${esc(p.ini)}</button>
-    <div class="tx" data-act="profile" data-id="${p.id}"><b>${esc(p.name)}${p.role === 'owner' ? ' 👑' : ''}</b><span>${esc(p.st)}</span>
+    <div class="tx" data-act="profile" data-id="${p.id}"><b>${esc(p.nickname || p.name)}${p.role === 'owner' ? ' 👑' : ''}</b><span>${esc(p.st)}</span>
     ${p.roleBadges && p.roleBadges.length ? `<span class="mrole-tags">${p.roleBadges.slice(0, 2).map((role) => serverRoleBadgeHTML(role)).join('')}${p.roleBadges.length > 2 ? `<i>+${p.roleBadges.length - 2}</i>` : ''}</span>` : ''}</div>
     ${p.me ? '' : `<button type="button" class="hov dm" data-act="dm" data-id="${p.id}" aria-label="Enviar mensagem para ${esc(p.name)}">${ic(D.dm, 19, '#55555F', 1.6)}</button>`}</div>`;
   const grp = (open, key, label) => `<button type="button" class="hov mg" data-act="${key}" aria-expanded="${open}"><span>${label}</span>${ic(open ? D.up : D.down, 18)}</button>`;
@@ -2789,7 +2789,7 @@ function serverMsgsHTML() {
 
       const own = m.from === me;
       const person = own ? A.me : srv ? srv.byId[m.from] : dmPeer(key);
-      const name = own ? (person?.name || 'Você') : (person?.name || 'Ex-membro');
+      const name = srv?.byId[m.from]?.nickname || (own ? (person?.name || 'Você') : (person?.name || 'Ex-membro'));
       const time = !valid ? '' : window.SQ_SET ? window.SQ_SET.hm(date) : clock.format(date);
       const divider = newDay || longPause
         ? `<div class="msg-divider" role="separator" aria-label="${newDay ? 'Data' : 'Retomada da conversa'}"><time datetime="${esc(m.at)}">${esc(newDay ? dateLabel.format(date) : time)}</time></div>`
@@ -2900,7 +2900,7 @@ function serverAuditActionLabel(action) {
     'channel.created':'Canal criado','channel.updated':'Canal atualizado','channel.deleted':'Canal excluído',
     'category.created':'Categoria criada','category.updated':'Categoria atualizada','category.deleted':'Categoria excluída',
     'role.created':'Cargo criado','role.updated':'Cargo atualizado','role.deleted':'Cargo excluído',
-    'member.warn':'Advertência registrada','member.mute':'Membro silenciado','member.unmute':'Silenciamento removido',
+    'member.nickname':'Apelido do membro alterado','member.warn':'Advertência registrada','member.mute':'Membro silenciado','member.unmute':'Silenciamento removido',
     'member.joined':'Membro entrou no servidor','member.removed':'Membro removido do servidor','member.banned':'Membro banido','member.unbanned':'Banimento removido',
     'member.role_assigned':'Cargo atribuído a um membro','member.role_removed':'Cargo removido de um membro',
     'invite.created':'Convite criado','invite.revoked':'Convite revogado','event.created':'Evento criado','event.updated':'Evento atualizado','event.deleted':'Evento excluído','permissions.updated':'Permissões de canal alteradas'
@@ -2920,6 +2920,7 @@ function serverAuditDetail(row) {
     return fields.length ? 'Alterações: ' + fields.join(', ') : 'Dados do servidor atualizados';
   }
   if (action.startsWith('role.')) return Array.isArray(d.permissions) ? d.permissions.length + ' permissões' : 'Configuração de cargo';
+  if (action === 'member.nickname') return d.removed ? 'Apelido removido' : 'Apelido definido';
   if (action.startsWith('member.role_')) return d.role_name || 'Cargo atualizado';
   if (action === 'channel.created' || action === 'channel.updated') return d.kind === 'voice' ? 'Canal de voz' : d.kind === 'text' ? 'Canal de texto' : 'Canal';
   if (action === 'invite.created') return 'Convite configurado' + (d.max_uses ? ' · limite de ' + d.max_uses + ' usos' : ' · usos ilimitados');
@@ -3472,17 +3473,92 @@ function settingsAdminHTML(s, m) {
       <div class="mf"><label for="member-role">Cargo</label><select id="member-role"><option value="">Todos os cargos</option><option value="none" ${m.memberRole === 'none' ? 'selected' : ''}>Sem cargo adicional</option>${roles.map(r => `<option value="${esc(r.id)}" ${r.id === m.memberRole ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
       <div class="mf"><label for="member-sort">Ordenar por</label><select id="member-sort">${[['name','Nome (A–Z)'],['recent','Entrada mais recente'],['old','Entrada mais antiga'],['rank','Maior cargo']].map(([id,label]) => `<option value="${id}" ${m.memberSort === id ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
     </div>
+    ${memberBatchHTML(m,roles.filter(r=>serverCanManageRole(s,r)))}
     <p class="mnote" id="member-count" role="status">${members.filter(p => matchesMember(p,m)).length} de ${members.length} membros</p>
     ${members.map(p => {
       const names = (p.serverRoles || []).map(r => r.name);
       if (p.id === s.owner) names.unshift('Proprietário');
       return `<div class="srv-admin-row" data-member="${esc(p.id)}" ${matchesMember(p, m) ? '' : 'hidden'}>
-        <strong>${esc(p.name)}<small>${esc(names.join(' · ') || 'Sem cargo adicional')}${Number.isFinite(p.joinedAt) ? ' · Entrou em '+new Date(p.joinedAt).toLocaleDateString('pt-BR') : ''}</small></strong>
-        ${memberActions(s, p.id).map(([tool, k, label]) => `<button type="button" class="mbtn ghost" data-act="settings-tool" data-tool="${tool}" data-k="${k}" data-id="${esc(p.id)}">${label}</button>`).join('')}
+        <strong>${esc(p.nickname || p.name)}<small>${p.nickname?esc(p.name)+' · ':''}${esc(names.join(' · ') || 'Sem cargo adicional')}${Number.isFinite(p.joinedAt) ? ' · Entrou em '+new Date(p.joinedAt).toLocaleDateString('pt-BR') : ''}</small></strong>
+        ${memberButtons(m,s,p)}
+        ${m.picked || m.nickId===p.id ? '' : memberActions(s, p.id).map(([tool, k, label]) => `<button type="button" class="mbtn ghost" data-act="settings-tool" data-tool="${tool}" data-k="${k}" data-id="${esc(p.id)}">${label}</button>`).join('')}
       </div>`;
     }).join('')}
     <p class="mnote srv-admin-empty" role="status">Nenhum membro encontrado.</p>`;
 }
+function canNickname(s,id) {
+  return id !== s.owner && id !== myId() && !!s.byId[id] && serverCan('manage_server',s) &&
+    (s.mine || serverMemberRank(s,id)<serverMemberRank(s,myId()));
+}
+function selectableMember(s,p) {
+  return p.id!==s.owner && p.id!==myId() && serverCanManageMember(s,p.id);
+}
+function memberBatchHTML(m,roles) {
+  if (!roles.length) return '';
+  if (!m.picked) return '<button type="button" class="mbtn ghost" data-act="members-start">Alterar cargos em lote</button>';
+  return `<div class="member-batch mf">
+    <label for="batch-role">Cargo · <span id="batch-total" role="status">${m.picked.length} de 50 selecionados</span></label>
+    <select id="batch-role"><option value="">Escolha um cargo</option>${roles.map(r=>`<option value="${esc(r.id)}" ${m.batchRole===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select>
+    <div><button type="button" class="mbtn" data-act="members-add">Atribuir</button>
+    <button type="button" class="mbtn ghost" data-act="members-remove">Remover</button>
+    <button type="button" class="mbtn ghost" data-act="members-cancel">Cancelar</button></div>
+    <small>Alterar a busca ou o filtro limpa a seleção.</small></div>`;
+}
+function memberButtons(m,s,p) {
+  if (m.picked) return selectableMember(s,p) ? `<label class="batch-pick"><input type="checkbox" data-pick="${esc(p.id)}" ${m.picked.includes(p.id)?'checked':''} aria-label="Selecionar ${esc(p.name)}"> Selecionar</label>` : '';
+  if (!canNickname(s,p.id)) return '';
+  if (m.nickId!==p.id) return `<button type="button" class="mbtn ghost" data-act="members-nick" data-id="${esc(p.id)}">Apelido</button>`;
+  return `<div class="member-batch mf"><label for="member-nick">Apelido neste servidor</label>
+    <input id="member-nick" maxlength="32" value="${esc(m.nickDraft)}" placeholder="Deixe vazio para remover">
+    <div><button type="button" class="mbtn" data-act="members-save">Salvar apelido</button>
+    <button type="button" class="mbtn ghost" data-act="members-cancel">Cancelar</button></div></div>`;
+}
+async function memberOperation(act,el) {
+  const m=A.modal,s=curServer();
+  if(m?.type!=='server-settings'||m.section!=='members'||!s||s.id!==m.serverId||m.busy) return;
+  const id=el.dataset.id;
+  if(act==='members-start'||act==='members-cancel'||act==='members-nick'){
+    m.picked=act==='members-start'?[]:null;
+    m.batchRole=''; m.nickId=''; m.err='';
+    if(act==='members-nick' && canNickname(s,id)){
+      m.nickId=id; m.nickDraft=s.byId[id].nickname || '';
+    }
+    render();
+    document.getElementById(m.nickId?'member-nick':'batch-role')?.focus();
+    return;
+  }
+  let request,params,notice;
+  if(act==='members-save'){
+    if(!canNickname(s,m.nickId)) return;
+    const name=m.nickDraft.trim();
+    if(/[\x00-\x1f\x7f]/.test(name)||name.length>32) return toast('Revise o apelido.');
+    request='set_member_nickname';
+    params={p_server:s.id,p_user:m.nickId,p_name:name};
+    notice=name?'Apelido salvo':'Apelido removido';
+  } else {
+    const role=s.roles.find(r=>r.id===m.batchRole), assign=act==='members-add';
+    if(!role||!serverCanManageRole(s,role)) return toast('Escolha um cargo disponível.');
+    if(!m.picked?.length) return toast('Selecione pelo menos um membro.');
+    const people=m.picked.map(uid=>s.byId[uid]);
+    if(people.some(p=>!p||!selectableMember(s,p)||!matchesMember(p,m))) return toast('Revise a seleção de membros.');
+    const changed=people.filter(p=>p.roleIds.includes(role.id)!==assign);
+    if(!changed.length) return toast('Nenhuma mudança necessária.');
+    const names=changed.map(p=>p.name+' (@'+p.user+')').join(', ');
+    if(!window.confirm((assign?'Atribuir':'Remover')+' o cargo “'+role.name+'”?\n'+changed.length+(changed.length===1?' membro: ':' membros: ')+names)) return;
+    request='assign_server_role_batch';
+    params={p_server:s.id,p_users:changed.map(p=>p.id),p_role:role.id,p_assign:assign};
+    notice=assign?'Cargo atribuído':'Cargo removido';
+  }
+  m.busy=true; m.err=''; render();
+  try {
+    await rpc(request,params);
+    m.picked=null; m.nickId=''; m.batchRole='';
+    await loadWorld(()=>{});
+    if(A.modal===m) toast(notice);
+  } catch(e){ m.err=errText(e); }
+  finally { m.busy=false; if(A.modal===m) render(); }
+}
+
 function orderedMembers(server, order) {
   const collator = new Intl.Collator('pt-BR', {sensitivity:'base', numeric:true});
   return Object.values(server.byId || {}).sort((a,b) => {
@@ -3507,7 +3583,7 @@ function matchesMember(p, m) {
   const ids = p.roleIds || [];
   if (m.memberRole === 'none' ? ids.length : m.memberRole && !ids.includes(m.memberRole)) return false;
   const query = memberText(m.memberQuery).trim().replace(/^@/, '');
-  return [p.name,p.username,p.user].some(v => memberText(v).includes(query));
+  return [p.name,p.nickname,p.username,p.user].some(v => memberText(v).includes(query));
 }
 
 function modalHTML(m = A.modal) {
@@ -4541,6 +4617,8 @@ function modalAct(act, el, ev) {
     case 'audit-apply': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }
     case 'audit-refresh': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }
     case 'audit-more': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading && m.hasMore) loadServerAuditLog(m, false); return true; }
+    case 'members-start': case 'members-cancel': case 'members-add': case 'members-remove':
+    case 'members-nick': case 'members-save': memberOperation(act,el); return true;
     case 'server-settings-tab': {
       const m = A.modal, section = el.dataset.section, s = curServer();
       if (m?.type !== 'server-settings' || m.busy || !s || m.serverId !== s.id) return true;
@@ -4548,7 +4626,7 @@ function modalAct(act, el, ev) {
       if (['overview','appearance','community','members'].includes(section) ||
           (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
           (section === 'permissions' && serverCan('manage_channels', s)) || (section === 'danger' && s.mine)) {
-        m.section = section; m.err = ''; m.confirmName = ''; m.recipient = ''; m.revokeCode = '';
+        m.nickId=''; m.picked=null; m.batchRole=''; m.section = section; m.err = ''; m.confirmName = ''; m.recipient = ''; m.revokeCode = '';
         if (section === 'invites') refreshInvites(m); else render();
         $root.querySelector('.server-settings-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
         const content = $root.querySelector('.server-settings-content');
@@ -5758,6 +5836,24 @@ $root.addEventListener('input', (e) => {
   if(t.id==='center-query' && A?.modal?.type==='moderation-center'){
     A.modal.memberQuery=t.value; A.modal.limit=30; updateCenter(A.modal); return;
   }
+  if(A?.modal?.type==='server-settings' && A.modal.section==='members'){
+    const m=A.modal;
+    if(t.id==='member-nick'){m.nickDraft=t.value;return;}
+    if(t.id==='batch-role'){m.batchRole=t.value;return;}
+    if(m.picked && (t.dataset.pick || ['member-query','member-role'].includes(t.id))){
+      if(!t.dataset.pick){
+        m.picked=[];
+        $root.querySelectorAll('[data-pick]').forEach(box=>box.checked=false);
+      }else if(t.checked && m.picked.length>=50){
+        t.checked=false; toast('Selecione até 50 membros por vez.');
+      }else{
+        m.picked=m.picked.filter(id=>id!==t.dataset.pick);
+        if(t.checked) m.picked.push(t.dataset.pick);
+      }
+      document.getElementById('batch-total').textContent=m.picked.length+' de 50 selecionados';
+      if(t.dataset.pick) return;
+    }
+  }
   if (A?.modal?.type === 'server-settings' && ['member-query','member-role','member-sort'].includes(t.id)) {
     const s = curServer();
     const count = document.getElementById('member-count');
@@ -5934,6 +6030,11 @@ $root.addEventListener('change', (e) => {
   else if (t.tagName === 'SELECT') { setPath(b, t.value); if (S.r.touched) render(); }
 });
 $root.addEventListener('keydown', (e) => {
+  if (e.target.id === 'member-nick' && e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault();
+    $root.querySelector('[data-act="members-save"]')?.click();
+    return;
+  }
   if (e.target.id === 'msg' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); }
   if (e.target.id === 'gif-query' && e.key === 'Enter') { e.preventDefault(); const b = document.querySelector('[data-act="gif-search"]'); if (b) b.click(); }
   if (e.target.id === 'af-user' && e.key === 'Enter') { e.preventDefault(); afSend(); }
