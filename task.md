@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — integrações de canal no Preview
+> Última atualização em 2026-12-13 — avatares e entregas no chat no Preview
+
+## 2026-12-13 — Avatares e entregas no chat
+
+- Avatar local convertido para PNG 64 px e opção de exibir entregas futuras no chat. Selo de integração, texto literal e consulta no canal ativo a cada 30 segundos. Exibição vinculada às dez últimas entregas, sem gravar mensagens pessoais.
+- Migração 20261213223230 no Preview. tests/hook-chat-preview.sql com rollback. POST externo retornou 200, entrega confirmada na consulta do chat e dados sintéticos removidos. ECC, briefing OpenDesign e revisão de 375 px. Onze testes server*.js e 508 verificações Chromium Linux com serviços simulados. Pendentes Windows, celular físico e moderação em duas sessões reais.
 
 ## 2026-12-13 — Integrações de canal
 

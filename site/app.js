@@ -1210,6 +1210,47 @@ function emotePicker(kind){
   return serverEmotes(curServer()).filter(e=>e.kind===kind).map(e=>
     `<button type="button" class="hov" data-act="${kind}" data-ch="${kind==='emoji'?':'+esc(e.name)+':':'custom-'+esc(e.id)}" aria-label="${esc(e.name)}">${emoteImage(e)}</button>`).join('');
 }
+function hookAvatar(h){
+  return h.avatar?`<img class="hook-avatar" src="data:image/png;base64,${esc(h.avatar)}" alt="">`:esc(h.icon||'🔔');
+}
+async function prepareHookAvatar(input){
+  const box=input.closest('.hook-config'),file=input.files[0];
+  if(!file) return;
+  const save=box.querySelector('[data-operation="configure"]');
+  save.disabled=true;input.disabled=true;
+  try{
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2097152) throw Error();
+    const img=await createImageBitmap(file);
+    const side=Math.min(img.width,img.height);
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=64;
+    canvas.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,64,64);
+    img.close();
+    box.dataset.avatar=canvas.toDataURL('image/png').split(',')[1];
+    box.querySelector('.hook-preview').innerHTML=hookAvatar({avatar:box.dataset.avatar});
+  }catch{toast('Use PNG, JPG ou WebP válido de até 2 MB.');}
+  finally{input.disabled=false;save.disabled=false;input.value='';}
+}
+function chatHooks(key){
+  const session=A;
+  let cache=session.chatHooks;
+  if(cache?.key!==key) cache=session.chatHooks={key,rows:[],next:0};
+  if(Date.now()>=cache.next && !cache.loading && !document.hidden){
+    cache.loading=true;
+    rpc('channel_chat_hooks',{p_channel:key}).catch(()=>[]).then(result=>{
+      cache.loading=false;cache.next=Date.now()+30000;
+      if(A!==session||A.chatHooks!==cache||A.view!=='server'||A.channel!==key) return;
+      const hooks=Array.isArray(result)?result:[];
+      const signature=JSON.stringify(hooks);
+      if(cache.signature===signature) return;
+      cache.signature=signature;
+      const had=cache.rows.length;
+      cache.rows=hooks.flatMap(h=>h.events.map(e=>({hook:h,from:'hook-'+h.id,at:e.at,text:e.body})));
+      if(had||cache.rows.length) paintMsgs();
+    });
+  }
+  return cache.rows;
+}
 const hookLabels={configure:'Salvar destino',create:'Criar webhook',pause:'Pausar',resume:'Reativar',rotate:'Trocar chave',delete:'Excluir',list:'Atualizar'};
 function hooksHTML(m,s){
   if(!serverCan('manage_server',s)||m.serverId!==s.id) return '';
@@ -1226,7 +1267,7 @@ function hooksHTML(m,s){
     <div class="mf"><label for="hook-name">Nome do webhook</label><input id="hook-name" maxlength="40" placeholder="Ex.: Avisos de eventos" data-app-bind="m:hookName" value="${esc(m.hookName||'')}" ${m.busy?'disabled':''}></div>
     <div class="invite-tools">${button('create')}${button('list')}</div>
     ${m.busy?'<p role="status">Atualizando…</p>':''}
-    ${(m.hooks||[]).map(h=>`<div class="srv-admin-row"><strong>${esc(h.icon||'🔔')} ${esc(h.name)}<small>${h.channel_id?'# '+esc(s.text.find(c=>c.id===h.channel_id)?.name||'Canal restrito'):'Só gestores'} · ${h.enabled?'Ativo':'Pausado'}</small></strong>
+    ${(m.hooks||[]).map(h=>`<div class="srv-admin-row"><strong>${hookAvatar(h)} ${esc(h.name)}<small>${h.channel_id?'# '+esc(s.text.find(c=>c.id===h.channel_id)?.name||'Canal restrito'):'Só gestores'} · ${h.enabled?'Ativo':'Pausado'}</small></strong>
     ${button(h.enabled?'pause':'resume',h.id)}${button('rotate',h.id)}${button('delete',h.id)}
     <details class="hook-help hook-config"><summary>Nome, ícone e destino</summary>
       <div class="srv-admin-filters">
@@ -1234,6 +1275,11 @@ function hooksHTML(m,s){
       <label class="mf">Ícone<select data-hook-icon>${['🔔','🎮','📢','🤖','📅','⚙️'].map(i=>`<option ${i===h.icon?'selected':''}>${i}</option>`).join('')}</select></label>
       <label class="mf">Destino<select data-hook-channel><option value="">Só gestores</option>
       ${s.text.map(c=>`<option value="${esc(c.id)}" ${c.id===h.channel_id?'selected':''}># ${esc(c.name)}</option>`).join('')}</select></label></div>
+      <div class="hook-picture"><span class="hook-preview">${hookAvatar(h)}</span>
+      <label>Avatar · PNG, JPG ou WebP até 2 MB<input type="file" data-hook-file accept="image/png,image/jpeg,image/webp"></label>
+      <button type="button" class="mbtn ghost" data-act="hook-reset-avatar">Usar ícone</button></div>
+      <label class="hook-opt"><input type="checkbox" data-hook-chat ${h.chat&&h.channel_id?'checked':''}> Mostrar entregas no chat</label>
+      <p>Ao ativar, só novas entregas aparecem na conversa, até 10 por integração. Desativar remove esses itens do chat.</p>
       <p>Trocar de destino retira as entregas do canal anterior. Apenas novas entregas aparecem no novo canal.</p>
       ${button('configure',h.id)}</details>
     <details class="hook-help"><summary>Entregas recentes (${h.events.length})</summary>
@@ -1249,19 +1295,21 @@ async function hookAction(m,action,id,el){
   let config;
   if(action==='configure'){
     const box=el.closest('.hook-config');
-    config={p_server:s.id,p_id:id,p_channel:box.querySelector('[data-hook-channel]').value||null,
+    config={p_server:s.id,p_id:id,p_avatar:box.dataset.avatar??null,p_chat:box.querySelector('[data-hook-chat]').checked,p_channel:box.querySelector('[data-hook-channel]').value||null,
       p_icon:box.querySelector('[data-hook-icon]').value,p_name:box.querySelector('[data-hook-name]').value.trim()};
+    if(config.p_chat&&!config.p_channel) return toast('Selecione um canal de texto ou desative a exibição no chat.');
     if(config.p_name.length<2) return modalErr('Informe pelo menos dois caracteres.');
-    if(config.p_channel && config.p_channel!==item.channel_id && !window.confirm('Compartilhar as próximas entregas com todos que leem este canal?')) return;
+    if(config.p_channel && (config.p_channel!==item.channel_id || (config.p_chat&&!item.chat)) && !window.confirm('Compartilhar as próximas entregas com todos que leem este canal?')) return;
   }
   if(m.hookSecret && action!=='list' && !window.confirm('A chave exibida será ocultada. Continuar?')) return;
   m.busy=true;m.err='';render();
   try{
     if(config){
       await rpc('configure_server_hook',config);
-      m.hookSecret=null; toast('Integração atualizada');
+      A.chatHooks=null; m.hookSecret=null; toast('Integração atualizada');
     } else if(action!=='list'){
       const result=await rpc('server_hooks_admin',{p_server:s.id,p_action:action,p_id:id||null,p_name:action==='create'?name:null});
+      if(action==='delete') A.chatHooks=null;
       m.hookSecret=result.secret;m.hookTitle=item?.name||name;
       if(action==='create') m.hookName='';
       m.hooks=null;
@@ -2075,6 +2123,7 @@ function paintMsgs(stick) {
 async function pollTick(force) {
   if (S.view !== 'app' || !A || document.hidden || A.world !== 'ready' || A.polling) return;
   if(A.modal?.type==='moderation-center' && A.modal.nextExpiry<=Date.now()) updateCenter(A.modal,true);
+  if(A.view==='server' && A.channel && A.loaded[A.channel] && !A.vpage) chatHooks(A.channel);
   if (RT.ok && force !== true && ++A.pollN % 10 !== 0) return;
   const key = curKey(); if (!key || !A.loaded[key]) return;
   const th = A.threads[key], last = th.length ? th[th.length - 1].id : 0;
@@ -2905,6 +2954,14 @@ function serverMsgsHTML() {
   if ((!srv && !dm) || !key) return '<div class="fill"></div><div class="empty">Este servidor ainda não tem canais de texto.</div>';
   if (!A.loaded[key]) return A.terr[key] ? '<div class="fill"></div><div class="empty">Não foi possível carregar as mensagens. <button type="button" class="lnk" data-act="retry-thread">Tentar de novo</button></div>' : `<div class="skbox skfill" role="status" aria-busy="true" aria-label="Carregando mensagens">${skMsgs(6)}</div>`;
   const th = (A.threads[key] || []).filter((m) => !A.blocked.has(m.from));
+  if(srv && srv.text.some(c=>c.id===key)){
+    const deliveries=chatHooks(key);
+    if(deliveries.length){
+      const earliest=A.more[key]&&th.length?Date.parse(th[0].at):0;
+      th.push(...deliveries.filter(e=>Date.parse(e.at)>=earliest));
+      th.sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+    }
+  }
   const intro = A.more[key] ? '' : (srv ? welcomeHTML(srv, srv.text.find((c) => c.id === key)) : dmIntroHTML(dmPeer(key)));
   const dateLabel = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' });
   const clock = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -2941,6 +2998,8 @@ function serverMsgsHTML() {
         ? `<div class="msg-divider" role="separator" aria-label="${newDay ? 'Data' : 'Retomada da conversa'}"><time datetime="${esc(m.at)}">${esc(newDay ? dateLabel.format(date) : time)}</time></div>`
         : '';
       const stamp = time ? `<time class="msg-clock" datetime="${esc(m.at)}" aria-label="Enviada às ${esc(time)}">${esc(time)}</time>` : '';
+      if(m.hook) return `${divider}<article class="hook-message"><div>${hookAvatar(m.hook)}</div>
+        <div><b>${esc(m.hook.name)}</b> <span>Integração</span> ${stamp}<p>${esc(m.text)}</p></div></article>`;
       const profile = `<button type="button" class="an" data-act="profile" data-id="${esc(m.from)}">${esc(name)}</button>`;
       const avatar = startsGroup ? `<div class="col"><button type="button" class="av40" data-act="profile" data-id="${esc(m.from)}" aria-label="Ver perfil de ${esc(name)}" style="background:${person?.g || G.slate}">${esc(person?.ini || '')}</button></div>` : '';
       const edited = m.edited ? ' <small class="ed">(editada)</small>' : '';
@@ -4899,6 +4958,12 @@ function modalAct(act, el, ev) {
       }).catch(e=>{m.err=errText(e);}).finally(()=>{if(A?.modal===m){m.loading=false;render();}});
       return true;
     }
+    case 'hook-reset-avatar': {
+      const box=el.closest('.hook-config');
+      box.dataset.avatar='';
+      box.querySelector('.hook-preview').textContent=box.querySelector('[data-hook-icon]').value;
+      return true;
+    }
     case 'hook-action': hookAction(A.modal,el.dataset.operation,el.dataset.id,el); return true;
     case 'hook-hide': A.modal.hookSecret=null; render(); return true;
     case 'emote-delete': changeEmote(null,el.dataset.id); return true;
@@ -6310,6 +6375,7 @@ $root.addEventListener('change', (e) => {
   if (t.hasAttribute('data-audit-filter') && A.modal && A.modal.type === 'audit-log') {
     const m = A.modal; m.auditAction = t.value; if (!m.loading) loadServerAuditLog(m, true); return;
   }
+  if(t.hasAttribute('data-hook-file')){prepareHookAvatar(t);return;}
   if(t.id==='emote-file' && t.files?.length){changeEmote(t.files[0]);return;}
   if (t.dataset.serverAsset && A.modal && A.modal.type === 'server-settings') {
     uploadServerAsset(t);

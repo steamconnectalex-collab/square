@@ -972,3 +972,11 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .hook-feed small{display:block;color:#655d7c}
 .hook-config .mf{display:grid;gap:6px;min-width:0}
 .hook-config .mf :is(input,select){width:100%;min-width:0}
+
+.hook-avatar{width:36px;height:36px;object-fit:cover;border-radius:50%;vertical-align:middle}
+.hook-picture,.hook-opt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.hook-picture label,.hook-picture input{min-width:0;max-width:100%;display:block}
+.hook-message{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;padding:10px 16px;overflow-wrap:anywhere;font-size:14px}
+.hook-message>div:first-child{text-align:center;font-size:24px}
+.hook-message span{background:#6844cb;color:white;padding:2px 6px;border-radius:5px;font-size:11px}
+.hook-message p{white-space:pre-wrap;margin:4px 0;line-height:1.45}
