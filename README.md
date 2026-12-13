@@ -6,6 +6,7 @@ Plataforma de chat e comunidade em português, com frontend estático, backend S
 - **Repositório:** https://github.com/steamconnectalex-collab/square
 - **Estado e histórico de tarefas:** [`task.md`](task.md)
 - **Regras para agentes de desenvolvimento:** [`agents.md`](agents.md)
+- [Auditoria da central de moderação](docs/auditoria-moderacao.md)
 
 ## Arquitetura
 

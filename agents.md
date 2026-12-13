@@ -108,6 +108,8 @@ Ao alterar a proteção, validar permissões, limites entre canais, pausa e reto
 
 ### Validação da central de moderação
 
+Execute os cenários da central após a cadeia completa de migrações do módulo. Confira se uma falha de envio preserva a ação visível, a duração e o motivo.
+
 Confira a abertura pelo menu e pelas configurações, filtros, busca, foco e rascunho ao voltar do histórico. Com contas fictícias, valide o isolamento entre servidores e a hierarquia. Mantenha os motivos fora da consulta geral.
 
 Ao alterar denúncias, teste com três contas fictícias, valide visibilidade do canal, sigilo do denunciante, duplicidade, evidência após exclusão e proteção contra decisões concorrentes.

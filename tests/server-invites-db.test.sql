@@ -1384,8 +1384,20 @@ begin
   exception when others then if sqlerrm <> 'category_not_empty' then raise; end if; end;
 end $case$;
 
+-- Exercise every moderation scenario against the complete migration chain.
+alter table public.server_members add column if not exists joined_at timestamptz not null default now();
 \ir ../supabase/migrations/20261213112325_member_moderation_and_roles.sql
+\ir ../supabase/migrations/20261213114949_automatic_server_protection.sql
 \ir ../supabase/migrations/20261213120519_server_moderation_center.sql
+\ir ../supabase/migrations/20261213122404_server_message_reports.sql
+\ir ../supabase/migrations/20261213124001_progressive_server_warnings.sql
+\ir ../supabase/migrations/20261213125209_server_sanction_appeals.sql
+\ir ../supabase/migrations/20261213131906_realtime_moderation_inbox.sql
+\ir ../supabase/migrations/20261213135318_server_moderation_stats.sql
+\ir ../supabase/migrations/20261213140724_advanced_server_automod.sql
+\ir ../supabase/migrations/20261213164220_automod_progressive_warnings.sql
+\ir ../supabase/migrations/20261213170841_automod_incident_log.sql
+
 do $test$
 declare other_server uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); r uuid;
 begin
@@ -1442,8 +1454,6 @@ begin
  if (select count(*) from public.server_audit_logs where server_id=s and action in ('member.warn','member.mute','member.unmute'))<>4 then raise exception 'audit missing'; end if;
 end $test$;
 
-alter table public.server_members add column if not exists joined_at timestamptz not null default now();
-\ir ../supabase/migrations/20261213114949_automatic_server_protection.sql
 do $test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); u uuid;
 begin
@@ -1492,7 +1502,6 @@ begin
  exception when others then if sqlerrm<>'guard_links' then raise; end if; end;
 end $test$;
 
-\ir ../supabase/migrations/20261213122404_server_message_reports.sql
 do $test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); mid bigint; rid bigint; q jsonb;
 begin
@@ -1525,7 +1534,6 @@ begin
  exception when others then if sqlerrm<>'report_unavailable' then raise; end if; end;
  if public.server_report_queue(s,true,null)#>>'{0,note}' is distinct from 'Revisado' then raise exception 'missing decision'; end if;
 end $test$;
-\ir ../supabase/migrations/20261213124001_progressive_server_warnings.sql
 do $test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); r uuid; plan jsonb;
 begin
@@ -1565,7 +1573,6 @@ begin
  perform public.progressive_warning(s,c,'tres',plan);
  if not exists(select from public.server_bans where server_id=s and user_id=c) then raise exception 'not banned'; end if;
 end $test$;
-\ir ../supabase/migrations/20261213125209_server_sanction_appeals.sql
 do $test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); item jsonb; rid uuid; k text;
 begin
@@ -1617,7 +1624,6 @@ begin
   raise exception 'double decision';
  exception when others then if sqlerrm<>'invalid_appeal' then raise; end if; end;
 end $test$;
-\ir ../supabase/migrations/20261213131906_realtime_moderation_inbox.sql
 do $test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); mid bigint; eid uuid; rid uuid; k text;
 begin
@@ -1646,7 +1652,6 @@ begin
  perform set_config('request.jwt.claim.sub',b::text,true);
  if public.moderation_inbox()#>>'{0,kind}' is distinct from 'denied' then raise exception 'missing decision'; end if;
 end $test$;
-\ir ../supabase/migrations/20261213135318_server_moderation_stats.sql
 do $test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); d jsonb; k text; ch uuid:=gen_random_uuid();
 begin
@@ -1679,7 +1684,6 @@ begin
  if public.moderation_stats(t,30)->'staff'<>'[]' then raise exception 'cross server'; end if;
 end $test$;
 
-\ir ../supabase/migrations/20261213140724_advanced_server_automod.sql
 do $test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); rid uuid; mid bigint; rule jsonb;
 begin
@@ -1697,14 +1701,10 @@ begin
  exception when others then if sqlerrm<>'missing_permission:manage_server' then raise; end if; end;
  insert into public.messages(channel_id,author_id,content) values(v,b,'BLOQUEADO');
  insert into public.messages(channel_id,author_id,content) values(t,b,'https://sub.teste.org/abc') returning id into mid;
- begin
   update public.messages set content='BLOQUEADO' where id=mid;
-  raise exception 'edit allowed';
- exception when others then if sqlerrm<>'automod_term' then raise; end if; end;
- begin
+  if found then raise exception 'edit allowed'; end if;
   insert into public.messages(channel_id,author_id,content) values(t,b,'https://teste.org.falso.com');
-  raise exception 'link allowed';
- exception when others then if sqlerrm<>'automod_link' then raise; end if; end;
+  if found then raise exception 'link allowed'; end if;
  perform set_config('request.jwt.claim.sub',a::text,true);
  perform public.assign_server_role(s,b,rid,true);
  perform set_config('request.jwt.claim.sub',b::text,true);
@@ -1712,10 +1712,8 @@ begin
  perform set_config('request.jwt.claim.sub',a::text,true);
  rule:=public.automod_settings(s,rule||jsonb_build_object('roles',array[rid],'skip_roles','[]'::jsonb,'links','deny','channels','[]'::jsonb,'skip_channels',array[v]))->0;
  perform set_config('request.jwt.claim.sub',b::text,true);
- begin
   insert into public.messages(channel_id,author_id,content) values(t,b,'www.teste.org');
-  raise exception 'domain allowed';
- exception when others then if sqlerrm<>'automod_link' then raise; end if; end;
+  if found then raise exception 'domain allowed'; end if;
  insert into public.messages(channel_id,author_id,content) values(v,b,'bloqueado fora da regra');
  begin
   insert into public.messages(channel_id,author_id,content) values(v,b,'@a @b @c @d @e @f');
@@ -1733,7 +1731,6 @@ begin
  perform public.automod_settings(s,rule,true);
  if public.automod_settings(s)<>'[]'::jsonb then raise exception 'not deleted'; end if;
 end $test$;
-\ir ../supabase/migrations/20261213164220_automod_progressive_warnings.sql
 do $test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); ch uuid:=gen_random_uuid(); mid bigint;
 begin
@@ -1744,10 +1741,8 @@ begin
  insert into public.channels(id,server_id,name,kind) values(ch,s,'Texto','text');
  perform public.automod_settings(s,'{"name":"Teste","terms":["vedado"],"enabled":true,"domains":[],"links":"allow","roles":[],"channels":[],"skip_channels":[],"skip_roles":[]}');
  perform public.warning_settings(s,'{"days":7,"auto_every":2,"minutes":15,"mute_at":2,"ban_at":3}');
- begin
   insert into public.messages(channel_id,author_id,content) values(ch,a,'vedado');
-  raise exception 'owner bypassed filter';
- exception when others then if sqlerrm<>'automod_term' then raise; end if; end;
+  if found then raise exception 'owner bypassed filter'; end if;
  perform set_config('request.jwt.claim.sub',b::text,true);
  begin
   perform public.warning_settings(s,'{"auto_every":2}');
@@ -1781,7 +1776,6 @@ begin
  or (select count(*) from public.server_audit_logs where server_id=s and details->>'automod'='true')<>4
  then raise exception 'ban threshold'; end if;
 end $test$;
-\ir ../supabase/migrations/20261213170841_automod_incident_log.sql
 do $test$
 declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); ch uuid:=gen_random_uuid(); mid bigint; rows jsonb; mod_id uuid:=gen_random_uuid(); role_id uuid;
 begin

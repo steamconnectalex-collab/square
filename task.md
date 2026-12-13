@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (histórico de infrações do AutoMod no Preview)
+> Última atualização em 2026-12-13 — auditoria da moderação no Preview
+
+## 2026-12-13 — Auditoria da central
+
+- Corrigidas a recuperação do formulário após falha, a navegação de volta na fila e a exibição dos recursos da equipe.
+- Dez cenários SQL executados no Preview com rollback após todas as migrações. [Escopo e validação com duas sessões](docs/auditoria-moderacao.md).
 
 ## 2026-12-13 — Infrações do AutoMod no Preview
 

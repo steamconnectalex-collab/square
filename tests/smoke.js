@@ -242,6 +242,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         world.report={id:1,author_id:msg.author_id,channel:'Geral',sent_at:msg.created_at,created_at:msg.created_at,evidence:msg.content,reason:body.p_reason};
         return send(204,null);
       }
+      if(fn==='server_report_queue' && world.manyReports) return send(200,Array.from({length:body.p_before==null?30:1},(_,i)=>({...world.report,id:body.p_before==null?31-i:1})));
       if(fn==='server_report_queue') return send(200,world.report && !!world.report.decision===body.p_closed?[world.report]:[]);
       if(fn==='review_server_report'){
         Object.assign(world.report,{decision:body.p_decision,note:body.p_note,reviewer:'u1',reviewed_at:new Date().toISOString()});
@@ -262,6 +263,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         body.p_action='warn';
       }
       if (fn === 'moderate_server_member'||fn==='progressive_warning') {
+        if(world.rejectMeasure){world.rejectMeasure=false;return send(400,{message:'invalid_moderation'});}
         world.cases ||= [];
         world.cases.unshift({action:body.p_action,reason:body.p_reason,created_at:new Date().toISOString()});
         if(body.p_action==='mute') world.until=new Date(Date.now()+body.p_minutes*60000).toISOString();
@@ -1179,6 +1181,18 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="reports"]');
   await page.waitForSelector('.report-list article');
   ok('fila preserva texto sem injetar HTML',(await page.innerText('.report-list')).includes('<b>seguro</b>'));
+  world.manyReports=true;
+  await page.click('[data-act="report-tab"][data-mode="0"]');
+  await page.click('[data-act="report-next"]');
+  await page.waitForSelector('[data-act="report-prev"]');
+  await page.waitForSelector('.report-list article');
+  ok('última página da fila',await page.locator('.report-list article').count()===1);
+  await page.click('[data-act="report-prev"]');
+  await page.waitForSelector('[data-act="report-next"]');
+  ok('retorna à primeira página da fila',await page.locator('.report-list article').count()===30);
+  world.manyReports=false;
+  await page.click('[data-act="report-tab"][data-mode="0"]');
+  await page.waitForSelector('.report-list article');
   const reportSize=page.viewportSize();
   await page.setViewportSize({width:360,height:740});
   await page.screenshot({path:OUT+'/reports.png'});
@@ -1333,6 +1347,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="center-member"][data-id="u2"]');
   await page.selectOption('#mod-kind','mute');
   await page.fill('#mod-reason','Teste da central');
+  await page.selectOption('#mod-duration','60');
+  world.rejectMeasure=true;
+  page.once('dialog',d=>d.accept());
+  await page.click('.moderation-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.moderation-modal .merr');
+  ok('falha mantém medida, duração e motivo',await page.inputValue('#mod-kind')==='mute' && await page.isVisible('#mod-period') && await page.inputValue('#mod-duration')==='60' && await page.inputValue('#mod-reason')==='Teste da central');
   page.once('dialog',d=>d.accept());
   await page.click('.moderation-modal [data-act="modal-submit"]');
   await page.waitForSelector('.mod-panel article');

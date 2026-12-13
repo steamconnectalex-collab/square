@@ -3143,16 +3143,18 @@ function moderationHTML(m) {
   const until = m.history.until;
   const active = Date.parse(until)>Date.now();
   const date = value => new Date(value).toLocaleString('pt-BR');
+  const expired=m.measure==='unmute' && !active;
   const items=m.history.items;
   if(m.busy) return '<p role="status">Registrando medida…</p>';
   return `<section class="mod-panel">
     <p class="mod-status">${active?'Silenciado até '+date(until):'Sem silenciamento ativo'}</p>
     ${m.self?'':`<div class="mf"><label for="mod-kind">Ação</label><select id="mod-kind" data-app-bind="m:measure">
       <option value="warn">Advertir</option>
-      ${active?'<option value="unmute">Remover silenciamento</option>': '<option value="mute">Silenciar temporariamente</option>'}
+      ${expired?'<option value="unmute" selected disabled>Silenciamento expirado — escolha outra ação</option>':''}
+      <option value="${active?'unmute':'mute'}" ${m.measure==='mute'||(m.measure==='unmute' && active)?'selected':''}>${active?'Remover silenciamento':'Silenciar temporariamente'}</option>
     </select></div>
-    <div class="mf" id="mod-period" hidden><label for="mod-duration">Duração</label><select id="mod-duration" data-app-bind="m:minutes">
-      ${[[5,'5 minutos'],[15,'15 minutos'],[60,'1 hora'],[360,'6 horas'],[1440,'1 dia'],[10080,'7 dias']].map(([n,t])=>`<option value="${n}">${t}</option>`).join('')}
+    <div class="mf" id="mod-period" ${m.measure==='mute'?'':'hidden'}><label for="mod-duration">Duração</label><select id="mod-duration" data-app-bind="m:minutes">
+      ${[[5,'5 minutos'],[15,'15 minutos'],[60,'1 hora'],[360,'6 horas'],[1440,'1 dia'],[10080,'7 dias']].map(([n,t])=>`<option value="${n}" ${Number(m.minutes)===n?'selected':''}>${t}</option>`).join('')}
     </select><small>A pessoa poderá ler e ouvir, mas não enviar mensagens ou falar neste servidor.</small></div>
     ${mField('mod-reason','Motivo visível para a pessoa','reason',m.reason,{area:true,max:300,ph:'Explique o que aconteceu.'})}`}
     <h3>Histórico recente</h3>
@@ -3171,6 +3173,7 @@ async function loadAppeals(parent=null,closed=false,offset=0){
 }
 function appealsHTML(m){
   const staff=!!m.parent;
+  if(staff && (curServer()?.id!==m.serverId || !serverCan('moderate_members',curServer()))) return 'Acesso indisponível.';
   const tabs=staff?['Pendentes','Analisados']:['Medidas','Meus pedidos'];
   const date=v=>new Date(v).toLocaleString('pt-BR');
   const card=(row,i)=>{
@@ -3198,8 +3201,9 @@ function appealsHTML(m){
     ${m.offset?'<button class="mbtn ghost" data-act="appeal-prev">Anterior</button>':''}
     ${m.rows?.length===30?'<button class="mbtn ghost" data-act="appeal-next">Próxima</button>':''}</div>`;
 }
-async function loadReports(parent,closed=false,before=null){
-  const m=A.modal={type:'reports',parent,closed,serverId:parent.serverId,before};
+async function loadReports(parent,closed=false,pages=[]){
+  const before=pages.at(-1)??null;
+  const m=A.modal={type:'reports',parent,closed,serverId:parent.serverId,pages};
   render();
   try { m.rows=await rpc('server_report_queue',{p_server:m.serverId,p_closed:closed,p_before:before}); }
   catch(e){ m.err=errText(e); }
@@ -3225,6 +3229,7 @@ function reportsHTML(m){
         `<div class="report-actions">${memberActions(s,r.author_id).some(([k])=>k==='moderation')?`<button type="button" class="mbtn ghost" data-act="report-member" data-id="${r.author_id}">Moderar</button>`:''}
         <button type="button" class="mbtn" data-act="report-review" data-id="${r.id}">Analisar</button></div>`}
     </article>`).join('')||'<p role="status">Nenhuma denúncia nesta fila.</p>'}
+    ${m.pages.length?'<button type="button" class="mbtn ghost" data-act="report-prev">Denúncias anteriores</button>':''}
     ${m.rows?.length===30?'<button type="button" class="mbtn ghost" data-act="report-next">Próximas denúncias</button>':''}</div>`;
 }
 function centerContent(m) {
@@ -3368,7 +3373,7 @@ async function openModeration(id,center=null) {
   render();
   try { m.history=await rpc('member_moderation_history',{p_server:s.id,p_user:id}); }
   catch(e){ m.err=errText(e); }
-  if(A.modal===m){
+  if(A?.modal===m){
     render();
     if(center) document.getElementById('mod-kind')?.focus();
   }
@@ -4130,7 +4135,7 @@ async function modalSubmit() {
   const run = async (fn) => {
     m.busy = true; render();
     try { await fn(); }
-    catch (e) { if (A.modal === m) { m.busy = false; m.err = errText(e); render(); } }
+    catch (e) { if (A?.modal === m) { m.busy = false; m.err = errText(e); render(); } }
   };
   if (m.type === 'srv' && m.mode === 'explore') return;
   if (m.type === 'srvnew') {
@@ -4378,7 +4383,7 @@ async function modalSubmit() {
       if(review) await rpc('review_server_report',{p_server:m.serverId,p_id:m.id,p_decision:m.decision,p_note:m.note.trim()});
       else await rpc('report_server_message',{p_server:m.serverId,p_message:m.id,p_reason:m.note.trim()});
       if(A?.modal!==m) return;
-      if(review) loadReports(m.parent.parent,false,m.parent.before);
+      if(review) loadReports(m.parent.parent,false,m.parent.pages);
       else { A.modal=null; render(); }
       toast(review?'Decisão registrada':'Denúncia enviada à moderação');
     });
@@ -4386,12 +4391,13 @@ async function modalSubmit() {
   if (m.type==='moderation') {
     const s=curServer();
     if(m.self || !m.history || !s || s.id!==m.serverId) return;
+    if(m.measure==='unmute' && !(Date.parse(m.history.until)>Date.now())) return modalErr('O silenciamento expirou. Revise a ação.');
     if(!m.reason.trim()) return toast('Informe o motivo da medida.');
     if(m.measure==='warn') return run(()=>registerWarning(m,s));
     if(!window.confirm(moderationLabels[m.measure]+' para '+m.name+(m.measure==='mute'?' por '+m.minutes+' minutos':'')+'?')) return;
     return run(async()=>{
       await rpc('moderate_server_member',{p_server:s.id,p_user:m.id,p_action:m.measure,p_reason:m.reason.trim(),p_minutes:m.measure==='mute'?Number(m.minutes):null});
-      if(A.modal===m){ await openModeration(m.id,m.center); toast('Medida registrada'); }
+      if(A?.modal===m){ await openModeration(m.id,m.center); toast('Medida registrada'); }
     });
   }
   if (m.type === 'mod') {
@@ -4679,6 +4685,7 @@ function modalAct(act, el, ev) {
     }
     case 'reports':
     case 'report-tab':
+    case 'report-prev':
     case 'report-next':
     case 'report-member':
     case 'report-review': {
@@ -4688,7 +4695,8 @@ function modalAct(act, el, ev) {
       else if(m.type==='reports'){
         m.scroll=$root.querySelector('.report-list')?.scrollTop;
         if(act==='report-tab') loadReports(m.parent,el.dataset.mode==='1');
-        if(act==='report-next') loadReports(m.parent,m.closed,m.rows.at(-1).id);
+        if(act==='report-prev') loadReports(m.parent,m.closed,m.pages.slice(0,-1));
+        if(act==='report-next') loadReports(m.parent,m.closed,[...m.pages,m.rows.at(-1).id]);
         if(act==='report-member') openModeration(el.dataset.id,m);
         if(act==='report-review'){
           const r=m.rows.find(row=>String(row.id)===el.dataset.id);
