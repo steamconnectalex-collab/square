@@ -91,3 +91,7 @@ O ambiente de referência é Windows. Registre separadamente o sistema operacion
 ## Preferência permanente de desenvolvimento do Shiqi
 
 Em toda entrega, use o ECC para orientar a implementação, os testes e a revisão. Use também o OpenDesign para planejar ou comparar a experiência da interface. Registre o uso efetivo e as limitações encontradas. Trabalhe somente no Preview e acompanhe a validação Windows no Chrome e no Edge. Não promova para produção sem autorização explícita.
+
+### Validação da administração do servidor
+
+Ao alterar as configurações, verifique o retorno do foco e a preservação do rascunho ao fechar ferramentas. Confira o filtro por cargo, a hierarquia, as ações no celular e as listas nos limites. Para testar exclusão, use somente o servidor fictício dos testes. Cubra nome inválido, recusa do serviço e sucesso.

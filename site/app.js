@@ -308,6 +308,7 @@ function route() {
 let pendingAppReturn = null;
 
 function render(o = {}) {
+  const returningTool = A?.settingsParent && !A.modal ? A.settingsParent.returnTool : null;
   const ae = document.activeElement;
   const msgs = document.getElementById('msgs');
   const pinned = msgs && msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 24;
@@ -346,6 +347,11 @@ function render(o = {}) {
   if (snap.id && !o.top) {
     const el = document.getElementById(snap.id);
     if (el) { el.focus({ preventScroll: true }); if (snap.s && el.setSelectionRange) { try { el.setSelectionRange(snap.s[0], snap.s[1]); } catch (e) { /* tipo sem seleção */ } } }
+  }
+  if (returningTool && A?.modal?.type === 'server-settings') {
+    const trigger = Array.from($root.querySelectorAll('[data-act="settings-tool"]')).find(({ dataset }) =>
+      dataset.tool === returningTool.tool && dataset.id === returningTool.id && dataset.k === returningTool.k);
+    (trigger || $root.querySelector('.server-settings-tab.active'))?.focus({ preventScroll: true });
   }
   if (S.view === 'app' && A && A.world === 'ready') { saveNav(); ensureThread(curKey()); }
   if (S.view === 'app' && A) updateTyping();
@@ -1323,8 +1329,8 @@ const serverRoleSnapshot = (source) => ({
 });
 const cloneServerRole = (snapshot) => JSON.parse(JSON.stringify(snapshot));
 const serverSettingsDraftValues = (modal) => Object.assign({}, modal.draft, {
-  tags: parseServerList(modal.draft.tagsText, 12, 32),
-  games: parseServerList(modal.draft.gamesText, 20, 48)
+  tags: parseServerList(modal.draft.tagsText),
+  games: parseServerList(modal.draft.gamesText)
 });
 function serverSettingsPreviewHTML(modal) {
   const d = serverSettingsDraftValues(modal);
@@ -1342,8 +1348,8 @@ function serverSettingsPreviewHTML(modal) {
         (icon ? '<img src="' + esc(icon) + '" alt="Ícone do servidor">' : esc((d.name || '?').slice(0,1).toUpperCase())) +
       '</span><div><b>' + esc(d.name || 'Nome do servidor') + '</b><small>' + (d.isPublic ? 'Público' : 'Privado') + '</small></div></div>' +
       '<p class="server-preview-description">' + esc(d.description || 'A descrição do servidor aparecerá aqui.') + '</p>' +
-      '<div class="server-preview-tags">' + (d.tags.length ? d.tags.map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Características do servidor</small>') + '</div>' +
-      '<div class="server-preview-games"><b>Jogos</b><div>' + (d.games.length ? d.games.map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Nenhum jogo selecionado</small>') + '</div></div>' +
+      '<div class="server-preview-tags">' + (d.tags.length ? d.tags.slice(0, 12).map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Características do servidor</small>') + '</div>' +
+      '<div class="server-preview-games"><b>Jogos</b><div>' + (d.games.length ? d.games.slice(0, 20).map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Nenhum jogo selecionado</small>') + '</div></div>' +
       '<div class="server-preview-accent" style="background:' + esc(d.accentColor) + '"></div>' +
       '<div class="server-preview-gradient" style="background:linear-gradient(120deg,' + esc(d.gradientStart) + ',' + esc(d.gradientEnd) + ')"></div>' +
     '</div><p class="server-preview-note">Prévia local. As mudanças só são publicadas depois de salvar.</p></aside>';
@@ -1398,7 +1404,7 @@ function confirmServerExit(modal) {
 }
 
 window.addEventListener('beforeunload', event => {
-  if (serverHasChanges(A?.modal)) {
+  if (serverHasChanges(A?.settingsParent || A?.modal)) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -1423,9 +1429,9 @@ function updateServerRolePreview(modal) {
   if (preview) root.innerHTML = preview.innerHTML;
 }
 
-const parseServerList = (value, maxItems, maxLength) => Array.from(new Set(
-  String(value || '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => x.slice(0, maxLength))
-)).slice(0, maxItems);
+const parseServerList = (value) => Array.from(new Set(
+  String(value || '').split(',').map((x) => x.trim()).filter(Boolean)
+));
 const serverAssetUrl = (path) => path ? C.SUPABASE_URL + '/storage/v1/object/public/server-assets/' + path.split('/').map(encodeURIComponent).join('/') : '';
 const serverMemberRank = (server, userId) => {
   if (!server || !userId) return 0;
@@ -2857,8 +2863,52 @@ function profileExternalConnectionsHTML(modal) {
   }).join('') + '</div></section>';
 }
 
-function modalHTML() {
-  const m = A.modal; if (!m) return '';
+const settingsTools = [
+  ['server-roles', 'Cargos', 'manage_roles'],
+  ['audit-log', 'Registro de auditoria', 'view_audit_log'],
+  ['bans', 'Banimentos', 'ban_members']
+];
+function memberActions(s, id) {
+  if (!id || id === myId() || id === s.owner || !s.byId[id] ||
+      (!s.mine && serverMemberRank(s, id) >= serverMemberRank(s, myId()))) return [];
+  return [
+    ['server-member-roles', '', 'Cargos', 'manage_roles'],
+    ['mod', 'kick', 'Expulsar', 'kick_members'],
+    ['mod', 'ban', 'Banir', 'ban_members']
+  ].filter(([, , , permission]) => serverCan(permission, s));
+}
+function settingsAdminHTML(s, m) {
+  if (m.section === 'permissions') {
+    return '<h3>Permissões</h3><p class="mnote">Escolha onde ajustar o acesso por cargo.</p>' +
+      [['Categoria', s.categories], ['Texto', s.text], ['Voz', s.voice]].map(([label, items]) =>
+        (items || []).map(item => `<div class="srv-admin-row"><strong><small>${label}</small>${esc(item.name)}</strong>
+          <button type="button" class="mbtn ghost" data-act="settings-tool" data-tool="channel-permissions" data-scope="${label === 'Categoria' ? 'category' : 'channel'}" data-id="${esc(item.id)}">Editar permissões</button></div>`).join('')
+      ).join('');
+  }
+  const roles = (s.roles || []).filter(r => !r.is_default);
+  if (!roles.some(r => r.id === m.memberRole)) m.memberRole = '';
+  return `<h3>Membros</h3>
+    <div class="srv-admin-filters">
+      <div class="mf"><label for="member-query">Buscar membro</label><input id="member-query" type="search" value="${esc(m.memberQuery || '')}" placeholder="Nome ou usuário"></div>
+      <div class="mf"><label for="member-role">Cargo</label><select id="member-role"><option value="">Todos os cargos</option>${roles.map(r => `<option value="${esc(r.id)}" ${r.id === m.memberRole ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+    </div>
+    ${Object.values(s.byId || {}).map(p => {
+      const names = (p.serverRoles || []).map(r => r.name);
+      if (p.id === s.owner) names.unshift('Proprietário');
+      return `<div class="srv-admin-row" data-member="${esc(p.id)}" ${matchesMember(p, m) ? '' : 'hidden'}>
+        <strong>${esc(p.name)}<small>${esc(names.join(' · ') || 'Sem cargo adicional')}</small></strong>
+        ${memberActions(s, p.id).map(([tool, k, label]) => `<button type="button" class="mbtn ghost" data-act="settings-tool" data-tool="${tool}" data-k="${k}" data-id="${esc(p.id)}">${label}</button>`).join('')}
+      </div>`;
+    }).join('')}
+    <p class="mnote srv-admin-empty" role="status">Nenhum membro encontrado.</p>`;
+}
+function matchesMember(p, m) {
+  return p && (!m.memberRole || (p.roleIds || []).includes(m.memberRole)) &&
+    [p.name, p.username, p.user].some(v => String(v || '').toLowerCase().includes((m.memberQuery || '').trim().toLowerCase()));
+}
+
+function modalHTML(m = A.modal) {
+  if (!m) return '';
   if (m.type === 'qs') return qsHTML();
   if (m.type === 'srvnew') return srvNewHTML(m);
   let title = '', body = '', foot = '', label = 'Salvar';
@@ -2893,14 +2943,19 @@ function modalHTML() {
       ['overview', 'Visão geral'],
       ['appearance', 'Aparência'],
       ['community', 'Características'],
-      ...(s && s.mine ? [['danger', 'Zona de perigo']] : [])
+      ['members', 'Membros'],
+      ...(serverCan('manage_channels', s) ? [['permissions', 'Permissões']] : [])
     ];
     title = 'Configurações do servidor';
     label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
-    body = `<div class="server-settings-layout">
+    const admin = ['members', 'permissions'].includes(section);
+    body = `<div class="server-settings-layout${admin || section === 'danger' ? ' no-preview' : ''}">
       <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">SERVIDOR</span>
         ${nav.map(([id, text]) => `<button type="button" class="server-settings-tab${section === id ? ' active' : ''}" data-act="server-settings-tab" data-section="${id}" aria-current="${section === id ? 'page' : 'false'}">${text}</button>`).join('')}
+        ${settingsTools.filter(([, , perm]) => serverCan(perm, s)).map(([tool, text]) =>
+          `<button type="button" class="server-settings-tab" data-act="settings-tool" data-tool="${tool}" aria-haspopup="dialog">${text}</button>`).join('')}
+        ${s?.mine ? `<button type="button" class="server-settings-tab${section === 'danger' ? ' active' : ''}" data-act="server-settings-tab" data-section="danger">Zona de perigo</button>` : ''}
       </nav>
       <section class="server-settings-content" data-scroll-key="server-settings-content">
         ${section === 'overview' ? `
@@ -2925,13 +2980,13 @@ function modalHTML() {
           </div>
         ` : section === 'community' ? `
           <h3>Características e jogos</h3><p class="mnote">Adicione características para descrever sua comunidade e os jogos que vocês jogam.</p>
-          <div class="mf"><label for="mf-server-tags">Características (separadas por vírgula)</label><input id="mf-server-tags" data-app-bind="m:tagsText" value="${esc(d.tagsText || '')}" placeholder="Ex.: Amizade, Competitivo, Casual" maxlength="400"><small>Até 12 características, com no máximo 32 caracteres cada.</small></div>
-          <div class="mf"><label for="mf-server-games">Jogos (separados por vírgula)</label><input id="mf-server-games" data-app-bind="m:gamesText" value="${esc(d.gamesText || '')}" placeholder="Ex.: Minecraft, Valorant, Stardew Valley" maxlength="800"><small>Até 20 jogos, com no máximo 48 caracteres cada.</small></div>
+          <div class="mf"><label for="mf-server-tags">Características (separadas por vírgula)</label><input id="mf-server-tags" data-app-bind="m:tagsText" value="${esc(d.tagsText || '')}" placeholder="Ex.: Amizade, Competitivo, Casual" aria-describedby="help-tags"><small id="help-tags">Até 12 características, com no máximo 32 caracteres cada.</small></div>
+          <div class="mf"><label for="mf-server-games">Jogos (separados por vírgula)</label><input id="mf-server-games" data-app-bind="m:gamesText" value="${esc(d.gamesText || '')}" placeholder="Ex.: Minecraft, Valorant, Stardew Valley" aria-describedby="help-games"><small id="help-games">Até 20 jogos, com no máximo 48 caracteres cada.</small></div>
           <div class="server-settings-visibility">
             <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
             <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
-        ` : `
+        ` : admin ? settingsAdminHTML(s, m) : `
           <div class="server-settings-danger">
             <h3>Excluir servidor</h3>
             <p>Essa ação é permanente. O servidor, os canais, as categorias, os convites e as associações dos membros serão removidos.</p>
@@ -2940,7 +2995,7 @@ function modalHTML() {
           </div>
         `}
       </section>
-      ${section === 'danger' ? '' : serverSettingsPreviewHTML(m)}
+      ${admin || section === 'danger' ? '' : serverSettingsPreviewHTML(m)}
     </div>`;
   }
   else if (m.type === 'server-roles') {
@@ -3135,7 +3190,16 @@ function modalHTML() {
     body = `<p class="mnote">${m.k === 'ban' ? 'Banir' : 'Expulsar'} ${esc(m.name)}? ${m.k === 'ban' ? 'A pessoa sai do servidor e não consegue voltar por convite, até você desbanir.' : 'A pessoa sai do servidor, mas pode voltar com um novo convite.'}</p>`;
   } else if (m.type === 'bans') {
     title = 'Pessoas banidas';
-    body = m.items == null ? skWrap(skRows(3, 34), 'Carregando') : m.items.length ? `<div class="banlist">${m.items.map((b) => `<div class="banrow"><span><b>${esc(b.display_name || 'Pessoa')}</b>${b.username ? ' <small>@' + esc(b.username) + '</small>' : ''}</span><button type="button" class="mbtn sm ghost" data-act="unban" data-id="${b.user_id}"${m.busy ? ' disabled' : ''}>Desbanir</button></div>`).join('')}</div>` : '<p class="mnote">Ninguém foi banido deste servidor.</p>';
+    body = m.items == null ? skWrap(skRows(3, 34), 'Carregando') : m.items.length ? `
+      <div class="mf"><label for="ban-query">Buscar pessoa banida</label><input type="search" id="ban-query" value="${esc(m.query || '')}"></div>
+      <div class="banlist">${m.items.map(b => {
+        const name = (b.display_name || 'Pessoa') + (b.username ? ' @' + b.username : '');
+        return `<div class="banrow" data-ban-name="${esc(name)}" ${name.toLowerCase().includes((m.query || '').trim().toLowerCase()) ? '' : 'hidden'}>
+          <span>${esc(name)}</span>
+          ${m.confirmUnban === b.user_id ? `<button type="button" class="mbtn sm ghost" data-act="cancel-unban" ${m.busy ? 'disabled' : ''}>Cancelar</button>` : ''}
+          <button type="button" class="mbtn sm ghost" data-act="unban" data-id="${esc(b.user_id)}" ${m.busy ? 'disabled' : ''}>${m.confirmUnban === b.user_id ? 'Confirmar desbanimento' : 'Desbanir'}</button>
+        </div>`;
+      }).join('')}<p class="mnote ban-empty" role="status">Nenhuma pessoa encontrada.</p></div>` : '<p class="mnote">Ninguém foi banido deste servidor.</p>';
     foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
   } else if (m.type === 'audit-log') {
     title = 'Registro de auditoria';
@@ -3366,6 +3430,7 @@ function captureAppReturnState() {
 }
 function closeModal(discard = false) {
   const modal = A.modal;
+  if (A.settingsParent && modal?.busy) return;
   const wasExplore = modal && modal.type === 'srv' && modal.mode === 'explore';
   if (modal && modal.type === 'server-settings') {
     if (modal.busy) return;
@@ -3521,12 +3586,13 @@ async function modalSubmit() {
   }
   if (m.type === 'server-settings') {
     const s = curServer();
-    if (!s || !serverCan('manage_server', s)) return modalErr('Você não tem permissão para gerenciar este servidor.');
+    if (!s || m.serverId !== s.id || !serverCan('manage_server', s)) return modalErr('Você não tem permissão para gerenciar este servidor.');
     if (m.section === 'danger') {
       if (!s.mine) return modalErr('Somente o proprietário pode excluir o servidor.');
       if (m.confirmName !== s.name) return modalErr('O nome digitado não corresponde ao nome do servidor.');
       return run(async () => {
         await rpc('delete_server', { p_server: s.id, p_confirm_name: m.confirmName });
+        cleanupServerSettingsUploads(m, []);
         A.modal = null; A.pop = null; A.server = null; A.channel = null; A.view = 'friends'; A.vpage = null;
         await loadWorld(() => {}); render(); toast('Servidor excluído');
       });
@@ -3537,7 +3603,16 @@ async function modalSubmit() {
     d.description = String(d.description || '').trim();
     if (d.name.length < 2 || d.name.length > 40) return modalErr('O nome precisa ter de 2 a 40 caracteres.');
     if (d.description.length > 500) return modalErr('A descrição pode ter no máximo 500 caracteres.');
-    if (d.tags.length > 12 || d.games.length > 20) return modalErr('Revise o número de características e jogos.');
+    for (const [key, items, limit, size, label] of [
+      ['tags', d.tags, 12, 32, 'características'], ['games', d.games, 20, 48, 'jogos']
+    ]) {
+      if (items.length > limit || items.some(item => Array.from(item).length > size)) {
+        m.section = 'community';
+        modalErr(`Use até ${limit} ${label} com no máximo ${size} caracteres por item.`);
+        document.getElementById('mf-server-' + key)?.focus();
+        return;
+      }
+    }
     if (!/^#[0-9A-Fa-f]{6}$/.test(d.accentColor) || !/^#[0-9A-Fa-f]{6}$/.test(d.gradientStart) || !/^#[0-9A-Fa-f]{6}$/.test(d.gradientEnd)) return modalErr('Escolha cores válidas para o servidor.');
     return run(async () => {
       const original = cloneServerProfile(m.original || serverProfileSnapshot(s));
@@ -3655,7 +3730,30 @@ function modalAct(act, el, ev) {
     case 'audit-apply': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }
     case 'audit-refresh': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }
     case 'audit-more': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading && m.hasMore) loadServerAuditLog(m, false); return true; }
-    case 'server-settings-tab': if (A.modal && A.modal.type === 'server-settings') { A.modal.section = ['overview','appearance','community','danger'].includes(el.dataset.section) ? el.dataset.section : 'overview'; A.modal.err = ''; render(); } return true;
+    case 'server-settings-tab': {
+      const m = A.modal, section = el.dataset.section, s = curServer();
+      if (m?.type !== 'server-settings' || m.busy || !s || m.serverId !== s.id) return true;
+      if (['overview','appearance','community','members'].includes(section) ||
+          (section === 'permissions' && serverCan('manage_channels', s)) || (section === 'danger' && s.mine)) {
+        m.section = section; m.err = ''; m.confirmName = ''; render();
+      }
+      return true;
+    }
+    case 'settings-tool': {
+      const m = A.modal, s = curServer(), { tool, id, k } = el.dataset;
+      if (m?.type !== 'server-settings' || m.busy || !s || s.id !== m.serverId) return true;
+      if (!settingsTools.some(([name, , perm]) => name === tool && serverCan(perm, s)) &&
+          !(tool === 'channel-permissions' && serverCan('manage_channels', s)) &&
+          !memberActions(s, id).some(([name, action]) => name === tool && action === k)) return true;
+      if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Conclua o envio das imagens ou remova os arquivos antes de continuar.');
+      m.confirmName = ''; m.err = '';
+      m.returnTool = { tool, id, k };
+      A.settingsParent = m;
+      modalAct(tool, el, ev);
+      if (A.modal === m) A.settingsParent = null;
+      else $root.querySelector('.mback button:not([disabled])')?.focus({ preventScroll: true });
+      return true;
+    }
     case 'server-settings-public': if (A.modal && A.modal.type === 'server-settings') { A.modal.draft.isPublic = !A.modal.draft.isPublic; render(); } return true;
     case 'server-role-reset': {
       const m = A.modal;
@@ -3838,8 +3936,16 @@ function modalAct(act, el, ev) {
     case 'event-new': if (A.modal) { A.modal.view = 'new'; A.modal.err = ''; render(); focusModal(); } return true;
     case 'event-int': { const m = A.modal, id = el.dataset.id; rpc('toggle_event_interest', { p_event: id }).then(() => loadEvents(m)).catch((e) => toast(errText(e))); return true; }
     case 'event-del': { const m = A.modal, id = el.dataset.id; rpc('delete_event', { p_event: id }).then(() => { toast('Evento excluído'); loadEvents(m); }).catch((e) => toast(errText(e))); return true; }
-    case 'bans': { const s = curServer(); if (!s) return true; const m = A.modal = { type: 'bans', items: null, err: '', busy: false }; render(); rpc('list_bans', { p_server: s.id }).then((r) => { if (A.modal === m) { m.items = r || []; render(); } }).catch((e) => { if (A.modal === m) { m.items = []; m.err = errText(e); render(); } }); return true; }
-    case 'unban': { const m = A.modal, s = curServer(); if (!m || !s) return true; m.busy = true; render(); rpc('unban_member', { p_server: s.id, p_user: el.dataset.id }).then(() => { m.items = (m.items || []).filter((b) => b.user_id !== el.dataset.id); m.busy = false; render(); toast('Pessoa desbanida'); }).catch((e) => { m.busy = false; m.err = errText(e); render(); }); return true; }
+    case 'bans': { const s = curServer(); if (!s || !serverCan('ban_members', s)) return true; const m = A.modal = { type: 'bans', serverId: s.id, items: null, err: '', busy: false }; render(); rpc('list_bans', { p_server: s.id }).then((r) => { if (A.modal === m) { m.items = r || []; render(); } }).catch((e) => { if (A.modal === m) { m.items = []; m.err = errText(e); render(); } }); return true; }
+    case 'cancel-unban':
+      if (A.modal?.type === 'bans' && !A.modal.busy) { A.modal.confirmUnban = null; render(); }
+      return true;
+    case 'unban': {
+      const m = A.modal, s = curServer();
+      if (m?.type !== 'bans' || m.busy || !s || m.serverId !== s.id || !serverCan('ban_members', s) ||
+          !m.items?.some(b => b.user_id === el.dataset.id)) return true;
+      if (m.confirmUnban !== el.dataset.id) { m.confirmUnban = el.dataset.id; render(); return true; }
+      m.confirmUnban = null; m.err = ''; m.busy = true; render(); rpc('unban_member', { p_server: s.id, p_user: el.dataset.id }).then(() => { m.items = (m.items || []).filter((b) => b.user_id !== el.dataset.id); m.busy = false; render(); toast('Pessoa desbanida'); }).catch((e) => { m.busy = false; m.err = errText(e); render(); }); return true; }
     case 'fr-unblock': friendAct('unblock', el.dataset.id); return true;
     case 'fr-block': { const p = findPerson(el.dataset.id); if (p) { A.modal = { type: 'block', id: p.id, name: p.name, err: '', busy: false }; render(); focusModal(); } return true; }
     case 'msg-edit': openMsgModal('edit', el); return true;
@@ -4249,6 +4355,15 @@ function appView() {
   const panelHTML = panel ? `<div class="panel" data-scroll-key="side-panel" role="dialog" aria-label="${panel.title}"><div class="ph"><span>${panel.title}</span><button type="button" class="hov sq" data-act="close-panel" aria-label="Fechar painel">${ic(D.close, 16, '#55555F', 1.8)}</button></div>
     ${A.panel === 'search' ? searchPanelHTML() : A.panel === 'mentions' ? mentionsPanelHTML() : A.panel === 'notif' ? (A.incoming.length ? A.incoming.map(reqRow).join('') : '<div class="it"><span>Nada por aqui ainda.</span></div>') + '<button type="button" class="it res" data-act="mentions-open"><b>Ver menções</b><span>Mensagens em que citaram você</span></button>' : panel.items.length ? panel.items.map((it) => `<div class="it"><b>${esc(it.t)}</b><span>${esc(it.s)}</span></div>`).join('') : '<div class="it"><span>Nada por aqui ainda.</span></div>'}</div>` : '';
   markCur();
+  if (A.settingsParent) {
+    if (A.settingsParent.serverId !== curServer()?.id) {
+      A.settingsParent = null; A.modal = null;
+    } else if (A.modal) {
+      return '<div class="settings-underlay" inert aria-hidden="true">' + modalHTML(A.settingsParent) + '</div>' + modalHTML();
+    } else {
+      A.modal = A.settingsParent; A.settingsParent = null;
+    }
+  }
   if (A.modal && A.modal.type === 'server-settings') return modalHTML();
   const ready = A.world === 'ready', v = A.view;
   let page;
@@ -4408,7 +4523,7 @@ function shellAct(act, el, ev) {
       const snapshot = serverProfileSnapshot(server);
       const returnState = captureAppReturnState();
       A.pop = null;
-      A.modal = { type: 'server-settings', original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, assetUploadTokens: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '', returnState };
+      A.modal = { type: 'server-settings', serverId: server.id, original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, assetUploadTokens: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '', returnState };
       render(); return true;
     }
     case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
@@ -4556,6 +4671,19 @@ function onBound(path, el) {
 
 $root.addEventListener('input', (e) => {
   const t = e.target;
+  if (A?.modal?.type === 'bans' && t.id === 'ban-query') {
+    A.modal.query = t.value;
+    $root.querySelectorAll('[data-ban-name]').forEach(row => {
+      row.hidden = !row.dataset.banName.toLowerCase().includes(t.value.trim().toLowerCase());
+    });
+    return;
+  }
+  if (A?.modal?.type === 'server-settings' && ['member-query','member-role'].includes(t.id)) {
+    A.modal[t.id === 'member-query' ? 'memberQuery' : 'memberRole'] = t.value;
+    const s = curServer();
+    $root.querySelectorAll('[data-member]').forEach(row => { row.hidden = !matchesMember(s?.byId[row.dataset.member], A.modal); });
+    return;
+  }
   if (t.id === 'gif-query' && A) { A.gifQuery = t.value; return; }
   if (t.dataset.pv) {
     const v = Number(t.value); t.style.setProperty('--v', v + '%');
@@ -4575,9 +4703,10 @@ $root.addEventListener('input', (e) => {
       if (A.modal) {
         const m = A.modal, field = t.dataset.appBind.slice(2);
         if (m.type === 'server-settings' && m.draft) {
+          if (field === 'confirmName') { m.confirmName = t.value; return; }
           m.draft[field] = t.value;
-          if (field === 'tagsText') m.draft.tags = parseServerList(t.value, 12, 32);
-          if (field === 'gamesText') m.draft.games = parseServerList(t.value, 20, 48);
+          if (field === 'tagsText') m.draft.tags = parseServerList(t.value);
+          if (field === 'gamesText') m.draft.games = parseServerList(t.value);
           updateServerSettingsPreview(m);
           const colorText = t.id === 'mf-server-accent' ? t.parentElement.querySelector('span') : null;
           if (colorText) colorText.textContent = t.value.toUpperCase();
@@ -4666,6 +4795,7 @@ $root.addEventListener('change', (e) => {
   }
   if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'server-settings') {
     const field = t.dataset.appBind.slice(2);
+    if (field === 'confirmName') { A.modal.confirmName = t.value; return; }
     A.modal.draft[field] = t.value;
     updateServerSettingsPreview(A.modal);
     return;

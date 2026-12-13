@@ -468,9 +468,9 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .server-settings-page .server-settings-content>.mnote{max-width:700px;margin:0 0 28px;color:#79738e;font-size:13px;line-height:1.6}
 .server-settings-page .server-settings-content .mf{margin:0 0 22px}
 .server-settings-page .server-settings-content .mf label{margin-bottom:8px;color:#45405b;font-size:12px;font-weight:750}
-.server-settings-page .server-settings-content .mf input:not([type=file]):not([type=color]),.server-settings-page .server-settings-content .mf textarea{min-height:46px;padding:12px 14px;border:1px solid #ded9ed;border-radius:12px;background:#fff;color:#2e2943;box-shadow:0 1px 2px #211a3b08;font:inherit;font-size:13px;outline:none}
+.server-settings-page .server-settings-content .mf input:not([type=file]):not([type=color]),.server-settings-page .server-settings-content .mf textarea,.server-settings-page .srv-admin-filters select{min-height:46px;padding:12px 14px;border:1px solid #ded9ed;border-radius:12px;background:#fff;color:#2e2943;box-shadow:0 1px 2px #211a3b08;font:inherit;font-size:13px;outline:none}
 .server-settings-page .server-settings-content .mf textarea{min-height:130px;line-height:1.55}
-.server-settings-page .server-settings-content .mf input:focus,.server-settings-page .server-settings-content .mf textarea:focus{border-color:#8e7bd8;box-shadow:0 0 0 3px #8e7bd826}
+.server-settings-page .server-settings-content .mf input:focus,.server-settings-page .server-settings-content .mf textarea:focus,.server-settings-page .srv-admin-filters select:focus{border-color:#8e7bd8;box-shadow:0 0 0 3px #8e7bd826}
 .server-settings-page .server-settings-visibility .mtog{width:auto;min-height:44px;min-width:44px;justify-content:center}
 .server-settings-page .server-settings-visibility{margin-top:24px;padding:20px 0;border-color:#e7e2f0}
 .server-settings-page .server-settings-visibility b{color:#403a57;font-size:13px}
@@ -540,3 +540,25 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
  .server-settings-page-foot .mbtn{min-width:0;padding:0 8px;white-space:normal}
  .server-exit-dialog button{flex-basis:100%}
 }
+
+/* Administração integrada do servidor */
+.settings-underlay+.mback{z-index:150}
+.server-settings-page .server-settings-layout.no-preview{grid-template-rows:minmax(0,1fr)}
+.server-settings-page .no-preview .server-settings-content{grid-column:2/-1}
+.srv-admin-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
+.srv-admin-filters .mf,.srv-admin-filters select{min-width:0;max-width:100%}
+.srv-admin-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:14px 0;border-bottom:1px solid var(--shiqi-divider)}
+.srv-admin-row strong{flex:1 1 150px;min-width:0;overflow-wrap:anywhere;font-size:14px}
+.srv-admin-row small{display:block;line-height:1.6;font-weight:400;opacity:.8}
+.srv-admin-row .mbtn{max-width:100%;height:auto;white-space:normal}
+.srv-admin-row[hidden],.srv-admin-row:not([hidden])~.srv-admin-empty{display:none}
+@media(max-width:620px){
+ .server-settings-page .server-settings-layout.no-preview{grid-template-rows:auto minmax(0,1fr)}
+ .server-settings-page .no-preview .server-settings-content{grid-column:1}
+ .srv-admin-row strong{flex-basis:100%}
+}
+
+.banlist .banrow{flex-wrap:wrap;overflow-wrap:anywhere}
+.banlist .banrow[hidden],.banrow:not([hidden])~.ban-empty{display:none}
+.server-settings-page .server-settings-tab[data-section="danger"]{color:#b32846}
+.server-settings-page .server-settings-tab[data-section="danger"].active{background:#ffebef;border-color:#f1c9d2;box-shadow:inset 3px 0 0 #b32846}

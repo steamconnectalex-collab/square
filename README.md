@@ -81,3 +81,9 @@ node tests/smoke.js
 ### Alterações pendentes no servidor
 
 Em Configurações do servidor, o rodapé avisa quando há mudanças. Voltar, Cancelar ou Esc abre uma confirmação se houver um rascunho. Continuar editando ou Esc na confirmação mantém os dados. Descartar e sair retorna ao servidor sem salvar. Redefinir continua restaurando os valores originais. Ao recarregar ou fechar a aba, o navegador pode exibir o próprio aviso. O rascunho fica em memória durante a edição.
+
+### Administração nas configurações do servidor
+
+Em **Membros**, pesquise pelo nome ou usuário e filtre por cargo. Ações de moderação respeitam a hierarquia. Em **Permissões**, selecione uma categoria ou canal para editar as exceções. Cargos, Registro de auditoria e Banimentos usam as ferramentas existentes conforme as permissões da conta. As ações administrativas têm confirmação ou salvamento próprio e não dependem do botão de salvar o perfil do servidor.
+
+Em **Características**, o limite é de 12 características de até 32 caracteres e 20 jogos de até 48 caracteres. Se algum limite for excedido, o formulário mantém o texto para correção. O proprietário precisa informar o nome salvo do servidor para excluí-lo. Sair da aba limpa essa confirmação.

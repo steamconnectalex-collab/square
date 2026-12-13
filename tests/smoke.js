@@ -137,7 +137,9 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         world.serverSettingsCalls.push(body);
         return send(204, null);
       }
-      if (fn === 'delete_server') { const sv = world.servers.find((x) => x.id === body.p_server); if (!sv || sv.name !== body.p_confirm_name) return send(400, { message: 'server_name_confirmation_mismatch' }); world.serverDeletes.push(body); world.servers = world.servers.filter((x) => x.id !== body.p_server); return send(204, null); }
+      if (fn === 'delete_server') {
+        if (world.blockDeletion) { world.deleteRequest = body; return send(403, { message: 'forbidden' }); }
+        const sv = world.servers.find((x) => x.id === body.p_server); if (!sv || sv.name !== body.p_confirm_name) return send(400, { message: 'server_name_confirmation_mismatch' }); world.serverDeletes.push(body); world.servers = world.servers.filter((x) => x.id !== body.p_server); return send(204, null); }
       if (fn === 'pin_server') {
         if (!body.p_pin) { world.pins = world.pins.filter((x) => x !== body.p_server); return send(204, null); }
         if (world.pins.length >= 4 && !world.pins.includes(body.p_server)) return send(400, { message: 'too_many_pins' });
@@ -942,6 +944,51 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   const dirtyNotice = page.locator('.server-draft-status');
   ok('configurações sem edição não mostram aviso', !await dirtyNotice.isVisible());
   await page.fill('#mf-name', 'Alteração local');
+  const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
+  await settingsTab('members');
+  await page.fill('#member-query', 'xyz-inexistente');
+  ok('busca de membros mostra lista vazia', await page.locator('.srv-admin-empty').isVisible());
+  await page.fill('#member-query', '');
+  ok('limpar a pesquisa recupera os membros', await page.locator('[data-member]:visible').count() > 0);
+  await page.selectOption('#member-role', role.id);
+  ok('filtro por cargo oculta membros sem o cargo', await page.locator('[data-member="u2"]').isHidden());
+  await page.selectOption('#member-role', '');
+  await page.click('[data-member="u2"] [data-tool="server-member-roles"]');
+  await page.waitForSelector('.server-member-role');
+  await page.keyboard.press('Escape');
+  ok('proprietário não pode se expulsar ou banir', await page.locator('[data-member="u1"] [data-tool="mod"]').count() === 0);
+  ok('filtros de membros têm a mesma altura', await page.evaluate(() =>
+    Math.abs(document.querySelector('#member-role').offsetHeight - document.querySelector('#member-query').offsetHeight) <= 1));
+  const originalViewport = page.viewportSize();
+  await page.screenshot({ path: OUT + '/server-members.png' });
+  await page.setViewportSize({width: 375, height: 812});
+  await page.screenshot({ path: OUT + '/server-members-mobile.png' });
+  ok('gestão de membros cabe no celular', await page.locator('.server-settings-content').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.setViewportSize(originalViewport);
+  await settingsTab('permissions');
+  world.bans.push({user_id:'u-test', display_name:'Pessoa de teste', username:'teste'});
+  for (const tool of ['channel-permissions', 'server-roles', 'audit-log', 'bans']) {
+    await page.locator('[data-tool="' + tool + '"]').first().click();
+    await page.waitForSelector('.settings-underlay[inert] + .mback');
+    if (tool === 'bans') {
+      await page.fill('#ban-query', 'outra pessoa');
+      ok('busca de banidos filtra a lista', await page.locator('.ban-empty').isVisible());
+      await page.fill('#ban-query', 'teste');
+      await page.click('[data-act="unban"]');
+      await page.click('[data-act="cancel-unban"]');
+      ok('cancelar desbanimento mantém a pessoa na lista', world.bans.some(b => b.user_id === 'u-test'));
+      await page.click('[data-act="unban"]');
+      await page.click('[data-act="unban"]');
+      await page.waitForSelector('#ban-query', {state:'detached'});
+      ok('confirmação remove o banimento fictício', !world.bans.some(b => b.user_id === 'u-test'));
+    }
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.settings-underlay', {state:'detached'});
+    ok(tool + ' devolve o foco ao botão', await page.evaluate(() => document.activeElement.dataset.tool) === tool);
+    ok(tool + ' volta para a seção de origem', await page.locator('[data-section="permissions"].active').isVisible());
+  }
+  await settingsTab('overview');
+  ok('ferramentas preservam o rascunho', await page.inputValue('#mf-name') === 'Alteração local');
   ok('editar sinaliza alterações pendentes', await dirtyNotice.isVisible());
   await page.keyboard.press('Escape');
   await exitPrompt.waitFor({timeout: 4000});
@@ -996,6 +1043,19 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Banner enviado'));
   ok('ícone e banner reais carregam imediatamente na prévia antes de salvar', storageCalls.filter((x) => x[1].includes('/server-assets/')).length === 2 && await page.locator('.server-preview-icon img').count() === 1);
   await page.click('[data-act="server-settings-tab"][data-section="community"]');
+  for (const [field, limit, size] of [['tags', 12, 32], ['games', 20, 48]]) {
+    const input = '#mf-server-' + field;
+    for (const value of [Array.from({length: limit + 1}, (_, i) => 'Item ' + i).join(', '), 'a'.repeat(size + 1)]) {
+      await page.fill(input, value);
+      await page.click('.server-settings-page [data-act="modal-submit"]');
+      ok(field + ' inválido fica intacto e sem envio', world.serverSettingsCalls.length === 0 &&
+        await page.inputValue(input) === value && (await page.innerText('.server-settings-page .merr')).includes(String(limit)));
+    }
+    const full = Array.from({length: limit}, (_, i) => String(i).padStart(size, 'x')).join(', ');
+    await page.fill(input, full);
+    ok(field + ' aceita o limite completo', await page.inputValue(input) === full);
+    await page.fill(input, '');
+  }
   await page.fill('#mf-server-tags', 'Amizade, Competitivo');
   await page.fill('#mf-server-games', 'Minecraft, Valorant');
   ok('prévia dinâmica reflete características e jogos selecionados', await page.locator('.server-preview-tags span').count() === 2 && await page.locator('.server-preview-games span').count() === 2);
@@ -1054,6 +1114,17 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#mf-confirm-server', 'nome incorreto');
   await page.click('.server-settings-page [data-act="modal-submit"]');
   ok('zona de perigo exige o nome exato e bloqueia confirmação inválida', world.serverDeletes.length === 0 && /nome do servidor/i.test(await page.textContent('.server-settings-page .merr')));
+  await page.fill('#mf-confirm-server', savedServer.name);
+  await settingsTab('overview');
+  await settingsTab('danger');
+  ok('trocar de aba limpa a confirmação', await page.inputValue('#mf-confirm-server') === '');
+  world.blockDeletion = true;
+  await page.fill('#mf-confirm-server', savedServer.name);
+  await page.click('.server-settings-page [data-act="modal-submit"]');
+  await page.waitForSelector('.server-settings-page .merr');
+  ok('confirmação exata envia o servidor correto e respeita recusa simulada', world.deleteRequest?.p_server === srvId &&
+    world.deleteRequest.p_confirm_name === savedServer.name && world.serverDeletes.length === 0);
+  world.blockDeletion = false;
   await page.keyboard.press('Escape');
   // editar o próprio perfil
   await page.click('.ub-me');
@@ -1659,6 +1730,17 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('.dmrq [data-act="dmreq"][data-ok="1"]');
   await page.waitForFunction(() => !document.querySelector('.dmrq') && /Estranho Nove/.test(document.querySelector('.x-col').textContent), null, { timeout: 6000 });
   ok('aceitar a solicitação chama o banco e move a conversa para a lista', world.dmResp && world.dmResp[0] === 'dmreq' && world.dmResp[1] === true);
+
+  // Só no serviço simulado, depois dos demais testes do servidor.
+  await page.click(`.x-rail [data-act="srv-open"][data-id="${srvId}"]`);
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-settings"]');
+  await settingsTab('danger');
+  await page.fill('#mf-confirm-server', savedServer.name);
+  await page.click('.server-settings-page [data-act="modal-submit"]');
+  await page.waitForSelector('#flist');
+  ok('exclusão simulada remove apenas o servidor confirmado e volta para Amigos',
+    world.serverDeletes.length === 1 && world.serverDeletes[0].p_server === srvId && !world.servers.some(s => s.id === srvId));
 
   // 5. logout
   await page.click('.x-ub [data-act="settings"]');

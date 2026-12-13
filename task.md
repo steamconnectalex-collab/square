@@ -2,7 +2,15 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-12 (proteção do rascunho do servidor)
+> Última atualização: 2026-12-12 (administração do servidor no Preview)
+
+## 2026-12-12 — Administração do servidor no Preview
+
+- Corrigidos o vínculo do nome na exclusão e a validação de quantidade e tamanho de características e jogos. Exclusão testada apenas com dados simulados.
+- Adicionados pesquisa e filtro por cargo em Membros, acesso a permissões por canal e categoria, Cargos, Registro de auditoria e Banimentos com pesquisa e confirmação de desbanimento. O rascunho é preservado ao fechar ferramentas.
+- Revisão conforme ECC e comparação no OpenDesign das telas de computador e celular. Ajustada a altura do seletor de cargo.
+- Chromium local no Linux com serviços simulados passou nas 348 verificações, sem erros de página. Os 21 testes de contrato passaram. A matriz Windows é executada pelo GitHub Actions no push do Preview.
+- Próxima etapa do roteiro envolve gestão e revogação de convites, transferência de propriedade e validação com diferentes perfis no Preview. Este lote não altera o banco nem a produção.
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
