@@ -1646,4 +1646,37 @@ begin
  perform set_config('request.jwt.claim.sub',b::text,true);
  if public.moderation_inbox()#>>'{0,kind}' is distinct from 'denied' then raise exception 'missing decision'; end if;
 end $test$;
+\ir ../supabase/migrations/20261213135318_server_moderation_stats.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); d jsonb; k text; ch uuid:=gen_random_uuid();
+begin
+ insert into auth.users(id) values(a),(b);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Equipe',a),(t,'Outro',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member'),(t,a,'owner');
+ perform public.moderate_server_member(s,b,'warn','privado',null);
+ select id::text into k from private.member_actions where server_id=s;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ perform public.submit_appeal(s,'warn',k,'privado');
+ begin
+  perform public.moderation_stats(s,7);
+  raise exception 'leak';
+ exception when others then if sqlerrm<>'stats_forbidden' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform public.decide_appeal(s,(select id from private.appeals where server_id=s),false,'privado');
+ insert into public.channels(id,server_id,name,kind) values(ch,s,'Texto','text');
+ insert into private.server_reports(server_id,channel_id,message_id,author_id,reporter,evidence,sent_at,reason,created_at)
+ values(s,ch,1,b,a,'privado',now(),'privado',now()),(s,ch,2,b,a,'privado',now(),'privado',now()-interval '10 days');
+ perform public.moderate_server_member(s,b,'mute','privado',5);
+ perform public.ban_member(s,b);
+ d:=public.moderation_stats(s,7);
+ if d#>>'{days,6,reports}' is distinct from '1' or d#>>'{days,6,mutes}' is distinct from '1'
+ or d#>>'{days,6,bans}' is distinct from '1' or public.moderation_stats(s,30)#>>'{days,19,reports}' is distinct from '1'
+ then raise exception 'period mismatch %',d; end if;
+ if jsonb_array_length(d->'days')<>7 or d#>>'{days,6,warnings}' is distinct from '1'
+ or d#>>'{days,6,appeals}' is distinct from '1' or d#>>'{staff,0,reviews}' is distinct from '1'
+ or d::text like '%privado%' then raise exception 'wrong totals %',d; end if;
+ if public.moderation_stats(t,30)->'staff'<>'[]' then raise exception 'cross server'; end if;
+end $test$;
+
 rollback;

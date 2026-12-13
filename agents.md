@@ -117,3 +117,5 @@ Nas punições progressivas, valide com identidades descartáveis e rollback. Ve
 Nos recursos, testar o acesso da pessoa banida fora do servidor, decisões duplicadas, hierarquia, retirada da advertência da contagem e preservação de banimentos ou silenciamentos posteriores. Usar somente contas fictícias com rollback.
 
 Ao testar avisos, confira o isolamento do sinal Realtime e da lista com identidades sintéticas, a leitura individual e o acesso após banimento. Não inclua motivos nem evidências nos sinais.
+
+Em Estatísticas, valide isolamento do servidor, permissões de moderação e auditoria, dias sem registros e filtros por data de entrada ou decisão. Use contas sintéticas com rollback e compare o gráfico com a tabela.

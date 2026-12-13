@@ -971,6 +971,7 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
+  stats_forbidden:'É preciso poder moderar membros e consultar a auditoria.',
   duplicate_appeal:'Já existe um recurso para esta medida. Consulte Meus pedidos.',
   invalid_appeal:'Medida indisponível ou já analisada. Atualize a lista.',
   warning_needs_ban:'Esta advertência implicaria banimento. Peça a um moderador com permissão para banir.',
@@ -3204,6 +3205,44 @@ function updateCenter(m,keepScroll=false) {
   if(list && keepScroll) list.scrollTop=scroll;
   if(focus?.id?.startsWith('mc-')) document.getElementById(focus.id)?.focus({preventScroll:true});
 }
+const statMetrics={reports:'Denúncias',measures:'Punições',appeals:'Recursos',reviews:'Decisões'};
+function canSeeStats(s){
+  return s && serverCan('moderate_members',s) && serverCan('view_audit_log',s);
+}
+async function openStats(parent,period=30,metric='reports'){
+  const m=A.modal={type:'mod-stats',serverId:parent.serverId,parent,period,metric};
+  render();
+  try{ m.stats=await rpc('moderation_stats',{p_server:m.serverId,p_days:period}); }
+  catch(e){m.err=errText(e);}
+  if(A?.modal===m){
+    render();
+    document.getElementById('period-'+period)?.focus({preventScroll:true});
+  }
+}
+function statsHTML(m){
+  const s=curServer();
+  if(!canSeeStats(s)||s.id!==m.serverId) return '<p>Acesso indisponível.</p>';
+  const top=`<div class="stats-top"><b>${esc(s.name)}</b><div role="group" aria-label="Período">
+    ${[7,30,90].map(n=>`<button type="button" id="period-${n}" data-act="stats-period" data-days="${n}" aria-pressed="${m.period===n}">${n} dias</button>`).join('')}</div></div>`;
+  if(!m.stats) return top+(m.err?'':'<p role="status">Carregando estatísticas…</p>');
+  const days=m.stats.days.map(d=>({...d,measures:d.warnings+d.mutes+d.bans}));
+  const sum=k=>days.reduce((n,d)=>n+d[k],0);
+  const date=d=>d.day.slice(5).split('-').reverse().join('/');
+  const k=m.metric, max=Math.max(...days.map(d=>d[k]));
+  const people=m.stats.staff;
+  const peak=Math.max(1,...people.map(p=>p.measures+p.reviews));
+  return top+`<div class="stats-grid" role="group" aria-label="Indicador do gráfico">
+    ${Object.entries(statMetrics).map(([key,label])=>`<button type="button" id="metric-${key}" data-act="stats-metric" data-key="${key}" aria-pressed="${key===k}">${label}<strong>${sum(key)}</strong></button>`).join('')}</div>
+    <section class="stats-chart"><h3>${statMetrics[k]} por dia</h3>
+    ${max?`<div class="stats-bars" aria-hidden="true">${days.map(d=>`<i title="${date(d)} · ${d[k]}" style="height:${100*d[k]/max}%"></i>`).join('')}</div>
+    <div class="stats-axis"><span>${date(days[0])}</span><span>Pico diário · ${max}</span><span>${date(days.at(-1))}</span></div>`:'<p role="status">Nenhum registro neste período.</p>'}
+    ${k==='measures'?`<p>Advertências · ${sum('warnings')} &nbsp; Silenciamentos · ${sum('mutes')} &nbsp; Banimentos · ${sum('bans')}</p>`:''}
+    <details><summary>Consultar valores diários</summary><div tabindex="0"><table><thead><tr><th>Data</th><th>${statMetrics[k]}</th></tr></thead><tbody>${days.slice().reverse().map(d=>`<tr><td>${date(d)}</td><td>${d[k]}</td></tr>`).join('')}</tbody></table></div></details></section>
+    <h3>Atividade da equipe</h3>
+    ${people.map(p=>`<article><b>${esc(p.name)}</b><small>${p.measures} punições · ${p.reviews} decisões</small>
+      <div aria-hidden="true"><i style="width:${100*(p.measures+p.reviews)/peak}%"></i></div></article>`).join('')||'<p>Sem ações da equipe neste período.</p>'}
+    <p>Inclui hoje, no horário de Brasília. Decisões são análises concluídas de denúncias e recursos. Punições incluem medidas posteriormente revogadas.</p>`;
+}
 async function loadCenter(m,returnId) {
   m.items=null; m.err=''; A.modal=m; render();
   document.getElementById('center-query')?.focus();
@@ -3615,10 +3654,15 @@ function modalHTML(m = A.modal) {
     title='Denúncias';
     body=reportsHTML(m);
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Voltar à central</button>';
+  } else if(m.type==='mod-stats'){
+    title='Estatísticas de moderação';
+    body=statsHTML(m);
+    foot='<button class="mbtn ghost" data-act="modal-close">Voltar à central</button>';
   } else if (m.type === 'moderation-center') {
     title='Central de moderação';
     body=`<div class="mc-toolbar"><input id="center-query" type="search" aria-label="Buscar membro" placeholder="Nome ou usuário" value="${esc(m.memberQuery)}">
       <button type="button" class="mbtn ghost" data-act="center-refresh" ${!m.items&&!m.err?'disabled':''}>Atualizar</button></div>
+      ${canSeeStats(curServer())?'<button type="button" class="stats-entry" data-act="stats-open">Estatísticas de moderação <span aria-hidden="true">→</span></button>':''}
       <div id="mc-content">${centerContent(m)}</div>`;
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
     foot='<button type="button" class="mbtn" data-act="reports">Denúncias</button><button type="button" class="mbtn ghost" data-act="appeal-queue">Recursos</button>'+foot;
@@ -3701,7 +3745,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !(m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !(m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -3728,7 +3772,7 @@ function modalHTML(m = A.modal) {
       <footer class="server-settings-page-foot"><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>Alterações não salvas</span>${actions}</footer>
     </main>`;
   }
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type==='mod-inbox' ? ' moderation-modal reports-modal inbox-modal' : m.type==='appeals' ? ' moderation-modal appeals-modal '+(m.item?'report-form':'reports-modal') : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'progression' ? ' moderation-modal progression-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type==='mod-stats' ? ' moderation-modal stats-modal' : m.type==='mod-inbox' ? ' moderation-modal reports-modal inbox-modal' : m.type==='appeals' ? ' moderation-modal appeals-modal '+(m.item?'report-form':'reports-modal') : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'progression' ? ' moderation-modal progression-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' || (m.type === 'channel-permissions' && m.tab === 'delete') ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
@@ -3892,6 +3936,10 @@ function closeModal(discard = false) {
       return;
     }
     if(modal.parent){ loadCenter(modal.parent); return; }
+  }
+  if(modal?.type==='mod-stats'){
+    A.modal=modal.parent; render();
+    $root.querySelector('[data-act="stats-open"]')?.focus(); return;
   }
   if(modal?.type==='reports'){ loadCenter(modal.parent); return; }
   if(modal?.type==='report-review' || modal?.center?.type==='reports'){
@@ -4477,6 +4525,21 @@ function modalAct(act, el, ev) {
           if(!r || r.decision) return true;
           A.modal={type:act,id:r.id,serverId:s.id,parent:m,text:r.evidence,reason:r.reason,note:'',decision:'resolved'};
           render(); focusModal();
+        }
+      }
+      return true;
+    }
+    case 'stats-open':
+    case 'stats-period':
+    case 'stats-metric': {
+      const m=A.modal,s=curServer();
+      if(!canSeeStats(s)||m?.serverId!==s.id) return true;
+      if(act==='stats-open'&&m.type==='moderation-center') openStats(m);
+      if(m.type==='mod-stats'){
+        if(act==='stats-period') openStats(m.parent,Number(el.dataset.days),m.metric);
+        if(act==='stats-metric'&&Object.hasOwn(statMetrics,el.dataset.key)){
+          m.metric=el.dataset.key; render();
+          document.getElementById('metric-'+m.metric)?.focus({preventScroll:true});
         }
       }
       return true;

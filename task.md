@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (avisos de moderação no Preview)
+> Última atualização: 2026-12-13 (estatísticas de moderação no Preview)
+
+## 2026-12-13 — Estatísticas de moderação no Preview
+
+- Gráficos diários, tabela, atividade da equipe e filtros de 7, 30 e 90 dias pelo horário de Brasília. Acesso com moderação e auditoria.
+- Migração 20261213135318 aplicada e testada no Supabase Preview com rollback. Verificados períodos, isolamento, permissões e ausência de conteúdo privado. Sem mudanças em Edge Functions ou produção.
+- Guias ECC e padrões de painel do OpenDesign já usados na central. Captura de 360 px e testes no Chromium Linux a 100% com serviços simulados. Verificar Windows e Vercel pelo commit.
 
 ## 2026-12-13 — Avisos de moderação no Preview
 

@@ -206,6 +206,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         if(body.p_changes) Object.assign(world.guard,body.p_changes);
         return send(200,world.guard);
       }
+      if(fn==='moderation_stats'){
+        const days=Array.from({length:body.p_days},(_,i)=>({day:new Date(Date.UTC(2026,11,13-body.p_days+i+1)).toISOString().slice(0,10),reports:i%4,appeals:0,reviews:i%2,warnings:i%3,mutes:0,bans:0}));
+        return send(200,{days,staff:[{name:'Equipe de teste',reviews:days.reduce((n,d)=>n+d.reviews,0),measures:days.reduce((n,d)=>n+d.warnings,0)}]});
+      }
       if(fn==='moderation_inbox'){
         if(body.p_read?.includes('note1')) world.notice.unread=false;
         return send(200,world.notice?[world.notice]:[]);
@@ -1095,6 +1099,24 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   // configurações gerais, identidade, prévia em tempo real e persistência
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="moderation-center"]');
+  await page.click('[data-act="stats-open"]');
+  await page.waitForSelector('#metric-reports');
+  ok('painel abre com 30 dias',await page.locator('.stats-bars i').count()===30);
+  await page.click('#period-7');
+  await page.click('#metric-measures');
+  ok('período recalcula punições',await page.innerText('#metric-measures strong')==='6');
+  await page.click('#metric-appeals');
+  ok('recursos sem dados',await page.locator('.stats-chart [role="status"]').isVisible());
+  await page.click('#period-90');
+  await page.click('#metric-reviews');
+  const statsSize=page.viewportSize();
+  await page.setViewportSize({width:360,height:740});
+  await page.screenshot({path:OUT+'/stats.png'});
+  ok('estatísticas cabem no celular',await page.locator('.stats-modal .mbody').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.click('.stats-chart summary');
+  ok('90 dias acessíveis',await page.locator('.stats-chart tbody tr').count()===90);
+  await page.setViewportSize(statsSize);
+  await page.keyboard.press('Escape');
   await page.click('[data-act="appeal-queue"]');
   await page.click('[data-act="appeal-open"]');
   await page.selectOption('#appeal-choice','accept');

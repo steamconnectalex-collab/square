@@ -155,3 +155,9 @@ Abra o avatar → **Avisos de moderação**. O contador mostra quantos dos 30 av
 A equipe autorizada recebe denúncias pendentes de canais que pode consultar. O membro recebe advertências, mudanças de silenciamento, banimentos e decisões de recursos, inclusive fora do servidor. O histórico começa com a ativação desta versão.
 
 O aplicativo aberto usa Supabase Realtime e confere a lista ao recuperar a conexão, voltar à tela e a cada minuto. Não perturbe preserva o contador sem exibir alertas temporários. Não há envio por e-mail ou notificação do sistema com o app fechado.
+
+## Estatísticas de moderação no Preview
+
+Em **Central de moderação → Estatísticas de moderação**, escolha 7, 30 ou 90 dias e selecione o indicador para consultar as barras e a tabela diária. O painel exige as permissões de moderar membros e consultar o registro de auditoria. Os dados abrangem o servidor inteiro e incluem hoje no horário de Brasília.
+
+Denúncias e recursos contam pela data de entrada. Decisões contam pela data de conclusão, inclusive quando a solicitação é anterior ao período. Punições contam cada advertência, silenciamento e banimento registrado na auditoria, mesmo que revogado depois. A atividade da equipe soma punições e decisões atribuídas a cada pessoa. Os totais refletem registros preservados no servidor, sem motivos ou evidências.

@@ -842,3 +842,31 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .ub-me>.notice-count{position:absolute;left:18px;top:0;z-index:1;pointer-events:none}
 .inbox-modal article{overflow-wrap:anywhere}
 .inbox-modal article .mbtn{margin-top:6px;min-height:40px}
+
+.mc-modal .stats-entry{flex:none;display:flex;justify-content:space-between;align-items:center;background:#f2efff;color:#503595;font-size:14px;font-weight:650;padding:12px;border-radius:10px}
+.stats-entry span{font-size:18px}
+.modal.stats-modal{width:min(680px,calc(100vw - 20px));max-width:680px;max-height:calc(100dvh - 20px)}
+.stats-modal .mbody{overflow:auto;overflow-wrap:anywhere;font-size:14px}
+.stats-top,.stats-axis,.stats-modal article{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.stats-top button,.stats-grid button{padding:10px;color:#584b79;background:#f5f3fb;font-size:13px;border-radius:10px}
+.stats-top div{display:flex;gap:4px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:15px 0}
+.stats-grid button{text-align:left;padding:12px}
+.stats-grid strong{display:block;margin-top:4px;font-size:24px}
+.stats-modal [aria-pressed=true]{background:#6145bf;color:white}
+.stats-modal :focus-visible,.stats-entry:focus-visible{outline:2px solid #8963ed;outline-offset:2px}
+.stats-chart{padding:14px;border:1px solid #dfd9ef;border-radius:14px}
+.stats-modal h3{font-size:15px;margin:16px 0 12px}
+.stats-chart h3{margin-top:0}
+.stats-bars{height:116px;display:flex;align-items:flex-end;gap:1px;justify-content:space-evenly;background:repeating-linear-gradient(to top,#eeeaf8 0 1px,transparent 1px 29px)}
+.stats-bars i,.stats-modal article i{display:block;background:#7856da;border-radius:4px 4px 0 0;flex:1;max-width:38px}
+.stats-bars i:hover{background:#392572}
+.stats-axis,.stats-modal small,.stats-modal .mbody p{font-size:12px;line-height:1.5;color:#62577b;margin-top:6px}
+.stats-chart summary{cursor:pointer;color:#5436a3;padding-top:10px;font-weight:600}
+.stats-chart details>div{max-height:160px;overflow:auto;overscroll-behavior:contain}
+.stats-chart table{width:100%;text-align:left;font-size:13px}
+.stats-chart th{position:sticky;top:0;background:#f5f2ff}
+.stats-modal article{margin-bottom:14px}
+.stats-modal article div{width:100%;border-radius:6px;background:#eeeaf8}
+.stats-modal article i{height:6px;border-radius:6px;max-width:none}
+@media(max-width:520px){.stats-grid{grid-template-columns:1fr 1fr}.stats-modal .mbody{padding:12px}.stats-grid button{padding:8px 12px}.stats-grid strong{font-size:20px}}
