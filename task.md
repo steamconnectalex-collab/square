@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (central de moderação no Preview)
+> Última atualização: 2026-12-13 (denúncias no Preview)
+
+## 2026-12-13 — Denúncias de mensagens no Preview
+
+- Denúncia pelo menu da mensagem, fila paginada, evidência textual, moderação e decisões justificadas. Anexos não são copiados. Sem revisor elegível, a denúncia permanece pendente.
+- Migração 20261213122404 aplicada ao Preview. Teste transacional com rollback aprovado. Nenhuma Edge Function alterada.
+- Revisão com referências do OpenDesign e guias ECC, captura móvel de 360 px, 426 verificações em Chromium Linux a 100% com serviços simulados e 21 contratos aprovados. Verificar Windows e Vercel pelo commit.
 
 ## 2026-12-13 — Central de moderação no Preview
 

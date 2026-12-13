@@ -1492,4 +1492,37 @@ begin
  exception when others then if sqlerrm<>'guard_links' then raise; end if; end;
 end $test$;
 
+\ir ../supabase/migrations/20261213122404_server_message_reports.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); mid bigint; rid bigint; q jsonb;
+begin
+ insert into auth.users(id) values(a),(b),(c);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Reports',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member'),(s,c,'member');
+ insert into public.channels(id,server_id,name,kind) values(t,s,'Texto','text');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ insert into public.messages(channel_id,author_id,content) values(t,b,'Original') returning id into mid;
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ perform public.report_server_message(s,mid,'Teste');
+ begin
+  perform public.report_server_message(s,mid,'Teste');
+  raise exception 'duplicate';
+ exception when others then if sqlerrm<>'report_duplicate' then raise; end if; end;
+ begin
+  perform public.server_report_queue(s,false,null);
+  raise exception 'leak';
+ exception when others then if sqlerrm<>'missing_permission:moderate_members' then raise; end if; end;
+ delete from public.messages where id=mid;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ q:=public.server_report_queue(s,false,null);
+ if q#>>'{0,evidence}' is distinct from 'Original' or (q->0)?'reporter' then raise exception 'bad evidence'; end if;
+ rid:=(q#>>'{0,id}')::bigint;
+ perform public.review_server_report(s,rid,'resolved','Revisado');
+ begin
+  perform public.review_server_report(s,rid,'dismissed','Duplicado');
+  raise exception 'double review';
+ exception when others then if sqlerrm<>'report_unavailable' then raise; end if; end;
+ if public.server_report_queue(s,true,null)#>>'{0,note}' is distinct from 'Revisado' then raise exception 'missing decision'; end if;
+end $test$;
 rollback;

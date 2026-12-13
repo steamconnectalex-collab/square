@@ -207,6 +207,16 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         return send(200,world.guard);
       }
       if (fn === 'latest_member_notice') return send(200,null);
+      if(fn==='report_server_message'){
+        const msg=world.messages.find(x=>String(x.id)===String(body.p_message));
+        world.report={id:1,author_id:msg.author_id,channel:'Geral',sent_at:msg.created_at,created_at:msg.created_at,evidence:msg.content,reason:body.p_reason};
+        return send(204,null);
+      }
+      if(fn==='server_report_queue') return send(200,world.report && !!world.report.decision===body.p_closed?[world.report]:[]);
+      if(fn==='review_server_report'){
+        Object.assign(world.report,{decision:body.p_decision,note:body.p_note,reviewer:'u1',reviewed_at:new Date().toISOString()});
+        return send(204,null);
+      }
       if (fn === 'server_moderation_center') return send(200,world.cases?.length?[{
         id:'u2',warnings:world.cases.filter(item=>item.action==='warn').length,
         until:world.until,action:world.cases[0].action,created_at:world.cases[0].created_at
@@ -929,6 +939,14 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   wsConn.send(JSON.stringify({ topic: 'realtime:sq', event: 'postgres_changes', payload: { data: { type: 'INSERT', record: row } } }));
   await page.waitForFunction(() => /Oi do outro lado/.test(document.getElementById('msgs').textContent), null, { timeout: 4000 });
   ok('mensagem de outro usuário chega na hora (tempo real)', true);
+  const target=page.locator('[data-message-id="'+row.id+'"]').first();
+  await target.hover();
+  await target.locator('[data-act="message-menu"]').click();
+  await page.click('[data-act="report-message"]');
+  await page.fill('#report-note','Teste <b>seguro</b>');
+  await page.click('.report-form [data-act="modal-submit"]');
+  await page.waitForSelector('.report-form',{state:'detached'});
+  ok('denúncia envia a mensagem correta',world.report?.evidence===row.content);
   // filtro de spam: 2+ links de quem não é amigo ficam recolhidos
   const spam = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: 'GANHE http://a.example/x http://b.example/y', created_at: new Date().toISOString(), edited_at: null };
   world.messages.push(spam);
@@ -1031,6 +1049,23 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   // configurações gerais, identidade, prévia em tempo real e persistência
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="moderation-center"]');
+  await page.click('[data-act="reports"]');
+  await page.waitForSelector('.report-list article');
+  ok('fila preserva texto sem injetar HTML',(await page.innerText('.report-list')).includes('<b>seguro</b>'));
+  const reportSize=page.viewportSize();
+  await page.setViewportSize({width:360,height:740});
+  await page.screenshot({path:OUT+'/reports.png'});
+  ok('fila cabe no celular',await page.locator('.report-list').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.setViewportSize(reportSize);
+  await page.click('[data-act="report-review"]');
+  await page.selectOption('#decision','dismissed');
+  await page.fill('#report-note','Revisado');
+  await page.click('.report-form [data-act="modal-submit"]');
+  await page.waitForSelector('.report-list [role="status"]');
+  await page.click('[data-act="report-tab"][data-mode="1"]');
+  await page.waitForSelector('.report-list article');
+  ok('decisão na fila concluída',world.report.decision==='dismissed' && (await page.innerText('.report-list')).includes('Revisado'));
+  await page.keyboard.press('Escape');
   await page.click('#mc-warn');
   await page.waitForSelector('.mc-list .mnote');
   ok('central abre pelo menu e filtra advertidos',await page.getAttribute('#mc-warn','aria-pressed')==='true');

@@ -819,3 +819,13 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
   .mc-modal .mbtn{padding:0 10px}
 }
 @media(max-height:520px){.mc-modal #mc-content{flex:none}}
+
+.modal.reports-modal{max-width:580px;width:min(580px,calc(100vw - 24px))}
+.reports-modal .mbody{display:flex;flex-direction:column;min-height:0;gap:14px}
+.report-tabs,.report-actions{display:flex;gap:8px;flex-wrap:wrap}
+.report-tabs .mbtn{flex:1;min-height:42px;padding:0 6px}
+.report-tabs [aria-pressed=true]{background:#6145bf;color:white}
+.report-list{overflow:auto;max-height:56dvh;overscroll-behavior:contain;scrollbar-width:thin}
+.mod-panel blockquote{margin:8px 0 14px;padding:12px;background:#f4f1ff;border-left:3px solid #7455ce;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:24dvh;overflow:auto;overscroll-behavior:contain}
+.report-list article,.report-form .mod-panel{overflow-wrap:anywhere;line-height:1.45}
+.report-actions{margin-top:12px}

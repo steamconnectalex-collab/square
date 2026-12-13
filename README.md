@@ -125,3 +125,9 @@ São permitidas dez entradas em 30 segundos por servidor, incluindo reentradas. 
 Abra o menu do servidor ou entre em **Configurações do servidor → Central de moderação**. É preciso ter a permissão **Advertir e silenciar membros**. Os contadores consideram somente pessoas que você pode moderar. Uma pessoa pode estar em **Silenciados** e **Advertidos** ao mesmo tempo.
 
 Busque pelo nome ou usuário. Selecione **Moderar** para conferir os motivos no histórico individual e aplicar ou remover uma medida. Ao voltar, a central atualiza a lista e mantém a busca e o filtro. Silenciamentos vencidos saem do filtro automaticamente. Use **Atualizar** para consultar medidas aplicadas por outros moderadores.
+
+## Denúncias de mensagens no Preview
+
+Nas mensagens de outras pessoas em canais do servidor, abra **… → Denunciar mensagem** e explique o motivo. A evidência guarda os primeiros 4.000 caracteres no momento do envio e indica se havia anexo. A exclusão da mensagem preserva a evidência. A exclusão do canal ou servidor remove seus registros.
+
+Em **Central de moderação → Denúncias**, consulte pendentes e concluídas. **Moderar** abre as medidas individuais. **Analisar** registra uma decisão com justificativa. A fila omite a identidade de quem denunciou. Só pode analisar quem tem acesso ao canal, permissão para moderar e cargo acima do autor, sem ser parte da denúncia. Sem revisor elegível a denúncia permanece pendente.
