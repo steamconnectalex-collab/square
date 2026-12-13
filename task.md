@@ -6,6 +6,8 @@
 
 ## 2026-12-13 — Reincidência do AutoMod no Preview
 
+- Após falhas intermitentes no salvamento de descrição do canal e do nome de regra, o foco inicial passou a ser síncrono. Testes adicionais conferem valores antes de salvar. Revalidar Chrome e Edge nas três escalas.
+
 - O proprietário pode ativar advertências por bloqueios em 24 horas. Silenciamento pela configuração progressiva, banimento somente manual. Rascunhos preservados em bloqueios.
 - Migração 20261213164220 registrada e verificada no Supabase Preview. Testes com rollback cobrem reenvios, expiração, edição, auditoria, permissões, silenciamento e ausência de banimento automático. Nenhuma alteração nas Edge Functions ou produção.
 - Revisão pelos padrões da central e guias ECC. Validação com serviços simulados em Chromium no Linux a 100%. Verificar Vercel e Windows no commit.

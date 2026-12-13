@@ -3932,7 +3932,10 @@ async function uploadServerAsset(input) {
     render();
   }
 }
-function focusModal() { setTimeout(() => { const f = document.querySelector('.modal [data-mf]'); if (f) f.focus(); }, 0); }
+function focusModal() {
+  // render() is synchronous. A deferred focus can steal the next keystroke.
+  $root.querySelector('.modal:not([inert] *) [data-mf]')?.focus();
+}
 async function storageCall(method, path, body, type, bucket) {
   const t = await freshToken(); if (!t) throw { message: 'not_authenticated', status: 401 };
   const h = { apikey: C.SUPABASE_KEY, authorization: 'Bearer ' + t };

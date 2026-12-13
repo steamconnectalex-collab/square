@@ -848,6 +848,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   const firstVoice=world.channels.find(c=>c.server_id===roleServerId && c.kind==='voice');
   await gear(firstText.id);
   await page.fill('#ch-description','Notícias da comunidade');
+  ok('descrição permanece no campo correto',await page.inputValue('#ch-description')==='Notícias da comunidade');
   await page.fill('#ch-icon','🌙');
   await page.selectOption('#ch-slow','30');
   await page.screenshot({path:OUT+'/channel-editor.png'});
@@ -1256,6 +1257,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="am-edit"]');
   await page.fill('#am-name','Editada');
   await page.fill('#am-domains','https://inválido');
+  ok('editar domínio preserva nome exato',await page.inputValue('#am-name')==='Editada' && await page.inputValue('#am-domains')==='https://inválido');
   await page.selectOption('#am-links','off');
   await page.click('.am-modal [data-act="modal-submit"]');
   await page.waitForSelector('.am-row:has-text("Editada")');
