@@ -99,3 +99,5 @@ Ao alterar as configurações, verifique o retorno do foco e a preservação do 
 Ao validar Aparência, verifique se o navegador decodifica as miniaturas, o ícone e o banner antes de salvar, com a política de imagens da Vercel. Para revogação e transferência de propriedade, use identidades e servidores sintéticos em transações com rollback. O teste de integração está em `tests/server-invites-db.test.sql`.
 
 Nas engrenagens de canais e categorias, teste as regras com a identidade real do ator simulado no JWT. Verifique a visibilidade com a conta do membro, pois gestores podem ver canais privados. Confira a ordenação com arraste e setas, a largura do texto junto ao controle de acesso e a sobreposição dos editores no celular.
+
+Nos testes de moderação, use somente membros fictícios. Verifique hierarquia, acesso aos motivos, isolamento por servidor, expiração e remoção antecipada. Confirme que a restauração de permissão mantém o microfone sob controle do usuário.

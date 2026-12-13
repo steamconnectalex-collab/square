@@ -1384,4 +1384,42 @@ begin
   exception when others then if sqlerrm <> 'category_not_empty' then raise; end if; end;
 end $case$;
 
+\ir ../supabase/migrations/20261213112325_member_moderation_and_roles.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); r uuid;
+begin
+ insert into auth.users(id) values(a),(b),(c);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Equipe',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member'),(s,c,'member');
+ insert into public.channels(id,server_id,name,kind) values(t,s,'Texto','text'),(v,s,'Voz','voice');
+ r:=public.create_server_role_full(s,'Equipe','#5544AA',array['moderate_members'],'solid','','#5544AA','#CCAAFF');
+ perform public.assign_server_role(s,b,r,true);
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ if public.has_server_permission(s,'kick_members') then raise exception 'extra grants'; end if;
+ begin
+  perform public.moderate_server_member(s,a,'warn','teste',null);
+  raise exception 'owner accepted';
+ exception when others then if sqlerrm<>'role_hierarchy_violation' then raise; end if; end;
+ perform public.moderate_server_member(s,c,'warn','aviso',null);
+ perform public.moderate_server_member(s,c,'mute','teste',5);
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ if private.can_post(t) or public.can_speak_in_channel(v) or not private.can_view_channel(t) then raise exception 'bad timeout'; end if;
+ if jsonb_array_length(public.member_moderation_history(s,c)->'items')<>2 then raise exception 'missing notices'; end if;
+ begin
+  perform public.member_moderation_history(s,b);
+  raise exception 'history leaked';
+ exception when others then if sqlerrm<>'missing_permission:moderate_members' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ perform public.moderate_server_member(s,c,'unmute','liberado',null);
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ if not private.can_post(t) or not public.can_speak_in_channel(v) then raise exception 'not restored'; end if;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ perform public.moderate_server_member(s,c,'mute','expiração',5);
+ update private.member_actions set expires_at=now()-interval '1 second' where server_id=s and action='mute';
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ if not private.can_post(t) or not public.can_speak_in_channel(v) then raise exception 'timeout expired'; end if;
+ if (select count(*) from public.server_audit_logs where server_id=s and action in ('member.warn','member.mute','member.unmute'))<>4 then raise exception 'audit missing'; end if;
+end $test$;
+
 rollback;

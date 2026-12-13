@@ -754,3 +754,24 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
  .server-audit-modal .server-audit-controls select{width:100%}
  .modal.channel-permissions-modal{width:100%;max-width:100%;height:min(680px,calc(100dvh - 20px))}
 }
+
+.role-summary,.role-palette,.role-palette button{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.role-summary,.role-palette{margin-bottom:16px}
+.role-summary{justify-content:space-between;font-size:13px;overflow-wrap:anywhere}
+.role-summary summary{cursor:pointer;font-weight:700}
+.role-palette button{padding:9px 12px;border-radius:12px;background:#f5f3fc;font-size:13px;color:#453678}
+.role-palette i{width:20px;height:20px;border-radius:50%}
+.role-palette button:hover{background:#e9e2ff}
+.mback:has(.moderation-modal){z-index:151}
+.modal.moderation-modal{max-width:510px;color:#2d2548;background:white;overflow:hidden}
+.moderation-modal .mhead{background:#f3efff;padding:18px 20px;overflow-wrap:anywhere}
+.moderation-modal .mbody{padding:18px;overscroll-behavior:contain}
+.mod-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow-wrap:anywhere}
+.mod-panel .mf{margin:0}
+.mod-panel [hidden]{display:none}
+.mod-panel select,.mod-panel textarea{width:100%;padding:12px;background:#faf9ff;border:1px solid #ddd6f6;border-radius:10px;font:inherit;font-size:14px;color:#2d2548}
+.mod-panel .mod-status{margin:0;padding:12px;background:#eee9ff;border-radius:10px;color:#503a95;font-size:13px;font-weight:650}
+.mod-panel small{display:block;color:#65597f;margin-top:4px;line-height:1.45}
+.mod-panel article{border-top:1px solid #e8e4f4;padding-top:12px;font-size:14px}
+.mod-panel h3,.mod-panel article p{font-size:14px;margin:6px 0}
+.moderation-modal .mfoot{flex-wrap:wrap;gap:6px}

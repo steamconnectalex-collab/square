@@ -201,6 +201,15 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       }
       if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
       if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
+      if (fn === 'latest_member_notice') return send(200,null);
+      if (fn === 'member_moderation_history') return send(200,{items:world.cases||[],until:world.until});
+      if (fn === 'moderate_server_member') {
+        world.cases ||= [];
+        world.cases.unshift({action:body.p_action,reason:body.p_reason,created_at:new Date().toISOString()});
+        if(body.p_action==='mute') world.until=new Date(Date.now()+body.p_minutes*60000).toISOString();
+        if(body.p_action==='unmute') world.until=null;
+        return send(204,null);
+      }
       if (fn === 'manage_channel_settings') {
         const {p_scope,p_id,p_action,p_data} = body;
         const rows=p_scope==='category'?world.categories:world.channels;
@@ -697,6 +706,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#mf-role-name', 'Nome temporário');
   await page.click('[data-act="server-role-reset"]');
   ok('Redefinir restaura o cargo originalmente carregado', await page.inputValue('#mf-role-name') === 'Moderador' && await page.locator('.server-role-preview .mrole-badge').innerText().then((x) => x.includes('Moderador')));
+  await page.click('[data-act="role-copy"]');
+  await page.click('[data-act="role-palette"][data-start="#146590"]');
+  ok('duplicação e paleta preservam o cargo original',await page.inputValue('#mf-role-name')==='Cópia de Moderador' && role.name==='Moderador' && await page.inputValue('#mf-role-color')==='#146590');
+  await page.screenshot({path:OUT+'/palette.png'});
   await page.click('.server-roles-modal [data-act="modal-close"]');
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-roles"]');
@@ -1057,6 +1070,17 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
   await settingsTab('members');
+  await page.click('[data-member="u2"] [data-tool="moderation"]');
+  for(const measure of ['warn','mute','unmute']){
+    await page.selectOption('#mod-kind',measure);
+    await page.fill('#mod-reason','Teste '+measure);
+    if(measure==='mute') await page.screenshot({path:OUT+'/moderation.png'});
+    page.once('dialog',dialog=>dialog.accept());
+    await page.click('.moderation-modal [data-act="modal-submit"]');
+    await page.waitForFunction(value=>document.querySelector('.mod-panel article p')?.textContent==='Teste '+value,measure,{timeout:5000});
+    ok('moderação '+measure,world.cases[0].action===measure);
+  }
+  await page.keyboard.press('Escape');
   await page.fill('#member-query', 'xyz-inexistente');
   ok('busca de membros mostra lista vazia', await page.locator('.srv-admin-empty').isVisible());
   await page.fill('#member-query', '');

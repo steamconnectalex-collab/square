@@ -4,6 +4,11 @@
 >
 > Última atualização: 2026-12-13 (canais e categorias no Preview)
 
+## 2026-12-13 — Cargos e moderação no Preview
+
+- Duplicação, paletas e membros do cargo. Advertência e silenciamento com permissão própria, histórico pessoal e auditoria.
+- Migração 20261213112325 aplicada ao Preview com testes transacionais de contas sintéticas. Revisão com ECC, referências do OpenDesign e capturas do navegador. Validar a matriz Windows pelo GitHub Actions.
+
 ## 2026-12-13 — Ferramentas administrativas e engrenagens de canais e categorias no Preview
 
 - Revisão com ECC e comparação de capturas no OpenDesign. Cargos, permissões, membros, banimentos e auditoria receberam ajustes de leitura, botões e rolagem. As ações de cargo ficam na segunda linha em telas pequenas.

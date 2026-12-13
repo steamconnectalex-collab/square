@@ -103,3 +103,11 @@ Use a engrenagem ou abra **Configurações do servidor → Canais e permissões*
 A opção de privacidade nega a visualização geral no nível selecionado. Exceções por cargo ou pessoa continuam valendo. Desativar a restrição local restaura a herança. Em Permissões, sincronizar remove as exceções do canal e passa a seguir a categoria. Mudar de categoria mantém as exceções locais.
 
 Arraste dentro de um grupo ou use as setas para reordenar. Para trocar um canal de categoria, selecione a nova categoria em Geral. Duplicar copia as configurações e permissões salvas, sem histórico ou canais filhos. A exclusão exige o nome salvo e só é permitida para categorias vazias, salas sem participantes ativos e canais de texto que não sejam o último do servidor.
+
+### Moderação de membros
+
+Em Cargos, conceda **Advertir e silenciar membros** a um cargo acima do membro que será moderado. A opção não concede expulsão ou banimento. Administradores e o proprietário já têm acesso, respeitando a hierarquia. A duplicação cria um rascunho com a aparência e as permissões do cargo, sem copiar os membros ou a posição.
+
+Em Membros ou no perfil do servidor, selecione **Moderar**. Informe o motivo e confirme. O silenciamento restringe mensagens e fala no servidor por 5 ou 15 minutos, 1 ou 6 horas, 1 ou 7 dias. A leitura e a escuta continuam disponíveis. A sala de voz atualiza a permissão na próxima verificação da chamada. Após o término, o usuário pode reativar o microfone.
+
+O menu **Meus avisos** mostra as últimas 50 medidas. O aplicativo verifica novidades ao entrar no servidor e a cada minuto enquanto ele está visível. A auditoria registra a ação sem incluir o motivo.
