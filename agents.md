@@ -95,3 +95,5 @@ Em toda entrega, use o ECC para orientar a implementação, os testes e a revis�
 ### Validação da administração do servidor
 
 Ao alterar as configurações, verifique o retorno do foco e a preservação do rascunho ao fechar ferramentas. Confira o filtro por cargo, a hierarquia, as ações no celular e as listas nos limites. Para testar exclusão, use somente o servidor fictício dos testes. Cubra nome inválido, recusa do serviço e sucesso.
+
+Ao validar Aparência, verifique se o navegador decodifica as miniaturas, o ícone e o banner antes de salvar, com a política de imagens da Vercel. Para revogação e transferência de propriedade, use identidades e servidores sintéticos em transações com rollback. O teste de integração está em `tests/server-invites-db.test.sql`.

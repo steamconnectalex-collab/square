@@ -128,6 +128,7 @@ create table public.server_members (
   primary key (server_id, user_id)
 );
 create table public.server_invites (
+  created_at timestamptz not null default now(),
   code text primary key,
   server_id uuid not null references public.servers(id),
   created_by uuid not null,
@@ -1280,4 +1281,56 @@ $audit_admin$;
 
 reset role;
 
+\ir ../supabase/migrations/20261213023324_server_admin_actions.sql
+do $test$
+declare
+  a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid();
+  r uuid:=gen_random_uuid();
+  s uuid:=gen_random_uuid(); token text:=left(replace(gen_random_uuid()::text,'-',''),9);
+begin
+  insert into auth.users(id) values (a),(b),(c);
+  insert into public.servers(id,owner_id,name) values(s,a,'Teste Shiqi');
+  insert into public.server_members(server_id,user_id,role,temporary_membership)
+    values(s,a,'owner',false),(s,b,'member',false),(s,c,'member',true);
+  insert into public.server_invites(code,server_id,created_by) values(token,s,a);
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  begin
+    perform public.transfer_server_ownership(s,c,'Teste Shiqi');
+    raise exception 'non-owner accepted';
+  exception when others then if sqlerrm <> 'owner_required' then raise; end if; end;
+  begin
+    perform public.revoke_server_invite(s,token);
+    raise exception 'member revoked';
+  exception when others then if sqlerrm <> 'missing_permission:manage_invites' then raise; end if; end;
+  insert into public.server_roles(id,server_id,name,position,permissions,created_by)
+    values(r,s,'Convites',5,array['manage_invites'],a);
+  insert into public.server_member_roles(server_id,user_id,role_id,assigned_by) values(s,b,r,a);
+  if jsonb_array_length(public.list_server_invites(s))<>1 then raise exception 'delegated list failed'; end if;
+  begin
+    perform public.transfer_server_ownership(s,b,'Teste Shiqi');
+    raise exception 'delegated transfer accepted';
+  exception when others then if sqlerrm <> 'owner_required' then raise; end if; end;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  begin
+    perform public.transfer_server_ownership(s,c,'Teste Shiqi');
+    raise exception 'temporary accepted';
+  exception when others then if sqlerrm <> 'invalid_recipient' then raise; end if; end;
+  begin
+    perform public.transfer_server_ownership(s,b,'errado');
+    raise exception 'name mismatch accepted';
+  exception when others then if sqlerrm <> 'server_name_confirmation_mismatch' then raise; end if; end;
+  if jsonb_array_length(public.list_server_invites(s))<>1 then raise exception 'missing invite'; end if;
+  perform public.revoke_server_invite(s,token);
+  begin
+    perform public.join_server_with_invite(token);
+    raise exception 'revoked invite accepted';
+  exception when others then if sqlerrm <> 'invalid_invite' then raise; end if; end;
+  perform public.transfer_server_ownership(s,b,'Teste Shiqi');
+  if not exists(select 1 from public.servers where id=s and owner_id=b)
+    or not exists(select 1 from public.server_members where server_id=s and user_id=b and role='owner')
+    or not exists(select 1 from public.server_members where server_id=s and user_id=a and role='member')
+    or not exists(select 1 from public.server_audit_logs where server_id=s and action='invite.revoked')
+    or not exists(select 1 from public.server_audit_logs where server_id=s and target_id=b and action='server.updated')
+    then raise exception 'inconsistent transfer or missing audit'; end if;
+end $test$;
 rollback;

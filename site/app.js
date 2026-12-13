@@ -1340,7 +1340,7 @@ function serverSettingsPreviewHTML(modal) {
     ? "background-image:linear-gradient(90deg,rgba(20,18,30,.22),rgba(20,18,30,.08)),url('" + esc(banner) + "')"
     : "background-image:linear-gradient(120deg," + esc(d.gradientStart) + "," + esc(d.gradientEnd) + ")";
   return '<aside class="server-settings-preview" data-scroll-key="server-settings-preview">' +
-    '<span class="server-preview-kicker">PRÉ-VISUALIZAÇÃO · AO VIVO</span>' +
+    '<span class="server-preview-kicker">Prévia do servidor</span>' +
     '<div class="server-preview-card" style="--preview-accent:' + esc(d.accentColor) + '">' +
       '<div class="server-preview-banner" style="' + bannerStyle + '"></div>' +
       '<div class="server-profile-preview-gradient" aria-label="Prévia do gradiente" style="background:linear-gradient(120deg,' + esc(d.gradientStart) + ',' + esc(d.gradientEnd) + ')"></div>' +
@@ -1352,7 +1352,7 @@ function serverSettingsPreviewHTML(modal) {
       '<div class="server-preview-games"><b>Jogos</b><div>' + (d.games.length ? d.games.slice(0, 20).map((x) => '<span>' + esc(x) + '</span>').join('') : '<small>Nenhum jogo selecionado</small>') + '</div></div>' +
       '<div class="server-preview-accent" style="background:' + esc(d.accentColor) + '"></div>' +
       '<div class="server-preview-gradient" style="background:linear-gradient(120deg,' + esc(d.gradientStart) + ',' + esc(d.gradientEnd) + ')"></div>' +
-    '</div><p class="server-preview-note">Prévia local. As mudanças só são publicadas depois de salvar.</p></aside>';
+    '</div><p class="server-preview-note">Só você vê as alterações até salvar.</p></aside>';
 }
 function rolePreviewHTML(modal) {
   const role = {
@@ -1515,7 +1515,7 @@ async function loadWorld(paint) {
         .catch(() => sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc')
           .catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'))),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id&server_id=not.is.null&order=position.asc'),
-      sb('/rest/v1/server_members?select=server_id,user_id,role'),
+      sb('/rest/v1/server_members?select=server_id,user_id,role,temporary_membership'),
       sb('/rest/v1/server_categories?select=id,server_id,name,position&order=position.asc'),
       sb('/rest/v1/friendships?select=user_a,user_b,requester,status,note,created_at'),
       sb('/rest/v1/channels?select=id&kind=eq.dm'),
@@ -1577,7 +1577,7 @@ async function loadWorld(paint) {
         const inherited = roles.filter((r) => r.is_default);
         const p = person(P[m.user_id], m.user_id, m.role);
         return Object.assign(p, {
-          roleIds,
+          roleIds, temporary: !!m.temporary_membership,
           serverRoles: assignedRoles,
           roleNames: assignedRoles.map((r) => r.name),
           roleBadges: assignedRoles.map((r) => ({ name: r.name, color: r.color, style: r.style, icon: r.icon, gradient_start: r.gradient_start, gradient_end: r.gradient_end })),
@@ -2786,7 +2786,7 @@ function serverAuditActionLabel(action) {
 function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if (action === 'server.updated') {
-    const names = { name:'nome', description:'descrição', is_public:'visibilidade', icon_path:'ícone', banner_path:'banner', accent_color:'cor principal', gradient_start:'início do gradiente', gradient_end:'fim do gradiente', tags:'características', games:'jogos' };
+    const names = { owner_id:'propriedade', name:'nome', description:'descrição', is_public:'visibilidade', icon_path:'ícone', banner_path:'banner', accent_color:'cor principal', gradient_start:'início do gradiente', gradient_end:'fim do gradiente', tags:'características', games:'jogos' };
     const fields = Array.isArray(d.changed_fields) ? d.changed_fields.map((x) => names[x] || x) : [];
     return fields.length ? 'Alterações: ' + fields.join(', ') : 'Dados do servidor atualizados';
   }
@@ -2861,6 +2861,60 @@ function profileExternalConnectionsHTML(modal) {
       (expanded ? '<a class="pconnection-name" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.display_name) + '" aria-label="' + esc(label + ': ' + x.display_name + ' — abrir perfil externo') + '">' + esc(shortName) + '<span class="pconnection-external" aria-hidden="true">↗</span></a>' : '') +
       '</div>';
   }).join('') + '</div></section>';
+}
+
+const settingsIcons = () => ({
+  overview: D.grid, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
+  invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
+  ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
+});
+const settingIcon = key => ic(settingsIcons()[key] || D.gear, 17, 'currentColor');
+function inviteAdminHTML(m, s) {
+  const labels = {active:'Ativo', expired:'Expirado', exhausted:'Limite atingido'};
+  return `<h3>Convites</h3><p class="mnote">Acompanhe o uso dos links. Revogar um convite impede novas entradas por ele.</p>
+    <button class="mbtn ghost" type="button" data-act="invites-refresh" ${m.busy ? 'disabled' : ''}>Atualizar lista</button>
+    ${!m.links ? '<p role="status">' + (m.err ? 'Lista indisponível.' : 'Carregando…') + '</p>' :
+      !m.links.length ? '<p class="mnote">Nenhum convite encontrado.</p>' :
+      m.links.map(link => {
+        const channel = s.voice.find(c => c.id === link.voice_channel_id);
+        const expiry = link.expires_at ? new Date(link.expires_at).toLocaleString('pt-BR') : 'Sem vencimento';
+        const confirming = m.revokeCode === link.code;
+        return `<div class="srv-admin-row"><strong>shiqi.gg/${esc(link.code)}
+          <small>${esc(labels[link.state])} · Usos ${Number(link.uses)} / ${link.max_uses || '∞'} · ${expiry}</small>
+          <small>${channel ? esc(channel.name) : 'Servidor'}${link.temporary ? ' · Associação temporária' : ''}</small></strong>
+          ${confirming ? '<button type="button" class="mbtn ghost" data-act="invite-cancel-revoke">Cancelar</button>' : ''}
+          <button type="button" class="mbtn ${confirming ? 'danger' : 'ghost'}" data-act="invite-revoke" data-code="${esc(link.code)}" ${m.busy ? 'disabled' : ''}>${confirming ? 'Confirmar revogação' : 'Revogar'}</button></div>`;
+      }).join('')}`;
+}
+async function refreshInvites(m) {
+  const request = m.inviteRequest = (m.inviteRequest || 0) + 1;
+  m.revokeCode = ''; m.links = null; m.err = ''; render();
+  try {
+    const rows = await rpc('list_server_invites', {p_server:m.serverId});
+    if (request === m.inviteRequest) m.links = rows || [];
+  } catch (error) { if (request === m.inviteRequest && m.section === 'invites') m.err = errText(error); }
+  if (A.modal === m && m.section === 'invites') render();
+}
+function updateServerConfirmation(m, field, value) {
+  if (field === 'confirmName') { m.confirmName = value; return true; }
+  if (field !== 'recipient') return false;
+  if (m.recipient !== value) {
+    m.recipient = value; m.confirmName = '';
+    const input = document.getElementById('owner-confirm');
+    if (input) input.value = '';
+  }
+  return true;
+}
+function ownershipHTML(m, s) {
+  const eligible = Object.values(s.byId).filter(p => p.id !== s.owner && !p.temporary);
+  return `<h3>Transferir propriedade</h3>
+    <p class="mnote">O novo proprietário terá controle total do servidor, inclusive para excluí-lo. Você continuará como membro e poderá perder acesso às configurações.</p>
+    <div class="mf"><label for="owner-target">Novo proprietário</label>
+      <select id="owner-target" data-app-bind="m:recipient"><option value="">Escolha um membro permanente</option>
+      ${eligible.map(p => `<option value="${esc(p.id)}" ${p.id === m.recipient ? 'selected' : ''}>${esc(p.name)} · @${esc(p.user || p.id)}</option>`).join('')}</select></div>
+    <p class="mnote">Para confirmar, digite o nome exato do servidor <b>${esc(s.name)}</b>.</p>
+    ${mField('owner-confirm','Nome do servidor','confirmName',m.confirmName || '',{max:40})}
+    <button type="button" class="mbtn danger" data-act="transfer-owner" ${m.busy || !eligible.length ? 'disabled' : ''}>Transferir propriedade</button>`;
 }
 
 const settingsTools = [
@@ -2939,23 +2993,26 @@ function modalHTML(m = A.modal) {
     const s = curServer();
     const d = m.draft || {};
     const section = m.section || 'overview';
-    const nav = [
+    const nav = m.invitesOnly ? [['invites','Convites']] : [
       ['overview', 'Visão geral'],
       ['appearance', 'Aparência'],
       ['community', 'Características'],
       ['members', 'Membros'],
+      ...(serverCan('manage_invites', s) ? [['invites','Convites']] : []),
       ...(serverCan('manage_channels', s) ? [['permissions', 'Permissões']] : [])
     ];
     title = 'Configurações do servidor';
     label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
-    const admin = ['members', 'permissions'].includes(section);
+    const admin = ['members', 'permissions','invites','ownership'].includes(section);
     body = `<div class="server-settings-layout${admin || section === 'danger' ? ' no-preview' : ''}">
       <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
-        <span class="server-settings-nav-title">SERVIDOR</span>
-        ${nav.map(([id, text]) => `<button type="button" class="server-settings-tab${section === id ? ' active' : ''}" data-act="server-settings-tab" data-section="${id}" aria-current="${section === id ? 'page' : 'false'}">${text}</button>`).join('')}
+        <span class="server-settings-nav-title">${m.invitesOnly ? 'Administração' : 'Identidade'}</span>
+        ${nav.map(([id, text]) => `${id === 'members' ? '<span class="server-settings-nav-title">Administração</span>' : ''}<button type="button" class="server-settings-tab${section === id ? ' active' : ''}" data-act="server-settings-tab" data-section="${id}" aria-current="${section === id ? 'page' : 'false'}">${settingIcon(id)}${text}</button>`).join('')}
         ${settingsTools.filter(([, , perm]) => serverCan(perm, s)).map(([tool, text]) =>
-          `<button type="button" class="server-settings-tab" data-act="settings-tool" data-tool="${tool}" aria-haspopup="dialog">${text}</button>`).join('')}
-        ${s?.mine ? `<button type="button" class="server-settings-tab${section === 'danger' ? ' active' : ''}" data-act="server-settings-tab" data-section="danger">Zona de perigo</button>` : ''}
+          `<button type="button" class="server-settings-tab" data-act="settings-tool" data-tool="${tool}" aria-haspopup="dialog">${settingIcon(tool)}${text}</button>`).join('')}
+        ${s?.mine ? `<span class="server-settings-nav-title">Propriedade</span>
+          <button type="button" class="server-settings-tab${section === 'ownership' ? ' active' : ''}" data-act="server-settings-tab" data-section="ownership">${settingIcon('ownership')}Transferir servidor</button>
+          <button type="button" class="server-settings-tab${section === 'danger' ? ' active' : ''}" data-act="server-settings-tab" data-section="danger">${settingIcon('danger')}Zona de perigo</button>` : ''}
       </nav>
       <section class="server-settings-content" data-scroll-key="server-settings-content">
         ${section === 'overview' ? `
@@ -2964,17 +3021,17 @@ function modalHTML(m = A.modal) {
           ${mField('mf-name', 'Nome do servidor', 'name', d.name, { ph: 'Nome do servidor', max: 40 })}
           ${mField('mf-description', 'Descrição', 'description', d.description, { ph: 'Conte às pessoas sobre sua comunidade', max: 500, area: true })}
           <div class="server-settings-visibility">
-            <div><b>Visibilidade do servidor</b><small>${d.isPublic ? 'Público: pode aparecer na área Explorar.' : 'Privado: não aparece em Explorar; convites continuam funcionando.'}</small></div>
+            <div><b>Visibilidade do servidor</b><small>${d.isPublic ? 'Público · Pode aparecer em Explorar.' : 'Privado · A entrada é por convite.'}</small></div>
             <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
         ` : section === 'appearance' ? `
-          <h3>Aparência</h3><p class="mnote">As imagens e cores são carregadas do formulário e aparecem na prévia antes de salvar.</p>
+          <h3>Aparência</h3><p class="mnote">Personalize o ícone, o banner e as cores da comunidade.</p>
           <div class="server-settings-upload-grid">
-            <div class="mf"><label>Ícone do servidor</label><div class="server-asset-control"><span class="server-asset-thumb">${(m.iconPreviewUrl || d.iconPath) ? '<img src="' + esc(m.iconPreviewUrl || serverAssetUrl(d.iconPath)) + '" alt="Prévia do ícone">' : esc((d.name || '?').slice(0,1).toUpperCase())}</span><div><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-server-asset="icon" aria-label="Enviar ícone do servidor"><small>PNG, JPG, WebP ou GIF · até 8 MB</small><button type="button" class="blink" data-act="server-asset-clear" data-kind="icon">Remover ícone</button></div></div></div>
-            <div class="mf"><label>Banner do servidor</label><div class="server-asset-control banner"><span class="server-asset-thumb">${(m.bannerPreviewUrl || d.bannerPath) ? '<img src="' + esc(m.bannerPreviewUrl || serverAssetUrl(d.bannerPath)) + '" alt="Prévia do banner">' : '<i>Banner</i>'}</span><div><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-server-asset="banner" aria-label="Enviar banner do servidor"><small>Imagem horizontal · até 8 MB</small><button type="button" class="blink" data-act="server-asset-clear" data-kind="banner">Remover banner</button></div></div></div>
+            <div class="mf"><label>Ícone do servidor</label><div class="server-asset-control"><span class="server-asset-thumb">${(m.iconPreviewUrl || d.iconPath) ? '<img src="' + esc(m.iconPreviewUrl || serverAssetUrl(d.iconPath)) + '" alt="Prévia do ícone">' : esc((d.name || '?').slice(0,1).toUpperCase())}</span><div><label class="srv-pick">Escolher ícone<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-server-asset="icon" aria-label="Enviar ícone do servidor"></label><small>PNG, JPG, WebP ou GIF · até 8 MB</small><button type="button" class="blink" data-act="server-asset-clear" data-kind="icon">Remover ícone</button></div></div></div>
+            <div class="mf"><label>Banner do servidor</label><div class="server-asset-control banner"><span class="server-asset-thumb">${(m.bannerPreviewUrl || d.bannerPath) ? '<img src="' + esc(m.bannerPreviewUrl || serverAssetUrl(d.bannerPath)) + '" alt="Prévia do banner">' : '<i>Banner</i>'}</span><div><label class="srv-pick">Escolher banner<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-server-asset="banner" aria-label="Enviar banner do servidor"></label><small>Imagem horizontal · até 8 MB</small><button type="button" class="blink" data-act="server-asset-clear" data-kind="banner">Remover banner</button></div></div></div>
           </div>
-          <div class="mf"><label for="mf-server-accent">Cor de destaque</label><div class="server-color-input"><input id="mf-server-accent" type="color" data-app-bind="m:accentColor" value="${esc(d.accentColor)}"><span>${esc(d.accentColor.toUpperCase())}</span></div></div>
           <div class="server-settings-color-grid">
+            <div class="mf"><label for="mf-server-accent">Cor de destaque</label><div class="server-color-input"><input id="mf-server-accent" type="color" data-app-bind="m:accentColor" value="${esc(d.accentColor)}"><span>${esc(d.accentColor.toUpperCase())}</span></div></div>
             <div class="mf"><label for="mf-server-gradient-start">Gradiente · início</label><input id="mf-server-gradient-start" type="color" data-app-bind="m:gradientStart" value="${esc(d.gradientStart)}"></div>
             <div class="mf"><label for="mf-server-gradient-end">Gradiente · fim</label><input id="mf-server-gradient-end" type="color" data-app-bind="m:gradientEnd" value="${esc(d.gradientEnd)}"></div>
           </div>
@@ -2986,7 +3043,9 @@ function modalHTML(m = A.modal) {
             <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
             <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
-        ` : admin ? settingsAdminHTML(s, m) : `
+        ` : section === 'invites' ? inviteAdminHTML(m, s)
+          : section === 'ownership' && s.mine ? ownershipHTML(m, s)
+          : admin ? settingsAdminHTML(s, m) : `
           <div class="server-settings-danger">
             <h3>Excluir servidor</h3>
             <p>Essa ação é permanente. O servidor, os canais, as categorias, os convites e as associações dos membros serão removidos.</p>
@@ -3265,14 +3324,16 @@ function modalHTML(m = A.modal) {
     const badge = server && server.iconPath
       ? '<img src="' + esc(serverAssetUrl(server.iconPath)) + '" alt="">'
       : '<span>' + esc((server && server.name || 'S').slice(0, 1).toUpperCase()) + '</span>';
-    const actions = settingsFooter || (showSubmit
+    const actions = ['ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
+      ? '<span class="server-settings-footer-spacer"></span><button type="button" class="mbtn" data-act="modal-close">Concluir</button>'
+      : settingsFooter || (showSubmit
       ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.section === 'danger' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>`
       : foot);
     return `<main class="server-settings-page" role="dialog" aria-modal="true" aria-label="Configurações do servidor">
       <header class="server-settings-page-head">
         <button type="button" class="server-settings-back" data-act="modal-close"><span aria-hidden="true">←</span> Voltar ao servidor</button>
-        <div class="server-settings-page-brand"><span class="server-settings-page-icon">${badge}</span><div><small>SHIQI · SERVIDOR</small><h1>Configurações</h1><p>${esc(server ? server.name : '')}</p></div></div>
-        <span class="server-settings-page-mark">CONFIGURAÇÕES DO SERVIDOR</span>
+        <div class="server-settings-page-brand"><span class="server-settings-page-icon">${badge}</span><div><h1>Configurações do servidor</h1><p>${esc(server ? server.name : '')}</p></div></div>
+        <span class="server-settings-page-mark">${ic(D.users,16,'currentColor')}${server.users} ${server.users === 1 ? 'membro' : 'membros'}</span>
       </header>
       <section class="server-settings-page-main">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</section>
       <footer class="server-settings-page-foot"><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>Alterações não salvas</span>${actions}</footer>
@@ -3598,6 +3659,7 @@ async function modalSubmit() {
       });
     }
     if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Há uma imagem que ainda não foi enviada. Tente selecionar o arquivo novamente.');
+    if (['ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
     const d = serverSettingsDraftValues(m);
     d.name = String(d.name || '').trim();
     d.description = String(d.description || '').trim();
@@ -3733,10 +3795,49 @@ function modalAct(act, el, ev) {
     case 'server-settings-tab': {
       const m = A.modal, section = el.dataset.section, s = curServer();
       if (m?.type !== 'server-settings' || m.busy || !s || m.serverId !== s.id) return true;
+      if (m.invitesOnly && section !== 'invites') return true;
       if (['overview','appearance','community','members'].includes(section) ||
+          (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
           (section === 'permissions' && serverCan('manage_channels', s)) || (section === 'danger' && s.mine)) {
-        m.section = section; m.err = ''; m.confirmName = ''; render();
+        m.section = section; m.err = ''; m.confirmName = ''; m.recipient = ''; m.revokeCode = '';
+        if (section === 'invites') refreshInvites(m); else render();
+        $root.querySelector('.server-settings-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
+        const content = $root.querySelector('.server-settings-content');
+        if (content) content.scrollTop = 0;
       }
+      return true;
+    }
+    case 'invites-refresh':
+    case 'invite-cancel-revoke':
+    case 'invite-revoke': {
+      const m = A.modal, s = curServer(), code = el.dataset.code;
+      if (m?.type !== 'server-settings' || m.busy || m.section !== 'invites' || m.serverId !== s?.id || !serverCan('manage_invites',s)) return true;
+      if (act === 'invites-refresh') refreshInvites(m);
+      else if (act === 'invite-cancel-revoke') { m.revokeCode = ''; render(); }
+      else if (m.links?.some(link => link.code === code)) {
+        if (m.revokeCode !== code) { m.revokeCode = code; render(); return true; }
+        m.busy = true; m.revokeCode = ''; render();
+        rpc('revoke_server_invite',{p_server:s.id,p_code:code}).then(() => {
+          m.busy = false; if (A.modal === m) { refreshInvites(m); toast('Convite revogado'); }
+        }).catch(e => { m.busy = false; if (A.modal === m) modalErr(errText(e)); });
+      }
+      return true;
+    }
+    case 'transfer-owner': {
+      const m = A.modal, s = curServer();
+      if (m?.type !== 'server-settings' || m.busy || m.section !== 'ownership' || !s?.mine || m.serverId !== s.id) return true;
+      const target = s.byId[m.recipient];
+      if (serverHasChanges(m)) { modalErr('Salve ou redefina as alterações antes de transferir.'); return true; }
+      if (!target || target.temporary || target.id === s.owner || m.confirmName !== s.name) {
+        modalErr('Escolha um membro permanente e digite o nome exato do servidor.'); return true;
+      }
+      if (!window.confirm(`Transferir o controle de ${s.name} para ${target.name} (@${target.user || target.id})? Você deixará de ser proprietário.`)) return true;
+      m.busy = true; render();
+      rpc('transfer_server_ownership',{p_server:s.id,p_member:target.id,p_confirm_name:m.confirmName}).then(async () => {
+        cleanupServerSettingsUploads(m,[m.original.iconPath,m.original.bannerPath]);
+        A.modal = null; s.mine = false; s.owner = target.id;
+        await loadWorld(() => {}); render(); toast('Propriedade transferida');
+      }).catch(e => { m.busy = false; if (A.modal === m) modalErr(errText(e)); });
       return true;
     }
     case 'settings-tool': {
@@ -4105,7 +4206,7 @@ function srvColHTML(s) {
   };
   const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" data-scroll-key="server-menu" role="menu">
     ${serverCan('manage_invites', s) ? '<button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor' + ic(D.userPlus, 16) + '</button>' : ''}
-    ${serverCan('manage_server', s) ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : ''}
+    ${serverCan('manage_server', s) ? `<button type="button" class="pi" data-act="server-settings">${ic(D.gear, 16)}Config. do servidor</button>` : serverCan('manage_invites', s) ? `<button type="button" class="pi" data-act="server-settings">${ic(D.mail,16)}Gerenciar convites</button>` : ''}
     ${serverCan('manage_roles', s) ? `<button type="button" class="pi" data-act="server-roles">${ic(D.users, 16)}Cargos e permissões</button>` : ''}
     ${serverCan('view_audit_log', s) ? `<button type="button" class="pi" data-act="audit-log">${ic(D.shield, 16)}Registro de auditoria</button>` : ''}
     ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
@@ -4519,12 +4620,14 @@ function shellAct(act, el, ev) {
     }
     case 'server-settings': {
       const server = curServer();
-      if (!server || !serverCan('manage_server', server)) { toast('Você não tem permissão para gerenciar este servidor.'); return true; }
+      const invitesOnly = server && !serverCan('manage_server', server) && serverCan('manage_invites', server);
+      if (!server || (!invitesOnly && !serverCan('manage_server', server))) { toast('Você não tem permissão para gerenciar este servidor.'); return true; }
       const snapshot = serverProfileSnapshot(server);
       const returnState = captureAppReturnState();
       A.pop = null;
-      A.modal = { type: 'server-settings', serverId: server.id, original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', section: 'overview', err: '', busy: false, assetErrors: {}, assetUploadTokens: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '', returnState };
-      render(); return true;
+      A.modal = { type: 'server-settings', serverId: server.id, original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', invitesOnly, section: 'overview', err: '', busy: false, assetErrors: {}, assetUploadTokens: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '', returnState };
+      if (invitesOnly) { A.modal.section = 'invites'; refreshInvites(A.modal); } else render();
+      return true;
     }
     case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
     case 'pop': { const k = el.dataset.k; A.pop = A.pop && A.pop.k === k ? null : { k, sub: '' }; if (A.pop && (k === 'mic' || k === 'head')) loadDevs(); render(); return true; }
@@ -4703,7 +4806,7 @@ $root.addEventListener('input', (e) => {
       if (A.modal) {
         const m = A.modal, field = t.dataset.appBind.slice(2);
         if (m.type === 'server-settings' && m.draft) {
-          if (field === 'confirmName') { m.confirmName = t.value; return; }
+          if (updateServerConfirmation(m,field,t.value)) return;
           m.draft[field] = t.value;
           if (field === 'tagsText') m.draft.tags = parseServerList(t.value);
           if (field === 'gamesText') m.draft.games = parseServerList(t.value);
@@ -4795,7 +4898,7 @@ $root.addEventListener('change', (e) => {
   }
   if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'server-settings') {
     const field = t.dataset.appBind.slice(2);
-    if (field === 'confirmName') { A.modal.confirmName = t.value; return; }
+    if (updateServerConfirmation(A.modal,field,t.value)) return;
     A.modal.draft[field] = t.value;
     updateServerSettingsPreview(A.modal);
     return;

@@ -87,3 +87,11 @@ Em Configurações do servidor, o rodapé avisa quando há mudanças. Voltar, Ca
 Em **Membros**, pesquise pelo nome ou usuário e filtre por cargo. Ações de moderação respeitam a hierarquia. Em **Permissões**, selecione uma categoria ou canal para editar as exceções. Cargos, Registro de auditoria e Banimentos usam as ferramentas existentes conforme as permissões da conta. As ações administrativas têm confirmação ou salvamento próprio e não dependem do botão de salvar o perfil do servidor.
 
 Em **Características**, o limite é de 12 características de até 32 caracteres e 20 jogos de até 48 caracteres. Se algum limite for excedido, o formulário mantém o texto para correção. O proprietário precisa informar o nome salvo do servidor para excluí-lo. Sair da aba limpa essa confirmação.
+
+### Convites e propriedade
+
+Em **Convites**, a pessoa com permissão para gerenciar convites pode consultar uso, validade e destino e confirmar a revogação de um link. Se tiver apenas essa permissão, use **Gerenciar convites** no menu do servidor. A lista é atualizada na abertura e pelo botão Atualizar lista.
+
+Em **Transferir servidor**, o proprietário escolhe um membro permanente, digita o nome atual do servidor e confirma o destinatário. Antes disso, salve ou redefina as edições pendentes. A transferência altera os dois vínculos e o proprietário na mesma transação e registra a mudança no histórico.
+
+A prévia de imagens depende de `blob:` em `img-src` nas duas configurações da Vercel. Preserve essa permissão ao atualizar os cabeçalhos.

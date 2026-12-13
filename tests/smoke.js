@@ -137,6 +137,9 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         world.serverSettingsCalls.push(body);
         return send(204, null);
       }
+      if (fn === 'list_server_invites') return send(200,world.revoked ? [] : [{code:'Ab23Cd456',uses:1,max_uses:2,state:'active'}]);
+      if (fn === 'revoke_server_invite') { world.revoked = body; return send(204,null); }
+      if (fn === 'transfer_server_ownership') { world.transfer = body; return send(403,{message:'owner_required'}); }
       if (fn === 'delete_server') {
         if (world.blockDeletion) { world.deleteRequest = body; return send(403, { message: 'forbidden' }); }
         const sv = world.servers.find((x) => x.id === body.p_server); if (!sv || sv.name !== body.p_confirm_name) return send(400, { message: 'server_name_confirmation_mismatch' }); world.serverDeletes.push(body); world.servers = world.servers.filter((x) => x.id !== body.p_server); return send(204, null); }
@@ -943,6 +946,41 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   const exitPrompt = page.locator('.server-exit-dialog[open]');
   const dirtyNotice = page.locator('.server-draft-status');
   ok('configurações sem edição não mostram aviso', !await dirtyNotice.isVisible());
+  const beforeSettings = page.viewportSize();
+  await page.setViewportSize({width:1366,height:610});
+  await page.screenshot({path:OUT + '/server-home.png'});
+  const openAdmin = name => page.click('[data-section="' + name + '"]');
+  await openAdmin('invites');
+  await page.click('[data-act="invite-revoke"]');
+  await page.click('[data-act="invite-cancel-revoke"]');
+  ok('cancelar mantém o convite', !world.revoked);
+  await page.click('[data-act="invite-revoke"]');
+  await page.click('[data-act="invite-revoke"]');
+  await page.waitForFunction(() => document.querySelector('.server-settings-content').textContent.includes('Nenhum convite'));
+  ok('revogação envia servidor e código', world.revoked?.p_server === srvId && world.revoked.p_code === 'Ab23Cd456');
+  await openAdmin('ownership');
+  await page.selectOption('#owner-target','u2');
+  await page.click('[data-act="transfer-owner"]');
+  ok('transferência exige o nome correto', !world.transfer && await page.locator('.server-settings-page .merr').isVisible());
+  await page.fill('#owner-confirm','Clube do Teste');
+  page.once('dialog', d => d.accept());
+  await page.click('[data-act="transfer-owner"]');
+  await page.waitForFunction(() => document.querySelector('.server-settings-page .merr') && !document.querySelector('[data-act="transfer-owner"]').disabled);
+  ok('recusa preserva a propriedade e envia somente o destinatário escolhido', world.transfer?.p_member === 'u2' && world.transfer.p_server === srvId && world.transfer.p_confirm_name === 'Clube do Teste');
+  await openAdmin('overview');
+  await page.setViewportSize(beforeSettings);
+  await page.fill('#mf-name','W'.repeat(40));
+  for (const width of [320,390,768,1024,1366]) {
+    await page.setViewportSize({width,height:width === 1366 ? 610 : 812});
+    for (const section of ['appearance','community','members','permissions','ownership','danger','overview']) {
+      await openAdmin(section);
+      ok(width + 'px ' + section + ' sem texto fora do botão ou do painel', await page.evaluate(() =>
+        [...document.querySelectorAll('.server-settings-content,.server-settings-preview,.server-settings-page button')]
+          .filter(node => node.clientWidth && !node.classList.contains('mtog')).every(node =>
+            node.scrollWidth <= node.clientWidth + 2 && (node.tagName !== 'BUTTON' || node.scrollHeight <= node.clientHeight + 2))));
+    }
+  }
+  await page.setViewportSize(beforeSettings);
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
   await settingsTab('members');
@@ -1033,6 +1071,14 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.locator('#mf-server-accent').fill('#6655cc');
   await page.locator('#mf-server-gradient-start').fill('#d9cdf2');
   await page.locator('#mf-server-gradient-end').fill('#7766dd');
+  for (const file of ['../vercel.json','../site/vercel.json']) {
+    const img = require(file).headers.flatMap(h => h.headers).find(h => h.key === 'Content-Security-Policy').value.match(/img-src [^;]+/)[0];
+    ok('política de imagens aceita prévias locais em ' + file, img.split(' ').includes('blob:'));
+  }
+  await page.setViewportSize({width:375,height:812});
+  await page.screenshot({path:OUT + '/server-upload-mobile.png'});
+  await page.setViewportSize(beforeSettings);
+  await page.screenshot({path:OUT + '/server-appearance.png'});
   const serverPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   await page.locator('[data-server-asset="icon"]').setInputFiles({ name: 'server-icon.png', mimeType: 'image/png', buffer: serverPng });
   await page.waitForFunction(() => document.querySelector('.server-preview-icon img') && document.querySelector('.server-preview-icon img').src.startsWith('blob:'));
@@ -1041,6 +1087,33 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForFunction(() => document.querySelector('.server-preview-banner')?.getAttribute('style').includes('blob:'));
   ok('gradiente continua atualizado na prévia mesmo com banner selecionado', await page.locator('.server-profile-preview-gradient').getAttribute('style').then((x) => x.includes('#d9cdf2') && x.includes('#7766dd')));
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Banner enviado'));
+  const decoded = await page.evaluate(async () => {
+    const images = [...document.querySelectorAll('.server-asset-thumb img,.server-preview-icon img')];
+    const banner = new Image();
+    banner.src = getComputedStyle(document.querySelector('.server-preview-banner')).backgroundImage.match(/blob:[^"]+/)[0];
+    images.push(banner);
+    await Promise.all(images.map(img => img.decode()));
+    return images.length === 4 && images.every(img => img.naturalWidth > 0 && img.naturalHeight > 0);
+  });
+  ok('miniaturas, ícone e banner são decodificados sem salvar', decoded && !world.serverSettingsCalls.length);
+  const deployedPolicy = require('../site/vercel.json').headers.flatMap(h => h.headers).find(h => h.key === 'Content-Security-Policy').value;
+  ok('política publicada permite exibir o arquivo local antes de salvar', await page.evaluate(async policy => {
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    document.body.append(frame);
+    try {
+      const doc = frame.contentDocument;
+      const meta = doc.createElement('meta');
+      meta.httpEquiv = 'Content-Security-Policy';
+      meta.content = policy.match(/img-src [^;]+/)[0];
+      doc.head.append(meta);
+      const img = doc.createElement('img');
+      doc.body.append(img);
+      img.src = document.querySelector('.server-preview-icon img').src;
+      await img.decode();
+      return img.naturalWidth > 0;
+    } finally { frame.remove(); }
+  }, deployedPolicy));
   ok('ícone e banner reais carregam imediatamente na prévia antes de salvar', storageCalls.filter((x) => x[1].includes('/server-assets/')).length === 2 && await page.locator('.server-preview-icon img').count() === 1);
   await page.click('[data-act="server-settings-tab"][data-section="community"]');
   for (const [field, limit, size] of [['tags', 12, 32], ['games', 20, 48]]) {

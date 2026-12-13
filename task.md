@@ -4,13 +4,19 @@
 >
 > Última atualização: 2026-12-12 (administração do servidor no Preview)
 
+## 2026-12-12 — Configurações, imagens, convites e propriedade no Preview
+
+- Layout revisado com ECC e OpenDesign. Novas seções de navegação, cartão de prévia e controles de upload. A política de imagens agora permite prévias locais com blob nas duas configurações da Vercel.
+- Migração 20261213023324 aplicada somente em Testes Shiqi. Consulta e revogação de convites, troca de proprietário e histórico validados com dados sintéticos e rollback. Sem ações sobre servidores de usuários.
+- Chromium local no Linux passou nas 391 verificações com serviços simulados, incluindo decodificação e cinco larguras. Conferir o resultado da matriz Windows e da integração PostgreSQL no GitHub Actions deste commit.
+
 ## 2026-12-12 — Administração do servidor no Preview
 
 - Corrigidos o vínculo do nome na exclusão e a validação de quantidade e tamanho de características e jogos. Exclusão testada apenas com dados simulados.
 - Adicionados pesquisa e filtro por cargo em Membros, acesso a permissões por canal e categoria, Cargos, Registro de auditoria e Banimentos com pesquisa e confirmação de desbanimento. O rascunho é preservado ao fechar ferramentas.
 - Revisão conforme ECC e comparação no OpenDesign das telas de computador e celular. Ajustada a altura do seletor de cargo.
 - Chromium local no Linux com serviços simulados passou nas 348 verificações, sem erros de página. Os 21 testes de contrato passaram. A matriz Windows é executada pelo GitHub Actions no push do Preview.
-- Próxima etapa do roteiro envolve gestão e revogação de convites, transferência de propriedade e validação com diferentes perfis no Preview. Este lote não altera o banco nem a produção.
+- Esta etapa de integração dos editores não alterou o banco nem a produção.
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
