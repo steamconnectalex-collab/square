@@ -119,3 +119,5 @@ Nos recursos, testar o acesso da pessoa banida fora do servidor, decisões dupli
 Ao testar avisos, confira o isolamento do sinal Realtime e da lista com identidades sintéticas, a leitura individual e o acesso após banimento. Não inclua motivos nem evidências nos sinais.
 
 Em Estatísticas, valide isolamento do servidor, permissões de moderação e auditoria, dias sem registros e filtros por data de entrada ou decisão. Use contas sintéticas com rollback e compare o gráfico com a tabela.
+
+Ao alterar o AutoMod, testar criação, edição, pausa, reativação, exclusão e conflitos de versão. Conferir filtros de domínio, termos, isenções de canal e cargo e a independência da proteção automática com dados sintéticos e rollback.

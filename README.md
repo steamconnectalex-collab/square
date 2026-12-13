@@ -161,3 +161,12 @@ O aplicativo aberto usa Supabase Realtime e confere a lista ao recuperar a conex
 Em **Central de moderação → Estatísticas de moderação**, escolha 7, 30 ou 90 dias e selecione o indicador para consultar as barras e a tabela diária. O painel exige as permissões de moderar membros e consultar o registro de auditoria. Os dados abrangem o servidor inteiro e incluem hoje no horário de Brasília.
 
 Denúncias e recursos contam pela data de entrada. Decisões contam pela data de conclusão, inclusive quando a solicitação é anterior ao período. Punições contam cada advertência, silenciamento e banimento registrado na auditoria, mesmo que revogado depois. A atividade da equipe soma punições e decisões atribuídas a cada pessoa. Os totais refletem registros preservados no servidor, sem motivos ou evidências.
+
+## AutoMod avançado no Preview
+
+Em **Configurações do servidor → AutoMod avançado**, quem pode gerenciar o servidor pode criar até 10 regras, editar, pausar, reativar ou excluir. A lista começa vazia. A regra entra em vigor ao salvar. Não há punição automática.
+
+- Informe até 50 trechos de 80 caracteres, um por linha. A comparação ignora diferenças de caixa e espaços repetidos, inclusive em edições. Um trecho pode coincidir dentro de outra palavra.
+- O filtro de links reconhece HTTP, HTTPS e www. Liste até 50 domínios sem caminho ou protocolo. Subdomínios estão incluídos. Uma lista de permitidos vazia bloqueia todos os links reconhecidos. Desligar o filtro e salvar remove a lista.
+- Campos de inclusão vazios abrangem todos os canais de texto e cargos. Quando ambos são definidos, o canal e pelo menos um cargo precisam coincidir. Uma isenção prevalece apenas na própria regra.
+- A proteção automática contra spam continua independente. Mensagens diretas e o conteúdo dos arquivos anexados ficam fora do AutoMod.

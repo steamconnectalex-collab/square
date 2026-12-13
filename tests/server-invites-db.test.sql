@@ -1679,4 +1679,58 @@ begin
  if public.moderation_stats(t,30)->'staff'<>'[]' then raise exception 'cross server'; end if;
 end $test$;
 
+\ir ../supabase/migrations/20261213140724_advanced_server_automod.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); rid uuid; mid bigint; rule jsonb;
+begin
+ insert into auth.users(id) values(a),(b);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Equipe',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member');
+ insert into public.channels(id,server_id,name,kind) values(t,s,'Texto','text'),(v,s,'Outro','text');
+ rid:=public.create_server_role_full(s,'Equipe','#5544AA',array['moderate_members'],'solid','','#5544AA','#CCAAFF');
+ rule:=public.automod_settings(s,jsonb_build_object('name','Teste','enabled',true,'terms',array['bloqueado'],'links','allow','domains',array['teste.org'],'channels',array[t],'roles','[]'::jsonb,'skip_channels','[]'::jsonb,'skip_roles',array[rid]))->0;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ begin
+  perform public.automod_settings(s);
+  raise exception 'settings leak';
+ exception when others then if sqlerrm<>'missing_permission:manage_server' then raise; end if; end;
+ insert into public.messages(channel_id,author_id,content) values(v,b,'BLOQUEADO');
+ insert into public.messages(channel_id,author_id,content) values(t,b,'https://sub.teste.org/abc') returning id into mid;
+ begin
+  update public.messages set content='BLOQUEADO' where id=mid;
+  raise exception 'edit allowed';
+ exception when others then if sqlerrm<>'automod_term' then raise; end if; end;
+ begin
+  insert into public.messages(channel_id,author_id,content) values(t,b,'https://teste.org.falso.com');
+  raise exception 'link allowed';
+ exception when others then if sqlerrm<>'automod_link' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform public.assign_server_role(s,b,rid,true);
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ insert into public.messages(channel_id,author_id,content) values(t,b,'bloqueado por cargo exceto este');
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ rule:=public.automod_settings(s,rule||jsonb_build_object('roles',array[rid],'skip_roles','[]'::jsonb,'links','deny','channels','[]'::jsonb,'skip_channels',array[v]))->0;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ begin
+  insert into public.messages(channel_id,author_id,content) values(t,b,'www.teste.org');
+  raise exception 'domain allowed';
+ exception when others then if sqlerrm<>'automod_link' then raise; end if; end;
+ insert into public.messages(channel_id,author_id,content) values(v,b,'bloqueado fora da regra');
+ begin
+  insert into public.messages(channel_id,author_id,content) values(v,b,'@a @b @c @d @e @f');
+  raise exception 'guard bypass';
+ exception when others then if sqlerrm<>'guard_mentions' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ rule:=public.automod_settings(s,rule||'{"enabled":false}'::jsonb)->0;
+ begin
+  perform public.automod_settings(s,rule||'{"revision":1}'::jsonb,true);
+  raise exception 'stale delete';
+ exception when others then if sqlerrm<>'automod_stale' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ insert into public.messages(channel_id,author_id,content) values(t,b,'bloqueado apenas se ativa');
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform public.automod_settings(s,rule,true);
+ if public.automod_settings(s)<>'[]'::jsonb then raise exception 'not deleted'; end if;
+end $test$;
 rollback;

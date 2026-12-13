@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (estatísticas de moderação no Preview)
+> Última atualização: 2026-12-13 (AutoMod avançado no Preview)
+
+## 2026-12-13 — AutoMod avançado no Preview
+
+- Regras para termos, domínios permitidos ou bloqueados, canais, cargos e isenções. Ações administrativas auditadas. Nenhuma regra ativada por padrão.
+- Migração 20261213140724 aplicada no Preview. Testes transacionais com rollback para filtros, edições, permissões, pausa, conflito de versão e coexistência com a proteção automática. Sem mudanças nas Edge Functions ou na produção.
+- Guias ECC e padrões da central do Shiqi. Captura em 360 px e Chromium Linux a 100% com serviços simulados. Verificar Windows e Vercel pelo commit.
 
 ## 2026-12-13 — Estatísticas de moderação no Preview
 

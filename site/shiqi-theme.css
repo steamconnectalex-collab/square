@@ -870,3 +870,18 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .stats-modal article div{width:100%;border-radius:6px;background:#eeeaf8}
 .stats-modal article i{height:6px;border-radius:6px;max-width:none}
 @media(max-width:520px){.stats-grid{grid-template-columns:1fr 1fr}.stats-modal .mbody{padding:12px}.stats-grid button{padding:8px 12px}.stats-grid strong{font-size:20px}}
+
+.modal.am-modal{width:min(580px,calc(100vw - 20px));max-width:580px;max-height:calc(100dvh - 20px)}
+.am-modal .mbody{overflow:auto;overflow-wrap:anywhere}
+.am-modal .mod-panel{gap:12px}
+.am-modal .am-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.am-row div:last-child{display:flex;flex-wrap:wrap;gap:6px}
+.am-row .mbtn{min-height:40px;padding:0 12px}
+.am-row [data-act="am-delete"]{color:#a32342}
+.am-group{background:#faf9ff;border:1px solid #e3dff1;border-radius:12px;padding:0 12px;font-size:14px}
+.am-group summary{cursor:pointer;padding:13px 0;font-weight:650}
+.am-group>div{max-height:164px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.am-group label{display:flex;align-items:center;gap:10px;min-height:42px;cursor:pointer}
+.am-group input{appearance:auto;accent-color:#6246c0;width:18px;height:18px;flex:none}
+.am-modal :focus-visible{outline:2px solid #7153d6;outline-offset:-2px}
+@media(max-width:420px){.am-modal .mbody{padding:12px}.am-modal .mbtn{padding:0 10px}}

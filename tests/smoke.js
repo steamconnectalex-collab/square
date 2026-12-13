@@ -201,6 +201,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       }
       if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
       if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
+      if(fn==='automod_settings'){
+        world.am ||= [];
+        if(body.p_delete) world.am=[];
+        else if(body.p_rule) world.am=[{...body.p_rule,id:'rule1',revision:(body.p_rule.revision||0)+1}];
+        return send(200,world.am);
+      }
       if (fn === 'server_guard_settings') {
         world.guard ||= {repeats:true,mentions:true,links:true,surge:true};
         if(body.p_changes) Object.assign(world.guard,body.p_changes);
@@ -1221,6 +1227,43 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('.progression-modal [data-act="modal-submit"]');
   await page.waitForSelector('.progression-modal',{state:'detached'});
   ok('salva limites por servidor',world.rules.mute_at===2 && world.rules.ban_at===4);
+  await page.click('[data-tool="automod"]');
+  await page.click('[data-act="am-new"]');
+  await page.fill('#am-name','Divulgação');
+  await page.fill('#am-terms','Oferta falsa');
+  await page.selectOption('#am-links','allow');
+  await page.fill('#am-domains','exemplo.com');
+  await page.locator('.am-group summary').first().click();
+  await page.locator('[data-am="channels"]').first().check();
+  const amSize=page.viewportSize();
+  await page.setViewportSize({width:360,height:740});
+  await page.screenshot({path:OUT+'/automod.png'});
+  ok('AutoMod cabe no celular',await page.locator('.am-modal .mbody').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.click('.am-modal [data-act="modal-submit"]');
+  await page.waitForSelector('[data-act="am-edit"]');
+  ok('AutoMod salva canal e lista de permitidos',world.am[0].channels.length===1 && world.am[0].links==='allow' && world.am[0].domains[0]==='exemplo.com');
+  await page.click('[data-act="am-edit"]');
+  await page.fill('#am-name','Teste');
+  await page.keyboard.press('Escape');
+  ok('cancelamento preserva regra',world.am[0].name==='Divulgação');
+  await page.click('[data-act="am-edit"]');
+  await page.fill('#am-name','Editada');
+  await page.fill('#am-domains','https://inválido');
+  await page.selectOption('#am-links','off');
+  await page.click('.am-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.am-row:has-text("Editada")');
+  ok('AutoMod ignora campos ocultos ao desligar links',world.am[0].domains.length===0 && world.am[0].links==='off');
+  await page.click('[data-act="am-toggle"]');
+  await page.waitForSelector('.am-row:has-text("Pausada")');
+  ok('AutoMod pausa a regra editada',!world.am[0].enabled && world.am[0].name==='Editada');
+  await page.click('[data-act="am-toggle"]');
+  await page.waitForSelector('.am-row:has-text("Ativa")');
+  page.once('dialog',d=>d.accept());
+  await page.click('[data-act="am-delete"]');
+  await page.waitForSelector('.am-row',{state:'detached'});
+  ok('AutoMod exclui após confirmação',world.am.length===0);
+  await page.setViewportSize(amSize);
+  await page.keyboard.press('Escape');
   const guardButton=page.locator('[data-tool="guard"]');
   await guardButton.click();
   await page.click('[data-rule="links"]');
