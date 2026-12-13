@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (recursos no Preview)
+> Última atualização: 2026-12-13 (avisos de moderação no Preview)
+
+## 2026-12-13 — Avisos de moderação no Preview
+
+- Avatar, contador de não lidos, histórico dos 30 avisos recentes, atalhos para denúncias e penalidades. Sinais sem conteúdo, autorização no banco e recuperação ao voltar à tela.
+- Migração 20261213131906 aplicada e verificada no Supabase Preview. Contas sintéticas com rollback e verificação de RLS sob o papel authenticated. Nenhuma Edge Function alterada.
+- Revisão com guias ECC e padrões da central já construída com referências do OpenDesign. Testes de contrato e Chromium Linux a 100% com serviços e WebSocket simulados. Acompanhar Chrome e Edge no Windows e Vercel pelo commit.
 
 ## 2026-12-13 — Recursos de penalidades no Preview
 

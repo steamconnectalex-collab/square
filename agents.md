@@ -115,3 +115,5 @@ Ao alterar denúncias, teste com três contas fictícias, valide visibilidade do
 Nas punições progressivas, valide com identidades descartáveis e rollback. Verifique limites desligados, acesso do proprietário, confirmação obsoleta, rota antiga de advertência, hierarquia e permissão de banir. Não use membros reais nos testes.
 
 Nos recursos, testar o acesso da pessoa banida fora do servidor, decisões duplicadas, hierarquia, retirada da advertência da contagem e preservação de banimentos ou silenciamentos posteriores. Usar somente contas fictícias com rollback.
+
+Ao testar avisos, confira o isolamento do sinal Realtime e da lista com identidades sintéticas, a leitura individual e o acesso após banimento. Não inclua motivos nem evidências nos sinais.

@@ -147,3 +147,11 @@ Abra seu avatar → **Minhas penalidades** mesmo fora do servidor. Em **Medidas*
 Na **Central de moderação → Recursos**, selecione o pedido e registre uma decisão justificada. Valem a hierarquia e a permissão de moderar. Para banimentos também é necessário poder banir. A equipe pode rever uma medida que aplicou, mas ninguém pode decidir o próprio pedido.
 
 Uma advertência revogada deixa de contar nas regras progressivas. Aceitar o recurso de um silenciamento encerra apenas o silenciamento correspondente, sem ligar o microfone. A reversão de banimento permite entrar de novo pelas vias normais, sem restaurar a associação automaticamente. Outras medidas exigem pedidos separados.
+
+## Avisos de moderação no Preview
+
+Abra o avatar → **Avisos de moderação**. O contador mostra quantos dos 30 avisos mais recentes ainda estão sem leitura. Abrir um aviso marca a leitura na conta. **Marcar como lidos** abrange a lista exibida.
+
+A equipe autorizada recebe denúncias pendentes de canais que pode consultar. O membro recebe advertências, mudanças de silenciamento, banimentos e decisões de recursos, inclusive fora do servidor. O histórico começa com a ativação desta versão.
+
+O aplicativo aberto usa Supabase Realtime e confere a lista ao recuperar a conexão, voltar à tela e a cada minuto. Não perturbe preserva o contador sem exibir alertas temporários. Não há envio por e-mail ou notificação do sistema com o app fechado.

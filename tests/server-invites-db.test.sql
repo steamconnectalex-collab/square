@@ -1617,4 +1617,33 @@ begin
   raise exception 'double decision';
  exception when others then if sqlerrm<>'invalid_appeal' then raise; end if; end;
 end $test$;
+\ir ../supabase/migrations/20261213131906_realtime_moderation_inbox.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); mid bigint; eid uuid; rid uuid; k text;
+begin
+ insert into auth.users(id) values(a),(b),(c);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Avisos',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member'),(s,c,'member');
+ insert into public.channels(id,server_id,name,kind) values(t,s,'Texto','text');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ insert into public.messages(channel_id,author_id,content) values(t,b,'Original') returning id into mid;
+ perform set_config('request.jwt.claim.sub',c::text,true);
+ perform public.report_server_message(s,mid,'Teste');
+ if public.moderation_inbox()<>'[]' then raise exception 'report leak'; end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ eid:=(public.moderation_inbox()#>>'{0,id}')::uuid;
+ if eid is null or public.moderation_inbox(array[eid])#>>'{0,unread}' is distinct from 'false' then raise exception 'read failed'; end if;
+ perform public.moderate_server_member(s,b,'warn','Confidencial',null);
+ perform public.ban_member(s,b);
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ if private.can_read_moderation_event(eid) or jsonb_array_length(public.moderation_inbox())<>2 or public.moderation_inbox()::text like '%Confidencial%' then raise exception 'isolation'; end if;
+ select sanction_id::text into k from public.server_bans where server_id=s and user_id=b;
+ perform public.submit_appeal(s,'ban',k,'Rever');
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ rid:=(public.list_appeals(s,false,0)#>>'{0,id}')::uuid;
+ perform public.decide_appeal(s,rid,false,'Negado');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ if public.moderation_inbox()#>>'{0,kind}' is distinct from 'denied' then raise exception 'missing decision'; end if;
+end $test$;
 rollback;

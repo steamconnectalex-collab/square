@@ -835,3 +835,10 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .appeals-modal .report-tabs .mbtn{white-space:normal}
 .appeals-modal .report-list article:first-child{border-top:0}
 @media(max-width:420px){.mc-modal .mfoot .mbtn{padding:0 8px;font-size:13px}}
+
+.notice-count,.notice-new{display:inline-flex;justify-content:center;align-items:center;background:#6244bb;color:white;font-size:11px;font-weight:700;border-radius:14px;padding:3px 7px;line-height:1.25}
+.notice-count:empty{display:none}
+.ub-me{position:relative}
+.ub-me>.notice-count{position:absolute;left:18px;top:0;z-index:1;pointer-events:none}
+.inbox-modal article{overflow-wrap:anywhere}
+.inbox-modal article .mbtn{margin-top:6px;min-height:40px}

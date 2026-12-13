@@ -206,7 +206,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         if(body.p_changes) Object.assign(world.guard,body.p_changes);
         return send(200,world.guard);
       }
-      if (fn === 'latest_member_notice') return send(200,null);
+      if(fn==='moderation_inbox'){
+        if(body.p_read?.includes('note1')) world.notice.unread=false;
+        return send(200,world.notice?[world.notice]:[]);
+      }
       if(fn==='list_appeals'){
         const item=world.appeal||{key:'ban-test',kind:'ban',server_id:'srv1',server:'Equipe',issued:new Date().toISOString()};
         const staff={id:'r1',kind:'warn',name:'Marina',issued:item.issued,request:'Revisão de teste',...world.review};
@@ -602,6 +605,19 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('.appeals-modal [data-act="modal-submit"]');
   await page.waitForSelector('.appeals-modal .report-list article');
   ok('usuário recorre fora do servidor',world.appeal.kind==='ban' && (await page.innerText('.appeals-modal')).includes('Aguardando análise'));
+  await page.keyboard.press('Escape');
+  await page.click('.ub-me');
+  world.notice={id:'note1',kind:'accepted',server:'Teste',unread:true,happened:new Date().toISOString()};
+  wsConn.send(JSON.stringify({topic:'realtime:sq',event:'postgres_changes',payload:{data:{table:'moderation_signals',type:'INSERT',record:{id:'note1'}}}}));
+  await page.waitForFunction(()=>document.querySelector('.ub-me .notice-count')?.textContent==='1');
+  await page.click('[data-act="mod-inbox"]');
+  ok('aviso de decisão recebido por realtime',(await page.innerText('.inbox-modal')).includes('Recurso aceito'));
+  await page.click('[data-act="notice-read"]');
+  await page.waitForSelector('.notice-new',{state:'detached'});
+  ok('leitura salva por usuário',!world.notice.unread);
+  await page.click('[data-act="notice-open"]');
+  await page.waitForSelector('.appeals-modal .report-list article');
+  ok('aviso abre pedidos',await page.getAttribute('.appeals-modal [data-index="1"]','aria-pressed')==='true');
   await page.keyboard.press('Escape');
   await page.click('.ub-me');
   const upTxt = await page.textContent('.upop');
