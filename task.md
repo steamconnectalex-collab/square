@@ -4,6 +4,11 @@
 >
 > Última atualização em 2026-12-13 — prévia de canais por cargo no Preview
 
+## 2026-12-13 — ECC e OpenDesign
+
+- Execute node .codex/check-workflow.mjs ao iniciar cada sessão. Nove guias ECC verificados, SessionStart manual aprovado e consulta de projetos OpenDesign concluída com 22 ferramentas disponíveis. A ativação automática depende do cliente.
+- Aplicado o guia de verificação ECC e consultado o briefing de protótipo do OpenDesign para Cargos. Planejar a mesma tarefa no desktop e no celular, com teclado e toque, preservando a rolagem independente. Revisão visual ainda pendente.
+
 ## 2026-12-13 — Cargos e permissões
 
 - Conferidos hierarquia, setas, estilos, emoji, atribuições, regras por categoria e canal, sincronização e proteções de hierarquia existentes. A lista do editor mostra membros e a atribuição fica no perfil.

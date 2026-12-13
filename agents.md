@@ -12,6 +12,8 @@ A pessoa que está construindo este projeto é **iniciante**. Escreva e explique
 2. **Analise o código existente antes de modificá-lo.** Abra e leia os arquivos que vai mexer (e os que dependem deles). Nunca altere um arquivo "de memória" ou por suposição.
 3. **Não recrie funcionalidades que já estão funcionando.** Se algo consta como concluído no `task.md`, não refaça: só mexa se a pessoa pedir ou se houver um erro registrado.
 
+4. **Verifique ECC e OpenDesign em cada sessão de desenvolvimento** com `node .codex/check-workflow.mjs` na raiz. O comando testa os guias, executa o SessionStart manualmente e consulta o OpenDesign. A primeira execução pode instalar dependências. Aplique os guias relevantes e use o OpenDesign no planejamento ou revisão da interface. Registre em `task.md` o que verificou, o que utilizou e qualquer limitação. Um teste de conexão sozinho não comprova revisão visual.
+
 ## 2. Durante o trabalho
 
 4. **Não apague arquivos sem necessidade.** Se apagar ou mover algo, diga qual arquivo e por quê. Na dúvida, não apague.
