@@ -776,7 +776,9 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.selectOption('#ch-slow','30');
   await page.screenshot({path:OUT+'/channel-editor.png'});
   await submitChannel();
-  ok('engrenagem salva ícone, descrição e modo lento', firstText.slow_seconds===30 && firstText.icon==='🌙' && firstText.description==='Notícias da comunidade');
+  ok('ícone salvo', firstText.icon==='🌙', JSON.stringify(firstText.icon));
+  ok('descrição salva', firstText.description==='Notícias da comunidade', JSON.stringify(firstText.description));
+  ok('modo lento salvo', firstText.slow_seconds===30, String(firstText.slow_seconds));
   await gear(firstVoice.id);
   await page.selectOption('#ch-capacity','6');
   await submitChannel();
@@ -1569,7 +1571,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   const mid = await page.locator('#msgs .msg-row[data-message-id]:has(.bub:not(.image-only)):not(:has(.att))').first().getAttribute('data-message-id');
   const message = page.locator(`#msgs .msg-row[data-message-id="${mid}"]`);
   const bubble = message.locator('.bub');
-  await bubble.scrollIntoViewIfNeeded();
+  await bubble.evaluate(node => node.scrollIntoView({block:'center'}));
   const before = await bubble.evaluate(node => node.getBoundingClientRect().height);
   await bubble.click({ button: 'right' });
   await page.click('#sq-context-menu [data-act="rx"][data-e="👍"]');
@@ -1650,9 +1652,13 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   const offer = wsIn.find((j) => j.event === 'broadcast' && j.payload && j.payload.event === 'offer');
   ok('outra pessoa entra na sala: o site cria a oferta de áudio (WebRTC)', !!offer && offer.payload.payload.to === 'u2' && /m=audio/.test(offer.payload.payload.sdp || ''));
   ok('respondeu "hi" ao recém-chegado', wsIn.some((j) => j.event === 'broadcast' && j.payload && j.payload.event === 'hi' && j.payload.payload.to === 'u2'));
+  const muteSent = page.waitForRequest(req => req.url().includes('/rpc/voice_set_state_session') &&
+    req.method()==='POST' && req.postDataJSON()?.p_muted===true,{timeout:5000});
   await page.click('[data-act="mute"] >> nth=0');
   ok('silenciar microfone durante a chamada', (await page.locator('[data-act="mute"]').first().getAttribute('aria-pressed')) === 'true');
   await page.click('[data-act="mute"] >> nth=0');
+  const muteRequest = await muteSent;
+  await muteRequest.response();
   ok('mudo enviado à sessão de voz ativa', (world.vcalls || []).some(c => c.p_muted === true && c.p_session === world.voice.find(r => r.user_id === 'u1')?.session_id));
   // câmera: liga, avisa o banco e mostra o vídeo no bloco
   await page.click('.vp.call [data-act="vcam"]');
