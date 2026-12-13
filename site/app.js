@@ -971,6 +971,8 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
+  warning_needs_ban:'Esta advertência implicaria banimento. Peça a um moderador com permissão para banir.',
+  warning_changed:'A contagem ou a regra mudou. Revise a medida e confirme novamente.',
   report_invalid:'Confira os dados e o acesso à mensagem.',
   report_limit:'Limite de denúncias atingido. Aguarde alguns minutos.',
   report_duplicate:'Você já denunciou esta mensagem.',
@@ -2824,6 +2826,7 @@ function serverAuditActionLabel(action) {
 function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if (action === 'server.updated') {
+    if(d.mute_at!=null) return 'Punições progressivas · '+d.days+' dias · Silenciar: '+(d.mute_at?d.mute_at+' avisos por '+d.minutes+' min':'desativado')+' · Banir: '+(d.ban_at||'desativado');
     if(d.guard) return [...guardRules,['pause','Pausa de entradas']].filter(([id])=>id in d.guard)
       .map(([id,label])=>label+(d.guard[id]?' · ativado':' · desativado')).join(' / ');
     const names = { owner_id:'propriedade', name:'nome', description:'descrição', is_public:'visibilidade', icon_path:'ícone', banner_path:'banner', accent_color:'cor principal', gradient_start:'início do gradiente', gradient_end:'fim do gradiente', tags:'características', games:'jogos' };
@@ -2905,7 +2908,7 @@ function profileExternalConnectionsHTML(modal) {
 
 const settingsIcons = () => ({
   overview: D.grid, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
-  'moderation-center':D.shield, guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
+  'moderation-center':D.shield, progression:D.shield,guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
   ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
 });
 const settingIcon = key => ic(settingsIcons()[key] || D.gear, 17, 'currentColor');
@@ -2980,12 +2983,50 @@ function guardHTML(m) {
 }
 const settingsTools = [
   ['moderation-center','Central de moderação','moderate_members'],
+  ['progression','Punições progressivas','manage_server'],
   ['guard','Proteção automática','manage_server'],
   ['server-roles', 'Cargos', 'manage_roles'],
   ['audit-log', 'Registro de auditoria', 'view_audit_log'],
   ['bans', 'Banimentos', 'ban_members']
 ];
 const moderationLabels = {warn:'Advertência',mute:'Silenciamento',unmute:'Silenciamento removido'};
+const warningDurations=[[5,'5 minutos'],[15,'15 minutos'],[60,'1 hora'],[360,'6 horas'],[1440,'1 dia'],[10080,'7 dias']];
+function warningRulesHTML(m){
+  if(!m.ready) return m.err?'':'<p role="status">Carregando regras…</p>';
+  const thresholds=max=>Array.from({length:max+1},(_,i)=>[i,i?i+(i===1?' advertência':' advertências'):'Desativado']);
+  const field=(key,label,values)=>`<div class="mf"><label for="rule-${key}">${label}</label>
+    <select id="rule-${key}" data-app-bind="m:${key}" ${m.busy?'disabled':''}>
+    ${values.map(([id,name])=>`<option value="${id}" ${Number(m[key])===id?'selected':''}>${name}</option>`).join('')}</select></div>`;
+  return `<section class="mod-panel">
+    <p class="mod-status">Só contam advertências da participação atual, emitidas depois da última mudança nas regras.</p>
+    ${field('days','Período de contagem',[7,30,90].map(n=>[n,n+' dias']))}
+    ${field('mute_at','Silenciar ao atingir',thresholds(10))}
+    ${field('minutes','Duração do silenciamento',warningDurations)}
+    ${field('ban_at','Banir a partir de',thresholds(15))}
+    <small>Alterar as regras reinicia a contagem e preserva o histórico. O banimento exige confirmação e permissão para banir. Silenciamentos ativos não são prolongados.</small>
+  </section>`;
+}
+async function registerWarning(m,s){
+  const args={p_server:s.id,p_user:m.id,p_reason:m.reason.trim()};
+  const plan=await rpc('progressive_warning',{...args,p_expected:null});
+  if(A?.modal!==m || curServer()?.id!==s.id) return;
+  const effect=plan.effect==='ban'?'BANIR do servidor':plan.effect==='mute'?
+    'Silenciar por '+warningDurations.find(([id])=>id===plan.minutes)[1]:'Somente advertir';
+  const count=plan.count?'\nAdvertências com esta medida em '+plan.days+' dias — '+plan.count:'';
+  if(!window.confirm('Advertir '+m.name+'?'+count+'\n'+effect)){
+    m.busy=false;render();return;
+  }
+  await rpc('progressive_warning',{...args,p_expected:plan});
+  if(A?.modal!==m) return;
+  if(plan.effect==='ban'){
+    await loadWorld(()=>{});
+    if(A?.modal===m){ m.busy=false; closeModal(); }
+    toast('Advertência registrada e membro banido');
+  } else {
+    await openModeration(m.id,m.center);
+    toast(plan.effect==='mute'?'Advertência e silenciamento registrados':'Advertência registrada');
+  }
+}
 function moderationHTML(m) {
   if (!m.history) return m.err ? '' : '<p role="status">Carregando histórico…</p>';
   const until = m.history.until;
@@ -3227,7 +3268,7 @@ function modalHTML(m = A.modal) {
       <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">${m.invitesOnly ? 'Administração' : 'Identidade'}</span>
         ${nav.map(([id, text]) => `${id === 'members' ? '<span class="server-settings-nav-title">Administração</span>' : ''}<button type="button" class="server-settings-tab${section === id ? ' active' : ''}" data-act="server-settings-tab" data-section="${id}" aria-current="${section === id ? 'page' : 'false'}">${settingIcon(id)}${text}</button>`).join('')}
-        ${settingsTools.filter(([, , perm]) => serverCan(perm, s)).map(([tool, text]) =>
+        ${settingsTools.filter(([key, , perm]) => (key!=='progression'||s.mine) && serverCan(perm, s)).map(([tool, text]) =>
           `<button type="button" class="server-settings-tab" data-act="settings-tool" data-tool="${tool}" aria-haspopup="dialog">${settingIcon(tool)}${text}</button>`).join('')}
         ${s?.mine ? `<span class="server-settings-nav-title">Propriedade</span>
           <button type="button" class="server-settings-tab${section === 'ownership' ? ' active' : ''}" data-act="server-settings-tab" data-section="ownership">${settingIcon('ownership')}Transferir servidor</button>
@@ -3493,6 +3534,9 @@ function modalHTML(m = A.modal) {
       <div id="mc-content">${centerContent(m)}</div>`;
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
     foot='<button type="button" class="mbtn" data-act="reports">Denúncias</button>'+foot;
+  } else if(m.type==='progression'){
+    title='Punições progressivas'; label='Salvar regras'; body=warningRulesHTML(m);
+    foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
   } else if (m.type === 'guard') {
     title='Proteção automática'; label='Salvar proteção'; body=guardHTML(m);
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
@@ -3569,7 +3613,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !(m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !((m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -3596,7 +3640,7 @@ function modalHTML(m = A.modal) {
       <footer class="server-settings-page-foot"><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>Alterações não salvas</span>${actions}</footer>
     </main>`;
   }
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'progression' ? ' moderation-modal progression-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' || (m.type === 'channel-permissions' && m.tab === 'delete') ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
@@ -4003,6 +4047,16 @@ async function modalSubmit() {
       A.modal = null; render();
     });
   }
+  if(m.type==='progression'){
+    if(!m.ready||!curServer()?.mine||curServer().id!==m.serverId) return;
+    const rules={days:+m.days,minutes:+m.minutes,mute_at:+m.mute_at,ban_at:+m.ban_at};
+    if(rules.ban_at && rules.ban_at<=rules.mute_at) return modalErr('O limite de banimento deve ser maior que o de silenciamento.');
+    if(rules.ban_at && !window.confirm('Ativar banimento a partir de '+rules.ban_at+' advertência(s) em '+rules.days+' dias?')) return;
+    return run(async()=>{
+      await rpc('warning_settings',{p_server:m.serverId,p_rules:rules});
+      if(A?.modal===m){ m.busy=false; closeModal(); toast('Regras salvas'); }
+    });
+  }
   if (m.type==='guard') {
     if (!m.rules || m.serverId!==curServer()?.id) return;
     const changes={...m.changes};
@@ -4029,6 +4083,7 @@ async function modalSubmit() {
     const s=curServer();
     if(m.self || !m.history || !s || s.id!==m.serverId) return;
     if(!m.reason.trim()) return toast('Informe o motivo da medida.');
+    if(m.measure==='warn') return run(()=>registerWarning(m,s));
     if(!window.confirm(moderationLabels[m.measure]+' para '+m.name+(m.measure==='mute'?' por '+m.minutes+' minutos':'')+'?')) return;
     return run(async()=>{
       await rpc('moderate_server_member',{p_server:s.id,p_user:m.id,p_action:m.measure,p_reason:m.reason.trim(),p_minutes:m.measure==='mute'?Number(m.minutes):null});
@@ -4215,6 +4270,16 @@ function modalAct(act, el, ev) {
         m[previewKey] = ''; m.draft[key] = ''; if (m.assetErrors) m.assetErrors[kind] = false; if (m.assetUploadTokens) delete m.assetUploadTokens[kind];
         render();
       }
+      return true;
+    }
+    case 'progression': {
+      const s=curServer();
+      if(!s?.mine) return true;
+      const m=A.modal={type:act,serverId:s.id};
+      render();
+      rpc('warning_settings',{p_server:s.id}).then(r=>{
+        if(A?.modal===m){ Object.assign(m,r,{ready:true}); render(); }
+      }).catch(e=>{if(A?.modal===m) modalErr(errText(e));});
       return true;
     }
     case 'guard': {
@@ -5254,6 +5319,7 @@ $root.addEventListener('input', (e) => {
           if (colorText) colorText.textContent = t.value.toUpperCase();
         } else {
           m[field] = t.value;
+          if(m.type==="progression" && m.err){ m.err=""; t.closest(".modal")?.querySelector(".merr")?.remove(); }
           if(m.type==='moderation' && field==='measure') document.getElementById('mod-period').hidden=t.value!=='mute';
           if (m.type === 'server-role-edit' && m.draft) m.draft[field] = t.value;
           if (m.type === 'server-role-edit' && ['name','color','style','icon','gradientStart','gradientEnd'].includes(field)) updateServerRolePreview(m);

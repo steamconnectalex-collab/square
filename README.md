@@ -131,3 +131,11 @@ Busque pelo nome ou usuário. Selecione **Moderar** para conferir os motivos no 
 Nas mensagens de outras pessoas em canais do servidor, abra **… → Denunciar mensagem** e explique o motivo. A evidência guarda os primeiros 4.000 caracteres no momento do envio e indica se havia anexo. A exclusão da mensagem preserva a evidência. A exclusão do canal ou servidor remove seus registros.
 
 Em **Central de moderação → Denúncias**, consulte pendentes e concluídas. **Moderar** abre as medidas individuais. **Analisar** registra uma decisão com justificativa. A fila omite a identidade de quem denunciou. Só pode analisar quem tem acesso ao canal, permissão para moderar e cargo acima do autor, sem ser parte da denúncia. Sem revisor elegível a denúncia permanece pendente.
+
+## Punições progressivas no Preview
+
+O proprietário configura **Configurações do servidor → Punições progressivas**. Os dois limites começam desligados. Escolha 7, 30 ou 90 dias e defina quando silenciar e quando banir. Exemplo possível com 30 dias, silenciamento na segunda advertência e banimento na quarta.
+
+Cada advertência mostra a consequência antes da confirmação. O banco verifica novamente a regra, a contagem e as permissões. No limite de banimento, um moderador sem permissão de banir precisa encaminhar a advertência a quem possa confirmar as duas medidas. Uma denúncia por si só não conta como advertência.
+
+O silenciamento ocorre ao atingir o limite exato e não prolonga um silenciamento existente. A contagem usa a janela móvel, a entrada atual e a última alteração das regras. Alterar uma regra reinicia a contagem e mantém o histórico. Salvar sem alterações mantém a contagem.

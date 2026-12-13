@@ -111,3 +111,5 @@ Ao alterar a proteção, validar permissões, limites entre canais, pausa e reto
 Confira a abertura pelo menu e pelas configurações, filtros, busca, foco e rascunho ao voltar do histórico. Com contas fictícias, valide o isolamento entre servidores e a hierarquia. Mantenha os motivos fora da consulta geral.
 
 Ao alterar denúncias, teste com três contas fictícias, valide visibilidade do canal, sigilo do denunciante, duplicidade, evidência após exclusão e proteção contra decisões concorrentes.
+
+Nas punições progressivas, valide com identidades descartáveis e rollback. Verifique limites desligados, acesso do proprietário, confirmação obsoleta, rota antiga de advertência, hierarquia e permissão de banir. Não use membros reais nos testes.

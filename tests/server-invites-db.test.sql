@@ -1525,4 +1525,44 @@ begin
  exception when others then if sqlerrm<>'report_unavailable' then raise; end if; end;
  if public.server_report_queue(s,true,null)#>>'{0,note}' is distinct from 'Revisado' then raise exception 'missing decision'; end if;
 end $test$;
+\ir ../supabase/migrations/20261213124001_progressive_server_warnings.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); r uuid; plan jsonb;
+begin
+ insert into auth.users(id) values(a),(b),(c);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Equipe',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member'),(s,c,'member');
+ r:=public.create_server_role_full(s,'Equipe','#5544AA',array['moderate_members'],'solid','','#5544AA','#CCAAFF');
+ perform public.assign_server_role(s,b,r,true);
+ perform public.moderate_server_member(s,c,'warn','anterior',null);
+ perform public.warning_settings(s,'{"days":7,"mute_at":2,"minutes":15,"ban_at":3}');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ begin
+  perform public.warning_settings(s,'{}');
+  raise exception 'unauthorized settings';
+ exception when others then if sqlerrm<>'missing_permission:manage_server' then raise; end if; end;
+ begin
+  perform public.moderate_server_member(s,c,'warn','old',null);
+  raise exception 'bypass';
+ exception when others then if sqlerrm<>'warning_changed' then raise; end if; end;
+ plan:=public.progressive_warning(s,c,'um',null);
+ if plan->>'effect'<>'warn' or plan->>'count'<>'1' then raise exception 'retroactive'; end if;
+ perform public.progressive_warning(s,c,'um',plan);
+ begin
+  perform public.progressive_warning(s,c,'dois',plan);
+  raise exception 'stale';
+ exception when others then if sqlerrm<>'warning_changed' then raise; end if; end;
+ plan:=public.progressive_warning(s,c,'dois',null);
+ perform public.progressive_warning(s,c,'dois',plan);
+ if private.muted_until(s,c) is null then raise exception 'not muted'; end if;
+ begin
+  perform public.progressive_warning(s,c,'tres',null);
+  raise exception 'ban allowed';
+ exception when others then if sqlerrm<>'warning_needs_ban' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ plan:=public.progressive_warning(s,c,'tres',null);
+ perform public.progressive_warning(s,c,'tres',plan);
+ if not exists(select from public.server_bans where server_id=s and user_id=c) then raise exception 'not banned'; end if;
+end $test$;
 rollback;

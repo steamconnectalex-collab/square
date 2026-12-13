@@ -222,7 +222,16 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         until:world.until,action:world.cases[0].action,created_at:world.cases[0].created_at
       }]:[]);
       if (fn === 'member_moderation_history') return send(200,{items:world.cases||[],until:world.until});
-      if (fn === 'moderate_server_member') {
+      if(fn==='warning_settings'){
+        if(body.p_rules) world.rules=body.p_rules;
+        return send(200,world.rules||{days:30,mute_at:0,minutes:15,ban_at:0});
+      }
+      if(fn==='progressive_warning'){
+        const plan={effect:'warn',count:1,days:30};
+        if(!body.p_expected) return send(200,plan);
+        body.p_action='warn';
+      }
+      if (fn === 'moderate_server_member'||fn==='progressive_warning') {
         world.cases ||= [];
         world.cases.unshift({action:body.p_action,reason:body.p_reason,created_at:new Date().toISOString()});
         if(body.p_action==='mute') world.until=new Date(Date.now()+body.p_minutes*60000).toISOString();
@@ -1121,6 +1130,24 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.setViewportSize(beforeSettings);
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
+  await page.click('[data-tool="progression"]');
+  ok('punições opcionais começam desligadas',await page.inputValue('#rule-mute_at')==='0' && await page.inputValue('#rule-ban_at')==='0');
+  await page.selectOption('#rule-mute_at','2');
+  await page.selectOption('#rule-ban_at','2');
+  await page.click('.progression-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.progression-modal .merr');
+  ok('limites iguais não são salvos',!world.rules);
+  await page.selectOption('#rule-ban_at','4');
+  ok("corrigir o limite limpa o erro",await page.locator(".progression-modal .merr").count()===0);
+  const rulesSize=page.viewportSize();
+  await page.setViewportSize({width:360,height:740});
+  await page.screenshot({path:OUT+'/progression.png'});
+  ok('regras cabem no celular',await page.locator('.progression-modal .mbody').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.setViewportSize(rulesSize);
+  page.once('dialog',d=>d.accept());
+  await page.click('.progression-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.progression-modal',{state:'detached'});
+  ok('salva limites por servidor',world.rules.mute_at===2 && world.rules.ban_at===4);
   const guardButton=page.locator('[data-tool="guard"]');
   await guardButton.click();
   await page.click('[data-rule="links"]');
