@@ -201,6 +201,22 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       }
       if (fn === 'delete_server_role') { world.serverRoles = world.serverRoles.filter((r) => r.id !== body.p_role); world.serverMemberRoles = world.serverMemberRoles.filter((r) => r.role_id !== body.p_role); return send(204, null); }
       if (fn === 'assign_server_role') { const key = world.serverMemberRoles.findIndex((r) => r.server_id === body.p_server && r.user_id === body.p_user && r.role_id === body.p_role); if (body.p_assign && key < 0) world.serverMemberRoles.push({ server_id: body.p_server, user_id: body.p_user, role_id: body.p_role }); if (!body.p_assign && key >= 0) world.serverMemberRoles.splice(key, 1); return send(204, null); }
+      if (fn === 'manage_channel_settings') {
+        const {p_scope,p_id,p_action,p_data} = body;
+        const rows=p_scope==='category'?world.categories:world.channels;
+        const row=rows.find(x=>x.id===p_id);
+        if (!row || row.server_id!==body.p_server) return send(400,{message:'invalid_permission_scope'});
+        world.channelEdit=body;
+        if(p_action==='save') Object.assign(row,{name:p_data.name,description:p_data.description,icon:p_data.icon,
+          category_id:p_data.category||null,slow_seconds:p_data.slow,voice_limit:p_data.capacity});
+        if(p_action==='duplicate') rows.push({...row,id:'ch-copy-test',name:p_data.name});
+        if(p_action==='delete') rows.splice(rows.indexOf(row),1);
+        if(p_action==='move') {
+          const index=rows.findIndex(x=>x.id===p_data.target);
+          rows.splice(rows.indexOf(row),1); rows.splice(index,0,row);
+        }
+        return send(200,p_id);
+      }
       if (fn === 'set_channel_permission_override') {
         world.overrides = world.overrides.filter((x) => !(
           x.server_id === body.p_server && x.scope_type === body.p_scope_type &&
@@ -730,12 +746,56 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('pesquisa textual envia o termo ao backend', world.auditCalls.some((x) => x.p_query === 'Tester Um'));
   await page.click('.server-audit-modal [data-act="modal-close"]');
 
+  const gear = async id => {
+    await page.locator('.x-col .chn[data-id="'+id+'"]').first().hover();
+    await page.locator('.x-col [data-act="channel-permissions"][data-id="'+id+'"]').first().click({timeout:5000});
+    ok('descrição de privacidade tem espaço ao lado do controle',await page.locator('.ch-access>div').evaluate(el=>el.clientWidth>150));
+  };
+  const submitChannel = async () => {
+    await page.click('.channel-permissions-modal [data-act="modal-submit"]');
+    await page.waitForSelector('.channel-permissions-modal',{state:'detached'});
+  };
+  const firstText=world.channels.find(c=>c.server_id===roleServerId && c.kind==='text');
+  const firstVoice=world.channels.find(c=>c.server_id===roleServerId && c.kind==='voice');
+  await gear(firstText.id);
+  await page.fill('#ch-description','Notícias da comunidade');
+  await page.fill('#ch-icon','🌙');
+  await page.selectOption('#ch-slow','30');
+  await page.screenshot({path:OUT+'/channel-editor.png'});
+  await submitChannel();
+  ok('engrenagem salva ícone, descrição e modo lento', firstText.slow_seconds===30 && firstText.icon==='🌙' && firstText.description==='Notícias da comunidade');
+  await gear(firstVoice.id);
+  await page.selectOption('#ch-capacity','6');
+  await submitChannel();
+  ok('limite da sala de voz atualizado',firstVoice.voice_limit===6);
+  await gear(firstText.id);
+  await page.click('[data-tab="duplicate"]');
+  await page.fill('#ch-copy','Cópia teste');
+  await submitChannel();
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-settings"]');
+  await page.click('[data-section="permissions"]');
+  const channelRow=id=>page.locator('[data-sort-id="'+id+'"]');
+  await channelRow('ch-copy-test').dragTo(channelRow(firstText.id));
+  await page.waitForFunction(()=>document.querySelector('[data-sort-id]')?.dataset.sortId==='ch-copy-test');
+  ok('arrastar reordena canais dentro do grupo',world.channelEdit.p_action==='move' && world.channelEdit.p_data.target===firstText.id);
+  await page.keyboard.press('Escape');
+  await gear('ch-copy-test');
+  await page.click('[data-tab="delete"]');
+  await page.fill('#ch-confirm','errado');
+  await page.click('.channel-permissions-modal [data-act="modal-submit"]');
+  ok('exclusão exige o nome da cópia',await page.locator('.channel-permissions-modal .merr').isVisible());
+  await page.fill('#ch-confirm','Cópia teste');
+  await submitChannel();
+  ok('só o canal duplicado foi removido',world.channels.includes(firstText) && !world.channels.some(c=>c.id==='ch-copy-test'));
   // Permissões por canal devem abrir pela engrenagem e persistir no RPC.
-  await page.click('.x-col [data-act="channel-permissions"][data-scope="channel"]');
+  await gear(firstText.id);
+  await page.click('[data-act="ch-tab"][data-tab="permissions"]');
   await page.waitForSelector('.channel-permissions-modal .channel-permission-option');
   await page.click('.channel-permission-option[data-permission="view_channel"]');
   await page.click('.channel-permissions-modal [data-act="modal-submit"]');
   await page.waitForFunction(() => !document.querySelector('.channel-permissions-modal') || document.querySelector('.channel-permissions-modal .channel-permission-option[data-permission="view_channel"].allow'));
+  await page.waitForSelector('.channel-permissions-modal [data-act="modal-submit"]:enabled');
   ok('proprietário configura permissões por canal pela engrenagem', world.overrides.some((o) => o.server_id === roleServerId && o.scope_type === 'channel' && o.target_type === 'everyone' && o.allow_permissions.includes('view_channel')));
   await page.keyboard.press('Escape');
   await page.click('[data-act="srvmenu"]');
@@ -745,10 +805,23 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('.modal [data-act="modal-submit"]');
   await page.waitForFunction(() => document.querySelector('.srv-category-label'));
   await page.click('.x-col .srv-category-label [data-act="channel-permissions"][data-scope="category"]');
+  const channelViewport=page.viewportSize();
+  await page.setViewportSize({width:375,height:812});
+  ok('editor de categoria fica acima do menu no celular',await page.locator('#ch-name').evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    return document.elementFromPoint(rect.left+6,rect.top+10)===el;
+  }));
+  await page.click('[data-act="ch-private"]');
+  ok('categoria privada indica a restrição',await page.locator('[data-act="ch-private"]').getAttribute('aria-pressed')==='true');
+  await page.click('[data-act="ch-private"]');
+  await page.screenshot({path:OUT+'/category-mobile.png'});
+  await page.setViewportSize(channelViewport);
+  await page.click('[data-act="ch-tab"][data-tab="permissions"]');
   await page.waitForSelector('.channel-permissions-modal .channel-permission-option');
   await page.click('.channel-permission-option[data-permission="view_channel"]');
   await page.click('.channel-permissions-modal [data-act="modal-submit"]');
   await page.waitForFunction(() => document.querySelector('.channel-permissions-modal .channel-permission-option[data-permission="view_channel"].allow'));
+  await page.waitForSelector('.channel-permissions-modal [data-act="modal-submit"]:enabled');
   ok('proprietário configura permissões por categoria pela engrenagem', world.overrides.some((o) => o.server_id === roleServerId && o.scope_type === 'category' && o.target_type === 'everyone' && o.allow_permissions.includes('view_channel')));
   await page.keyboard.press('Escape');
   await page.screenshot({ path: OUT + '/2d-servidor.png' });
@@ -1008,6 +1081,16 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   for (const tool of ['channel-permissions', 'server-roles', 'audit-log', 'bans']) {
     await page.locator('[data-tool="' + tool + '"]').first().click();
     await page.waitForSelector('.settings-underlay[inert] + .mback');
+    if(tool==='audit-log') await page.waitForSelector('.server-audit-entry');
+    if(tool==='bans') await page.waitForSelector('#ban-query');
+    await page.setViewportSize({width:360,height:760});
+    if (tool==='server-roles') ok('nome do cargo Moderador cabe em uma linha no celular',await page.locator('.server-role-info b').evaluateAll(els=>{
+      const label=els.find(el=>el.textContent==='Moderador');
+      return !!label && label.clientHeight<=parseFloat(getComputedStyle(label).fontSize)*1.8;
+    }));
+    await page.screenshot({path:OUT+'/admin-'+tool+'.png'});
+    ok(tool+' sem rolagem horizontal em 360px',await page.locator('.mback .mbody').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.setViewportSize(originalViewport);
     if (tool === 'bans') {
       await page.fill('#ban-query', 'outra pessoa');
       ok('busca de banidos filtra a lista', await page.locator('.ban-empty').isVisible());

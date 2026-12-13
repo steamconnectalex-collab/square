@@ -659,3 +659,98 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 @media(min-width:1051px){
  .server-settings-page .server-settings-color-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* Administração de canais, cargos e moderação */
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal){
+  --admin-line:#e3dfef;--admin-purple:#5840bd;
+  display:flex;flex-direction:column;max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px);
+  border:1px solid var(--admin-line);border-radius:20px;overflow:hidden;color:#29233e;
+  background:#fff;box-shadow:0 22px 70px #19123340;font-family:var(--shiqi-display)
+}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mhead{
+  display:flex;align-items:center;gap:12px;flex:none;background:linear-gradient(115deg,#f0ecff,#fbfaff);
+  padding:18px 22px;border-bottom:1px solid var(--admin-line)
+}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mhead h2{
+  min-width:0;flex:1;font-size:18px;letter-spacing:-.4px;line-height:1.3;color:#30244d;overflow-wrap:anywhere
+}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mbody{min-height:0;overflow:auto;overscroll-behavior:contain}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mfoot{
+  flex:none;flex-wrap:wrap;gap:8px;padding:14px 20px;background:#faf9ff;border-top:1px solid var(--admin-line)
+}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mbtn{
+  max-width:100%;height:auto;min-height:38px;white-space:normal;overflow-wrap:anywhere;border-radius:10px;padding:9px 14px
+}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mbtn:not(.ghost,.danger){background:var(--admin-purple);color:white}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mbtn.ghost{color:#4e3987;background:#ede9fb}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mf label{font-size:13px;font-weight:650;color:#43395b}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mf :is(input:not([type=color]),select,textarea){
+  width:100%;min-width:0;max-width:100%;min-height:42px;background:#faf9fe;border:1px solid #dad5ee;border-radius:11px;padding:10px 12px;font:inherit;color:#2c2741;font-size:14px
+}
+.modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) :is(input,select,textarea,button):focus-visible{outline:2px solid #7a62d7;outline-offset:1px}
+.server-roles-modal .server-role-row,.server-audit-modal .server-audit-entry,.bans-modal .banrow{
+  padding:12px;margin:8px 0;background:#faf9ff;border-radius:13px;border:1px solid var(--admin-line);overflow-wrap:anywhere
+}
+.server-roles-modal .server-role-row.drag-over{box-shadow:inset 0 3px #7254d2}
+.server-audit-modal .server-audit-entry-heading{flex-wrap:wrap;gap:6px}
+.server-audit-modal .server-audit-mark{background:#ece7fc;color:var(--admin-purple)}
+.server-audit-modal .server-audit-entry-main,.bans-modal .banrow>span{min-width:0}
+.server-settings-page .srv-admin-row[data-member] strong{border-left:3px solid #ab9ce7;padding-left:12px}
+.server-settings-page .srv-admin-row[data-member] .mbtn:hover{background:#eee9ff}
+.channel-group{margin-top:24px}
+.channel-group h4{font-size:13px;color:#605079;overflow-wrap:anywhere}
+.server-settings-page .channel-group .srv-admin-row{padding:11px;cursor:grab;gap:10px}
+.sort-grip{font-size:20px;color:#817398}
+.sort-actions{display:inline-flex;gap:3px}
+.sort-actions button,.ch-tabs button{color:#534682;font-weight:650;border-radius:9px;min-height:36px;padding:8px 12px;background:#eeeafb}
+.sort-actions button:disabled{opacity:.4;cursor:default}
+.ch-symbol{width:20px;text-align:center;overflow:hidden;flex:none}
+.ch-tabs{position:sticky;top:0;z-index:2;background:white;display:flex;flex-wrap:wrap;gap:4px;padding:14px 18px 10px;border-bottom:1px solid var(--admin-line)}
+.ch-tabs button{flex:1 1 auto;font-size:13px;background:transparent}
+.ch-tabs button:hover{background:#f5f2ff}
+.ch-tabs button[aria-pressed=true]{background:#ebe5ff;color:#563cba}
+.ch-tabs [data-tab=delete]{color:#af2547}
+.ch-tabs [data-tab=delete][aria-pressed=true]{background:#fff0f3;color:#ac2142}
+.ch-panel{padding:18px 22px}
+.ch-panel .channel-permission-editor{padding:0;max-height:none;overflow:visible}
+.ch-panel .mf{min-width:0;margin:0 0 16px}
+.ch-panel .mf textarea{min-height:80px;resize:vertical}
+.ch-panel .mnote,.ch-access small{display:block;font-size:13px;line-height:1.5;color:#655d7c;overflow-wrap:anywhere}
+.ch-name{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px}
+.ch-access,.ch-warning{padding:14px;background:#f5f2ff;border:1px solid #e4ddfb;border-radius:14px;line-height:1.5;font-size:14px}
+.ch-access{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.ch-access .mtog{flex:none;width:44px;min-height:44px;justify-content:center}
+.ch-warning{background:#fff5f6;color:#94233b;border-color:#ffd7e1;overflow-wrap:anywhere;margin-bottom:15px}
+.channel-permissions-modal .merr{margin:8px 18px}
+@media(max-width:620px){
+ .ch-panel,.ch-tabs{padding:12px}
+ .ch-tabs button{padding:8px 5px;font-size:12px}
+ .server-settings-page .channel-group .srv-admin-row strong{flex:1 1 72%}
+ .server-settings-page .channel-group .mbtn{margin-left:auto}
+ .server-roles-modal .server-role-row{flex-wrap:wrap}
+ .modal:is(.channel-permissions-modal,.server-roles-modal,.bans-modal,.server-audit-modal) .mfoot{padding:10px}
+}
+@media(hover:none),(max-width:620px){
+ .chr .chx{display:flex}
+ .chr .chx .hov{width:30px;height:34px}
+}
+.mback:has(>.modal:is(.server-roles-modal,.server-audit-modal,.channel-permissions-modal,.bans-modal)){z-index:150}
+.modal.channel-permissions-modal .mbody{gap:0;display:block}
+.ch-tabs{flex:none}
+.ch-panel .mf:last-child{margin-bottom:0}
+.ch-panel .channel-permission-option{max-width:100%;gap:8px;height:auto;white-space:normal}
+.ch-panel .channel-permission-option span{min-width:0;overflow-wrap:anywhere;text-align:left}
+@media(max-width:620px){
+ .mback:has(>.modal:is(.server-roles-modal,.server-audit-modal,.channel-permissions-modal,.bans-modal)){padding:8px}
+}
+@media(max-width:620px){
+ .server-roles-modal .server-role-row{display:grid;grid-template-columns:16px 16px minmax(0,1fr) auto auto;gap:10px 7px}
+ .server-roles-modal .server-role-info{grid-column:3/-1;overflow-wrap:anywhere}
+ .server-roles-modal .server-role-rank{display:none}
+ .server-roles-modal .server-role-order-controls{grid-column:1/4}
+ .server-roles-modal .server-role-order-controls button{width:34px;height:34px}
+ .server-roles-modal .server-role-row .blink{min-height:36px;color:#ab2244}
+ .server-audit-modal .server-audit-controls{grid-template-columns:minmax(0,1fr)}
+ .server-audit-modal .server-audit-controls select{width:100%}
+ .modal.channel-permissions-modal{width:100%;max-width:100%;height:min(680px,calc(100dvh - 20px))}
+}

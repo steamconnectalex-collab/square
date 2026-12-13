@@ -97,3 +97,5 @@ Em toda entrega, use o ECC para orientar a implementação, os testes e a revis�
 Ao alterar as configurações, verifique o retorno do foco e a preservação do rascunho ao fechar ferramentas. Confira o filtro por cargo, a hierarquia, as ações no celular e as listas nos limites. Para testar exclusão, use somente o servidor fictício dos testes. Cubra nome inválido, recusa do serviço e sucesso.
 
 Ao validar Aparência, verifique se o navegador decodifica as miniaturas, o ícone e o banner antes de salvar, com a política de imagens da Vercel. Para revogação e transferência de propriedade, use identidades e servidores sintéticos em transações com rollback. O teste de integração está em `tests/server-invites-db.test.sql`.
+
+Nas engrenagens de canais e categorias, teste as regras com a identidade real do ator simulado no JWT. Verifique a visibilidade com a conta do membro, pois gestores podem ver canais privados. Confira a ordenação com arraste e setas, a largura do texto junto ao controle de acesso e a sobreposição dos editores no celular.

@@ -1333,4 +1333,55 @@ begin
     or not exists(select 1 from public.server_audit_logs where server_id=s and target_id=b and action='server.updated')
     then raise exception 'inconsistent transfer or missing audit'; end if;
 end $test$;
+
+\ir ../supabase/migrations/20261213030103_channel_category_controls.sql
+do $case$
+declare
+  a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid();
+  c uuid:=gen_random_uuid(); g uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); d uuid;
+begin
+  insert into auth.users(id) values(a),(b);
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  insert into public.servers(id,name,owner_id) values(s,'Teste de canais',a);
+  insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member');
+  insert into public.server_categories(id,name,server_id) values(g,'Grupo',s);
+  insert into public.channels(id,server_id,name,kind) values(c,s,'Sala','text'),(v,s,'Voz','voice');
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  begin
+    perform public.manage_channel_settings(s,'channel',c,'delete','{"confirm":"Sala"}');
+    raise exception 'member accepted';
+  exception when others then if sqlerrm <> 'missing_permission:manage_channels' then raise; end if; end;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  perform public.manage_channel_settings(s,'channel',c,'save',jsonb_build_object('name','Clube','category',g,'slow',30,'restricted',true,'icon','🌙'));
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  if private.has_channel_permission(c,'view_channel',b) then raise exception 'private visible'; end if;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  d:=public.manage_channel_settings(s,'channel',c,'duplicate','{"name":"Cópia"}');
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  if private.has_channel_permission(d,'view_channel',b) then raise exception 'copy visible'; end if;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  perform public.manage_channel_settings(s,'channel',d,'sync','{}');
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  if not private.has_channel_permission(d,'view_channel',b) then raise exception 'sync failed'; end if;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  perform public.manage_channel_settings(s,'channel',d,'move',jsonb_build_object('target',c));
+  if not exists(select from public.channels where id=d and position=1 and icon='🌙' and slow_seconds=30) then raise exception 'move failed'; end if;
+  perform public.manage_channel_settings(s,'channel',d,'delete','{"confirm":"Cópia"}');
+  insert into public.messages(channel_id,author_id,content) values(c,a,'teste');
+  begin
+    insert into public.messages(channel_id,author_id,content) values(c,a,'teste dois');
+    raise exception 'interval ignored';
+  exception when others then if sqlerrm <> 'channel_slow_mode' then raise; end if; end;
+  perform public.manage_channel_settings(s,'channel',v,'save','{"name":"Dupla","capacity":1}');
+  insert into public.voice_members(channel_id,user_id,session_id) values(v,a,gen_random_uuid());
+  begin
+    insert into public.voice_members(channel_id,user_id,session_id) values(v,b,gen_random_uuid());
+    raise exception 'limit ignored';
+  exception when others then if sqlerrm <> 'channel_voice_limit' then raise; end if; end;
+  begin
+    perform public.manage_channel_settings(s,'category',g,'delete','{"confirm":"Grupo"}');
+    raise exception 'category removed';
+  exception when others then if sqlerrm <> 'category_not_empty' then raise; end if; end;
+end $case$;
+
 rollback;

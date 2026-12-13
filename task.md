@@ -2,7 +2,14 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-12 (administração do servidor no Preview)
+> Última atualização: 2026-12-13 (canais e categorias no Preview)
+
+## 2026-12-13 — Ferramentas administrativas e engrenagens de canais e categorias no Preview
+
+- Revisão com ECC e comparação de capturas no OpenDesign. Cargos, permissões, membros, banimentos e auditoria receberam ajustes de leitura, botões e rolagem. As ações de cargo ficam na segunda linha em telas pequenas.
+- Engrenagens permitem configurar identidade, categoria, acesso privado, exceções, sincronização, modo lento e lotação. Ordenação dentro do grupo por arraste ou setas. Cópia das configurações e exclusão com confirmação do nome.
+- Migração 20261213030103 aplicada apenas no banco de Preview. Testes de integração com contas fictícias e rollback cobrem restrição de acesso, cópia, sincronização, movimento, exclusão, intervalo entre mensagens e capacidade de voz. Produção preservada.
+- No Chromium local em Linux, 408 verificações com serviços simulados e 21 testes de contrato passaram. Acompanhar Chrome e Edge no Windows e PostgreSQL pelo GitHub Actions do commit.
 
 ## 2026-12-12 — Configurações, imagens, convites e propriedade no Preview
 

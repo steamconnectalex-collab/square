@@ -95,3 +95,11 @@ Em **Convites**, a pessoa com permissão para gerenciar convites pode consultar 
 Em **Transferir servidor**, o proprietário escolhe um membro permanente, digita o nome atual do servidor e confirma o destinatário. Antes disso, salve ou redefina as edições pendentes. A transferência altera os dois vínculos e o proprietário na mesma transação e registra a mudança no histórico.
 
 A prévia de imagens depende de `blob:` em `img-src` nas duas configurações da Vercel. Preserve essa permissão ao atualizar os cabeçalhos.
+
+### Configuração de canais e categorias
+
+Use a engrenagem ou abra **Configurações do servidor → Canais e permissões**. Em Geral, edite nome, ícone de texto ou emoji e descrição. Canais de texto oferecem modo lento. Salas de voz aceitam de 1 a 10 participantes. Reduzir o limite preserva quem já está conectado e restringe novas entradas.
+
+A opção de privacidade nega a visualização geral no nível selecionado. Exceções por cargo ou pessoa continuam valendo. Desativar a restrição local restaura a herança. Em Permissões, sincronizar remove as exceções do canal e passa a seguir a categoria. Mudar de categoria mantém as exceções locais.
+
+Arraste dentro de um grupo ou use as setas para reordenar. Para trocar um canal de categoria, selecione a nova categoria em Geral. Duplicar copia as configurações e permissões salvas, sem histórico ou canais filhos. A exclusão exige o nome salvo e só é permitida para categorias vazias, salas sem participantes ativos e canais de texto que não sejam o último do servidor.
