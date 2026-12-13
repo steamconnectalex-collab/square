@@ -1844,6 +1844,7 @@ function paintMsgs(stick) {
 }
 async function pollTick(force) {
   if (S.view !== 'app' || !A || document.hidden || A.world !== 'ready' || A.polling) return;
+  if(A.modal?.type==='moderation-center' && A.modal.nextExpiry<=Date.now()) updateCenter(A.modal,true);
   if (RT.ok && force !== true && ++A.pollN % 10 !== 0) return;
   const key = curKey(); if (!key || !A.loaded[key]) return;
   const th = A.threads[key], last = th.length ? th[th.length - 1].id : 0;
@@ -2900,7 +2901,7 @@ function profileExternalConnectionsHTML(modal) {
 
 const settingsIcons = () => ({
   overview: D.grid, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
-  guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
+  'moderation-center':D.shield, guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
   ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
 });
 const settingIcon = key => ic(settingsIcons()[key] || D.gear, 17, 'currentColor');
@@ -2974,6 +2975,7 @@ function guardHTML(m) {
     </section></div>`;
 }
 const settingsTools = [
+  ['moderation-center','Central de moderação','moderate_members'],
   ['guard','Proteção automática','manage_server'],
   ['server-roles', 'Cargos', 'manage_roles'],
   ['audit-log', 'Registro de auditoria', 'view_audit_log'],
@@ -3001,14 +3003,79 @@ function moderationHTML(m) {
     ${items.map(item=>`<article><b>${esc(moderationLabels[item.action])}</b><small>${date(item.created_at)}${item.expires_at?' · até '+date(item.expires_at):''}</small><p>${esc(item.reason)}</p></article>`).join('') || '<small>Nenhuma medida registrada.</small>'}
   </section>`;
 }
-async function openModeration(id) {
+function centerContent(m) {
+  const s=curServer();
+  if(!s || s.id!==m.serverId || !serverCan('moderate_members',s))
+    return '<p role="alert">Acesso indisponível.</p>';
+  if(!m.items) return m.err?'':'<p role="status">Carregando medidas…</p>';
+  const now=Date.now();
+  const people=Object.values(s.byId).filter(p=>memberActions(s,p.id).some(([key])=>key==='moderation'));
+  const recent=new Map(m.items.map(item=>[item.id,item]));
+  const rows=people.map(p=>{
+    const item=recent.get(p.id);
+    return {p,item,active:Date.parse(item?.until)>now};
+  }).sort((a,b)=>Number(b.active)-Number(a.active) ||
+    (Date.parse(b.item?.created_at)||0)-(Date.parse(a.item?.created_at)||0) || a.p.name.localeCompare(b.p.name));
+  m.nextExpiry=rows.reduce((next,row)=>row.active?Math.min(next,Date.parse(row.item.until)):next,Infinity);
+  const filters=[
+    ['all','Membros',()=>true],
+    ['active','Silenciados',row=>row.active],
+    ['warn','Advertidos',row=>row.item?.warnings>0]
+  ];
+  const visible=rows.filter(filters.find(([key])=>key===m.filter)[2]).filter(row=>matchesMember(row.p,m));
+  const date=value=>new Date(value).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  return `<div class="mc-filters" role="group" aria-label="Filtrar membros">
+    ${filters.map(([key,label,test])=>`<button type="button" id="mc-${key}" data-act="center-filter" data-filter="${key}" aria-pressed="${key===m.filter}"><b>${rows.filter(test).length}</b>${label}</button>`).join('')}
+    </div><div class="mc-list" data-scroll-key="center-list">
+    ${visible.slice(0,m.limit).map(({p,item,active})=>{
+      const count=item?.warnings||0;
+      const status=active?'Silenciado até '+date(item.until):item?
+        (item.action==='mute'?'Silenciamento encerrado':moderationLabels[item.action])+' · '+date(item.created_at):'Sem medidas registradas';
+      return `<article>
+        <div><strong>${esc(p.name)}</strong>
+        ${p.user?`<small>@${esc(p.user)}</small>`:''}
+        ${count?`<span>${count} ${count===1?'advertência':'advertências'}</span>`:''}
+        <small class="${active?'mc-active':''}">${esc(status)}</small></div>
+        <button type="button" class="mbtn ghost" data-act="center-member" data-id="${esc(p.id)}" aria-label="Moderar ${esc(p.name)}">Moderar</button>
+      </article>`;
+    }).join('')||'<p class="mnote" role="status">Nenhum membro encontrado com esses filtros.</p>'}
+    ${visible.length>m.limit?'<button type="button" class="mbtn ghost" data-act="center-more">Mostrar mais</button>':''}
+    </div>`;
+}
+function updateCenter(m,keepScroll=false) {
+  const target=document.getElementById('mc-content');
+  if(!target || A.modal!==m) return;
+  const scroll=target.querySelector('.mc-list')?.scrollTop||0;
+  const focus=document.activeElement;
+  target.innerHTML=centerContent(m);
+  const list=target.querySelector('.mc-list');
+  if(list && keepScroll) list.scrollTop=scroll;
+  if(focus?.id?.startsWith('mc-')) document.getElementById(focus.id)?.focus({preventScroll:true});
+}
+async function loadCenter(m,returnId) {
+  m.items=null; m.err=''; A.modal=m; render();
+  document.getElementById('center-query')?.focus();
+  try { m.items=await rpc('server_moderation_center',{p_server:m.serverId}); }
+  catch(e){ m.err=errText(e); }
+  if(A?.modal!==m) return;
+  render();
+  const list=$root.querySelector('.mc-list');
+  if(list && returnId){
+    list.scrollTop=m.scroll||0;
+    Array.from(list.querySelectorAll('[data-id]')).find(btn=>btn.dataset.id===returnId)?.focus();
+  }
+}
+async function openModeration(id,center=null) {
   const s=curServer(), self=id===myId();
   if(!s || (!self && !memberActions(s,id).some(([key])=>key==='moderation'))) return;
-  const m=A.modal={type:'moderation',id,self,serverId:s.id,name:s.byId[id]?.name || 'Membro',reason:'',measure:'warn',minutes:5};
+  const m=A.modal={type:'moderation',center,id,self,serverId:s.id,name:s.byId[id]?.name || 'Membro',reason:'',measure:'warn',minutes:5};
   render();
   try { m.history=await rpc('member_moderation_history',{p_server:s.id,p_user:id}); }
   catch(e){ m.err=errText(e); }
-  if(A.modal===m) render();
+  if(A.modal===m){
+    render();
+    if(center) document.getElementById('mod-kind')?.focus();
+  }
 }
 function memberActions(s, id) {
   if (!id || id === myId() || id === s.owner || !s.byId[id] ||
@@ -3373,6 +3440,12 @@ function modalHTML(m = A.modal) {
       }
       if (rel !== 'me' && rel !== 'blocked') foot = `<button type="button" class="blink" data-act="fr-block" data-id="${p.id}"${dis}>Bloquear</button>` + foot;
     }
+  } else if (m.type === 'moderation-center') {
+    title='Central de moderação';
+    body=`<div class="mc-toolbar"><input id="center-query" type="search" aria-label="Buscar membro" placeholder="Nome ou usuário" value="${esc(m.memberQuery)}">
+      <button type="button" class="mbtn ghost" data-act="center-refresh" ${!m.items&&!m.err?'disabled':''}>Atualizar</button></div>
+      <div id="mc-content">${centerContent(m)}</div>`;
+    foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
   } else if (m.type === 'guard') {
     title='Proteção automática'; label='Salvar proteção'; body=guardHTML(m);
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
@@ -3449,7 +3522,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !(m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -3476,7 +3549,7 @@ function modalHTML(m = A.modal) {
       <footer class="server-settings-page-foot"><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>Alterações não salvas</span>${actions}</footer>
     </main>`;
   }
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' || (m.type === 'channel-permissions' && m.tab === 'delete') ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
@@ -3629,6 +3702,9 @@ function captureAppReturnState() {
 function closeModal(discard = false) {
   const modal = A.modal;
   if ((A.settingsParent || ['channel-permissions','moderation'].includes(modal?.type)) && modal?.busy) return;
+  if(modal?.center && modal.serverId===curServer()?.id && serverCan('moderate_members',curServer())){
+    loadCenter(modal.center,modal.id); return;
+  }
   const wasExplore = modal && modal.type === 'srv' && modal.mode === 'explore';
   if (modal && modal.type === 'server-settings') {
     if (modal.busy) return;
@@ -3887,7 +3963,7 @@ async function modalSubmit() {
     if(!window.confirm(moderationLabels[m.measure]+' para '+m.name+(m.measure==='mute'?' por '+m.minutes+' minutos':'')+'?')) return;
     return run(async()=>{
       await rpc('moderate_server_member',{p_server:s.id,p_user:m.id,p_action:m.measure,p_reason:m.reason.trim(),p_minutes:m.measure==='mute'?Number(m.minutes):null});
-      if(A.modal===m){ await openModeration(m.id); toast('Medida registrada'); }
+      if(A.modal===m){ await openModeration(m.id,m.center); toast('Medida registrada'); }
     });
   }
   if (m.type === 'mod') {
@@ -4091,6 +4167,33 @@ function modalAct(act, el, ev) {
         if(m.initial[id]===m.rules[id]) delete m.changes[id]; else m.changes[id]=m.rules[id];
       }
       render(); const control=$root.querySelector('.guard-panel [data-rule="'+id+'"]'); control?.scrollIntoView({block:"nearest"}); control?.focus({preventScroll:true});
+      return true;
+    }
+    case 'moderation-center': {
+      const s=curServer();
+      if(s && serverCan('moderate_members',s)){
+        A.pop=null;
+        loadCenter({type:act,serverId:s.id,filter:'all',memberQuery:'',limit:30});
+      }
+      return true;
+    }
+    case 'center-filter':
+    case 'center-member':
+    case 'center-refresh':
+    case 'center-more': {
+      const m=A.modal, s=curServer();
+      if(m?.type!=='moderation-center'|| !s || s.id!==m.serverId || !serverCan('moderate_members',s)) return true;
+      if(act==='center-refresh') loadCenter(m);
+      else if(act==='center-member'){
+        m.scroll=$root.querySelector('.mc-list')?.scrollTop;
+        openModeration(el.dataset.id,m);
+      } else if(act==='center-more'){
+        const start=m.limit;
+        m.limit+=30; updateCenter(m,true);
+        $root.querySelectorAll('.mc-list [data-id]')[start]?.focus();
+      } else {
+        m.filter=el.dataset.filter; m.limit=30; updateCenter(m);
+      }
       return true;
     }
     case 'my-notices': openModeration(myId()); return true;
@@ -4439,6 +4542,7 @@ function srvColHTML(s) {
   };
   const menu = A.pop && A.pop.k === 'srv' ? `<div class="pop smenu" data-scroll-key="server-menu" role="menu">
     ${serverCan('manage_invites', s) ? '<button type="button" class="pi" data-act="nav" data-k="invite">Convidar para o servidor' + ic(D.userPlus, 16) + '</button>' : ''}
+    ${serverCan('moderate_members',s)?`<button type="button" class="pi" data-act="moderation-center">${ic(D.shield,16)}Central de moderação</button>`:''}
     <button type="button" class="pi" data-act="my-notices">${ic(D.bell,16)}Meus avisos</button>
     ${serverCan('manage_server', s) ? `<button type="button" class="pi" data-act="server-settings" >${ic(D.gear, 16)}Config. do servidor</button>` : serverCan('manage_invites', s) ? `<button type="button" class="pi" data-act="server-settings">${ic(D.mail,16)}Gerenciar convites</button>` : ''}
     ${serverCan('manage_roles', s) ? `<button type="button" class="pi" data-act="server-roles">${ic(D.users, 16)}Cargos e permissões</button>` : ''}
@@ -5014,6 +5118,9 @@ $root.addEventListener('input', (e) => {
       row.hidden = !row.dataset.banName.toLowerCase().includes(t.value.trim().toLowerCase());
     });
     return;
+  }
+  if(t.id==='center-query' && A?.modal?.type==='moderation-center'){
+    A.modal.memberQuery=t.value; A.modal.limit=30; updateCenter(A.modal); return;
   }
   if (A?.modal?.type === 'server-settings' && ['member-query','member-role'].includes(t.id)) {
     A.modal[t.id === 'member-query' ? 'memberQuery' : 'memberRole'] = t.value;

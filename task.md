@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (proteção automática no Preview)
+> Última atualização: 2026-12-13 (central de moderação no Preview)
+
+## 2026-12-13 — Central de moderação no Preview
+
+- Menu e configurações do servidor com busca, filtros de silenciados e advertidos, histórico e medidas individuais. Atualização após retorno e expiração.
+- Migração 20261213120519 aplicada no Supabase de Preview. Testes transacionais com rollback passaram para hierarquia, isolamento, sigilo dos motivos, expiração e remoção. Sem alterações em produção.
+- Revisão com guias ECC, referências de painel do OpenDesign e captura móvel. Chromium no Linux em escala 100% com serviços simulados e testes de contrato. Acompanhar a matriz Windows do commit.
 
 ## 2026-12-13 — Proteção automática de servidores no Preview
 

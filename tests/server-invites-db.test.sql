@@ -1385,8 +1385,9 @@ begin
 end $case$;
 
 \ir ../supabase/migrations/20261213112325_member_moderation_and_roles.sql
+\ir ../supabase/migrations/20261213120519_server_moderation_center.sql
 do $test$
-declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); r uuid;
+declare other_server uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); r uuid;
 begin
  insert into auth.users(id) values(a),(b),(c);
  perform set_config('request.jwt.claim.sub',a::text,true);
@@ -1403,7 +1404,24 @@ begin
  exception when others then if sqlerrm<>'role_hierarchy_violation' then raise; end if; end;
  perform public.moderate_server_member(s,c,'warn','aviso',null);
  perform public.moderate_server_member(s,c,'mute','teste',5);
+ if jsonb_array_length(public.server_moderation_center(s))<>1
+    or public.server_moderation_center(s)#>>'{0,until}' is null
+    or public.server_moderation_center(s)#>>'{0,warnings}' is distinct from '1'
+    or (public.server_moderation_center(s)->0) ? 'reason' then raise exception 'bad summary'; end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(other_server,'Outra equipe',a);
+ insert into public.server_members(server_id,user_id,role) values(other_server,a,'owner'),(other_server,c,'member');
+ if public.server_moderation_center(other_server)<>'[]'::jsonb then raise exception 'server leak'; end if;
+ perform public.assign_server_role(s,c,r,true);
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ if public.server_moderation_center(s)<>'[]'::jsonb then raise exception 'peer leaked'; end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform public.assign_server_role(s,c,r,false);
  perform set_config('request.jwt.claim.sub',c::text,true);
+ begin
+  perform public.server_moderation_center(s);
+  raise exception 'summary leaked';
+ exception when others then if sqlerrm<>'missing_permission:moderate_members' then raise; end if; end;
  if private.can_post(t) or public.can_speak_in_channel(v) or not private.can_view_channel(t) then raise exception 'bad timeout'; end if;
  if jsonb_array_length(public.member_moderation_history(s,c)->'items')<>2 then raise exception 'missing notices'; end if;
  begin
@@ -1412,11 +1430,13 @@ begin
  exception when others then if sqlerrm<>'missing_permission:moderate_members' then raise; end if; end;
  perform set_config('request.jwt.claim.sub',b::text,true);
  perform public.moderate_server_member(s,c,'unmute','liberado',null);
+ if public.server_moderation_center(s)#>>'{0,until}' is not null then raise exception 'stale mute'; end if;
  perform set_config('request.jwt.claim.sub',c::text,true);
  if not private.can_post(t) or not public.can_speak_in_channel(v) then raise exception 'not restored'; end if;
  perform set_config('request.jwt.claim.sub',b::text,true);
  perform public.moderate_server_member(s,c,'mute','expiração',5);
  update private.member_actions set expires_at=now()-interval '1 second' where server_id=s and action='mute';
+ if public.server_moderation_center(s)#>>'{0,until}' is not null then raise exception 'stale mute'; end if;
  perform set_config('request.jwt.claim.sub',c::text,true);
  if not private.can_post(t) or not public.can_speak_in_channel(v) then raise exception 'timeout expired'; end if;
  if (select count(*) from public.server_audit_logs where server_id=s and action in ('member.warn','member.mute','member.unmute'))<>4 then raise exception 'audit missing'; end if;

@@ -105,3 +105,7 @@ Nos testes de moderação, use somente membros fictícios. Verifique hierarquia,
 ### Validação da proteção automática
 
 Ao alterar a proteção, validar permissões, limites entre canais, pausa e retomada com contas sintéticas em transação revertida no Preview. Conferir cancelamento, gravação e rolagem do painel móvel em tests/smoke.js e a matriz Windows antes de promover.
+
+### Validação da central de moderação
+
+Confira a abertura pelo menu e pelas configurações, filtros, busca, foco e rascunho ao voltar do histórico. Com contas fictícias, valide o isolamento entre servidores e a hierarquia. Mantenha os motivos fora da consulta geral.

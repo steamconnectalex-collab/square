@@ -119,3 +119,9 @@ Em **Configurações do servidor → Proteção automática**, quem pode gerenci
 Por padrão, o banco bloqueia a terceira cópia do mesmo texto em 30 segundos por autor no servidor, mesmo entre canais de texto. Ignora diferenças de espaços e maiúsculas. Também bloqueia mensagens com seis ou mais menções com @. Nos primeiros dez minutos de participação, cada membro pode enviar até duas mensagens com links por minuto (HTTP, HTTPS ou www).
 
 São permitidas dez entradas em 30 segundos por servidor, incluindo reentradas. Quem já está no servidor mantém o acesso durante uma pausa. As regras limitam ações e não aplicam banimentos.
+
+## Central de moderação no Preview
+
+Abra o menu do servidor ou entre em **Configurações do servidor → Central de moderação**. É preciso ter a permissão **Advertir e silenciar membros**. Os contadores consideram somente pessoas que você pode moderar. Uma pessoa pode estar em **Silenciados** e **Advertidos** ao mesmo tempo.
+
+Busque pelo nome ou usuário. Selecione **Moderar** para conferir os motivos no histórico individual e aplicar ou remover uma medida. Ao voltar, a central atualiza a lista e mantém a busca e o filtro. Silenciamentos vencidos saem do filtro automaticamente. Use **Atualizar** para consultar medidas aplicadas por outros moderadores.

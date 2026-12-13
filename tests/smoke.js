@@ -207,6 +207,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         return send(200,world.guard);
       }
       if (fn === 'latest_member_notice') return send(200,null);
+      if (fn === 'server_moderation_center') return send(200,world.cases?.length?[{
+        id:'u2',warnings:world.cases.filter(item=>item.action==='warn').length,
+        until:world.until,action:world.cases[0].action,created_at:world.cases[0].created_at
+      }]:[]);
       if (fn === 'member_moderation_history') return send(200,{items:world.cases||[],until:world.until});
       if (fn === 'moderate_server_member') {
         world.cases ||= [];
@@ -1026,6 +1030,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('.invite-settings-modal', { state: 'detached' });
   // configurações gerais, identidade, prévia em tempo real e persistência
   await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="moderation-center"]');
+  await page.click('#mc-warn');
+  await page.waitForSelector('.mc-list .mnote');
+  ok('central abre pelo menu e filtra advertidos',await page.getAttribute('#mc-warn','aria-pressed')==='true');
+  await page.keyboard.press('Escape');
+  await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-settings"]');
   await page.waitForSelector('.server-settings-page');
   const settingsBounds = await page.locator('.server-settings-page').boundingBox();
@@ -1092,6 +1102,35 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('.guard-modal [data-act="modal-submit"]');
   await page.waitForSelector('.guard-modal',{state:'detached'});
   ok('salvar proteção altera apenas as escolhas',world.guard.pause && !world.guard.mentions && world.guard.links && world.guard.surge);
+  await page.click('[data-tool="moderation-center"]');
+  await page.fill('#center-query','inexistente');
+  await page.waitForSelector('.mc-list .mnote');
+  await page.fill('#center-query','marina');
+  await page.click('[data-act="center-member"][data-id="u2"]');
+  await page.selectOption('#mod-kind','mute');
+  await page.fill('#mod-reason','Teste da central');
+  page.once('dialog',d=>d.accept());
+  await page.click('.moderation-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.mod-panel article');
+  await page.keyboard.press('Escape');
+  await page.click('#mc-active');
+  await page.waitForSelector('.mc-active');
+  ok('central preserva busca e mostra silenciamento',await page.inputValue('#center-query')==='marina');
+  await page.setViewportSize({width:360,height:740});
+  await page.screenshot({path:OUT+'/center-mobile.png'});
+  ok('central cabe no celular',await page.locator('.mc-modal .mbody').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.setViewportSize(guardViewport);
+  await page.click('.mc-list [data-id="u2"]');
+  await page.selectOption('#mod-kind','unmute');
+  await page.fill('#mod-reason','Remoção pela central');
+  page.once('dialog',d=>d.accept());
+  await page.click('.moderation-modal [data-act="modal-submit"]');
+  await page.waitForFunction(()=>document.querySelector('.mod-panel article p')?.textContent==='Remoção pela central');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.mc-list .mnote');
+  ok('remoção atualiza a lista de ativos',await page.getAttribute('#mc-active','aria-pressed')==='true');
+  await page.keyboard.press('Escape');
+  ok('central devolve foco e mantém rascunho',await page.evaluate(()=>document.activeElement.dataset.tool==='moderation-center' && document.querySelector('#mf-name').value==='Alteração local'));
   await settingsTab('members');
   await page.click('[data-member="u2"] [data-tool="moderation"]');
   for(const measure of ['warn','mute','unmute']){
