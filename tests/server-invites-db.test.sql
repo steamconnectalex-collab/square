@@ -1565,4 +1565,56 @@ begin
  perform public.progressive_warning(s,c,'tres',plan);
  if not exists(select from public.server_bans where server_id=s and user_id=c) then raise exception 'not banned'; end if;
 end $test$;
+\ir ../supabase/migrations/20261213125209_server_sanction_appeals.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); item jsonb; rid uuid; k text;
+begin
+ insert into auth.users(id) values(a),(b);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Recursos',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member');
+ perform public.warning_settings(s,'{"days":7,"minutes":15,"mute_at":2,"ban_at":0}');
+ foreach k in array array['warn','mute','ban'] loop
+  if k='ban' then perform public.ban_member(s,b);
+  elsif k='warn' then perform public.progressive_warning(s,b,'Teste',public.progressive_warning(s,b,'Teste',null));
+  else perform public.moderate_server_member(s,b,'mute','Teste',15); end if;
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  item:=public.list_appeals(null,false,0)->0;
+  if item->>'kind' is distinct from k then raise exception 'missing sanction %',k; end if;
+  perform public.submit_appeal(s,k,item->>'key','Rever');
+  begin
+   perform public.submit_appeal(s,k,item->>'key','Duplicado');
+   raise exception 'duplicate';
+  exception when others then if sqlerrm<>'duplicate_appeal' then raise; end if; end;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  rid:=(public.list_appeals(s,false,0)#>>'{0,id}')::uuid;
+  perform public.decide_appeal(s,rid,true,'Aceito');
+  if k='warn' and public.progressive_warning(s,b,'Teste',null)->>'count'<>'1' then raise exception 'count'; end if;
+  if k='mute' and private.muted_until(s,b)>now() then raise exception 'mute'; end if;
+  if k='ban' and exists(select from public.server_bans where server_id=s) then raise exception 'ban'; end if;
+ end loop;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ if jsonb_array_length(public.list_appeals(null,true,0))<>3 then raise exception 'history'; end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.server_members(server_id,user_id,role) values(s,b,'member');
+ perform public.ban_member(s,b);
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ item:=public.list_appeals(null,false,0)->0;
+ perform public.submit_appeal(s,'ban',item->>'key','Revisar');
+ begin
+  perform public.list_appeals(s,false,0);
+  raise exception 'queue leaked';
+ exception when others then if sqlerrm<>'missing_permission:moderate_members' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform public.unban_member(s,b);
+ insert into public.server_members(server_id,user_id,role) values(s,b,'member');
+ perform public.ban_member(s,b);
+ rid:=(public.list_appeals(s,false,0)#>>'{0,id}')::uuid;
+ perform public.decide_appeal(s,rid,true,'Anterior');
+ if not exists(select from public.server_bans where server_id=s and user_id=b) then raise exception 'new ban removed'; end if;
+ begin
+  perform public.decide_appeal(s,rid,false,'Duplicado');
+  raise exception 'double decision';
+ exception when others then if sqlerrm<>'invalid_appeal' then raise; end if; end;
+end $test$;
 rollback;

@@ -139,3 +139,11 @@ O proprietário configura **Configurações do servidor → Punições progressi
 Cada advertência mostra a consequência antes da confirmação. O banco verifica novamente a regra, a contagem e as permissões. No limite de banimento, um moderador sem permissão de banir precisa encaminhar a advertência a quem possa confirmar as duas medidas. Uma denúncia por si só não conta como advertência.
 
 O silenciamento ocorre ao atingir o limite exato e não prolonga um silenciamento existente. A contagem usa a janela móvel, a entrada atual e a última alteração das regras. Alterar uma regra reinicia a contagem e mantém o histórico. Salvar sem alterações mantém a contagem.
+
+## Recursos de penalidades no Preview
+
+Abra seu avatar → **Minhas penalidades** mesmo fora do servidor. Em **Medidas**, escolha **Recorrer** e descreva o motivo. Só é possível enviar um pedido por medida. Em **Meus pedidos**, consulte a decisão e a resposta da equipe.
+
+Na **Central de moderação → Recursos**, selecione o pedido e registre uma decisão justificada. Valem a hierarquia e a permissão de moderar. Para banimentos também é necessário poder banir. A equipe pode rever uma medida que aplicou, mas ninguém pode decidir o próprio pedido.
+
+Uma advertência revogada deixa de contar nas regras progressivas. Aceitar o recurso de um silenciamento encerra apenas o silenciamento correspondente, sem ligar o microfone. A reversão de banimento permite entrar de novo pelas vias normais, sem restaurar a associação automaticamente. Outras medidas exigem pedidos separados.

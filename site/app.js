@@ -971,6 +971,8 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
+  duplicate_appeal:'Já existe um recurso para esta medida. Consulte Meus pedidos.',
+  invalid_appeal:'Medida indisponível ou já analisada. Atualize a lista.',
   warning_needs_ban:'Esta advertência implicaria banimento. Peça a um moderador com permissão para banir.',
   warning_changed:'A contagem ou a regra mudou. Revise a medida e confirme novamente.',
   report_invalid:'Confira os dados e o acesso à mensagem.',
@@ -3045,8 +3047,47 @@ function moderationHTML(m) {
     </select><small>A pessoa poderá ler e ouvir, mas não enviar mensagens ou falar neste servidor.</small></div>
     ${mField('mod-reason','Motivo visível para a pessoa','reason',m.reason,{area:true,max:300,ph:'Explique o que aconteceu.'})}`}
     <h3>Histórico recente</h3>
-    ${items.map(item=>`<article><b>${esc(moderationLabels[item.action])}</b><small>${date(item.created_at)}${item.expires_at?' · até '+date(item.expires_at):''}</small><p>${esc(item.reason)}</p></article>`).join('') || '<small>Nenhuma medida registrada.</small>'}
+    ${items.map(item=>`<article><b>${esc(moderationLabels[item.action])}${item.revoked_at?' · Revogada por recurso':''}</b><small>${date(item.created_at)}${item.expires_at?' · até '+date(item.expires_at):''}</small><p>${esc(item.reason)}</p></article>`).join('') || '<small>Nenhuma medida registrada.</small>'}
   </section>`;
+}
+async function loadAppeals(parent=null,closed=false,offset=0){
+  const m=A.modal={type:'appeals',parent,serverId:parent?.serverId||null,closed,offset};
+  render();
+  try { m.rows=await rpc('list_appeals',{p_server:m.serverId,p_closed:closed,p_offset:offset}); }
+  catch(e){ m.err=errText(e); }
+  if(A?.modal!==m) return;
+  render();
+  $root.querySelector('.appeals-modal .report-list')?.scrollTo(0,0);
+  $root.querySelector('.appeals-modal [aria-pressed=true]')?.focus();
+}
+function appealsHTML(m){
+  const staff=!!m.parent;
+  const tabs=staff?['Pendentes','Analisados']:['Medidas','Meus pedidos'];
+  const date=v=>new Date(v).toLocaleString('pt-BR');
+  const card=(row,i)=>{
+    const status=row.accepted===true?'Aceito':row.accepted===false?'Negado':row.request?'Aguardando análise':'';
+    return `<article>
+      <small>${esc(staff?row.name:row.server)} · ${date(row.issued)}</small>
+      <h3>${row.kind==='ban'?'Banimento':esc(moderationLabels[row.kind])}</h3>
+      ${row.reason?`<p>${esc(row.reason)}</p>`:''}
+      ${row.request?`<b>Pedido de revisão</b><blockquote>${esc(row.request)}</blockquote>`:''}
+      ${status?`<p class="mod-status">${status}</p>`:''}
+      ${row.response?`<p>${esc(row.response)}</p><small>${date(row.reviewed)}</small>`:''}
+      ${!m.closed&&!m.item?`<button type="button" class="mbtn" data-act="appeal-open" data-index="${i}">${staff?'Analisar':'Recorrer'}</button>`:''}
+    </article>`;
+  };
+  if(m.item) return `<section class="mod-panel">${card(m.item,0)}
+    ${staff?`<div class="mf"><label for="appeal-choice">Decisão</label><select id="appeal-choice" data-app-bind="m:choice">
+      <option value="">Escolher decisão</option><option value="accept" ${m.choice==='accept'?'selected':''}>Aceitar recurso</option>
+      <option value="deny" ${m.choice==='deny'?'selected':''}>Negar recurso</option></select></div>
+      <small>Aceitar revoga apenas esta medida. Outras penalidades continuam válidas.</small>`:
+      '<small>Você pode enviar um pedido por medida. A equipe do servidor verá sua justificativa.</small>'}
+    ${mField('appeal-note',staff?'Resposta para a pessoa':'Por que devemos rever a medida?','note',m.note,{area:true,max:500})}</section>`;
+  return `<div class="report-tabs">${tabs.map((t,i)=>`<button class="mbtn ghost" type="button" aria-pressed="${m.closed===!!i}" data-act="appeal-tab" data-index="${i}">${t}</button>`).join('')}</div>
+    <div class="report-list mod-panel" data-scroll-key="appeals">
+    ${!m.rows?(m.err?'':'<p role="status">Carregando…</p>'):m.rows.map(card).join('')||'<p role="status">Nenhum registro nesta lista.</p>'}
+    ${m.offset?'<button class="mbtn ghost" data-act="appeal-prev">Anterior</button>':''}
+    ${m.rows?.length===30?'<button class="mbtn ghost" data-act="appeal-next">Próxima</button>':''}</div>`;
 }
 async function loadReports(parent,closed=false,before=null){
   const m=A.modal={type:'reports',parent,closed,serverId:parent.serverId,before};
@@ -3523,6 +3564,11 @@ function modalHTML(m = A.modal) {
       <option value="resolved">Resolver</option><option value="dismissed" ${m.decision==='dismissed'?'selected':''}>Arquivar</option></select></div>
       <small>A decisão não aplica penalidades automaticamente.</small>`:'<small>A moderação receberá o texto e o motivo, sem seu nome. Anexos não são copiados.</small>'}
       ${mField('report-note',review?'Justificativa da decisão':'Motivo da denúncia','note',m.note,{area:true,max:500})}</section>`;
+  } else if(m.type==='appeals'){
+    title=m.parent?(m.item?'Analisar recurso':'Recursos'):(m.item?'Pedir revisão':'Minhas penalidades');
+    body=appealsHTML(m);
+    label=m.parent?'Registrar decisão':'Enviar recurso';
+    foot=`<button type="button" class="mbtn ghost" data-act="modal-close">${m.parent?'Voltar à central':'Fechar'}</button>`;
   } else if(m.type==='reports'){
     title='Denúncias';
     body=reportsHTML(m);
@@ -3533,7 +3579,7 @@ function modalHTML(m = A.modal) {
       <button type="button" class="mbtn ghost" data-act="center-refresh" ${!m.items&&!m.err?'disabled':''}>Atualizar</button></div>
       <div id="mc-content">${centerContent(m)}</div>`;
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
-    foot='<button type="button" class="mbtn" data-act="reports">Denúncias</button>'+foot;
+    foot='<button type="button" class="mbtn" data-act="reports">Denúncias</button><button type="button" class="mbtn ghost" data-act="appeal-queue">Recursos</button>'+foot;
   } else if(m.type==='progression'){
     title='Punições progressivas'; label='Salvar regras'; body=warningRulesHTML(m);
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
@@ -3613,7 +3659,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !((m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !((m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -3640,7 +3686,7 @@ function modalHTML(m = A.modal) {
       <footer class="server-settings-page-foot"><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>Alterações não salvas</span>${actions}</footer>
     </main>`;
   }
-  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'progression' ? ' moderation-modal progression-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type==='appeals' ? ' moderation-modal appeals-modal '+(m.item?'report-form':'reports-modal') : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'progression' ? ' moderation-modal progression-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' || (m.type === 'channel-permissions' && m.tab === 'delete') ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
@@ -3794,6 +3840,17 @@ function closeModal(discard = false) {
   const modal = A.modal;
   if ((A.settingsParent || ['channel-permissions','moderation'].includes(modal?.type)) && modal?.busy) return;
   if(modal?.busy && modal.type.startsWith('report')) return;
+  if(modal?.type==='appeals'){
+    if(modal.busy) return;
+    if(modal.item){
+      modal.item=null; modal.err=''; render();
+      const list=$root.querySelector('.appeals-modal .report-list');
+      if(list) list.scrollTop=modal.scroll;
+      $root.querySelectorAll('[data-act="appeal-open"]')[modal.index]?.focus();
+      return;
+    }
+    if(modal.parent){ loadCenter(modal.parent); return; }
+  }
   if(modal?.type==='reports'){ loadCenter(modal.parent); return; }
   if(modal?.type==='report-review' || modal?.center?.type==='reports'){
     const queue=modal.parent||modal.center;
@@ -4066,6 +4123,21 @@ async function modalSubmit() {
       m.busy=false; closeModal(); toast('Proteção atualizada');
     });
   }
+  if(m.type==='appeals'){
+    const row=m.item;
+    if(!row) return;
+    if(!m.note.trim() || (m.parent&&!m.choice)) return modalErr('Preencha todos os campos.');
+    if(m.parent && m.serverId!==curServer()?.id) return;
+    if(m.parent&&!window.confirm(m.choice==='accept'?'Aceitar o recurso e revogar esta medida?':'Negar este recurso?')) return;
+    return run(async()=>{
+      if(m.parent) await rpc('decide_appeal',{p_server:m.serverId,p_id:row.id,p_accept:m.choice==='accept',p_response:m.note.trim()});
+      else await rpc('submit_appeal',{p_server:row.server_id,p_kind:row.kind,p_key:row.key,p_request:m.note.trim()});
+      if(A?.modal===m){
+        loadAppeals(m.parent,true);
+        toast(m.parent?'Decisão registrada':'Recurso enviado');
+      }
+    });
+  }
   if(m.type==='report-message'||m.type==='report-review'){
     const review=m.type==='report-review';
     if(!m.note.trim()) return modalErr('Preencha o motivo.');
@@ -4301,6 +4373,24 @@ function modalAct(act, el, ev) {
         if(m.initial[id]===m.rules[id]) delete m.changes[id]; else m.changes[id]=m.rules[id];
       }
       render(); const control=$root.querySelector('.guard-panel [data-rule="'+id+'"]'); control?.scrollIntoView({block:"nearest"}); control?.focus({preventScroll:true});
+      return true;
+    }
+    case 'my-appeals': A.pop=null; loadAppeals(); return true;
+    case 'appeal-queue':
+      if(A.modal?.type==='moderation-center' && serverCan('moderate_members')) loadAppeals(A.modal);
+      return true;
+    case 'appeal-tab':
+    case 'appeal-next':
+    case 'appeal-prev':
+    case 'appeal-open': {
+      const m=A.modal;
+      if(m?.type!=='appeals'||m.busy||m.item) return true;
+      if(act==='appeal-tab') loadAppeals(m.parent,el.dataset.index==='1');
+      else if(act==='appeal-open'){
+        m.scroll=el.closest('.report-list').scrollTop;
+        m.index=Number(el.dataset.index); m.item=m.rows[m.index]; m.note=''; m.choice=''; m.err='';
+        render();focusModal();
+      } else loadAppeals(m.parent,m.closed,Math.max(0,m.offset+(act==='appeal-next'?30:-30)));
       return true;
     }
     case 'report-message': {
@@ -4742,6 +4832,7 @@ function userPopHTML() {
   <div class="uav"><button type="button" class="uav-profile" data-act="profile" data-id="${esc(myId())}" aria-label="Visualizar meu perfil" title="Visualizar meu perfil">${xAv(me, 'xl')}</button><button type="button" class="think" data-act="edit-profile">${ic(D.plus, 14, '#33333A', 2)}<span>${me.status ? esc(me.status) : 'O que você tem lido?'}</span></button></div>
   <div class="uname"><b>${esc(displayName())}</b><small>${esc(me.user || '')}</small></div>
   <div class="pgrp"><button type="button" class="pi" data-act="edit-profile">${ic(D.edit, 18, '#33333A', 1.7)}<span class="tx"><b>Editar perfil</b></span></button>
+    <button type="button" class="pi" data-act="my-appeals">${ic(D.shield,18)}<span class="tx"><b>Minhas penalidades</b></span></button>
     ${row('status', 0, PRES[pr], statusFly, `<i class="sd ${sdCls(me)} stat"></i>`)}
     <button type="button" class="pi" data-act="toast-soon" data-msg="As insígnias chegam em breve">${ic(D.badge, 18, '#33333A', 1.7)}<span class="tx"><b>Insígnias</b></span></button>
     ${row('pts', D.coin, '0 Pontos', ptsFly)}</div>

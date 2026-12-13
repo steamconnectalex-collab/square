@@ -207,6 +207,19 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         return send(200,world.guard);
       }
       if (fn === 'latest_member_notice') return send(200,null);
+      if(fn==='list_appeals'){
+        const item=world.appeal||{key:'ban-test',kind:'ban',server_id:'srv1',server:'Equipe',issued:new Date().toISOString()};
+        const staff={id:'r1',kind:'warn',name:'Marina',issued:item.issued,request:'Revisão de teste',...world.review};
+        return send(200,body.p_server?(body.p_closed===!!world.review?[staff]:[]):(body.p_closed===!!world.appeal?[item]:[]));
+      }
+      if(fn==='submit_appeal'){
+        world.appeal={kind:body.p_kind,request:body.p_request,issued:new Date().toISOString(),server:'Equipe'};
+        return send(204,null);
+      }
+      if(fn==='decide_appeal'){
+        world.review={accepted:body.p_accept,response:body.p_response,reviewed:new Date().toISOString()};
+        return send(204,null);
+      }
       if(fn==='report_server_message'){
         const msg=world.messages.find(x=>String(x.id)===String(body.p_message));
         world.report={id:1,author_id:msg.author_id,channel:'Geral',sent_at:msg.created_at,created_at:msg.created_at,evidence:msg.content,reason:body.p_reason};
@@ -583,6 +596,14 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   // status: Disponível / Ausente / Não perturbe / Invisível
   await page.click('.ub-me');
   await page.waitForSelector('.upop');
+  await page.click('.upop [data-act="my-appeals"]');
+  await page.click('[data-act="appeal-open"]');
+  await page.fill('#appeal-note','Peço revisão');
+  await page.click('.appeals-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.appeals-modal .report-list article');
+  ok('usuário recorre fora do servidor',world.appeal.kind==='ban' && (await page.innerText('.appeals-modal')).includes('Aguardando análise'));
+  await page.keyboard.press('Escape');
+  await page.click('.ub-me');
   const upTxt = await page.textContent('.upop');
   ok('cartão do usuário tem todas as linhas das fotos', ['Editar perfil', 'Disponível', 'Insígnias', '0 Pontos', 'Mudar de conta'].every((t) => upTxt.includes(t)));
   await page.click('.upop [data-sub="status"]');
@@ -1058,6 +1079,20 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   // configurações gerais, identidade, prévia em tempo real e persistência
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="moderation-center"]');
+  await page.click('[data-act="appeal-queue"]');
+  await page.click('[data-act="appeal-open"]');
+  await page.selectOption('#appeal-choice','accept');
+  await page.fill('#appeal-note','Revisado pela equipe');
+  const appealSize=page.viewportSize();
+  await page.setViewportSize({width:360,height:740});
+  await page.screenshot({path:OUT+'/appeal.png'});
+  ok('recurso cabe no celular',await page.locator('.appeals-modal .mbody').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await page.setViewportSize(appealSize);
+  page.once('dialog',d=>d.accept());
+  await page.click('.appeals-modal [data-act="modal-submit"]');
+  await page.waitForSelector('.appeals-modal .report-list article');
+  ok('decisão aparece no histórico',world.review.accepted && (await page.innerText('.appeals-modal')).includes('Revisado pela equipe'));
+  await page.keyboard.press('Escape');
   await page.click('[data-act="reports"]');
   await page.waitForSelector('.report-list article');
   ok('fila preserva texto sem injetar HTML',(await page.innerText('.report-list')).includes('<b>seguro</b>'));

@@ -829,3 +829,9 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .mod-panel blockquote{margin:8px 0 14px;padding:12px;background:#f4f1ff;border-left:3px solid #7455ce;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:24dvh;overflow:auto;overscroll-behavior:contain}
 .report-list article,.report-form .mod-panel{overflow-wrap:anywhere;line-height:1.45}
 .report-actions{margin-top:12px}
+
+.appeals-modal article>.mbtn{margin-top:12px;min-height:42px}
+.appeals-modal .mod-status{margin:8px 0}
+.appeals-modal .report-tabs .mbtn{white-space:normal}
+.appeals-modal .report-list article:first-child{border-top:0}
+@media(max-width:420px){.mc-modal .mfoot .mbtn{padding:0 8px;font-size:13px}}

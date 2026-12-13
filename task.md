@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (punições progressivas no Preview)
+> Última atualização: 2026-12-13 (recursos no Preview)
+
+## 2026-12-13 — Recursos de penalidades no Preview
+
+- Pedidos fora do servidor pelo menu do usuário. Análise e resposta individual na central, com hierarquia e uma decisão por pedido. Revogação vinculada à sanção original.
+- Migração 20261213125209 aplicada ao Preview. Testes transacionais com contas sintéticas e rollback aprovados para as três medidas, contagem progressiva, duplicidade e novo banimento. Sem alterações nas Edge Functions ou na produção.
+- Revisão com guias ECC e padrões de painel do OpenDesign. Contratos e testes de interface em Chromium Linux a 100% com serviços simulados. Conferir a matriz Windows e a Vercel pelo commit.
 
 ## 2026-12-13 — Punições progressivas no Preview
 

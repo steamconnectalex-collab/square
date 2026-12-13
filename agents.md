@@ -113,3 +113,5 @@ Confira a abertura pelo menu e pelas configurações, filtros, busca, foco e ras
 Ao alterar denúncias, teste com três contas fictícias, valide visibilidade do canal, sigilo do denunciante, duplicidade, evidência após exclusão e proteção contra decisões concorrentes.
 
 Nas punições progressivas, valide com identidades descartáveis e rollback. Verifique limites desligados, acesso do proprietário, confirmação obsoleta, rota antiga de advertência, hierarquia e permissão de banir. Não use membros reais nos testes.
+
+Nos recursos, testar o acesso da pessoa banida fora do servidor, decisões duplicadas, hierarquia, retirada da advertência da contagem e preservação de banimentos ou silenciamentos posteriores. Usar somente contas fictícias com rollback.
