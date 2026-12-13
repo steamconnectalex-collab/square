@@ -1586,7 +1586,7 @@ async function loadWorld(paint) {
         .catch(() => sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc')
           .catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'))),
       sb('/rest/v1/channels?select=id,server_id,name,kind,position,category_id,icon,description,slow_seconds,voice_limit&server_id=not.is.null&order=position.asc,id.asc'),
-      sb('/rest/v1/server_members?select=server_id,user_id,role,temporary_membership'),
+      sb('/rest/v1/server_members?select=server_id,user_id,role,temporary_membership,joined_at'),
       sb('/rest/v1/server_categories?select=id,server_id,name,position,icon,description&order=position.asc,id.asc'),
       sb('/rest/v1/friendships?select=user_a,user_b,requester,status,note,created_at'),
       sb('/rest/v1/channels?select=id&kind=eq.dm'),
@@ -1648,7 +1648,7 @@ async function loadWorld(paint) {
         const inherited = roles.filter((r) => r.is_default);
         const p = person(P[m.user_id], m.user_id, m.role);
         return Object.assign(p, {
-          roleIds, temporary: !!m.temporary_membership,
+          roleIds, joinedAt: Date.parse(m.joined_at), temporary: !!m.temporary_membership,
           serverRoles: assignedRoles,
           roleNames: assignedRoles.map((r) => r.name),
           roleBadges: assignedRoles.map((r) => ({ name: r.name, color: r.color, style: r.style, icon: r.icon, gradient_start: r.gradient_start, gradient_end: r.gradient_end })),
@@ -3464,25 +3464,50 @@ function channelConfigHTML(m,s) {
 function settingsAdminHTML(s, m) {
   if (m.section === 'permissions') return channelListHTML(s);
   const roles = (s.roles || []).filter(r => !r.is_default);
-  if (!roles.some(r => r.id === m.memberRole)) m.memberRole = '';
+  if (m.memberRole !== 'none' && !roles.some(r => r.id === m.memberRole)) m.memberRole = '';
+  const members = orderedMembers(s, m.memberSort);
   return `<h3>Membros</h3>
     <div class="srv-admin-filters">
       <div class="mf"><label for="member-query">Buscar membro</label><input id="member-query" type="search" value="${esc(m.memberQuery || '')}" placeholder="Nome ou usuário"></div>
-      <div class="mf"><label for="member-role">Cargo</label><select id="member-role"><option value="">Todos os cargos</option>${roles.map(r => `<option value="${esc(r.id)}" ${r.id === m.memberRole ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+      <div class="mf"><label for="member-role">Cargo</label><select id="member-role"><option value="">Todos os cargos</option><option value="none" ${m.memberRole === 'none' ? 'selected' : ''}>Sem cargo adicional</option>${roles.map(r => `<option value="${esc(r.id)}" ${r.id === m.memberRole ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+      <div class="mf"><label for="member-sort">Ordenar por</label><select id="member-sort">${[['name','Nome (A–Z)'],['recent','Entrada mais recente'],['old','Entrada mais antiga'],['rank','Maior cargo']].map(([id,label]) => `<option value="${id}" ${m.memberSort === id ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
     </div>
-    ${Object.values(s.byId || {}).map(p => {
+    <p class="mnote" id="member-count" role="status">${members.filter(p => matchesMember(p,m)).length} de ${members.length} membros</p>
+    ${members.map(p => {
       const names = (p.serverRoles || []).map(r => r.name);
       if (p.id === s.owner) names.unshift('Proprietário');
       return `<div class="srv-admin-row" data-member="${esc(p.id)}" ${matchesMember(p, m) ? '' : 'hidden'}>
-        <strong>${esc(p.name)}<small>${esc(names.join(' · ') || 'Sem cargo adicional')}</small></strong>
+        <strong>${esc(p.name)}<small>${esc(names.join(' · ') || 'Sem cargo adicional')}${Number.isFinite(p.joinedAt) ? ' · Entrou em '+new Date(p.joinedAt).toLocaleDateString('pt-BR') : ''}</small></strong>
         ${memberActions(s, p.id).map(([tool, k, label]) => `<button type="button" class="mbtn ghost" data-act="settings-tool" data-tool="${tool}" data-k="${k}" data-id="${esc(p.id)}">${label}</button>`).join('')}
       </div>`;
     }).join('')}
     <p class="mnote srv-admin-empty" role="status">Nenhum membro encontrado.</p>`;
 }
+function orderedMembers(server, order) {
+  const collator = new Intl.Collator('pt-BR', {sensitivity:'base', numeric:true});
+  return Object.values(server.byId || {}).sort((a,b) => {
+    if (order === 'rank') {
+      const diff = serverMemberRank(server,b.id) - serverMemberRank(server,a.id);
+      if (diff) return diff;
+    }
+    if (order === 'recent' || order === 'old') {
+      const missing = Number.isFinite(b.joinedAt) - Number.isFinite(a.joinedAt);
+      if (missing) return missing;
+      const diff = a.joinedAt - b.joinedAt;
+      if (diff) return order === 'recent' ? -diff : diff;
+    }
+    return collator.compare(a.name,b.name) || a.id.localeCompare(b.id);
+  });
+}
+function memberText(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+}
 function matchesMember(p, m) {
-  return p && (!m.memberRole || (p.roleIds || []).includes(m.memberRole)) &&
-    [p.name, p.username, p.user].some(v => String(v || '').toLowerCase().includes((m.memberQuery || '').trim().toLowerCase()));
+  if (!p) return false;
+  const ids = p.roleIds || [];
+  if (m.memberRole === 'none' ? ids.length : m.memberRole && !ids.includes(m.memberRole)) return false;
+  const query = memberText(m.memberQuery).trim().replace(/^@/, '');
+  return [p.name,p.username,p.user].some(v => memberText(v).includes(query));
 }
 
 function modalHTML(m = A.modal) {
@@ -5733,10 +5758,25 @@ $root.addEventListener('input', (e) => {
   if(t.id==='center-query' && A?.modal?.type==='moderation-center'){
     A.modal.memberQuery=t.value; A.modal.limit=30; updateCenter(A.modal); return;
   }
-  if (A?.modal?.type === 'server-settings' && ['member-query','member-role'].includes(t.id)) {
-    A.modal[t.id === 'member-query' ? 'memberQuery' : 'memberRole'] = t.value;
+  if (A?.modal?.type === 'server-settings' && ['member-query','member-role','member-sort'].includes(t.id)) {
     const s = curServer();
-    $root.querySelectorAll('[data-member]').forEach(row => { row.hidden = !matchesMember(s?.byId[row.dataset.member], A.modal); });
+    const count = document.getElementById('member-count');
+    if (!s || !count) return;
+    A.modal[{'member-query':'memberQuery','member-role':'memberRole','member-sort':'memberSort'}[t.id]] = t.value;
+    const rows = new Map(Array.from(count.parentElement.querySelectorAll('[data-member]'), row => [row.dataset.member,row]));
+    if (t.id === 'member-sort') {
+      const end = count.parentElement.querySelector('.srv-admin-empty');
+      for (const p of orderedMembers(s,t.value)) {
+        const row = rows.get(p.id);
+        if (row) end.before(row);
+      }
+    }
+    let visible = 0;
+    for (const [id,row] of rows) {
+      row.hidden = !matchesMember(s.byId[id], A.modal);
+      if (!row.hidden) visible++;
+    }
+    count.textContent = visible+' de '+rows.size+' membros';
     return;
   }
   if (t.id === 'gif-query' && A) { A.gifQuery = t.value; return; }

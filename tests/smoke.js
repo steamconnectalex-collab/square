@@ -118,7 +118,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         const id = 'srv' + world.nextId++;
         world.servers.push({ id, name: body.p_name, description: '', owner_id: 'u1', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_public: false });
         world.serverRoles.push({ id: id + '-everyone', server_id: id, name: '@everyone', color: '#99AAB5', position: 0, permissions: [], is_default: true });
-        world.members.push({ server_id: id, user_id: 'u1', role: 'owner' }, { server_id: id, user_id: 'u2', role: 'member' });
+        world.members.push({ server_id: id, user_id: 'u1', joined_at:'2026-01-01T12:00:00Z', role: 'owner' }, { server_id: id, user_id: 'u2', joined_at:'2026-02-01T12:00:00Z', role: 'member' });
         world.channels.push({ id: id + 'c1', server_id: id, name: 'Geral', kind: 'text', position: 0 }, { id: id + 'c2', server_id: id, name: 'Sala principal', kind: 'voice', position: 1 });
         return send(200, id);
       }
@@ -1389,6 +1389,13 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     ok('moderação '+measure,world.cases[0].action===measure);
   }
   await page.keyboard.press('Escape');
+  await page.selectOption("#member-sort","recent");
+  ok("entrada recente primeiro", await page.locator("[data-member]").first().getAttribute("data-member")==="u2");
+  await page.selectOption("#member-sort","rank");
+  ok("proprietário primeiro na hierarquia", await page.locator("[data-member]").first().getAttribute("data-member")==="u1");
+  await page.selectOption("#member-role","none");
+  ok("filtro sem cargo adicional", await page.locator('[data-member="u2"]').isVisible());
+  await page.selectOption("#member-role","");
   await page.fill('#member-query', 'xyz-inexistente');
   ok('busca de membros mostra lista vazia', await page.locator('.srv-admin-empty').isVisible());
   await page.fill('#member-query', '');

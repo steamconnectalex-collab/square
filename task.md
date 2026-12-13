@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — prévia de canais por cargo no Preview
+> Última atualização em 2026-12-13 — gestão de membros no Preview
+
+## 2026-12-13 — Membros no Preview
+
+- Reutilizados filtros, hierarquia e ações individuais. Busca por @usuário ou nome sem acentos, filtro sem cargo adicional, contagem, data de entrada e ordenação por nome, entrada ou hierarquia. Ações em duas colunas no celular.
+- ECC para acessibilidade e verificação. Briefing multiplataforma no OpenDesign e revisão das capturas de desktop e celular de 375 px. Dez testes server*.js e 468 verificações em Chromium Linux, escala 100%, serviços simulados, sem erros de página. Inclui prévia de canais do cargo base. Pendentes duas sessões reais de moderação, celular físico e Windows.
 
 ## 2026-12-13 — ECC e OpenDesign
 

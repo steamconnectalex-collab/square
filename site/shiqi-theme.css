@@ -900,3 +900,16 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .incident-modal .mod-panel article p{margin:10px 0 0}
 .incident-modal :focus-visible{outline:2px solid #7356cd;outline-offset:-2px}
 @media(max-width:480px){.incident-search{grid-template-columns:1fr auto}.incident-search input{grid-column:1/-1;font-size:16px}.incident-modal .mbody{padding:12px}.incident-modal .mfoot button{padding:0 9px}}
+
+@media(max-width:620px){
+  .server-settings-page .srv-admin-filters:has(#member-sort){gap:8px}
+  .server-settings-page .srv-admin-filters:has(#member-sort) .mf{margin:0;gap:4px}
+  .server-settings-page .srv-admin-row[data-member]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+  .server-settings-page .srv-admin-row[data-member][hidden]{display:none}
+  .server-settings-page .srv-admin-row[data-member] strong{grid-column:1/-1}
+  .server-settings-page .srv-admin-row[data-member] .mbtn{min-height:44px;padding:6px}
+}
+@media(min-width:360px) and (max-width:620px){
+  .server-settings-page .srv-admin-filters:has(#member-sort){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .server-settings-page .srv-admin-filters:has(#member-sort) .mf:first-child{grid-column:1/-1}
+}
