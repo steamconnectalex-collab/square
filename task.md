@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — avatares e entregas no chat no Preview
+> Última atualização em 2026-12-13 — bots de comandos no Preview
+
+## 2026-12-13 — Bots de comandos
+
+- Bots internos por canal de texto, gestão com manage_server, edição suspende e limpa histórico, intervalo de 10 segundos. Até dez bots por servidor e dez respostas recentes por bot. Sem execução de código externo.
+- Migração 20261213225147 no Preview. tests/command-bots-preview.sql com rollback e usuários sintéticos. ECC e briefing OpenDesign, revisão a 375 px. Onze testes server*.js e 511 verificações Chromium Linux com serviços simulados. Pendentes Windows, celular físico e moderação com duas sessões reais.
 
 ## 2026-12-13 — Avatares e entregas no chat
 

@@ -86,6 +86,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     if (path === 'server_permission_overrides') return send(200, world.overrides.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
+      if(fn==="command_bots_admin"){const op=body.p_action;if(op==="create")world.bot={...body.p_data,id:"b1",enabled:false};if(op==="enable"||op==="pause")world.bot.enabled=op==="enable";if(op==="delete")world.bot=null;return send(200,world.bot?[world.bot]:[]);}
       if(fn==='channel_chat_hooks') return send(200,[{id:'web',name:'Agenda',icon:'📅',events:[{body:'<b>Evento</b>',at:'2026-01-01T00:00:00Z'}]}]);
       if(fn==='channel_hook_events') return send(200,[{name:'Agenda',icon:'📅',body:'<b>Evento</b>',at:new Date().toISOString()}]);
       if(fn==='configure_server_hook'){
@@ -1372,6 +1373,29 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.setViewportSize(beforeSettings);
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
+  await settingsTab('bots');
+  await page.click('.bot-editor summary');
+  await page.fill('[data-b-name]','Guia');
+  await page.fill('[data-b-command]','!regras');
+  await page.selectOption('[data-b-channel]',firstText.id);
+  await page.fill('[data-b-reply]','Respeite a comunidade.');
+  const botClick=op=>page.click('[data-act="bot-action"][data-op="'+op+'"]',{timeout:5000});
+  await botClick('create');
+  await botClick('enable');
+  await page.waitForSelector('[data-op="pause"]',{timeout:5000});
+  ok('bot ativo no canal escolhido',world.bot.enabled&&world.bot.channel===firstText.id);
+  const botSize=page.viewportSize();
+  await page.setViewportSize({width:375,height:812});
+  await page.click('.srv-admin-row .bot-editor summary');
+  await page.screenshot({path:OUT+'/bots.png'});
+  ok('editor de bot cabe no celular',await page.locator('.server-settings-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  await page.setViewportSize(botSize);
+  await botClick('pause');
+  await page.waitForSelector('[data-op="enable"]',{timeout:5000});
+  ok('suspensão do bot',!world.bot.enabled);
+  page.once('dialog',d=>d.accept());
+  await botClick('delete');
+  await page.waitForFunction(()=>!document.querySelector('[data-op="enable"]'));
   await settingsTab('hooks');
   await page.fill('#hook-name','Agenda');
   const hookClick=op=>page.click('[data-operation="'+op+'"]:enabled',{timeout:5000});

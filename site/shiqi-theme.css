@@ -980,3 +980,7 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .hook-message>div:first-child{text-align:center;font-size:24px}
 .hook-message span{background:#6844cb;color:white;padding:2px 6px;border-radius:5px;font-size:11px}
 .hook-message p{white-space:pre-wrap;margin:4px 0;line-height:1.45}
+
+.bot-editor .mf{display:grid;gap:6px;min-width:0;margin-bottom:12px}
+.bot-editor :is(input,select,textarea){width:100%;max-width:100%;min-width:0}
+.bot-editor textarea{resize:vertical}

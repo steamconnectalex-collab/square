@@ -1251,6 +1251,44 @@ function chatHooks(key){
   }
   return cache.rows;
 }
+const botActions={create:'Criar bot',edit:'Salvar e suspender',enable:'Ativar',pause:'Suspender',delete:'Excluir'};
+function botsHTML(m,s){
+  if(!serverCan('manage_server',s)||m.serverId!==s.id) return '';
+  const button=(action,b)=>`<button type="button" class="mbtn ${b?'ghost':''}" data-act="bot-action" data-op="${action}" data-id="${esc(b?.id||'')}" ${m.busy?'disabled':''}>${botActions[action]}</button>`;
+  const editor=b=>`<details class="hook-help bot-editor"><summary>${b?'Editar bot':'Adicionar bot'}</summary>
+    <div class="srv-admin-filters">
+    <label class="mf">Nome<input data-b-name maxlength="32" value="${esc(b?.name||'')}" placeholder="Guia"></label>
+    <label class="mf">Comando<input data-b-command maxlength="25" value="${esc(b?.command||'')}" placeholder="!regras"></label>
+    <label class="mf">Canal de texto<select data-b-channel><option value="">Selecione</option>${s.text.map(c=>`<option value="${esc(c.id)}" ${b?.channel===c.id?'selected':''}># ${esc(c.name)}</option>`).join('')}</select></label>
+    </div><label class="mf">Resposta<textarea maxlength="500" data-b-reply rows="3">${esc(b?.reply||'')}</textarea></label>
+    ${b?'<p>Salvar suspende o bot e limpa suas respostas anteriores.</p>':''}${button(b?'edit':'create',b)}</details>`;
+  return `<h3>Bots de comandos</h3><p class="mnote">Cada bot responde apenas ao comando exato no canal escolhido. Até 10 bots por servidor, com intervalo de 10 segundos e 10 respostas recentes por bot.</p>
+    ${m.bots?editor(null):'<p role="status">Carregando…</p>'}
+    ${(m.bots||[]).map(b=>`<div class="srv-admin-row"><strong>🤖 ${esc(b.name)} · Bot<small>${b.enabled?'Ativo':'Suspenso'} · ${esc(b.command)} · # ${esc(s.text.find(c=>c.id===b.channel)?.name||'Indisponível')}</small></strong>
+    ${button(b.enabled?'pause':'enable',b)}${button('delete',b)}${editor(b)}</div>`).join('')}`;
+}
+async function botAction(m,op,el){
+  const s=curServer();
+  if(!s||m?.section!=='bots'||s.id!==m.serverId||m.busy||!serverCan('manage_server',s)) return;
+  const data={id:el?.dataset.id||null},box=el?.closest('.bot-editor');
+  if(box){
+    for(const k of ['name','channel','command','reply']) data[k]=box.querySelector('[data-b-'+k+']').value.trim();
+    data.command=data.command.toLowerCase();
+    if(!data.channel||!data.reply||data.name.length<2||!/^![a-z0-9_]{2,24}$/.test(data.command)) return toast('Preencha os campos e use um comando como !regras.');
+    if(m.bots.some(b=>b.id!==data.id&&b.channel===data.channel&&b.command===data.command)) return toast('Comando já usado neste canal.');
+    if(op==='create'&&m.bots.length>=10) return toast('Limite de 10 bots por servidor.');
+  }
+  if(op==='delete'&&!window.confirm('Excluir o bot e suas respostas recentes?')) return;
+  m.busy=true;m.err='';
+  try{
+    const result=await rpc('command_bots_admin',{p_server:s.id,p_action:op,p_data:data});
+    if(A?.modal===m){
+      m.bots=result||[]; A.chatHooks=null;
+      if(op==='create'||op==='edit') toast('Bot salvo. Ative para responder.');
+    }
+  }catch(e){m.err=errText(e);}
+  finally{m.busy=false;if(A?.modal===m)render();}
+}
 const hookLabels={configure:'Salvar destino',create:'Criar webhook',pause:'Pausar',resume:'Reativar',rotate:'Trocar chave',delete:'Excluir',list:'Atualizar'};
 function hooksHTML(m,s){
   if(!serverCan('manage_server',s)||m.serverId!==s.id) return '';
@@ -2903,7 +2941,7 @@ async function doSend() {
   A.draft = ''; A.emojiOpen = false;
   const input = document.getElementById('msg'); if (input) { input.value = ''; input.focus({ preventScroll: true }); }
   syncSend();
-  try { await sendTo(key, text); }
+  try { await sendTo(key, text); if(A?.view==='server' && /^![a-z0-9_]{2,24}$/i.test(text)) A.chatHooks=null; }
   catch (e) {
     if (!A.draft) { A.draft = text; const i2 = document.getElementById('msg'); if (i2) i2.value = text; syncSend(); }
     toast(errText(e));
@@ -2999,7 +3037,7 @@ function serverMsgsHTML() {
         : '';
       const stamp = time ? `<time class="msg-clock" datetime="${esc(m.at)}" aria-label="Enviada às ${esc(time)}">${esc(time)}</time>` : '';
       if(m.hook) return `${divider}<article class="hook-message"><div>${hookAvatar(m.hook)}</div>
-        <div><b>${esc(m.hook.name)}</b> <span>Integração</span> ${stamp}<p>${esc(m.text)}</p></div></article>`;
+        <div><b>${esc(m.hook.name)}</b> <span>${m.hook.bot?'Bot':'Integração'}</span> ${stamp}<p>${esc(m.text)}</p></div></article>`;
       const profile = `<button type="button" class="an" data-act="profile" data-id="${esc(m.from)}">${esc(name)}</button>`;
       const avatar = startsGroup ? `<div class="col"><button type="button" class="av40" data-act="profile" data-id="${esc(m.from)}" aria-label="Ver perfil de ${esc(name)}" style="background:${person?.g || G.slate}">${esc(person?.ini || '')}</button></div>` : '';
       const edited = m.edited ? ' <small class="ed">(editada)</small>' : '';
@@ -3116,6 +3154,7 @@ function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if(d.automod===true) return 'AutoMod · reincidência';
   if (action === 'server.updated') {
+    if(d.bot) return 'Bot · '+({create:'Criado',enable:'Ativado',pause:'Suspenso',edit:'Editado',delete:'Excluído'}[d.bot]||'Atualizado');
     if(d.hook) return 'Webhook · '+({configure:'Destino ou identidade atualizado',create:'Criado',pause:'Pausado',resume:'Reativado',rotate:'Chave substituída',delete:'Excluído'}[d.hook]||'Atualizado');
     if(d.emote) return (d.kind==='emoji'?'Emoji':'Figurinha')+' · '+(d.emote==='add'?'Adição':'Exclusão');
     if(d.mute_at!=null) return 'Punições progressivas · '+d.days+' dias · Silenciar: '+(d.mute_at?d.mute_at+' avisos por '+d.minutes+' min':'desativado')+' · Banir: '+(d.ban_at||'desativado')+' · AutoMod: '+(d.auto_every?d.auto_every+' bloqueios em 24 h':'desativado');
@@ -3245,7 +3284,7 @@ function profileExternalConnectionsHTML(modal) {
 }
 
 const settingsIcons = () => ({
-  overview: D.grid, hooks:D.gear, emotes:D.spark, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
+  overview: D.grid, bots:D.shield, hooks:D.gear, emotes:D.spark, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
   'moderation-center':D.shield, progression:D.shield,automod:D.shield,guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
   ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
 });
@@ -3916,14 +3955,14 @@ function modalHTML(m = A.modal) {
       ['overview', 'Visão geral'],
       ['appearance', 'Aparência'],
       ['community', 'Características'],
-      ...(serverCan('manage_server',s)?[['emotes','Emojis e figurinhas'],['hooks','Integrações']]:[]),
+      ...(serverCan('manage_server',s)?[['emotes','Emojis e figurinhas'],['hooks','Integrações'],['bots','Bots']]:[]),
       ['members', 'Membros'],
       ...(serverCan('manage_invites', s) ? [['invites','Convites']] : []),
       ...(serverCan('manage_channels', s) ? [['permissions', 'Canais e permissões']] : [])
     ];
     title = 'Configurações do servidor';
     label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
-    const admin = ['hooks','emotes','members', 'permissions','invites','ownership'].includes(section);
+    const admin = ['bots','hooks','emotes','members', 'permissions','invites','ownership'].includes(section);
     body = `<div class="server-settings-layout${admin || section === 'danger' ? ' no-preview' : ''}">
       <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">${m.invitesOnly ? 'Administração' : 'Identidade'}</span>
@@ -3963,7 +4002,7 @@ function modalHTML(m = A.modal) {
             <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
             <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
-        ` : section === 'hooks' ? hooksHTML(m,s) : section === 'emotes' ? emoteSettings(m,s) : section === 'invites' ? inviteAdminHTML(m, s)
+        ` : section === 'bots' ? botsHTML(m,s) : section === 'hooks' ? hooksHTML(m,s) : section === 'emotes' ? emoteSettings(m,s) : section === 'invites' ? inviteAdminHTML(m, s)
           : section === 'ownership' && s.mine ? ownershipHTML(m, s)
           : admin ? settingsAdminHTML(s, m) : `
           <div class="server-settings-danger">
@@ -4326,7 +4365,7 @@ function modalHTML(m = A.modal) {
     const badge = server && server.iconPath
       ? '<img src="' + esc(serverAssetUrl(server.iconPath)) + '" alt="">'
       : '<span>' + esc((server && server.name || 'S').slice(0, 1).toUpperCase()) + '</span>';
-    const actions = ['hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
+    const actions = ['bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
       ? '<span class="server-settings-footer-spacer"></span><button type="button" class="mbtn" data-act="modal-close">Concluir</button>'
       : settingsFooter || (showSubmit
       ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.section === 'danger' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>`
@@ -4731,7 +4770,7 @@ async function modalSubmit() {
       });
     }
     if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Há uma imagem que ainda não foi enviada. Tente selecionar o arquivo novamente.');
-    if (['hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
+    if (['bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
     const d = serverSettingsDraftValues(m);
     d.name = String(d.name || '').trim();
     d.description = String(d.description || '').trim();
@@ -4964,6 +5003,7 @@ function modalAct(act, el, ev) {
       box.querySelector('.hook-preview').textContent=box.querySelector('[data-hook-icon]').value;
       return true;
     }
+    case 'bot-action': botAction(A.modal,el.dataset.op,el); return true;
     case 'hook-action': hookAction(A.modal,el.dataset.operation,el.dataset.id,el); return true;
     case 'hook-hide': A.modal.hookSecret=null; render(); return true;
     case 'emote-delete': changeEmote(null,el.dataset.id); return true;
@@ -4973,11 +5013,12 @@ function modalAct(act, el, ev) {
       if (m?.type !== 'server-settings' || m.busy || !s || m.serverId !== s.id) return true;
       if (m.invitesOnly && section !== 'invites') return true;
       if (['overview','appearance','community','members'].includes(section) ||
-          (['hooks','emotes'].includes(section) && serverCan('manage_server',s)) || (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
+          (['bots','hooks','emotes'].includes(section) && serverCan('manage_server',s)) || (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
           (section === 'permissions' && serverCan('manage_channels', s)) || (section === 'danger' && s.mine)) {
         m.nickId=''; m.picked=null; m.batchRole=''; m.section = section; m.err = ''; m.confirmName = ''; m.recipient = ''; m.revokeCode = '';
         m.hookSecret=null; m.hooks=null;
-        if(section==='hooks') hookAction(m,'list');
+        if(section==='bots'){m.bots=null;render();botAction(m,'list');}
+        else if(section==='hooks') hookAction(m,'list');
         else if (section === 'invites') refreshInvites(m); else render();
         $root.querySelector('.server-settings-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
         const content = $root.querySelector('.server-settings-content');
