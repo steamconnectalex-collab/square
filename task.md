@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — webhooks de entrada no Preview
+> Última atualização em 2026-12-13 — integrações de canal no Preview
+
+## 2026-12-13 — Integrações de canal
+
+- Destino privado por padrão, nome e seis ícones configuráveis. Painel de entregas no cabeçalho do canal no lugar de Tópicos ainda inativo. A troca de destino isola o histórico. Sem postagem como usuário ou execução de bot.
+- Migração 20261213221834 no Preview. POST HTTP com credencial sintética retornou 200, evento confirmado e dados temporários removidos. tests/hook-routes-preview.sql com rollback para leitura restrita, troca e histórico. Onze testes server*.js e 506 verificações no Chromium Linux com serviços simulados, revisão a 375 px, ECC e briefing OpenDesign. Pendentes Windows, celular físico e moderação com duas sessões reais.
 
 ## 2026-12-13 — Integrações no Preview
 

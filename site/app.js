@@ -1210,11 +1210,11 @@ function emotePicker(kind){
   return serverEmotes(curServer()).filter(e=>e.kind===kind).map(e=>
     `<button type="button" class="hov" data-act="${kind}" data-ch="${kind==='emoji'?':'+esc(e.name)+':':'custom-'+esc(e.id)}" aria-label="${esc(e.name)}">${emoteImage(e)}</button>`).join('');
 }
-const hookLabels={create:'Criar webhook',pause:'Pausar',resume:'Reativar',rotate:'Trocar chave',delete:'Excluir',list:'Atualizar'};
+const hookLabels={configure:'Salvar destino',create:'Criar webhook',pause:'Pausar',resume:'Reativar',rotate:'Trocar chave',delete:'Excluir',list:'Atualizar'};
 function hooksHTML(m,s){
   if(!serverCan('manage_server',s)||m.serverId!==s.id) return '';
   const button=(action,id='')=>`<button type="button" class="mbtn ${action==='create'?'':'ghost'}" data-act="hook-action" data-operation="${action}" data-id="${esc(id)}" ${m.busy?'disabled':''}>${hookLabels[action]}</button>`;
-  return `<h3>Integrações</h3><p class="mnote">Webhooks de entrada recebem texto privado para gestores. Cada webhook mantém os 10 últimos eventos. Não envie dados sensíveis.</p>
+  return `<h3>Integrações</h3><p class="mnote">Novos webhooks são privados. Escolha um canal para mostrar as próximas entregas aos leitores dele. Cada webhook mantém os 10 últimos eventos. Não envie dados sensíveis.</p>
     <details class="hook-help"><summary>Como enviar eventos</summary>
     <p>Envie um POST com Content-Type application/json e o cabeçalho apikey indicado abaixo. Use a chave secreta somente no corpo, em um serviço de confiança.</p>
     <code>${esc(C.SUPABASE_URL)}/rest/v1/rpc/receive_server_hook</code>
@@ -1226,22 +1226,41 @@ function hooksHTML(m,s){
     <div class="mf"><label for="hook-name">Nome do webhook</label><input id="hook-name" maxlength="40" placeholder="Ex.: Avisos de eventos" data-app-bind="m:hookName" value="${esc(m.hookName||'')}" ${m.busy?'disabled':''}></div>
     <div class="invite-tools">${button('create')}${button('list')}</div>
     ${m.busy?'<p role="status">Atualizando…</p>':''}
-    ${(m.hooks||[]).map(h=>`<div class="srv-admin-row"><strong>${esc(h.name)}<small>${h.enabled?'Ativo':'Pausado'}</small></strong>
+    ${(m.hooks||[]).map(h=>`<div class="srv-admin-row"><strong>${esc(h.icon||'🔔')} ${esc(h.name)}<small>${h.channel_id?'# '+esc(s.text.find(c=>c.id===h.channel_id)?.name||'Canal restrito'):'Só gestores'} · ${h.enabled?'Ativo':'Pausado'}</small></strong>
     ${button(h.enabled?'pause':'resume',h.id)}${button('rotate',h.id)}${button('delete',h.id)}
+    <details class="hook-help hook-config"><summary>Nome, ícone e destino</summary>
+      <div class="srv-admin-filters">
+      <label class="mf">Nome<input maxlength="40" data-hook-name value="${esc(h.name)}"></label>
+      <label class="mf">Ícone<select data-hook-icon>${['🔔','🎮','📢','🤖','📅','⚙️'].map(i=>`<option ${i===h.icon?'selected':''}>${i}</option>`).join('')}</select></label>
+      <label class="mf">Destino<select data-hook-channel><option value="">Só gestores</option>
+      ${s.text.map(c=>`<option value="${esc(c.id)}" ${c.id===h.channel_id?'selected':''}># ${esc(c.name)}</option>`).join('')}</select></label></div>
+      <p>Trocar de destino retira as entregas do canal anterior. Apenas novas entregas aparecem no novo canal.</p>
+      ${button('configure',h.id)}</details>
     <details class="hook-help"><summary>Entregas recentes (${h.events.length})</summary>
     ${h.events.map(e=>`<p><small>${serverAuditDate(e.at)}</small>${esc(e.body)}</p>`).join('')||'Nenhuma entrega.'}</details></div>`).join('')||(!m.busy&&!m.err?'<p>Nenhum webhook criado.</p>':'')}`;
 }
-async function hookAction(m,action,id){
+async function hookAction(m,action,id,el){
   const s=curServer();
   if(!s||m?.section!=='hooks'||m.serverId!==s.id||m.busy||!serverCan('manage_server',s)) return;
   const name=(m.hookName||'').trim(),item=m.hooks?.find(h=>h.id===id);
   if(action==='create' && (name.length<2||m.hooks?.some(h=>h.name===name))) return modalErr('Escolha um nome disponível com pelo menos 2 caracteres.');
   if(action==='create' && m.hooks?.length>=10) return modalErr('Limite de 10 webhooks por servidor.');
   if(['delete','rotate'].includes(action)&&(!item||!window.confirm(hookLabels[action]+' — '+item.name+'? A chave anterior deixará de funcionar.'+(action==='delete'?' O histórico será apagado.':'')))) return;
+  let config;
+  if(action==='configure'){
+    const box=el.closest('.hook-config');
+    config={p_server:s.id,p_id:id,p_channel:box.querySelector('[data-hook-channel]').value||null,
+      p_icon:box.querySelector('[data-hook-icon]').value,p_name:box.querySelector('[data-hook-name]').value.trim()};
+    if(config.p_name.length<2) return modalErr('Informe pelo menos dois caracteres.');
+    if(config.p_channel && config.p_channel!==item.channel_id && !window.confirm('Compartilhar as próximas entregas com todos que leem este canal?')) return;
+  }
   if(m.hookSecret && action!=='list' && !window.confirm('A chave exibida será ocultada. Continuar?')) return;
   m.busy=true;m.err='';render();
   try{
-    if(action!=='list'){
+    if(config){
+      await rpc('configure_server_hook',config);
+      m.hookSecret=null; toast('Integração atualizada');
+    } else if(action!=='list'){
       const result=await rpc('server_hooks_admin',{p_server:s.id,p_action:action,p_id:id||null,p_name:action==='create'?name:null});
       m.hookSecret=result.secret;m.hookTitle=item?.name||name;
       if(action==='create') m.hookName='';
@@ -3038,7 +3057,7 @@ function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if(d.automod===true) return 'AutoMod · reincidência';
   if (action === 'server.updated') {
-    if(d.hook) return 'Webhook · '+({create:'Criado',pause:'Pausado',resume:'Reativado',rotate:'Chave substituída',delete:'Excluído'}[d.hook]||'Atualizado');
+    if(d.hook) return 'Webhook · '+({configure:'Destino ou identidade atualizado',create:'Criado',pause:'Pausado',resume:'Reativado',rotate:'Chave substituída',delete:'Excluído'}[d.hook]||'Atualizado');
     if(d.emote) return (d.kind==='emoji'?'Emoji':'Figurinha')+' · '+(d.emote==='add'?'Adição':'Exclusão');
     if(d.mute_at!=null) return 'Punições progressivas · '+d.days+' dias · Silenciar: '+(d.mute_at?d.mute_at+' avisos por '+d.minutes+' min':'desativado')+' · Banir: '+(d.ban_at||'desativado')+' · AutoMod: '+(d.auto_every?d.auto_every+' bloqueios em 24 h':'desativado');
     if(d.automod) return 'AutoMod · '+({create:'Regra criada',update:'Regra alterada',delete:'Regra excluída'}[d.automod]||'Regras atualizadas');
@@ -4127,6 +4146,11 @@ function modalHTML(m = A.modal) {
     title='Denúncias';
     body=reportsHTML(m);
     foot='<button type="button" class="mbtn ghost" data-act="modal-close">Voltar à central</button>';
+  } else if(m.type==='hook-feed'){
+    title='Integrações do canal';
+    body='<div class="hook-help hook-feed">'+(m.loading?'Carregando…':m.err?'':m.rows.map(e=>
+      `<article><b>${esc(e.icon)} ${esc(e.name)} · Integração</b><small>${serverAuditDate(e.at)}</small><p>${esc(e.body)}</p></article>`).join('')||'Nenhuma entrega neste canal.')+'</div>';
+    foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button><button type="button" class="mbtn" data-act="hook-feed">Atualizar</button>';
   } else if(m.type==='incidents'){
     title='Infrações do AutoMod';
     body=incidentsHTML(m);
@@ -4231,7 +4255,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !(m.type==='incidents'||(m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !(m.type==='hook-feed'||m.type==='incidents'||(m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -4865,7 +4889,17 @@ function modalAct(act, el, ev) {
     case 'audit-more': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading && m.hasMore) loadServerAuditLog(m, false); return true; }
     case 'members-start': case 'members-cancel': case 'members-add': case 'members-remove':
     case 'members-nick': case 'members-save': memberOperation(act,el); return true;
-    case 'hook-action': hookAction(A.modal,el.dataset.operation,el.dataset.id); return true;
+    case 'hook-feed': {
+      const channel=A.channel;
+      if(A.view!=='server'||!curServer()?.text.some(c=>c.id===channel)) return true;
+      const m=A.modal={type:'hook-feed',loading:true,rows:[]};
+      render();
+      rpc('channel_hook_events',{p_channel:channel}).then(rows=>{
+        if(A?.modal===m && A.channel===channel) m.rows=rows||[];
+      }).catch(e=>{m.err=errText(e);}).finally(()=>{if(A?.modal===m){m.loading=false;render();}});
+      return true;
+    }
+    case 'hook-action': hookAction(A.modal,el.dataset.operation,el.dataset.id,el); return true;
     case 'hook-hide': A.modal.hookSecret=null; render(); return true;
     case 'emote-delete': changeEmote(null,el.dataset.id); return true;
     case 'emote-retry': serverEmotes(curServer(),true); return true;
@@ -5708,7 +5742,7 @@ function serverPageHTML() {
   const srv = curServer(), chObj = srv.text.find((c) => c.id === A.channel);
   if (A.vpage) { const vg = srv.voice.find((x) => x.id === A.vpage); if (vg) return voicePageHTML(srv, vg); A.vpage = null; }
   const ib = (act, icon, label, on, extra = '') => `<button type="button" class="hov sq${on ? ' sel' : ''}" data-act="${act}" ${extra} aria-label="${label}" title="${label}">${ic(icon, 20, '#33333A', 1.7)}</button>`;
-  return `<header class="x-ph"><div class="pt">${ic(D.hash, 22, '#33333A', 1.7)}<h1>${esc(chObj ? chObj.name : 'Sem canal')}</h1></div><span class="tsp"></span>${ib('toast-soon', D.threads, 'Tópicos', false, 'data-msg="Os tópicos chegam em breve"')}${ib('toast-soon', D.bell, 'Configurações de notificação', false, 'data-msg="As notificações por canal chegam em breve"')}${ib('nav', D.pin, 'Mensagens fixadas', A.panel === 'pins', 'data-k="pins"')}${ib('nav', D.users, 'Lista de membros', A.showMembers, 'data-k="members"')}<button type="button" class="xsearch" data-act="nav" data-k="search" aria-label="Buscar mensagens"><span>Buscar ${esc(srv.name)}</span>${ic(D.search, 16, '#55555F', 1.8)}</button></header>
+  return `<header class="x-ph"><div class="pt">${ic(D.hash, 22, '#33333A', 1.7)}<h1>${esc(chObj ? chObj.name : 'Sem canal')}</h1></div><span class="tsp"></span>${chObj?ib('hook-feed',D.threads,'Integrações do canal',false):''}${ib('toast-soon', D.bell, 'Configurações de notificação', false, 'data-msg="As notificações por canal chegam em breve"')}${ib('nav', D.pin, 'Mensagens fixadas', A.panel === 'pins', 'data-k="pins"')}${ib('nav', D.users, 'Lista de membros', A.showMembers, 'data-k="members"')}<button type="button" class="xsearch" data-act="nav" data-k="search" aria-label="Buscar mensagens"><span>Buscar ${esc(srv.name)}</span>${ic(D.search, 16, '#55555F', 1.8)}</button></header>
   <div class="x-pb"><div class="x-chat"><div class="msgs" id="msgs" role="log" aria-label="Mensagens" aria-live="polite">${serverMsgsHTML()}</div>${composerHTML(!!chObj, chObj ? 'Conversar em #' + chObj.name : 'Crie um canal de texto para conversar')}</div>
   ${A.showMembers ? `<aside class="x-mem" aria-label="Lista de membros"><div class="mlist" id="mlist" data-scroll-key="member-list">${membersListHTML()}</div></aside>` : ''}</div>`;
 }

@@ -86,6 +86,11 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     if (path === 'server_permission_overrides') return send(200, world.overrides.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
+      if(fn==='channel_hook_events') return send(200,[{name:'Agenda',icon:'📅',body:'<b>Evento</b>',at:new Date().toISOString()}]);
+      if(fn==='configure_server_hook'){
+        Object.assign(world.hook,{name:body.p_name,icon:body.p_icon,channel_id:body.p_channel});
+        return send(204,null);
+      }
       if(fn==='server_hooks_admin'){
         const op=body.p_action;
         if(op==='list') return send(200,world.hook?[world.hook]:[]);
@@ -909,6 +914,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   };
   const firstText=world.channels.find(c=>c.server_id===roleServerId && c.kind==='text');
   const firstVoice=world.channels.find(c=>c.server_id===roleServerId && c.kind==='voice');
+  await page.click('[data-act="hook-feed"]');
+  await page.waitForSelector('.hook-feed article',{timeout:5000});
+  ok('canal exibe texto literal da integração',(await page.innerText('.hook-feed p'))==='<b>Evento</b>');
+  await page.keyboard.press('Escape');
   await gear(firstText.id);
   await page.fill('#ch-description','Notícias da comunidade');
   ok('descrição permanece no campo correto',await page.inputValue('#ch-description')==='Notícias da comunidade');
@@ -1377,7 +1386,15 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="hook-hide"]');
   const hookSize=page.viewportSize();
   await page.setViewportSize({width:375,height:812});
-  await page.click('.srv-admin-row .hook-help summary');
+  await page.click('.hook-config summary');
+  await page.selectOption('[data-hook-channel]',firstText.id);
+  await page.selectOption('[data-hook-icon]','📅');
+  await page.fill('[data-hook-name]','Agenda nova');
+  page.once('dialog',d=>d.accept());
+  await hookClick('configure');
+  await page.waitForSelector('[data-operation="configure"]:enabled',{state:'attached',timeout:5000});
+  ok('configura ícone, nome e canal',world.hook.channel_id===firstText.id && world.hook.icon==='📅' && world.hook.name==='Agenda nova');
+  await page.click('.srv-admin-row .hook-help:not(.hook-config) summary');
   ok('evento é texto e cabe no celular',await page.locator('.server-settings-content').evaluate(n=>n.innerText.includes('<img> teste')&&n.scrollWidth<=n.clientWidth+1));
   await page.screenshot({path:OUT+'/hooks.png'});
   await page.setViewportSize(hookSize);

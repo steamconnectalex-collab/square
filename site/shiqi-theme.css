@@ -966,3 +966,9 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .hook-help summary{padding:10px 0;color:#5943a7;font-weight:700;cursor:pointer}
 .hook-help code,.hook-secret{display:block;background:#f4f1ff;border-radius:8px;padding:10px;margin:8px 0;user-select:all}
 .hook-help p{white-space:pre-wrap}
+
+.hook-feed{padding:18px;max-height:58dvh;overflow:auto;overscroll-behavior:contain}
+.hook-feed article{padding:12px;background:#f6f4ff;border-radius:12px;margin-bottom:10px}
+.hook-feed small{display:block;color:#655d7c}
+.hook-config .mf{display:grid;gap:6px;min-width:0}
+.hook-config .mf :is(input,select){width:100%;min-width:0}
