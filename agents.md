@@ -121,3 +121,5 @@ Ao testar avisos, confira o isolamento do sinal Realtime e da lista com identida
 Em Estatísticas, valide isolamento do servidor, permissões de moderação e auditoria, dias sem registros e filtros por data de entrada ou decisão. Use contas sintéticas com rollback e compare o gráfico com a tabela.
 
 Ao alterar o AutoMod, testar criação, edição, pausa, reativação, exclusão e conflitos de versão. Conferir filtros de domínio, termos, isenções de canal e cargo e a independência da proteção automática com dados sintéticos e rollback.
+
+Nos testes de reincidência do AutoMod, verificar janela de 24 horas, reenvios em 10 segundos, bloqueio de edições sem alterar o original, advertência, silenciamento e ausência de banimento autônomo. Usar contas sintéticas com rollback.

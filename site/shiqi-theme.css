@@ -885,3 +885,7 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .am-group input{appearance:auto;accent-color:#6246c0;width:18px;height:18px;flex:none}
 .am-modal :focus-visible{outline:2px solid #7153d6;outline-offset:-2px}
 @media(max-width:420px){.am-modal .mbody{padding:12px}.am-modal .mbtn{padding:0 10px}}
+
+.am-escalation{padding:14px;background:#faf9ff;border:1px solid #e3ddfa;border-radius:12px}
+.am-escalation small{margin-top:8px}
+.am-escalation select{max-width:100%}

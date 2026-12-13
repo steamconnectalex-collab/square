@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-13 (AutoMod avançado no Preview)
+> Última atualização: 2026-12-13 (reincidência do AutoMod no Preview)
+
+## 2026-12-13 — Reincidência do AutoMod no Preview
+
+- O proprietário pode ativar advertências por bloqueios em 24 horas. Silenciamento pela configuração progressiva, banimento somente manual. Rascunhos preservados em bloqueios.
+- Migração 20261213164220 registrada e verificada no Supabase Preview. Testes com rollback cobrem reenvios, expiração, edição, auditoria, permissões, silenciamento e ausência de banimento automático. Nenhuma alteração nas Edge Functions ou produção.
+- Revisão pelos padrões da central e guias ECC. Validação com serviços simulados em Chromium no Linux a 100%. Verificar Vercel e Windows no commit.
 
 ## 2026-12-13 — AutoMod avançado no Preview
 

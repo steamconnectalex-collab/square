@@ -164,9 +164,17 @@ Denúncias e recursos contam pela data de entrada. Decisões contam pela data de
 
 ## AutoMod avançado no Preview
 
-Em **Configurações do servidor → AutoMod avançado**, quem pode gerenciar o servidor pode criar até 10 regras, editar, pausar, reativar ou excluir. A lista começa vazia. A regra entra em vigor ao salvar. Não há punição automática.
+Em **Configurações do servidor → AutoMod avançado**, quem pode gerenciar o servidor pode criar até 10 regras, editar, pausar, reativar ou excluir. A lista começa vazia. A regra entra em vigor ao salvar. Por padrão, o bloqueio não gera punição. O proprietário pode ativar a reincidência em Punições progressivas.
 
 - Informe até 50 trechos de 80 caracteres, um por linha. A comparação ignora diferenças de caixa e espaços repetidos, inclusive em edições. Um trecho pode coincidir dentro de outra palavra.
 - O filtro de links reconhece HTTP, HTTPS e www. Liste até 50 domínios sem caminho ou protocolo. Subdomínios estão incluídos. Uma lista de permitidos vazia bloqueia todos os links reconhecidos. Desligar o filtro e salvar remove a lista.
 - Campos de inclusão vazios abrangem todos os canais de texto e cargos. Quando ambos são definidos, o canal e pelo menos um cargo precisam coincidir. Uma isenção prevalece apenas na própria regra.
 - A proteção automática contra spam continua independente. Mensagens diretas e o conteúdo dos arquivos anexados ficam fora do AutoMod.
+
+## Reincidência do AutoMod no Preview
+
+Em **Configurações do servidor → Punições progressivas**, o proprietário pode escolher uma advertência a cada 2, 3, 5 ou 10 bloqueios em 24 horas. A opção começa desligada. Os bloqueios de todas as regras avançadas do servidor contam juntos por membro, inclusive edições. A proteção automática básica permanece independente. O contador guarda horários, sem armazenar o conteúdo bloqueado.
+
+Tentativas dentro de 10 segundos da última tentativa contabilizada não aumentam o contador. Ao emitir uma advertência, o AutoMod reinicia a contagem de bloqueios. O proprietário e quem pode gerenciar o servidor ou moderar membros continuam sujeitos aos filtros, mas não recebem medidas automáticas. As isenções de canais e cargos continuam valendo.
+
+Advertências automáticas entram no mesmo histórico, contam para o silenciamento configurado e admitem recurso. O AutoMod nunca aplica banimento. Uma próxima advertência manual que alcance ou ultrapasse o limite de banimento continua exigindo permissão e confirmação. Alterar as configurações de punições progressivas reinicia as contagens sem apagar o histórico.

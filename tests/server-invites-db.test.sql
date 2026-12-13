@@ -1733,4 +1733,52 @@ begin
  perform public.automod_settings(s,rule,true);
  if public.automod_settings(s)<>'[]'::jsonb then raise exception 'not deleted'; end if;
 end $test$;
+\ir ../supabase/migrations/20261213164220_automod_progressive_warnings.sql
+do $test$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); ch uuid:=gen_random_uuid(); mid bigint;
+begin
+ insert into auth.users(id) values(a),(b);
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ insert into public.servers(id,name,owner_id) values(s,'Teste',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member');
+ insert into public.channels(id,server_id,name,kind) values(ch,s,'Texto','text');
+ perform public.automod_settings(s,'{"name":"Teste","terms":["vedado"],"enabled":true,"domains":[],"links":"allow","roles":[],"channels":[],"skip_channels":[],"skip_roles":[]}');
+ perform public.warning_settings(s,'{"days":7,"auto_every":2,"minutes":15,"mute_at":2,"ban_at":3}');
+ begin
+  insert into public.messages(channel_id,author_id,content) values(ch,a,'vedado');
+  raise exception 'owner bypassed filter';
+ exception when others then if sqlerrm<>'automod_term' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ begin
+  perform public.warning_settings(s,'{"auto_every":2}');
+  raise exception 'member changed rules';
+ exception when others then if sqlerrm<>'missing_permission:manage_server' then raise; end if; end;
+ insert into public.messages(channel_id,author_id,content) values(ch,b,'texto original') returning id into mid;
+ insert into public.messages(channel_id,author_id,content) values(ch,b,'vedado'),(ch,b,'vedado');
+ update private.automod_strikes set last_hit=now()-interval '25 hours',hits=array[now()-interval '25 hours'] where server_id=s;
+ insert into public.messages(channel_id,author_id,content) values(ch,b,'vedado');
+ if exists(select from private.member_actions where server_id=s) then raise exception 'rapid repeat'; end if;
+ update private.automod_strikes set last_hit=now()-interval '1 minute' where server_id=s;
+ update public.messages set content='https://teste.org' where id=mid;
+ if not exists(select from public.messages where id=mid and content='texto original') or
+ (select count(*) from private.member_actions where server_id=s and action='warn')<>1 then raise exception 'edit'; end if;
+ for i in 1..2 loop
+  update private.automod_strikes set last_hit=now()-interval '1 minute' where server_id=s;
+  insert into public.messages(channel_id,author_id,content) values(ch,b,'vedado');
+ end loop;
+ if (select count(*) from public.messages where channel_id=ch)<>1 or private.muted_until(s,b) is null
+ or (select count(*) from private.member_actions where server_id=s)<>3
+ or exists(select from public.server_bans where server_id=s) then raise exception 'progression'; end if;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform public.moderate_server_member(s,b,'unmute','Revisão',null);
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ for i in 1..2 loop
+  update private.automod_strikes set last_hit=now()-interval '1 minute' where server_id=s;
+  insert into public.messages(channel_id,author_id,content) values(ch,b,'vedado');
+ end loop;
+ if exists(select from public.server_bans where server_id=s)
+ or (select count(*) from private.member_actions where server_id=s and action='warn')<>3
+ or (select count(*) from public.server_audit_logs where server_id=s and details->>'automod'='true')<>4
+ then raise exception 'ban threshold'; end if;
+end $test$;
 rollback;

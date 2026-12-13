@@ -971,6 +971,7 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
+  automod_block:'Mensagem bloqueada pelo AutoMod. Revise o texto e os links.',
   automod_term:'Esta mensagem contém um termo bloqueado pelo servidor.',
   automod_link:'Este link não é permitido neste servidor.',
   automod_invalid:'Confira os termos, domínios, canais e cargos selecionados.',
@@ -2587,6 +2588,7 @@ async function sendTo(key, text, img, alt, sensitivity = 'none') {
   }
   if (img && alt) body.attachment_alt = alt;
   const rows = await sb('/rest/v1/messages?select=' + FIELDS, { method: 'POST', body, prefer: 'return=representation' });
+  if(!rows?.length) throw new Error('automod_block');
   const m = mapMsg(rows[0]), th = A.threads[key];
   if (th && !th.some((x) => x.id === m.id)) th.push(m);
   if (window.SQ_PUSH && typeof window.SQ_PUSH.dispatch === 'function') {
@@ -2870,8 +2872,9 @@ function serverAuditActionLabel(action) {
 }
 function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
+  if(d.automod===true) return 'AutoMod · reincidência';
   if (action === 'server.updated') {
-    if(d.mute_at!=null) return 'Punições progressivas · '+d.days+' dias · Silenciar: '+(d.mute_at?d.mute_at+' avisos por '+d.minutes+' min':'desativado')+' · Banir: '+(d.ban_at||'desativado');
+    if(d.mute_at!=null) return 'Punições progressivas · '+d.days+' dias · Silenciar: '+(d.mute_at?d.mute_at+' avisos por '+d.minutes+' min':'desativado')+' · Banir: '+(d.ban_at||'desativado')+' · AutoMod: '+(d.auto_every?d.auto_every+' bloqueios em 24 h':'desativado');
     if(d.automod) return 'AutoMod · '+({create:'Regra criada',update:'Regra alterada',delete:'Regra excluída'}[d.automod]||'Regras atualizadas');
     if(d.guard) return [...guardRules,['pause','Pausa de entradas']].filter(([id])=>id in d.guard)
       .map(([id,label])=>label+(d.guard[id]?' · ativado':' · desativado')).join(' / ');
@@ -3025,7 +3028,7 @@ function automodHTML(m){
   if(!s||m.serverId!==s.id||!serverCan('manage_server',s)) return '';
   if(!m.rules) return m.err?'':'<p role="status">Carregando regras…</p>';
   if(!m.edit) return `<section class="mod-panel">
-    <p class="mod-status">O AutoMod bloqueia mensagens e edições antes da publicação. As regras não aplicam punições.</p>
+    <p class="mod-status">O AutoMod bloqueia mensagens e edições antes da publicação. O proprietário pode ativar advertências por reincidência em Punições progressivas.</p>
     <h3>Regras · ${m.rules.length} de 10</h3>
     ${m.rules.map((r,i)=>`<article class="am-row"><div><strong>${esc(r.name)}</strong><small>${r.enabled?'Ativa':'Pausada'} · ${r.terms.length} termos · ${r.links==='off'?'Sem filtro de links':r.links==='allow'?'Só domínios permitidos':'Domínios bloqueados'}</small></div>
       <div><button class="mbtn ghost" data-act="am-edit" data-index="${i}">Editar</button>
@@ -3102,6 +3105,11 @@ function warningRulesHTML(m){
     ${values.map(([id,name])=>`<option value="${id}" ${Number(m[key])===id?'selected':''}>${name}</option>`).join('')}</select></div>`;
   return `<section class="mod-panel">
     <p class="mod-status">Só contam advertências da participação atual, emitidas depois da última mudança nas regras.</p>
+    <section class="am-escalation">
+      ${field('auto_every','AutoMod · advertir a cada',[[0,'Desativado'],...[2,3,5,10].map(n=>[n,n+' bloqueios em 24 horas'])])}
+      <small>Somam-se os bloqueios das regras do AutoMod por pessoa. Reenvios em 10 segundos contam uma vez. A contagem recomeça após cada advertência.</small>
+      <small>Advertências automáticas e manuais contam para o silenciamento. O AutoMod nunca bane.</small>
+    </section>
     ${field('days','Período de contagem',[7,30,90].map(n=>[n,n+' dias']))}
     ${field('mute_at','Silenciar ao atingir',thresholds(10))}
     ${field('minutes','Duração do silenciamento',warningDurations)}
@@ -4254,7 +4262,8 @@ async function modalSubmit() {
     const text = m.text.trim();
     if (!text) return modalErr('A mensagem não pode ficar vazia.');
     return run(async () => {
-      await sb('/rest/v1/messages?id=eq.' + m.id, { method: 'PATCH', body: { content: text } });
+      const edited=await sb('/rest/v1/messages?id=eq.' + m.id+'&select=id', { method: 'PATCH', body: { content: text },prefer:'return=representation' });
+      if(!edited?.length) throw new Error('automod_block');
       const x = (A.threads[m.key] || []).find((y) => String(y.id) === String(m.id)); if (x) { x.text = text; x.edited = true; }
       A.modal = null; render();
     });
@@ -4268,7 +4277,7 @@ async function modalSubmit() {
   }
   if(m.type==='progression'){
     if(!m.ready||!curServer()?.mine||curServer().id!==m.serverId) return;
-    const rules={days:+m.days,minutes:+m.minutes,mute_at:+m.mute_at,ban_at:+m.ban_at};
+    const rules={auto_every:Number(m.auto_every||0),days:+m.days,minutes:+m.minutes,mute_at:+m.mute_at,ban_at:+m.ban_at};
     if(rules.ban_at && rules.ban_at<=rules.mute_at) return modalErr('O limite de banimento deve ser maior que o de silenciamento.');
     if(rules.ban_at && !window.confirm('Ativar banimento a partir de '+rules.ban_at+' advertência(s) em '+rules.days+' dias?')) return;
     return run(async()=>{
@@ -4346,6 +4355,7 @@ async function modalSubmit() {
     if (!text) return modalErr('Escreva a resposta.');
     return run(async () => {
       const rows = await sb('/rest/v1/messages?select=' + FIELDS, { method: 'POST', body: { channel_id: m.key, content: text, thread_of: m.parent.id }, prefer: 'return=representation' });
+      if(!rows?.length) throw new Error('automod_block');
       if (A.modal === m) { m.items = (m.items || []).concat(mapMsg(rows[0])); m.reply = ''; m.busy = false; render(); focusModal(); const l = document.getElementById('thlist'); if (l) l.scrollTop = l.scrollHeight; loadTc(m.key); }
     });
   }
@@ -4522,7 +4532,7 @@ function modalAct(act, el, ev) {
     case 'progression': {
       const s=curServer();
       if(!s?.mine) return true;
-      const m=A.modal={type:act,serverId:s.id};
+      const m=A.modal={type:act,serverId:s.id,auto_every:0};
       render();
       rpc('warning_settings',{p_server:s.id}).then(r=>{
         if(A?.modal===m){ Object.assign(m,r,{ready:true}); render(); }

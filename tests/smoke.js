@@ -400,6 +400,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       return send(200, world.profiles);
     }
     if (path === 'messages') {
+      if(m==='POST'&&body.content==='bloqueio de teste') return send(201,[]);
       const ch = (q.get('channel_id') || '').replace('eq.', '');
       if (m === 'POST') { const row = { id: world.nextMsg++, channel_id: body.channel_id, author_id: 'u1', content: body.content, created_at: new Date().toISOString(), edited_at: null, attachment_path: body.attachment_path || null, attachment_sensitivity: body.attachment_sensitivity || 'none', thread_of: body.thread_of || null }; world.messages.push(row); return send(201, [row]); }
       if (m === 'GET') {
@@ -955,6 +956,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
 
   await page.click('#msg');
   ok('clique no campo de mensagem fica sem contorno', await page.locator('#msg').evaluate((input) => getComputedStyle(input).outlineStyle === 'none'));
+  await page.fill('#msg','bloqueio de teste');
+  await page.press('#msg','Enter');
+  await page.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('bloqueada pelo AutoMod'));
+  ok('bloqueio mantém rascunho sem publicar',await page.inputValue('#msg')==='bloqueio de teste' && !(await page.innerText('#msgs')).includes('bloqueio de teste'));
   await page.fill('#msg', 'Olá, mundo real');
   await page.press('#msg', 'Enter');
   await page.waitForFunction(() => /Olá, mundo real/.test(document.getElementById('msgs').textContent), null, { timeout: 5000 }).catch(async () => { console.log('DEBUG msgs:', await page.textContent('#msgs'), '| erros:', errors.join(' | ')); });
@@ -1211,6 +1216,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
   await page.click('[data-tool="progression"]');
   ok('punições opcionais começam desligadas',await page.inputValue('#rule-mute_at')==='0' && await page.inputValue('#rule-ban_at')==='0');
+  ok('reincidência desligada inicialmente',await page.inputValue('#rule-auto_every')==='0');
+  await page.selectOption('#rule-auto_every','3');
   await page.selectOption('#rule-mute_at','2');
   await page.selectOption('#rule-ban_at','2');
   await page.click('.progression-modal [data-act="modal-submit"]');
@@ -1263,6 +1270,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('.am-row',{state:'detached'});
   ok('AutoMod exclui após confirmação',world.am.length===0);
   await page.setViewportSize(amSize);
+  await page.keyboard.press('Escape');
+  await page.click('[data-tool="progression"]');
+  await page.waitForSelector('#rule-auto_every');
+  ok('reincidência persiste com limites manuais',await page.inputValue('#rule-auto_every')==='3' && world.rules.mute_at===2);
   await page.keyboard.press('Escape');
   const guardButton=page.locator('[data-tool="guard"]');
   await guardButton.click();
