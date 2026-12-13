@@ -1261,8 +1261,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   // cor da faixa
   await page.click('#perfroot [data-pf="picker"]');
   await page.fill('#phexi', '78BE9D');
-  await page.waitForTimeout(300);
-  ok('seletor de cor muda a faixa do cartão', (await page.evaluate(() => getComputedStyle(document.querySelector('#perfroot .pbn')).backgroundColor)) === 'rgb(120, 190, 157)');
+  // A transição pode começar mais tarde em máquinas com carga alta.
+  const colorApplied = await page.waitForFunction(() => {
+    const banner = document.querySelector('#perfroot .pbn');
+    return !!banner && getComputedStyle(banner).backgroundColor === 'rgb(120, 190, 157)';
+  }, null, { timeout: 5000 });
+  ok('seletor de cor muda a faixa do cartão', await colorApplied.jsonValue());
   await page.screenshot({ path: OUT + '/3d-cor.png' });
   // widgets (guardados no navegador)
   await page.click('#perfroot .pf-lh');

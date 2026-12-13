@@ -550,3 +550,5 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Revisão com os guias ECC e comparação de capturas de computador e celular no OpenDesign local. A revisão automática impediu uma instalação pelo npm. Foi usada a compilação já disponível do OpenDesign 0.27.4.
 - Acompanhar a validação do novo commit na Vercel e no GitHub Actions. Não há mudanças no banco, Edge Functions ou produção.
 - Validação local em Chromium no Linux com serviços simulados. 321 verificações de navegador e 21 testes de contrato aprovados. Sem erros de página.
+
+- O primeiro ciclo Windows do commit 89f8dbe teve falha no Edge 100% ao verificar a cor do perfil após 300 ms. O teste agora aguarda a cor exata por até 5 segundos. O código da interface permanece igual.
