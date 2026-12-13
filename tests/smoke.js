@@ -99,7 +99,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
             target_id: 'u2',
             target_label: i % 5 === 0 ? 'Moderador' : i % 5 === 1 ? 'Membro' : 'Canal Geral ' + (i + 1),
             target_display_name: i % 5 === 1 ? 'Marina Rocha' : null,
-            details: {},
+            details: i===0 ? {changes:{name:['Apoio','Moderador'],description:['omitido','omitido']}} : {},
             created_at: new Date(Date.now() - i * 60000).toISOString()
           }));
         }
@@ -861,6 +861,30 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="audit-apply"]');
   await page.waitForFunction(() => document.querySelectorAll('.server-audit-entry').length === 11);
   ok('pesquisa textual envia o termo ao backend', world.auditCalls.some((x) => x.p_query === 'Tester Um'));
+  await page.click('.audit-advanced summary');
+  await page.selectOption('[data-app-bind="m:auditActor"]','u1');
+  await page.fill('[data-app-bind="m:auditFrom"]','2026-12-15');
+  await page.fill('[data-app-bind="m:auditUntil"]','2026-12-14');
+  const callsBefore=world.auditCalls.length;
+  await page.click('[data-act="audit-apply"]');
+  ok('período invertido bloqueado',world.auditCalls.length===callsBefore && (await page.locator('.server-audit-modal').innerText()).includes('data inicial'));
+  await page.fill('[data-app-bind="m:auditFrom"]','2020-01-01');
+  await page.fill('[data-app-bind="m:auditUntil"]','2030-12-31');
+  await page.click('[data-act="audit-apply"]');
+  await page.waitForSelector('.audit-diff summary');
+  const query=world.auditCalls.at(-1);
+  ok('responsável, período e atividade combinados',query.p_actor==='u1' && query.p_action==='role' && !!query.p_from && query.p_until.startsWith('2031-01-01'));
+  await page.click('.audit-diff summary');
+  const diff=await page.locator('.audit-diff').first().innerText();
+  ok('comparação apenas dos campos previstos',diff.includes('Antes')&&diff.includes('Depois')&&diff.includes('Moderador')&&!diff.includes('omitido'));
+  const auditSize=page.viewportSize();
+  await page.setViewportSize({width:375,height:812});
+  await page.screenshot({path:OUT+'/audit-comparison.png'});
+  ok('comparação e filtros sem overflow',await page.locator('.server-audit-log,.server-audit-feed,.audit-diff').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)));
+  await page.setViewportSize(auditSize);
+  await page.click('[data-act="audit-clear"]');
+  await page.waitForSelector('.server-audit-more');
+  ok('limpar filtros recupera primeira página',!world.auditCalls.at(-1).p_actor && !world.auditCalls.at(-1).p_query && !world.auditCalls.at(-1).p_until);
   await page.click('.server-audit-modal [data-act="modal-close"]');
 
   const gear = async id => {

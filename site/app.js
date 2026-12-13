@@ -2930,6 +2930,50 @@ function serverAuditDetail(row) {
   if (action === 'member.joined') return d.temporary ? 'Entrada temporária' : 'Entrada pelo servidor';
   return '';
 }
+function auditAdvancedHTML(m,s) {
+  const disabled=m.loading?'disabled':'';
+  const people=Object.values(s?.byId||{}).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  const active=!!(m.auditActor||m.auditFrom||m.auditUntil);
+  const date=(key,label)=>`<label><span>${label}</span><input type="date" data-app-bind="m:${key}" value="${esc(m[key]||'')}" ${disabled}></label>`;
+  return `<details class="audit-advanced" ${active?'open':''}>
+    <summary>Responsável e período</summary>
+    <div class="server-audit-controls">
+      <label><span>Responsável</span><select data-app-bind="m:auditActor" ${disabled}>
+        <option value="">Todos</option>
+        ${m.auditActor&&!s?.byId[m.auditActor]?`<option selected value="${esc(m.auditActor)}">Ex-membro</option>`:''}
+        ${people.map(p=>`<option value="${esc(p.id)}" ${m.auditActor===p.id?'selected':''}>${esc(p.name)}${p.user?' · @'+esc(p.user):''}</option>`).join('')}
+      </select></label>
+      ${date('auditFrom','De')}${date('auditUntil','Até')}
+    </div>
+  </details>`;
+}
+function auditComparison(row,s) {
+  const labels={name:'Nome',title:'Título',position:'Posição',category_id:'Categoria',slow_seconds:'Modo lento',
+    voice_limit:'Limite de voz',is_public:'Servidor público',color:'Cor',accent_color:'Cor de destaque',
+    gradient_start:'Início do gradiente',gradient_end:'Fim do gradiente',style:'Estilo',permissions:'Permissões',
+    allow_permissions:'Permitidas',deny_permissions:'Negadas',starts_at:'Início'};
+  const changes=Object.entries(row.details?.changes||{}).filter(([k,v])=>Object.hasOwn(labels,k)&&Array.isArray(v)&&v.length===2);
+  if(!changes.length) return '';
+  function display(key,value) {
+    if(key==='category_id') return value ? s?.categories?.find(c=>c.id===value)?.name || value : 'Sem categoria';
+    if(value==null || value==='') return 'Sem valor';
+    if(Array.isArray(value)) return value.map(key==='permissions'?serverRoleLabel:channelPermissionLabel).join(', ') || 'Nenhuma';
+    if(key==='slow_seconds') return value ? value+' s' : 'Desativado';
+    if(key==='is_public') return value?'Sim':'Não';
+    if(key==='starts_at') return serverAuditDate(value);
+    return String(value);
+  }
+  return `<details class="audit-diff"><summary>Comparar alterações (${changes.length})</summary>
+    ${changes.map(([key,[before,after]])=>`<section><b>${labels[key]}</b>
+      <div><span>Antes</span>${esc(display(key,before))}</div>
+      <div><span>Depois</span>${esc(display(key,after))}</div></section>`).join('')}</details>`;
+}
+function auditBoundary(day,exclusive=false) {
+  if(!day) return null;
+  const date=new Date(day+'T00:00:00');
+  if(exclusive) date.setDate(date.getDate()+1);
+  return date.toISOString();
+}
 function serverAuditDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('pt-BR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
@@ -3993,7 +4037,7 @@ function modalHTML(m = A.modal) {
     const filters = [['','Todas as atividades'],['server','Servidor'],['channel','Canais'],['category','Categorias'],['role','Cargos'],['member','Membros'],['invite','Convites'],['event','Eventos'],['permissions','Permissões']];
     const rows = Array.isArray(m.items) ? m.items : [];
     body = '<div class="server-audit-log">' +
-      '<p class="mnote">Histórico de alterações e ações administrativas deste servidor. Somente pessoas autorizadas podem consultar estes registros.</p>' +
+      auditAdvancedHTML(m,curServer()) +
       '<div class="server-audit-controls">' +
         '<label><span>Tipo de atividade</span><select data-audit-filter ' + (m.loading ? 'disabled' : '') + '>' +
           filters.map(([value, text]) => '<option value="' + esc(value) + '" ' + (m.auditAction === value ? 'selected' : '') + '>' + esc(text) + '</option>').join('') +
@@ -4009,14 +4053,15 @@ function modalHTML(m = A.modal) {
           const icon = r.action.startsWith('member.') ? ic(D.users,16) : r.action.startsWith('role.') ? ic(D.shield,16) : r.action.startsWith('event.') ? ic(D.calendar,16) : r.action.startsWith('invite.') ? ic(D.userPlus,16) : (r.action.startsWith('channel.') || r.action.startsWith('category.')) ? ic(D.hash,16) : ic(D.gear,16);
           return '<article class="server-audit-entry"><span class="server-audit-mark" aria-hidden="true">' + icon + '</span>' +
             '<div class="server-audit-entry-main"><div class="server-audit-entry-heading"><b>' + esc(serverAuditActionLabel(r.action)) + '</b><time datetime="' + esc(r.created_at) + '">' + esc(serverAuditDate(r.created_at)) + '</time></div>' +
-            '<p><strong>' + esc(actor) + '</strong> <span>·</span> ' + esc(target) + '</p>' +
-            (detail ? '<small>' + esc(detail) + '</small>' : '') + '</div></article>';
+            '<p><strong>' + esc(actor) + (r.actor_username?' @'+esc(r.actor_username):'') + '</strong> <span>·</span> ' + esc(target) + '</p>' +
+            (detail ? '<small>' + esc(detail) + '</small>' : '') + auditComparison(r,curServer()) + '</div></article>';
         }).join('') : '<p class="server-audit-empty">Nenhuma atividade encontrada para este filtro.</p>') +
         (m.loading && rows.length ? '<p class="server-audit-loading">Carregando mais registros…</p>' : '') +
       '</div>' +
       (m.hasMore ? '<button type="button" class="mbtn ghost server-audit-more" data-act="audit-more" ' + (m.loading ? 'disabled' : '') + '>' + (m.loading ? 'Carregando…' : 'Carregar registros anteriores') + '</button>' : '') +
     '</div>';
-    foot = '<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
+    foot = '<button type="button" class="mbtn ghost" data-act="audit-clear" '+(m.loading?'disabled':'')+'>Limpar filtros</button><button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
+
   } else if (m.type === 'events') {
     const srv = curServer();
     if (m.view === 'new') {
@@ -4075,9 +4120,17 @@ function modalHTML(m = A.modal) {
 }
 async function loadServerAuditLog(m, reset) {
   const s = curServer();
-  if (!s || !serverCan('view_audit_log', s)) {
-    if (A.modal === m) { m.loading = false; m.err = 'Você não tem permissão para consultar estes registros.'; render(); }
+  if (!s || s.id!==m.serverId || !serverCan('view_audit_log', s)) {
+    if (A.modal === m) { m.items=[]; m.hasMore=false; m.loading = false; m.err = 'Você não tem permissão para consultar estes registros.'; render(); }
     return;
+  }
+  if(reset){
+    if(m.auditFrom && m.auditUntil && m.auditFrom>m.auditUntil){
+      m.err='A data inicial deve ser anterior ou igual à data final.';
+      render(); return;
+    }
+    m.applied={p_action:m.auditAction||null,p_query:String(m.auditSearch||'').trim()||null,
+      p_actor:m.auditActor||null,p_from:auditBoundary(m.auditFrom),p_until:auditBoundary(m.auditUntil,true)};
   }
   const cursor = reset ? null : m.cursor;
   m.loading = true; m.err = '';
@@ -4085,10 +4138,13 @@ async function loadServerAuditLog(m, reset) {
   render();
   try {
     const page = await rpc('list_server_audit_log', {
-      p_server: s.id, p_action: m.auditAction || null, p_query: String(m.auditSearch || '').trim() || null,
+      p_server: s.id, ...m.applied,
       p_before: cursor ? cursor.created_at : null, p_before_id: cursor ? cursor.id : null, p_limit: 51
     });
     if (A.modal !== m) return;
+    if(curServer()?.id!==m.serverId || !serverCan('view_audit_log',curServer())){
+      m.items=[]; m.hasMore=false; m.loading=false; m.err='Acesso indisponível.'; render(); return;
+    }
     const rows = Array.isArray(page) ? page : [];
     const visible = rows.slice(0, 50);
     m.items = reset ? visible : (m.items || []).concat(visible);
@@ -4647,8 +4703,16 @@ function modalAct(act, el, ev) {
       const s = curServer();
       if (!s || !serverCan('view_audit_log', s)) { toast('Você não tem permissão para consultar o registro de auditoria.'); return true; }
       A.pop = null;
-      A.modal = { type:'audit-log', items:null, auditAction:'', auditSearch:'', cursor:null, hasMore:false, loading:false, err:'' };
+      A.modal = { type:'audit-log', serverId:s.id, items:null, auditAction:'', auditSearch:'', cursor:null, hasMore:false, loading:false, err:'' };
       render(); loadServerAuditLog(A.modal, true); return true;
+    }
+    case 'audit-clear': {
+      const m=A.modal;
+      if(m?.type==='audit-log'&&!m.loading){
+        Object.assign(m,{auditAction:'',auditSearch:'',auditActor:'',auditFrom:'',auditUntil:''});
+        loadServerAuditLog(m,true);
+      }
+      return true;
     }
     case 'audit-apply': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }
     case 'audit-refresh': { const m = A.modal; if (m && m.type === 'audit-log' && !m.loading) loadServerAuditLog(m, true); return true; }

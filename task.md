@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — canais e categorias no Preview
+> Última atualização em 2026-12-13 — auditoria administrativa no Preview
+
+## 2026-12-13 — Registro de auditoria administrativo
+
+- Filtros por responsável e período local inclusivo, combinados com busca e tipo de atividade. Paginação preserva filtros aplicados. Comparação de campos selecionados em novas atualizações de servidor, categorias, canais, cargos, eventos e regras de permissão. Sem reconstruir valores antigos nem copiar descrições e segredos para a comparação.
+- Migração 20261213183132 aplicada ao Preview. tests/audit-comparisons-preview.sql executado com rollback. Onze testes server*.js e 491 verificações em Chromium Linux 100% com serviços simulados. Revisão ECC, briefing multiplataforma no OpenDesign e inspeção da comparação a 375 px. Permanecem pendentes Windows, celular físico e moderação com duas sessões reais.
 
 ## 2026-12-13 — Canais e categorias
 
