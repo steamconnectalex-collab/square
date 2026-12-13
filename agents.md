@@ -87,3 +87,7 @@ Para trabalhar com projetos de design, use o MCP `open-design` configurado na ra
 ## Validação visual do Preview
 
 O ambiente de referência é Windows. Registre separadamente o sistema operacional, navegador, escala e resultado das execuções. Em Amigos, verifique o título, as abas e o botão do estado vazio. Em Apps conectados, verifique nomes extensos e o botão Desconectar. Confira os submenus de áudio por interação e a largura do cartão de download. Trate qualquer FAIL ou erro de página inesperado como falha da suíte.
+
+## Preferência permanente de desenvolvimento do Shiqi
+
+Em toda entrega, use o ECC para orientar a implementação, os testes e a revisão. Use também o OpenDesign para planejar ou comparar a experiência da interface. Registre o uso efetivo e as limitações encontradas. Trabalhe somente no Preview e acompanhe a validação Windows no Chrome e no Edge. Não promova para produção sem autorização explícita.

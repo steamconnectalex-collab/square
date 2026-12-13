@@ -1363,7 +1363,50 @@ function rolePreviewHTML(modal) {
     serverRoleBadgeHTML(role) +
     '<p>Olá, pessoal! Bem-vindos ao servidor. Vamos começar por aqui.</p></div></div></div>';
 }
+function serverHasChanges(m) {
+  if (!m || m.type !== 'server-settings' || !m.draft || !m.original) return false;
+  if (Object.values(m.assetErrors || {}).some(Boolean)) return true;
+  const initial = serverSettingsDraftFrom(m.original);
+  return Object.keys(initial).some(key => {
+    if (key === 'tags' || key === 'games') return false; // Comparar os campos digitados.
+    if (['accentColor', 'gradientStart', 'gradientEnd'].includes(key)) {
+      return m.draft[key].toLowerCase() !== initial[key].toLowerCase();
+    }
+    return m.draft[key] !== initial[key];
+  });
+}
+
+function confirmServerExit(modal) {
+  if (document.querySelector('.server-exit-dialog[open]')) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'server-exit-dialog';
+  dialog.setAttribute('aria-labelledby', 'server-exit-title');
+  dialog.setAttribute('aria-describedby', 'server-exit-note');
+  dialog.innerHTML = `<form method="dialog">
+    <h2 id="server-exit-title">Descartar alterações?</h2>
+    <p id="server-exit-note">Se você sair agora, as alterações feitas nas configurações deste servidor serão perdidas.</p>
+    <div><button type="submit" value="keep" autofocus>Continuar editando</button>
+    <button type="submit" value="discard">Descartar e sair</button></div>
+  </form>`;
+  dialog.addEventListener('keydown', event => event.stopPropagation());
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (dialog.returnValue === 'discard' && A.modal === modal) closeModal(true);
+  }, { once: true });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+window.addEventListener('beforeunload', event => {
+  if (serverHasChanges(A?.modal)) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+
 function updateServerSettingsPreview(modal) {
+  const status = $root.querySelector('.server-draft-status');
+  if (status) status.hidden = !serverHasChanges(modal);
   const root = $root.querySelector('.server-settings-preview');
   if (!root) return;
   const next = document.createElement('div');
@@ -2867,7 +2910,7 @@ function modalHTML() {
           ${mField('mf-description', 'Descrição', 'description', d.description, { ph: 'Conte às pessoas sobre sua comunidade', max: 500, area: true })}
           <div class="server-settings-visibility">
             <div><b>Visibilidade do servidor</b><small>${d.isPublic ? 'Público: pode aparecer na área Explorar.' : 'Privado: não aparece em Explorar; convites continuam funcionando.'}</small></div>
-            <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-pressed="${!!d.isPublic}"><i></i></button>
+            <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
         ` : section === 'appearance' ? `
           <h3>Aparência</h3><p class="mnote">As imagens e cores são carregadas do formulário e aparecem na prévia antes de salvar.</p>
@@ -2886,7 +2929,7 @@ function modalHTML() {
           <div class="mf"><label for="mf-server-games">Jogos (separados por vírgula)</label><input id="mf-server-games" data-app-bind="m:gamesText" value="${esc(d.gamesText || '')}" placeholder="Ex.: Minecraft, Valorant, Stardew Valley" maxlength="800"><small>Até 20 jogos, com no máximo 48 caracteres cada.</small></div>
           <div class="server-settings-visibility">
             <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
-            <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-pressed="${!!d.isPublic}"><i></i></button>
+            <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
         ` : `
           <div class="server-settings-danger">
@@ -3168,7 +3211,7 @@ function modalHTML() {
         <span class="server-settings-page-mark">CONFIGURAÇÕES DO SERVIDOR</span>
       </header>
       <section class="server-settings-page-main">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</section>
-      <footer class="server-settings-page-foot">${actions}</footer>
+      <footer class="server-settings-page-foot"><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>Alterações não salvas</span>${actions}</footer>
     </main>`;
   }
   return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -3321,10 +3364,12 @@ function captureAppReturnState() {
   const active = document.activeElement;
   return { scroll, focusId: active && active.id && $root.contains(active) ? active.id : null };
 }
-function closeModal() {
+function closeModal(discard = false) {
   const modal = A.modal;
   const wasExplore = modal && modal.type === 'srv' && modal.mode === 'explore';
   if (modal && modal.type === 'server-settings') {
+    if (modal.busy) return;
+    if (!discard && serverHasChanges(modal)) return confirmServerExit(modal);
     const saved = modal.persisted || modal.original || {};
     cleanupServerSettingsUploads(modal, [saved.iconPath, saved.bannerPath]);
     pendingAppReturn = modal.returnState || null;
@@ -4657,7 +4702,7 @@ $root.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && S.view === 'app' && A.adminOpen) { A.adminOpen = false; if (window.SQ_ADMIN) window.SQ_ADMIN.close(); render(); return; }
-  if (e.key === 'Escape' && S.view === 'app' && A.modal) { closeModal(); return; }
+  if (e.key === 'Escape' && S.view === 'app' && A.modal) { e.preventDefault(); closeModal(); return; }
   if (e.key === 'Escape' && S.view === 'app' && (A.panel || A.emojiOpen || A.pop || A.drawer)) { A.panel = null; A.emojiOpen = false; A.pop = null; A.drawer = false; render(); }
 });
 $root.addEventListener('submit', (e) => {

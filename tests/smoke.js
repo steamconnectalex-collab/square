@@ -938,6 +938,43 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-settings"]');
   await page.waitForSelector('.server-settings-page');
+  const exitPrompt = page.locator('.server-exit-dialog[open]');
+  const dirtyNotice = page.locator('.server-draft-status');
+  ok('configurações sem edição não mostram aviso', !await dirtyNotice.isVisible());
+  await page.fill('#mf-name', 'Alteração local');
+  ok('editar sinaliza alterações pendentes', await dirtyNotice.isVisible());
+  await page.keyboard.press('Escape');
+  await exitPrompt.waitFor({timeout: 4000});
+  ok('Esc protege a edição e foca a opção segura', await exitPrompt.locator('[value="keep"]').evaluate(b => document.activeElement === b));
+  await page.screenshot({path: OUT + '/server-draft.png'});
+  await page.keyboard.press('Escape');
+  await exitPrompt.waitFor({state:'detached'});
+  ok('Esc na confirmação preserva o formulário', await page.inputValue('#mf-name') === 'Alteração local');
+  await page.setViewportSize({width:320,height:680});
+  ok('controle de visibilidade não espreme a descrição no celular', await page.locator('.server-settings-visibility').evaluate(row => {
+    const button = row.querySelector('button');
+    return row.scrollWidth <= row.clientWidth + 1 && button.offsetWidth < row.clientWidth / 3 &&
+      button.getAttribute('aria-label') === 'Servidor público';
+  }));
+  await page.click('.server-settings-page-foot [data-act="modal-close"]');
+  await exitPrompt.waitFor();
+  await page.screenshot({path: OUT + '/server-draft-mobile.png'});
+  ok('confirmação e rodapé cabem em 320px', await page.evaluate(() =>
+    [...document.querySelectorAll('.server-exit-dialog, .server-settings-page-foot, .server-exit-dialog button, .server-settings-page-foot button')].every(e =>
+      e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth + 1)));
+  await exitPrompt.locator('[value="keep"]').click();
+  await page.setViewportSize(desktop);
+  ok('continuar editando mantém o rascunho', await page.inputValue('#mf-name') === 'Alteração local');
+  await page.fill('#mf-name', 'Clube do Teste');
+  ok('reverter o campo oculta o aviso', !await dirtyNotice.isVisible());
+  await page.click('[data-act="server-settings-public"]');
+  await page.click('.server-settings-back');
+  await exitPrompt.locator('[value="discard"]').click();
+  await page.waitForSelector('.server-settings-page', {state: 'detached'});
+  ok('descartar volta ao chat sem salvar', world.serverSettingsCalls.length === 0 && await page.locator('#msgs').isVisible());
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-settings"]');
+  await page.waitForSelector('#mf-name');
   await page.fill('#mf-name', 'Nome temporário');
   await page.fill('#mf-description', 'Descrição temporária');
   ok('prévia do servidor acompanha nome e descrição antes de salvar', await page.locator('.server-preview-identity b').innerText() === 'Nome temporário' && await page.locator('.server-preview-description').innerText() === 'Descrição temporária');
@@ -977,6 +1014,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   world.failProfileSave = true;
   await page.click('.server-settings-page [data-act="modal-submit"]');
   await page.waitForSelector('.server-settings-page .merr');
+  await page.keyboard.press('Escape');
+  await exitPrompt.locator('[value="keep"]').click();
   ok('falha do backend preserva rascunho e prévia local', await page.inputValue('#mf-name') === 'Rascunho preservado após erro' && await page.locator('.server-preview-identity b').innerText() === 'Rascunho preservado após erro' && world.servers.find((x) => x.id === srvId).name === 'Clube do Teste Atualizado');
   world.failProfileSave = false;
   await page.click('[data-act="server-settings-reset"]');

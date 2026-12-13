@@ -471,6 +471,7 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .server-settings-page .server-settings-content .mf input:not([type=file]):not([type=color]),.server-settings-page .server-settings-content .mf textarea{min-height:46px;padding:12px 14px;border:1px solid #ded9ed;border-radius:12px;background:#fff;color:#2e2943;box-shadow:0 1px 2px #211a3b08;font:inherit;font-size:13px;outline:none}
 .server-settings-page .server-settings-content .mf textarea{min-height:130px;line-height:1.55}
 .server-settings-page .server-settings-content .mf input:focus,.server-settings-page .server-settings-content .mf textarea:focus{border-color:#8e7bd8;box-shadow:0 0 0 3px #8e7bd826}
+.server-settings-page .server-settings-visibility .mtog{width:auto;min-height:44px;min-width:44px;justify-content:center}
 .server-settings-page .server-settings-visibility{margin-top:24px;padding:20px 0;border-color:#e7e2f0}
 .server-settings-page .server-settings-visibility b{color:#403a57;font-size:13px}
 .server-settings-page .server-settings-visibility small{color:#827b96;font-size:11px}
@@ -521,3 +522,21 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .server-settings-page-main>.merr{position:absolute;right:16px;bottom:12px;z-index:7;max-width:min(520px,calc(100% - 32px));box-shadow:0 8px 24px #251d401c}
 
 
+
+/* Rascunho das configurações do servidor */
+.server-draft-status{color:var(--ink);font-size:13px;font-weight:600}
+.server-exit-dialog{box-sizing:border-box;width:min(440px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;border:1px solid var(--shiqi-divider);border-radius:20px;background:var(--shiqi-workspace);color:var(--ink);padding:24px;box-shadow:0 16px 64px #13142e38}
+.server-exit-dialog::backdrop{background:#10112b87}
+.server-exit-dialog h2{margin:0;font:800 21px/1.3 var(--shiqi-display)}
+.server-exit-dialog p{margin:12px 0 24px;font-size:15px;line-height:1.5}
+.server-exit-dialog form>div{display:flex;flex-wrap:wrap;gap:10px}
+.server-exit-dialog button{text-align:center;flex:1 1 auto;min-height:44px;padding:10px 14px;border:1px solid var(--shiqi-divider);border-radius:12px;font:inherit;font-weight:650;font-size:14px;color:inherit;background:var(--shiqi-sidebar);cursor:pointer}
+.server-exit-dialog button[value="discard"]{background:#b52c41;color:white;border-color:transparent}
+.server-exit-dialog button:hover{filter:brightness(.94)}
+.server-exit-dialog button:focus-visible{outline:3px solid #8675e6;outline-offset:3px}
+@media(max-width:760px){
+ .server-settings-page-foot{flex-wrap:wrap;justify-content:flex-end}
+ .server-draft-status{width:100%;font-size:12px}
+ .server-settings-page-foot .mbtn{min-width:0;padding:0 8px;white-space:normal}
+ .server-exit-dialog button{flex-basis:100%}
+}

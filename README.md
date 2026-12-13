@@ -77,3 +77,7 @@ $env:SHIQI_BROWSER = 'msedge'
 $env:SHIQI_SCALE = '1.25'
 node tests/smoke.js
 ```
+
+### Alterações pendentes no servidor
+
+Em Configurações do servidor, o rodapé avisa quando há mudanças. Voltar, Cancelar ou Esc abre uma confirmação se houver um rascunho. Continuar editando ou Esc na confirmação mantém os dados. Descartar e sair retorna ao servidor sem salvar. Redefinir continua restaurando os valores originais. Ao recarregar ou fechar a aba, o navegador pode exibir o próprio aviso. O rascunho fica em memória durante a edição.

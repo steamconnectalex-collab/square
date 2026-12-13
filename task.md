@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-12 (correções da auditoria visual e técnica)
+> Última atualização: 2026-12-12 (proteção do rascunho do servidor)
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
@@ -528,3 +528,11 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 
 - A Vercel publicou o Preview dpl_DGvTtZFfaHK5VbjqoVmpQSTgECtH. As rotas /app e /download responderam 200. GitHub Actions aprovou os grupos de banco, mas falhou na verificação de reação em Windows e Ubuntu.
 - A regra antiga deslocava os botões de reação para a lateral. A lista agora ocupa o fluxo abaixo da mensagem ou imagem. O teste mantém o mesmo ID durante a rolagem e mede posição do botão visível, espaço vertical e altura do balão. Verificar a nova rodada do CI antes de promover.
+
+## 2026-12-12 — Rascunho nas configurações do servidor
+
+- O commit anterior cedbc26 passou nas seis combinações Windows de Chrome e Edge e nos testes do site. O Preview dpl_AUiBCXGn2FfFW25gT6cTmsK7vyPe serviu o CSS das reações atualizado.
+- Agora o rodapé indica alterações não salvas. Voltar, Cancelar e Esc preservam o rascunho até o usuário escolher sair. A confirmação prioriza continuar editando. O navegador recebe um aviso de saída se a aba for fechada durante a edição. O controle de visibilidade tem nome acessível e largura própria.
+- Revisão com os guias ECC e comparação de capturas de computador e celular no OpenDesign local. A revisão automática impediu uma instalação pelo npm. Foi usada a compilação já disponível do OpenDesign 0.27.4.
+- Acompanhar a validação do novo commit na Vercel e no GitHub Actions. Não há mudanças no banco, Edge Functions ou produção.
+- Validação local em Chromium no Linux com serviços simulados. 321 verificações de navegador e 21 testes de contrato aprovados. Sem erros de página.
