@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — presença em eventos no Preview
+> Última atualização em 2026-12-13 — avisos de eventos no Preview
+
+## 2026-12-13 — Avisos de eventos
+
+- Alterações e cancelamentos para interessados e confirmados, exceto o autor. Último aviso por evento disponível por sete dias ou até a leitura. Até 50 por consulta. Limpeza de expirados em alterações e cancelamentos. Consulta periódica no app aberto, sem push com app encerrado.
+- Migração 20261214022000 no Preview. tests/event-notices-preview.sql com rollback, 11 testes de servidor, três testes de alertas e 522 verificações Chromium com serviços simulados. ECC e OpenDesign. Lista isolada em 320, 375 e 1280 px. Pendentes sessões reais, celular físico e configurações da comunidade.
 
 ## 2026-12-13 — Presença em eventos
 

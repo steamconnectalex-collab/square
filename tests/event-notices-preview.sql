@@ -1,0 +1,40 @@
+begin;
+do $test$
+declare
+  a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid();
+  s uuid:=gen_random_uuid(); e uuid; t timestamptz:=now()+interval '2 days'; notices jsonb; prev uuid;
+begin
+  insert into auth.users(id) values(a),(b),(c);
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  insert into public.servers(id,name,owner_id) values(s,'Teste',a);
+  insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member'),(s,c,'member');
+  e:=public.create_event(s,'Jogos','','',t);
+  perform public.set_event_attendance(e,true);
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  perform public.toggle_event_interest(e);
+  perform public.set_event_attendance(e,true);
+  perform set_config('request.jwt.claim.sub',c::text,true);
+  perform public.toggle_event_interest(e);
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  perform public.update_event(e,0,'Final','','Geral',t);
+  if public.event_notices()<>'[]'::jsonb then raise exception 'actor'; end if;
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  notices:=public.event_notices(s);
+  if jsonb_array_length(notices)<>1 or notices->0->>'title'<>'Final' then raise exception 'dedup'; end if;
+  prev:=(notices->0->>'id')::uuid;
+  perform set_config('request.jwt.claim.sub',c::text,true);
+  if jsonb_array_length(public.event_notices(s,array[prev]))<>1 then raise exception 'interest'; end if;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  perform public.update_event(e,1,'Final','','Geral',t);
+  if not exists(select from private.event_notices where id=prev) then raise exception 'noop or cross read'; end if;
+  perform public.delete_event(e);
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  notices:=public.event_notices(s,array[prev]);
+  if jsonb_array_length(notices)<>1 or notices->0->>'cancelled'<>'true' then raise exception 'cancel'; end if;
+  if public.event_notices(s,array[(notices->0->>'id')::uuid])<>'[]'::jsonb then raise exception 'read'; end if;
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  delete from public.server_members where server_id=s and user_id=c;
+  if exists(select from private.event_notices where server_id=s) then raise exception 'membership'; end if;
+end;
+$test$;
+rollback;

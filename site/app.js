@@ -1999,6 +1999,34 @@ function friendNotes(prev) {
   }
 }
 const evSeen = new Set();
+function eventNoticeText(n) {
+  const date = new Date(n.starts_at).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'});
+  return (n.cancelled ? 'Evento cancelado' : 'Evento atualizado') + ' · ' + n.title + ' · ' + date + (n.place ? ' · ' + n.place : '');
+}
+function eventNoticeHTML(m) {
+  if (!m.notices?.length) return '';
+  return `<section class="ev-notices"><h4>Avisos de eventos</h4>
+    <ul aria-label="Avisos pendentes" tabindex="0">${m.notices.map(n => `<li>${esc(eventNoticeText(n))}</li>`).join('')}</ul>
+    <button type="button" class="mbtn ghost" data-act="event-read">Marcar como lidos</button></section>`;
+}
+async function pollEventChanges(w) {
+  if (w.checkingEvents || w.world !== 'ready') return;
+  w.checkingEvents = true;
+  try {
+    const notices = await rpc('event_notices', {});
+    if (A !== w || w.owner !== myId() || !Array.isArray(notices)) return;
+    const seen = w.seenEvents || new Set();
+    const muted = SPV('server_notifications', {});
+    const fresh = notices.filter(n => !seen.has(n.id) && muted[n.server_id]?.level !== 'none');
+    w.seenEvents = new Set(notices.map(n => n.id));
+    if (!fresh.length || !SPV('n_event', true) || w.me?.presence === 'dnd' ||
+        (SPV('streamer', false) && SPV('s_mute_notif', true))) return;
+    const msg = fresh.length === 1 ? eventNoticeText(fresh[0]) : fresh.length + ' avisos novos em Eventos';
+    if (!document.hidden) toast(msg);
+    window.SQ_SET?.notify('event', msg, '');
+  } catch (e) { /* tenta no próximo ciclo */ }
+  finally { w.checkingEvents = false; }
+}
 async function eventNotes() {
   if (!SPV('n_event', true) || (A && A.me && A.me.presence === 'dnd')) return;
   try {
@@ -2048,6 +2076,7 @@ async function pollFriendProfileNotes() {
 async function beat(first) {
   checkMemberNotice();
   if (S.view !== 'app' || !A) return;
+  if (!first) pollEventChanges(A);
   // O heartbeat de presença continua pausado em segundo plano, mas notificações de perfil não.
   if (document.hidden) {
     if (!first) await pollFriendProfileNotes();
@@ -4350,6 +4379,7 @@ function modalHTML(m = A.modal) {
       body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small>${eventAttendance(e, srv)}</div><div class="evb">
         ${e.going || Date.parse(e.starts_at) > Date.now() ? `<button type="button" class="mbtn${e.going ? ' ghost' : ''}" data-act="event-attend" data-id="${e.id}" aria-pressed="${e.going}">${e.going ? 'Cancelar presença' : 'Confirmar presença'}</button>` : ''}
         <button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button><button type="button" class="mbtn ghost" data-act="event-calendar" data-id="${e.id}">Salvar no calendário</button>${srv && serverCan('manage_events', srv) ? `${Date.parse(e.starts_at) > Date.now() ? `<button type="button" class="mbtn ghost" data-act="event-edit" data-id="${e.id}">Editar</button>` : ''}<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
+      body = eventNoticeHTML(m) + body;
       foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${srv && serverCan('manage_events', srv) ? '<button type="button" class="mbtn" data-act="event-new">Criar evento</button>' : ''}`;
     }
   } else if (m.type === 'thread') {
@@ -4478,13 +4508,21 @@ function eventAttendance(e, srv) {
 async function loadEvents(m) {
   const s = curServer(); if (!s) return;
   try {
-    const evs = await sb('/rest/v1/server_events?select=id,title,description,place,starts_at,revision&server_id=eq.' + s.id + '&starts_at=gte.' + encodeURIComponent(new Date(Date.now() - 3600000).toISOString()) + '&order=starts_at.asc&limit=25');
+    const [notices, evs] = await Promise.all([
+      rpc('event_notices', {p_server:s.id}).catch(() => null),
+      sb('/rest/v1/server_events?select=id,title,description,place,starts_at,revision&server_id=eq.' + s.id + '&starts_at=gte.' + encodeURIComponent(new Date(Date.now() - 3600000).toISOString()) + '&order=starts_at.asc&limit=25')
+    ]);
     const ids = evs.map(e => e.id);
     const [ints, attendance] = ids.length ? await Promise.all([
       sb('/rest/v1/event_interest?select=event_id,user_id&event_id=in.(' + ids.join(',') + ')'),
       rpc('event_attendees', {p_events: ids, p_self: false})
     ]) : [[], {}];
     if (A.modal !== m) return;
+    if (notices) {
+      m.notices = notices;
+      A.seenEvents ||= new Set();
+      notices.forEach(n => A.seenEvents.add(n.id));
+    } else m.err = 'Não foi possível carregar os avisos.';
     m.items = evs.map(e => {
       const interested = ints.filter(i => i.event_id === e.id), guests = attendance[e.id] || [];
       return {...e, n: interested.length, mine: interested.some(i => i.user_id === myId()), guests, going: guests.includes(myId())};
@@ -5556,6 +5594,15 @@ function modalAct(act, el, ev) {
     case 'dmreq': { const w = A, ok = el.dataset.ok === '1', ch = el.dataset.ch; rpc('respond_dm_request', { p_channel: ch, p_accept: ok }).then(async () => { if (ok) { await loadWorld(() => {}); } else { if (A.channel === ch) { A.view = 'friends'; A.channel = null; } await loadWorld(() => {}); } if (A === w) { render(); toast(ok ? 'Solicitação aceita' : 'Solicitação recusada'); } }).catch((e) => toast(errText(e))); return true; }
     case 'mod': { const p = findPerson(el.dataset.id); if (p) { A.modal = { type: 'mod', k: el.dataset.k, id: p.id, name: p.name, err: '', busy: false }; render(); } return true; }
     case 'events': { if (!curServer()) { toast('Abra um servidor para ver os eventos.'); return true; } const m = A.modal = { type: 'events', view: 'list', items: null, err: '', busy: false, evTitle: '', evPlace: '', evDesc: '', evWhen: '' }; render(); loadEvents(m); return true; }
+    case 'event-read': {
+      const m = A.modal, s = curServer();
+      if (!s || m?.type !== 'events' || !m.notices?.length) return true;
+      el.disabled = true;
+      rpc('event_notices', {p_server:s.id, p_read:m.notices.map(n => n.id)}).then(rows => {
+        if (A.modal === m) { m.notices = rows; render(); }
+      }).catch(e => { el.disabled = false; toast(errText(e)); });
+      return true;
+    }
     case 'event-new':
     case 'event-edit': {
       const m = A.modal;

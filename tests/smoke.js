@@ -398,6 +398,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       }
       if (fn === 'delete_event') { world.events = world.events.filter(e => e.id !== body.p_event); return send(204, null); }
       if (fn === 'create_event') { world.events.push({ revision: 0, id: 'ev' + (world.events.length + 1), title: body.p_title, description: body.p_description, place: body.p_place, starts_at: body.p_starts }); return send(200, 'ev1'); }
+      if (fn === 'event_notices') {
+        if (body.p_read) world.notices = world.notices.filter(n=>!body.p_read.includes(n.id));
+        return send(200, world.notices || []);
+      }
       if (fn === 'event_attendees') return send(200,world.attendance || {});
       if (fn === 'set_event_attendance') {
         world.attendance = {[body.p_event]:body.p_going ? ['u1'] : []};
@@ -2163,7 +2167,14 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('#msgs .tcb', { timeout: 8000 });
   ok('tópico: a resposta não aparece no chat principal, só o contador', !/Resposta no tópico/.test(await page.textContent('#msgs')) && /1 resposta/.test(await page.textContent('#msgs .tcb')));
   // eventos
+  world.notices = [true,false].map((cancelled,i)=>({id:String(i),cancelled,title:'<img> Torneio',place:'Geral',starts_at:new Date().toISOString()}));
   await page.click('[data-act="events"]');
+  await page.waitForSelector('.ev-notices li',{timeout:5000});
+  const noticesText = await page.innerText('.ev-notices');
+  ok('avisos mesmo sem eventos ativos', noticesText.includes('Evento cancelado') && noticesText.includes('Evento atualizado') && noticesText.includes('<img> Torneio') && !await page.locator('.ev-notices img').count());
+  await page.click('[data-act="event-read"]');
+  await page.waitForSelector('.ev-notices',{state:'detached',timeout:5000});
+  ok('avisos marcados como lidos', !world.notices.length);
   await page.waitForSelector('.modal [data-act="event-new"]');
   await page.click('[data-act="event-new"]');
   await page.fill('#ev-t', 'Noite de jogos');

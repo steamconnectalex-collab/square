@@ -995,3 +995,8 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .ev-guests ul { list-style: none; padding: 0; margin: 0; max-height: 160px; overflow-y: auto; overscroll-behavior: contain; }
 .ev-guests li { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
 .ev-guests li span { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; color: white; }
+.ev-notices { padding: 14px; margin-bottom: 14px; background: rgba(130, 105, 215, .09); border-radius: 14px; }
+.ev-notices h4 { margin: 0; font-size: 14px; }
+.ev-notices ul { padding: 0; margin: 8px 0; max-height: 156px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.ev-notices li { font-size: 13px; line-height: 1.5; padding: 6px 0; overflow-wrap: anywhere; }
+.ev-notices .mbtn { min-height: 44px; }
