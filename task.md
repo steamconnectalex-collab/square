@@ -8,6 +8,7 @@
 
 - O usuário tentou executar o script localmente em `square-main` e recebeu MODULE_NOT_FOUND. Autorizou verificação via GitHub Actions.
 - Workflow `.github/workflows/ecc-opendesign-preview.yml` criado no commit 5c60005, exclusivamente na branch Preview, runner Windows, Node 24.24.0, permissões somente leitura, timeout de 25 minutos. Executa o script existente `.codex/check-workflow.mjs` sem modificar sua configuração. A aprovação depende dos logs de execução; não confundir configuração com funcionamento. Nenhuma alteração no site ou produção.
+- Primeira execução 49415926502: ECC aprovado (9 guias e SessionStart), OpenDesign baixado e compilado, SQLite e CLI help aprovados; inicialização MCP falhou com ERR_MODULE_NOT_FOUND @open-design/sidecar-proto após mover o diretório compilado. Hipótese: junções absolutas do pnpm no Windows perderam o destino ao renomear a pasta temporária. Correção ae69c50: compilar diretamente no caminho definitivo versionado layout2, criar diretório de forma exclusiva, verificar importação de daemon-url.js antes de gravar marcador de instalação completa; remover apenas a instalação nova em caso de erro. Mantém versão e revisão upstream fixadas. Novo CI acionado; resultado ainda não confirmado. Não alterar produção.
 
 ## 2026-12-14 — Em andamento agora: expansão dos anexos do chat
 
