@@ -579,3 +579,12 @@ html.pf-high-contrast .gif-picker,html.pf-high-contrast .gif-search input{border
   .profile-modal .pcb{padding-inline:16px}
   .profile-modal .pban{height:clamp(90px,14vh,120px)}
 }
+
+/* Chat image viewer: navigation is separate from the zoom toolbar. */
+.img-lb-nav{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;color:#fff;padding:0 4px;border-radius:999px;background:rgba(24,24,30,.84);z-index:1}
+.img-lb-nav button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:28px;line-height:1;cursor:pointer}
+.img-lb-nav button:disabled{opacity:.36;cursor:default}
+.img-lb-nav button:not(:disabled):hover{background:rgba(255,255,255,.13)}
+.img-lb-count{min-width:36px;text-align:center;font:600 13px/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.img-lightbox button:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.img-lb-photo{transition:none}}
