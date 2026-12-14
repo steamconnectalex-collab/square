@@ -2335,6 +2335,21 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('#send-btn',{timeout:5000});
   await page.waitForSelector('#image-draft img',{state:'detached',timeout:8000});
   ok('botão envia uma única foto com legenda no celular',world.messages.filter(m=>m.content==='Foto com legenda' && m.attachment_path).length===1);
+  const multiBefore = world.messages.length, multiUploadsBefore = storageCalls.length;
+  const [multiPicker] = await Promise.all([page.waitForEvent('filechooser'),page.click('[data-act="attach"]')]);
+  await multiPicker.setFiles(Array.from({length:6},(_,i)=>({...chatPhoto,name:'foto-'+i+'.png'})));
+  await page.waitForFunction(()=>document.querySelectorAll('#image-draft img').length===5 && !document.querySelector('#send-btn').disabled);
+  ok('limite cinco anexos sem upload automático',world.messages.length===multiBefore && storageCalls.length===multiUploadsBefore && (await page.locator('#image-draft').innerText()).includes('5/5'));
+  await page.locator('#image-draft [data-act="remove-image"]').first().click();
+  ok('remoção individual de anexo',await page.locator('#image-draft img').count()===4);
+  const [replacement] = await Promise.all([page.waitForEvent('filechooser'),page.click('[data-act="attach"]')]);
+  await replacement.setFiles(chatPhoto);
+  await page.waitForFunction(()=>document.querySelectorAll('#image-draft img').length===5 && !document.querySelector('#send-btn').disabled);
+  await page.fill('#msg','Cinco fotos com legenda');
+  await page.click('#send-btn');
+  await page.waitForSelector('#image-draft img',{state:'detached',timeout:15000});
+  ok('cinco imagens em uma única mensagem',world.messages.length===multiBefore+1 && world.messages.some(m=>m.content==='Cinco fotos com legenda' && m.attachment_path && m.extra_attachments?.length===4));
+  ok('galeria de cinco imagens',await page.locator('#msgs .chat-image-gallery .chat-gallery-item').count()===5);
   await page.setViewportSize(chatViewport);
   // As preferências do destinatário borram conteúdo classificado; revelar é uma ação explícita.
   const graphicMedia = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: '📷 Imagem', attachment_path: 'u2/graphic.jpg', attachment_sensitivity: 'graphic', created_at: new Date().toISOString(), edited_at: null };
