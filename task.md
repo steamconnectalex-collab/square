@@ -4,6 +4,11 @@
 >
 > Última atualização em 2026-12-14 — isolamento de lembretes e consultas em segundo plano no Preview
 
+## 2026-12-14 — Verificação ECC e OpenDesign no Windows via CI
+
+- O usuário tentou executar o script localmente em `square-main` e recebeu MODULE_NOT_FOUND. Autorizou verificação via GitHub Actions.
+- Workflow `.github/workflows/ecc-opendesign-preview.yml` criado no commit 5c60005, exclusivamente na branch Preview, runner Windows, Node 24.24.0, permissões somente leitura, timeout de 25 minutos. Executa o script existente `.codex/check-workflow.mjs` sem modificar sua configuração. A aprovação depende dos logs de execução; não confundir configuração com funcionamento. Nenhuma alteração no site ou produção.
+
 ## 2026-12-14 — Em andamento agora: expansão dos anexos do chat
 
 - Escopo aprovado: até cinco imagens por mensagem em canais e DMs, seleção sem envio automático, prévias individuais, contador, remoção, legenda opcional, colar e arrastar/soltar, progresso, recuperação de falhas e validação no backend. Não recriar a prévia individual já concluída.
