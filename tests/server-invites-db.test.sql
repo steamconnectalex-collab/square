@@ -1406,6 +1406,7 @@ alter table public.server_members add column if not exists joined_at timestamptz
 \ir ../supabase/migrations/20261213221834_channel_hook_routes.sql
 \ir ../supabase/migrations/20261213223230_hook_chat_avatars.sql
 \ir ../supabase/migrations/20261213225147_server_command_bots.sql
+\ir ../supabase/migrations/20261214020200_update_server_event.sql
 
 do $test$
 declare other_server uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); r uuid;

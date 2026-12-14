@@ -390,8 +390,14 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       if (fn === 'voice_ping') return send(204, null);
       if (fn === 'voice_set_state') { world.vstate = body; world.voice.forEach((r) => { if (r.user_id === 'u1') Object.assign(r, { muted: !!body.p_muted || !!body.p_deafened, deafened: !!body.p_deafened, video: !!body.p_video, screen: !!body.p_screen }); }); return send(204, null); }
       if (fn === 'voice_leave') { world.voice = []; return send(204, null); }
+      if (fn === 'update_event') {
+        const event = world.events.find(e => e.id === body.p_event && e.revision === body.p_revision);
+        if (!event) return send(400, {message:'event_changed'});
+        Object.assign(event, {title:body.p_title, place:body.p_place, description:body.p_description, starts_at:body.p_starts, revision:event.revision+1});
+        return send(204,null);
+      }
       if (fn === 'delete_event') { world.events = world.events.filter(e => e.id !== body.p_event); return send(204, null); }
-      if (fn === 'create_event') { world.events.push({ id: 'ev' + (world.events.length + 1), title: body.p_title, description: body.p_description, place: body.p_place, starts_at: body.p_starts }); return send(200, 'ev1'); }
+      if (fn === 'create_event') { world.events.push({ revision: 0, id: 'ev' + (world.events.length + 1), title: body.p_title, description: body.p_description, place: body.p_place, starts_at: body.p_starts }); return send(200, 'ev1'); }
       if (fn === 'toggle_event_interest') { const i = world.interest.findIndex((x) => x.event_id === body.p_event); if (i >= 0) { world.interest.splice(i, 1); return send(200, false); } world.interest.push({ event_id: body.p_event, user_id: 'u1' }); return send(200, true); }
       if (fn === 'toggle_reaction') { const i = world.rx.findIndex((r) => r.message_id === body.p_message && r.emoji === body.p_emoji && r.user_id === 'u1'); world.rxCalls.push([body.p_message, body.p_emoji]); if (i >= 0) { world.rx.splice(i, 1); return send(200, false); } world.rx.push({ message_id: body.p_message, user_id: 'u1', emoji: body.p_emoji }); return send(200, true); }
       if (fn === 'respond_dm_request') { const d = world.dms.find((x) => x.id === body.p_channel); world.dmResp = [body.p_channel, body.p_accept]; if (d) { if (body.p_accept) d.req = false; else world.dms.splice(world.dms.indexOf(d), 1); } return send(204, null); }
@@ -2167,6 +2173,15 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="event-int"]');
   await page.waitForFunction(() => /1 pessoa interessada/.test(document.querySelector('.evrow').textContent), null, { timeout: 5000 });
   ok('"Tenho interesse" conta uma pessoa', true);
+  await page.click('[data-act="event-edit"]');
+  ok('edição carrega dados', await page.inputValue('#ev-t') === 'Noite de jogos' && (await page.inputValue('#ev-x')).includes('Olá'));
+  await page.fill('#ev-t','Torneio');
+  const nextTime = new Date(Date.now() + 172800000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0,16);
+  await page.fill('#ev-d',nextTime);
+  await page.click('.modal [data-act="modal-submit"]');
+  await page.waitForSelector('.evrow',{timeout:5000});
+  ok('reagendar preserva interesse', world.events.length === 1 && world.events[0].starts_at === new Date(nextTime).toISOString() &&
+    (await page.innerText('.evrow')).includes('Torneio') && await page.getAttribute('[data-act="event-int"]','aria-pressed') === 'true');
   const [file] = await Promise.all([page.waitForEvent('download',{timeout:5000}),page.click('[data-act="event-calendar"]')]);
   const ics = fs.readFileSync(await file.path(),'utf8');
   const unfolded = ics.replace(/\r\n /g,'');

@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — agenda de eventos no Preview
+> Última atualização em 2026-12-13 — edição e reagendamento de eventos no Preview
+
+## 2026-12-13 — Edição e reagendamento de eventos
+
+- Permissão manage_events, somente eventos futuros, revisão contra gravações desatualizadas, auditoria e interesses preservados. Lembrete considera horário. Exportações ICS anteriores continuam independentes.
+- Migração 20261214020200 aplicada ao Preview. tests/update-event-preview.sql com rollback. ECC, OpenDesign, 11 testes server*.js e 517 verificações Chromium com serviços simulados. Pendentes presença confirmada, lista de participantes, avisos de alterações e validação em celular físico.
 
 ## 2026-12-13 — Agenda de eventos
 
