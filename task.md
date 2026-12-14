@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — avisos de eventos no Preview
+> Última atualização em 2026-12-13 — configurações da comunidade no Preview
+
+## 2026-12-13 — Configurações da comunidade
+
+- Atalhos para regras e anúncios, acesso conforme permissão individual, gestão por manage_server e auditoria. Aceita canal compartilhado. Excluir um dos canais desativa os dois atalhos. Sem alteração da visibilidade pública.
+- Migração 20261214023000 no Preview. tests/community-guide-preview.sql com rollback, 11 testes de servidor e 525 verificações Chromium com serviços simulados incluindo 360 px. ECC e OpenDesign. Pendentes boas-vindas, revisão de segurança, celular físico e duas sessões reais.
 
 ## 2026-12-13 — Avisos de eventos
 

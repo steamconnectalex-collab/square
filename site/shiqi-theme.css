@@ -1000,3 +1000,12 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .ev-notices ul { padding: 0; margin: 8px 0; max-height: 156px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
 .ev-notices li { font-size: 13px; line-height: 1.5; padding: 6px 0; overflow-wrap: anywhere; }
 .ev-notices .mbtn { min-height: 44px; }
+.community-guide { padding: clamp(14px, 3vw, 24px); border-radius: 16px; background: rgba(130,105,215,.08); }
+.community-guide h4 { margin: 0 0 8px; }
+.community-guide .mf, .community-guide select { min-width: 0; max-width: 100%; }
+.guide-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.guide-actions .mbtn { min-height: 44px; white-space: normal; }
+@media (max-width: 560px) {
+  .community-guide .srv-admin-filters { display: grid; grid-template-columns: minmax(0,1fr); }
+  .guide-actions .mbtn { width: 100%; }
+}

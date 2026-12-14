@@ -1252,6 +1252,46 @@ function chatHooks(key){
   }
   return cache.rows;
 }
+function communityHTML(m,s) {
+  if (!serverCan('manage_server',s)) return '';
+  const active = !!s.guide;
+  const picker = (key,label) => `<label class="mf">${label}
+    <select data-guide="${key}"><option value="">Selecione um canal</option>
+    ${s.text.map(c => `<option value="${esc(c.id)}" ${(m.guideDraft?.[key] ?? s.guide?.[key]) === c.id ? 'selected' : ''}># ${esc(c.name)}</option>`).join('')}</select></label>`;
+  return `<h3>Comunidade</h3>
+    <p class="mnote">Mostre os atalhos de regras e anúncios acima dos canais. Cada membro verá apenas os canais que pode acessar.</p>
+    <section class="community-guide">
+      <h4 role="status">${active ? 'Comunidade ativa' : 'Comunidade desativada'}</h4>
+      <p class="mnote">A visibilidade do servidor e as permissões permanecem iguais. Você pode usar o mesmo canal para os dois atalhos.</p>
+      <div class="srv-admin-filters">${picker('rules','Canal de regras')}${picker('news','Canal de anúncios')}</div>
+      <p class="mnote">${s.text.length ? 'Excluir um canal escolhido desativa os atalhos.' : 'Crie um canal de texto para começar.'}</p>
+      <div class="guide-actions"><button type="button" class="mbtn" data-act="guide-save" ${m.busy || !s.text.length ? 'disabled' : ''}>${active ? 'Salvar atalhos' : 'Ativar comunidade'}</button>
+      ${active ? '<button type="button" class="mbtn ghost" data-act="guide-off">Desativar comunidade</button>' : ''}</div>
+    </section>`;
+}
+async function saveGuide(m,enable) {
+  const s=curServer();
+  if (!s || m?.section!=='guide' || m.serverId!==s.id || m.busy || !serverCan('manage_server',s)) return;
+  const rules=$root.querySelector('[data-guide="rules"]').value;
+  const news=$root.querySelector('[data-guide="news"]').value;
+  if (enable && (!rules || !news)) return toast('Escolha os canais de regras e anúncios.');
+  m.busy=true; m.err='';
+  try {
+    const result=await rpc('save_community_guide',{p_server:s.id,p_rules:enable?rules:null,p_news:enable?news:null});
+    if (A?.modal!==m || curServer()?.id!==s.id) return;
+    curServer().guide=result;
+    m.guideDraft=null;
+    toast(enable?'Atalhos da comunidade salvos':'Comunidade desativada');
+  } catch(e) { m.err=errText(e); }
+  finally { m.busy=false; if (A?.modal===m) render(); }
+}
+function communityLinks(s) {
+  if (!s.guide) return '';
+  return [['rules','Regras',D.shield],['news','Anúncios',D.spark]].map(([key,label,icon])=>{
+    const c=s.text.find(c=>c.id===s.guide[key]);
+    return c ? `<button type="button" class="cn" data-act="chan" data-id="${esc(c.id)}" title="# ${esc(c.name)}">${ic(icon,20)}<span>${label}</span></button>` : '';
+  }).join('');
+}
 const botActions={create:'Criar bot',edit:'Salvar e suspender',enable:'Ativar',pause:'Suspender',delete:'Excluir'};
 function botsHTML(m,s){
   if(!serverCan('manage_server',s)||m.serverId!==s.id) return '';
@@ -1814,7 +1854,7 @@ const dmPeer = (key) => A.friends.find((f) => f.dm === key) || (A.dmUser[key] &&
 async function loadWorld(paint) {
   const w = A;
   try {
-    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows] = await Promise.all([
+    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows, guides] = await Promise.all([
       sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public,icon_path,banner_path,accent_color,gradient_start,gradient_end,tags,games&order=created_at.asc')
         .catch(() => sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc')
           .catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'))),
@@ -1828,7 +1868,8 @@ async function loadWorld(paint) {
       sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,style,icon,gradient_start,gradient_end,created_at&order=position.desc')
         .catch(() => sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => [])),
       sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => []),
-      sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => null)
+      sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => null),
+      rpc('community_guides',{}).catch(()=>null)
     ]);
     const other = (f) => (f.user_a === myId() ? f.user_b : f.user_a);
     const ids = Array.from(new Set(mem.map((m) => m.user_id).concat(fr.map(other), blk.map((b) => b.blocked), dmm.map((m) => m.user_id), [myId()])));
@@ -1896,6 +1937,7 @@ async function loadWorld(paint) {
         id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null,
         iconPath: s.icon_path || '', bannerPath: s.banner_path || '',
         accentColor: s.accent_color || '#6E5BE0', gradientStart: s.gradient_start || '#D9CDF2', gradientEnd: s.gradient_end || '#9D8CCF',
+        guide: guides?.[s.id] || null,
         tags: Array.isArray(s.tags) ? s.tags : [], games: Array.isArray(s.games) ? s.games : [],
         owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length,
         ini: srvIni(s.name), tile: s.icon_path ? 'url(' + JSON.stringify(serverAssetUrl(s.icon_path)) + ') center/cover no-repeat' : 'linear-gradient(135deg,' + (s.gradient_start || '#D9CDF2') + ',' + (s.gradient_end || '#9D8CCF') + ')',
@@ -3192,6 +3234,7 @@ function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if(d.automod===true) return 'AutoMod · reincidência';
   if (action === 'server.updated') {
+    if(d.community) return d.community==='off'?'Comunidade desativada':'Atalhos da comunidade configurados';
     if(d.bot) return 'Bot · '+({create:'Criado',enable:'Ativado',pause:'Suspenso',edit:'Editado',delete:'Excluído'}[d.bot]||'Atualizado');
     if(d.hook) return 'Webhook · '+({configure:'Destino ou identidade atualizado',create:'Criado',pause:'Pausado',resume:'Reativado',rotate:'Chave substituída',delete:'Excluído'}[d.hook]||'Atualizado');
     if(d.emote) return (d.kind==='emoji'?'Emoji':'Figurinha')+' · '+(d.emote==='add'?'Adição':'Exclusão');
@@ -3322,7 +3365,7 @@ function profileExternalConnectionsHTML(modal) {
 }
 
 const settingsIcons = () => ({
-  overview: D.grid, bots:D.shield, hooks:D.gear, emotes:D.spark, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
+  overview: D.grid, guide:D.users, bots:D.shield, hooks:D.gear, emotes:D.spark, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
   'moderation-center':D.shield, progression:D.shield,automod:D.shield,guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
   ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
 });
@@ -3993,14 +4036,14 @@ function modalHTML(m = A.modal) {
       ['overview', 'Visão geral'],
       ['appearance', 'Aparência'],
       ['community', 'Características'],
-      ...(serverCan('manage_server',s)?[['emotes','Emojis e figurinhas'],['hooks','Integrações'],['bots','Bots']]:[]),
+      ...(serverCan('manage_server',s)?[['guide','Comunidade'],['emotes','Emojis e figurinhas'],['hooks','Integrações'],['bots','Bots']]:[]),
       ['members', 'Membros'],
       ...(serverCan('manage_invites', s) ? [['invites','Convites']] : []),
       ...(serverCan('manage_channels', s) ? [['permissions', 'Canais e permissões']] : [])
     ];
     title = 'Configurações do servidor';
     label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
-    const admin = ['bots','hooks','emotes','members', 'permissions','invites','ownership'].includes(section);
+    const admin = ['guide','bots','hooks','emotes','members', 'permissions','invites','ownership'].includes(section);
     body = `<div class="server-settings-layout${admin || section === 'danger' ? ' no-preview' : ''}">
       <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">${m.invitesOnly ? 'Administração' : 'Identidade'}</span>
@@ -4040,7 +4083,7 @@ function modalHTML(m = A.modal) {
             <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
             <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
-        ` : section === 'bots' ? botsHTML(m,s) : section === 'hooks' ? hooksHTML(m,s) : section === 'emotes' ? emoteSettings(m,s) : section === 'invites' ? inviteAdminHTML(m, s)
+        ` : section === 'guide' ? communityHTML(m,s) : section === 'bots' ? botsHTML(m,s) : section === 'hooks' ? hooksHTML(m,s) : section === 'emotes' ? emoteSettings(m,s) : section === 'invites' ? inviteAdminHTML(m, s)
           : section === 'ownership' && s.mine ? ownershipHTML(m, s)
           : admin ? settingsAdminHTML(s, m) : `
           <div class="server-settings-danger">
@@ -4406,7 +4449,7 @@ function modalHTML(m = A.modal) {
     const badge = server && server.iconPath
       ? '<img src="' + esc(serverAssetUrl(server.iconPath)) + '" alt="">'
       : '<span>' + esc((server && server.name || 'S').slice(0, 1).toUpperCase()) + '</span>';
-    const actions = ['bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
+    const actions = ['guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
       ? '<span class="server-settings-footer-spacer"></span><button type="button" class="mbtn" data-act="modal-close">Concluir</button>'
       : settingsFooter || (showSubmit
       ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.section === 'danger' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>`
@@ -4864,7 +4907,7 @@ async function modalSubmit() {
       });
     }
     if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Há uma imagem que ainda não foi enviada. Tente selecionar o arquivo novamente.');
-    if (['bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
+    if (['guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
     const d = serverSettingsDraftValues(m);
     d.name = String(d.name || '').trim();
     d.description = String(d.description || '').trim();
@@ -5106,6 +5149,8 @@ function modalAct(act, el, ev) {
       box.querySelector('.hook-preview').textContent=box.querySelector('[data-hook-icon]').value;
       return true;
     }
+    case 'guide-save':
+    case 'guide-off': saveGuide(A.modal,act==='guide-save'); return true;
     case 'bot-action': botAction(A.modal,el.dataset.op,el); return true;
     case 'hook-action': hookAction(A.modal,el.dataset.operation,el.dataset.id,el); return true;
     case 'hook-hide': A.modal.hookSecret=null; render(); return true;
@@ -5116,7 +5161,7 @@ function modalAct(act, el, ev) {
       if (m?.type !== 'server-settings' || m.busy || !s || m.serverId !== s.id) return true;
       if (m.invitesOnly && section !== 'invites') return true;
       if (['overview','appearance','community','members'].includes(section) ||
-          (['bots','hooks','emotes'].includes(section) && serverCan('manage_server',s)) || (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
+          (['guide','bots','hooks','emotes'].includes(section) && serverCan('manage_server',s)) || (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
           (section === 'permissions' && serverCan('manage_channels', s)) || (section === 'danger' && s.mine)) {
         m.nickId=''; m.picked=null; m.batchRole=''; m.section = section; m.err = ''; m.confirmName = ''; m.recipient = ''; m.revokeCode = '';
         m.hookSecret=null; m.hooks=null;
@@ -5825,7 +5870,7 @@ function srvColHTML(s) {
     ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
   </div>` : '';
   return `<div class="srvh"><button type="button" class="srvn" data-act="srvmenu" aria-haspopup="true" aria-expanded="${!!menu}"><span>${esc(s.name)}</span>${ic(D.down, 14, '#33333A', 2.2)}</button>${serverCan('manage_invites', s) ? '<button type="button" class="hov sq" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">' + ic(D.userPlus, 18, '#33333A', 1.7) + '</button>' : ''}${menu}</div>
-  <div class="cnav">${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
+  <div class="cnav">${communityLinks(s)}${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
   <hr class="chr0">
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
   ${cs.text ? '' : channelList('text')}
@@ -6569,6 +6614,11 @@ $root.addEventListener('change', (e) => {
   if(t.id==='emote-file' && t.files?.length){changeEmote(t.files[0]);return;}
   if (t.dataset.serverAsset && A.modal && A.modal.type === 'server-settings') {
     uploadServerAsset(t);
+    return;
+  }
+  if (t.dataset.guide && A.modal?.section==='guide') {
+    A.modal.guideDraft ||= {};
+    A.modal.guideDraft[t.dataset.guide]=t.value;
     return;
   }
   if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'server-role-edit') {

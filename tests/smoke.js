@@ -398,6 +398,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       }
       if (fn === 'delete_event') { world.events = world.events.filter(e => e.id !== body.p_event); return send(204, null); }
       if (fn === 'create_event') { world.events.push({ revision: 0, id: 'ev' + (world.events.length + 1), title: body.p_title, description: body.p_description, place: body.p_place, starts_at: body.p_starts }); return send(200, 'ev1'); }
+      if (fn === 'community_guides') return send(200,world.guides || {});
+      if (fn === 'save_community_guide') {
+        world.guides ||= {};
+        world.guides[body.p_server] = body.p_rules ? {rules:body.p_rules,news:body.p_news} : null;
+        return send(200,world.guides[body.p_server]);
+      }
       if (fn === 'event_notices') {
         if (body.p_read) world.notices = world.notices.filter(n=>!body.p_read.includes(n.id));
         return send(200, world.notices || []);
@@ -1389,6 +1395,18 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.setViewportSize(beforeSettings);
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
+  await settingsTab('guide');
+  await page.selectOption('[data-guide="rules"]',firstText.id);
+  await page.selectOption('[data-guide="news"]',firstText.id);
+  await page.click('[data-act="guide-save"]');
+  await page.waitForSelector('[data-act="guide-off"]',{timeout:5000});
+  ok('ativar comunidade persiste canais',world.guides[roleServerId].rules===firstText.id && await page.inputValue('[data-guide="news"]')===firstText.id);
+  await page.setViewportSize({width:360,height:740});
+  ok('comunidade cabe no celular',await page.locator('.server-settings-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  await page.click('[data-act="guide-off"]');
+  await page.waitForSelector('[data-act="guide-off"]',{state:'detached',timeout:5000});
+  ok('desativar comunidade remove atalhos', world.guides[roleServerId]===null);
+  await page.setViewportSize(beforeSettings);
   await settingsTab('bots');
   await page.click('.bot-editor summary');
   await page.fill('[data-b-name]','Guia');
