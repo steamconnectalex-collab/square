@@ -1,5 +1,8 @@
 # task.md — Estado atual do projeto
 
+> Regra permanente solicitada pelo usuário: incluir em toda entrega o link do Preview, verificar status e commit na Vercel e distinguir alterações visíveis de backend ainda não habilitado. Alias: https://square-chat-git-preview-isolated-paralelo-steamconnectalex-9536.vercel.app. Última verificação: READY, SHA 3a02abf2, branch preview/isolated-paralelo; registro de documentos ainda sem interface ativa.
+
+
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
 > Última atualização em 2026-12-14 — isolamento de lembretes e consultas em segundo plano no Preview
