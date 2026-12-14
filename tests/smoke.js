@@ -87,6 +87,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     if (path === 'server_permission_overrides') return send(200, world.overrides.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
+      if(fn==='reserve_chat_upload') return send(200,'u1/draft-'+require('node:crypto').randomUUID()+'.'+body.p_extension);
       if(fn==='server_app_directory'){
         world.apps ||= {};
         if(body.p_action==='install') world.apps[body.p_key]={id:'app1',channel:body.p_channel,enabled:true,command:'!grupo',reply:body.p_reply,name:'Encontro de jogadores'};
@@ -593,6 +594,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         if (body.action === 'complete') { world.externalOauthCompleteCalls.push(body); return send(200, { connected: true, provider: 'steam', display_name: 'TesterSteam' }); }
         if (body.action === 'list') return send(200, { connections: [{ provider: 'steam', display_name: 'TesterSteam' }] });
         return send(400, { error: 'invalid_action' });
+      case '/functions/v1/chat-upload-cleanup': return send(200,{removed:0});
       case '/functions/v1/gif-search':
         return send(200, { gifs: [{ id: 'gif-1', title: 'Raposa dançando', url: 'https://media.giphy.com/media/test/giphy.gif', still_url: 'https://media.giphy.com/media/test/200_s.gif' }] });
       default:
@@ -2326,7 +2328,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await close.click();
   await page.locator('.img-lightbox').waitFor({ state: 'detached' });
 
-  ok('imagem enviada ao Storage e aparece na mensagem', storageCalls.some((c) => c[0] === 'POST' && /\/attachments\/u1\/[0-9a-f-]+\.jpg$/.test(c[1])) && world.messages.some((x) => /^u1\//.test(x.attachment_path || '') && x.attachment_sensitivity === 'none'));
+  ok('imagem enviada ao Storage e aparece na mensagem', storageCalls.some((c) => c[0] === 'POST' && /\/attachments\/u1\/draft-[0-9a-f-]+\.jpg$/.test(c[1])) && world.messages.some((x) => /^u1\//.test(x.attachment_path || '') && x.attachment_sensitivity === 'none'));
 
   const chatViewport = page.viewportSize();
   await page.setViewportSize({width:375,height:800});
