@@ -2,10 +2,10 @@
 function createChatAttachmentDraft({createURL, revokeURL, decode}) {
   const limit = 5;
   const items = [];
-  let scope = null, epoch = 0, busy = false, adding = false, nextId = 0;
+  let scope = null, epoch = 0, busy = false, adding = false, nextId = 0, activeBatch = null;
   const snapshot = () => items.map(item => ({...item}));
   function clear() {
-    epoch++; adding = false; busy = false;
+    epoch++; adding = false; busy = false; activeBatch = null;
     for (const item of items.splice(0)) revokeURL(item.url);
   }
   function setScope(owner, key) {
@@ -55,10 +55,12 @@ function createChatAttachmentDraft({createURL, revokeURL, decode}) {
   function begin() {
     if (!scope || busy || adding || !items.length) return null;
     busy = true;
-    return {epoch, items:snapshot()};
+    activeBatch = {epoch, items:snapshot()};
+    return activeBatch;
   }
   function finish(batch, success) {
-    if (!busy || !batch || batch.epoch !== epoch) return false;
+    if (!busy || !batch || batch !== activeBatch || batch.epoch !== epoch) return false;
+    activeBatch = null;
     if (success) clear(); else busy = false;
     return true;
   }
