@@ -1,5 +1,9 @@
 # agents.md — Manual permanente da IA
 
+## Regra obrigatória de entrega — link de Preview
+Toda entrega de desenvolvimento deve incluir o link clicável do Preview da Shiqi (`https://square-chat-git-preview-isolated-paralelo-steamconnectalex-9536.vercel.app`), após conferir na Vercel o ambiente, status e commit efetivamente publicado. Informar se o deploy está pendente ou se a alteração é somente de backend e ainda não possui interface testável. Nunca apresentar produção como Preview nem promover automaticamente.
+
+
 Estas regras valem para **qualquer IA** que trabalhe neste projeto (Claude ou outra), em qualquer conta ou sessão. Elas não mudam de uma conversa para outra. O estado atual do projeto fica em `task.md`.
 
 A pessoa que está construindo este projeto é **iniciante**. Escreva e explique tudo em **português do Brasil**, de forma simples.
