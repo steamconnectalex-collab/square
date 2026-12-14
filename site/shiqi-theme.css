@@ -1120,3 +1120,18 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 #image-draft button{display:grid;place-items:center;padding:0;flex:none;width:44px;height:44px;font-size:24px;line-height:1;background:#897acc1c;border-radius:12px;color:inherit}
 #image-draft button:hover{background:#e6546521;color:#d94154}
 #image-draft button:disabled{opacity:.45}
+
+/* Chat attachment draft and gallery — keep existing single-image styles. */
+#image-draft:not(:empty){display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;max-width:100%;box-sizing:border-box}
+#image-draft .draft-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+#image-draft .draft-header small{margin:0}
+#image-draft .draft-images{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;min-width:0}
+#image-draft .draft-image{position:relative;min-width:0;padding:4px;border-radius:10px;background:#8878ba12}
+#image-draft .draft-image img{display:block;width:100%;max-width:96px;aspect-ratio:1;object-fit:contain}
+#image-draft .draft-image b{font-size:11px;margin-top:4px}
+#image-draft .draft-image button{position:absolute;top:2px;right:2px;width:32px;height:32px;background:var(--shiqi-sidebar);font-size:22px;box-shadow:0 1px 4px #0003}
+.chat-image-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:min(100%,650px);margin-top:6px}
+.chat-gallery-item{min-width:0;overflow-wrap:anywhere}
+.x-chat .chat-gallery-item .att{width:100%;max-width:100%;margin:0}
+.chat-gallery-item .att img{max-width:100%;max-height:260px;object-fit:contain}
+@media(max-width:600px){#image-draft .draft-images{grid-template-columns:repeat(3,minmax(0,1fr))}#image-draft .draft-image button{width:36px;height:36px}.chat-image-gallery{gap:4px}}
