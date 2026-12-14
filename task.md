@@ -20,7 +20,7 @@
 - Estouro mostra: "Não foi possível baixar esse arquivo. Tente novamente mais tarde!" (toast; posição central inferior ainda não conferida).
 - **Retenção:** mensagens com arquivo expiram 6 meses após o envio, apagadas para todos, mesmo se só uma pessoa viu. Apagamento total (servidor e conversa privada). Mensagens fixadas por administradores ficam fora desta regra; ainda será detalhado.
 - **Em aberto:** a ideia de manter o histórico mais tempo para quem já visualizou foi substituída pela regra acima (expiração global). Confirmar.
-- Arquivo: `supabase/pendentes/20261214190000_download_limits_and_retention.sql` (tabela `attachment_downloads`, função `consume_attachment_download`, coluna `expires_at`, função `purge_expired_attachments`). **Falta:** remover os arquivos do armazenamento na limpeza (Edge Function), agendar a limpeza e conferir como o erro `download_limit` chega ao site.
+- Arquivo: `supabase/pendentes/20261214190000_download_limits_and_retention.sql` (tabela `attachment_downloads`, função `consume_attachment_download`, coluna `expires_at`, função `purge_expired_attachments`). Limpeza em rascunho: `supabase/pendentes/attachment-retention/index.ts` (remove do Storage e só depois apaga as linhas; exige segredo `RETENTION_SECRET`). **Conferido:** o erro `download_limit` chega ao site como texto (PostgREST), então a mensagem de limite aparece. **Falta:** publicar a Edge Function (com aprovação), cadastrar o segredo, agendar a execução diária e testar com o Supabase local.
 
 ## Em andamento — 2026-12-14: limites por plano (branch `feat/limites-de-plano-servidor`)
 

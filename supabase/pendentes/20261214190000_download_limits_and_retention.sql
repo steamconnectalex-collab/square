@@ -6,6 +6,7 @@
 --  2) Mensagens com arquivo expiram 6 meses após o envio (contados do created_at).
 --  3) Ao expirar, apaga para todos, mesmo que só uma pessoa tenha visto.
 --  4) Apagamento total (servidor ou conversa privada). Mensagens fixadas: regra futura, ainda não implementada.
+-- Limpeza: Edge Function attachment-retention (rascunho em supabase/pendentes/attachment-retention/), a ser publicada na ativação.
 -- Antes de aplicar: confirmar que private.is_channel_member(uuid) existe (migração 20261117223400).
 
 -- ---------- 1) Contagem de downloads ----------
@@ -100,31 +101,34 @@ drop trigger if exists messages_set_expiry on public.messages;
 create trigger messages_set_expiry before insert or update of attachment_path on public.messages
   for each row execute function private.set_message_expiry();
 
--- Apaga no banco as mensagens com arquivo vencido e devolve os caminhos para a remoção
--- do armazenamento (feita pela função de manutenção, não aqui).
--- Agendamento (pg_cron ou função agendada) fica para a etapa de ativação.
-create or replace function private.purge_expired_attachments(p_limit integer default 500)
-returns text[]
-language plpgsql
+-- Limpeza em duas etapas, chamada só pela Edge Function attachment-retention (service_role).
+-- 1) lista os vencidos; 2) a função remove os arquivos do armazenamento;
+-- 3) só então apaga as linhas cujo arquivo foi removido. Assim nenhum arquivo fica órfão sem registro.
+create or replace function public.retention_expired_batch(p_limit integer default 200)
+returns table (id bigint, attachment_path text)
+language sql
 security definer
 set search_path = ''
 as $$
-declare
-  paths text[];
-begin
-  with gone as (
-    delete from public.messages m
-     where m.id in (
-       select id from public.messages
-        where attachment_path is not null and expires_at <= now()
-        order by expires_at
-        limit p_limit
-     )
-    returning m.attachment_path
-  )
-  select coalesce(array_agg(attachment_path), '{}') into paths from gone;
-  return paths;
-end;
+  select m.id, m.attachment_path
+    from public.messages m
+   where m.attachment_path is not null and m.expires_at <= now()
+   order by m.expires_at
+   limit least(greatest(p_limit, 1), 500)
 $$;
 
-revoke all on function private.purge_expired_attachments(integer) from public, anon, authenticated;
+create or replace function public.retention_delete_batch(p_ids bigint[])
+returns integer
+language sql
+security definer
+set search_path = ''
+as $$
+  with gone as (
+    delete from public.messages m where m.id = any(p_ids) returning 1
+  ) select count(*)::integer from gone
+$$;
+
+revoke all on function public.retention_expired_batch(integer) from public, anon, authenticated;
+revoke all on function public.retention_delete_batch(bigint[]) from public, anon, authenticated;
+grant execute on function public.retention_expired_batch(integer) to service_role;
+grant execute on function public.retention_delete_batch(bigint[]) to service_role;
