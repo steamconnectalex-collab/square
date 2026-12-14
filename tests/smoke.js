@@ -403,7 +403,16 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       if (fn === 'voice_ping') return send(204, null);
       if (fn === 'voice_set_state') { world.vstate = body; world.voice.forEach((r) => { if (r.user_id === 'u1') Object.assign(r, { muted: !!body.p_muted || !!body.p_deafened, deafened: !!body.p_deafened, video: !!body.p_video, screen: !!body.p_screen }); }); return send(204, null); }
       if (fn === 'voice_leave') { world.voice = []; return send(204, null); }
-      if (fn === 'update_event') {
+      if(fn==='event_rooms') return send(200,world.eventRooms||{});
+      if(fn==='save_room_event'){
+        world.eventRooms={};
+        if(body.p_channel) world.eventRooms[body.p_event||'ev1']=body.p_channel;
+        if(!body.p_event) {
+          world.events.push({revision:0,id:'ev1',title:body.p_title,description:body.p_description,place:'Canal de voz',starts_at:body.p_starts});
+          return send(200,'ev1');
+        }
+      }
+      if (fn === 'update_event' || fn==='save_room_event') {
         const event = world.events.find(e => e.id === body.p_event && e.revision === body.p_revision);
         if (!event) return send(400, {message:'event_changed'});
         Object.assign(event, {title:body.p_title, place:body.p_place, description:body.p_description, starts_at:body.p_starts, revision:event.revision+1});
@@ -2359,6 +2368,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('avisos marcados como lidos', !world.notices.length);
   await page.waitForSelector('.modal [data-act="event-new"]');
   await page.click('[data-act="event-new"]');
+  await page.selectOption('#ev-room',{index:1});
+  const eventRoom=await page.inputValue('#ev-room');
   await page.fill('#ev-t', 'Noite de jogos');
   await page.fill('#ev-x', 'Olá, mundo;🎮'.repeat(10) + '\nBEGIN:VEVENT');
   await page.fill('#ev-d', new Date(Date.now() - 60000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
@@ -2367,6 +2378,13 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#ev-d', new Date(Date.now() + 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
   await page.click('.modal [data-act="modal-submit"]');
   await page.waitForSelector('.evrow', { timeout: 5000 });
+  ok('evento com sala',!!eventRoom && await page.isVisible('[data-act="event-room"]'));
+  await page.click('[data-act="event-room"]');
+  await page.waitForSelector('.vp.pre',{timeout:5000});
+  ok('abre sala sem conectar',await page.isVisible('[data-act="vconnect"]'));
+  await page.click('[data-act="vback"]');
+  await page.click('[data-act="events"]');
+  await page.waitForSelector('.evrow',{timeout:5000});
   ok('criar evento: aparece na lista', /Noite de jogos/.test(await page.textContent('.evrow')) && world.events.length === 1);
   await page.click('[data-act="event-attend"]');
   await page.waitForSelector('.ev-guests summary',{timeout:5000});
@@ -2377,11 +2395,15 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('"Tenho interesse" conta uma pessoa', true);
   await page.click('[data-act="event-edit"]');
   ok('edição carrega dados', await page.inputValue('#ev-t') === 'Noite de jogos' && (await page.inputValue('#ev-x')).includes('Olá'));
+  ok('edição mantém a sala',await page.inputValue('#ev-room')===eventRoom);
+  await page.selectOption('#ev-room','');
+  await page.fill('#ev-p','Auditório');
   await page.fill('#ev-t','Torneio');
   const nextTime = new Date(Date.now() + 172800000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0,16);
   await page.fill('#ev-d',nextTime);
   await page.click('.modal [data-act="modal-submit"]');
   await page.waitForSelector('.evrow',{timeout:5000});
+  ok('desvincular a sala',!await page.isVisible('[data-act="event-room"]') && (await page.innerText('.evrow')).includes('Auditório'));
   ok('reagendar preserva interesse', world.events.length === 1 && world.events[0].starts_at === new Date(nextTime).toISOString() &&
     (await page.innerText('.evrow')).includes('Torneio') && await page.getAttribute('[data-act="event-int"]','aria-pressed') === 'true');
   ok('reagendamento mantém a presença', await page.getAttribute('[data-act="event-attend"]','aria-pressed') === 'true');

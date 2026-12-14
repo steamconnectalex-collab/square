@@ -972,6 +972,7 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
+  invalid_event_room:'Escolha uma sala de voz disponível neste servidor.',
   app_already_installed:'Aplicativo já instalado.', app_command_taken:'Outro bot já usa esse comando nesse canal.',
   invalid_app_reply:'Preencha a resposta com até 500 caracteres.', app_not_installed:'A instalação mudou. Reabra o diretório.',
   bot_limit:'Limite de bots atingido.', invalid_permission_scope:'Confira o canal e suas permissões.',
@@ -4709,11 +4710,12 @@ function modalHTML(m = A.modal) {
     const srv = curServer();
     if (m.view === 'new') {
       title = m.editEvent ? 'Editar evento' : 'Criar evento'; label = m.editEvent ? 'Salvar alterações' : 'Criar evento';
-      body = mField('ev-t', 'Nome do evento', 'evTitle', m.evTitle, { ph: 'Ex.: Noite de jogos', max: 80 }) + mField('ev-p', 'Local (opcional)', 'evPlace', m.evPlace, { ph: 'Ex.: Canal de voz Geral', max: 80 }) + `<div class="mf"><label for="ev-d">Data e hora (horário local)</label><input id="ev-d" data-mf type="datetime-local" data-app-bind="m:evWhen" value="${esc(m.evWhen)}"></div>` + mField('ev-x', 'Descrição (opcional)', 'evDesc', m.evDesc, { area: true, max: 500 });
+      body = mField('ev-t', 'Nome do evento', 'evTitle', m.evTitle, { ph: 'Ex.: Noite de jogos', max: 80 }) + eventRoomField(m,srv) + `<div class="mf"><label for="ev-d">Data e hora (horário local)</label><input id="ev-d" data-mf type="datetime-local" data-app-bind="m:evWhen" value="${esc(m.evWhen)}"></div>` + mField('ev-x', 'Descrição (opcional)', 'evDesc', m.evDesc, { area: true, max: 500 });
     } else {
       title = 'Eventos do servidor';
       const fmt = (d) => new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
       body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small>${eventAttendance(e, srv)}</div><div class="evb">
+        ${e.roomId ? `<button type="button" class="mbtn" data-act="event-room" data-id="${e.id}">Abrir sala de voz</button>` : ''}
         ${e.going || Date.parse(e.starts_at) > Date.now() ? `<button type="button" class="mbtn${e.going ? ' ghost' : ''}" data-act="event-attend" data-id="${e.id}" aria-pressed="${e.going}">${e.going ? 'Cancelar presença' : 'Confirmar presença'}</button>` : ''}
         <button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button><button type="button" class="mbtn ghost" data-act="event-calendar" data-id="${e.id}">Salvar no calendário</button>${srv && serverCan('manage_events', srv) ? `${Date.parse(e.starts_at) > Date.now() ? `<button type="button" class="mbtn ghost" data-act="event-edit" data-id="${e.id}">Editar</button>` : ''}<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
       body = eventNoticeHTML(m) + body;
@@ -4804,6 +4806,16 @@ async function loadServerAuditLog(m, reset) {
   }
   render();
 }
+function eventRoomField(m,s) {
+  const rooms=s?.voice||[];
+  return `<div class="mf"><label for="ev-room">Sala de voz</label>
+    <select id="ev-room" data-mf>
+      <option value="">Sem vínculo com sala</option>
+      ${m.evRoom==='missing'?'<option value="missing" selected disabled>Sala indisponível</option>':''}
+      ${rooms.map(c=>`<option value="${esc(c.id)}" ${m.evRoom===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}
+    </select></div>` + (m.evRoom ? '<p class="mnote">Só quem tem acesso à sala poderá abri-la pelo evento.</p>' :
+      mField('ev-p','Local (opcional)','evPlace',m.evPlace,{ph:'Ex.: Auditório',max:80}));
+}
 function downloadEvent(e) {
   const stamp = date => date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
   const field = value => String(value || '').replace(/([\\;,])/g, '\\$1').replace(/\r\n?|\n/g, '\\n');
@@ -4845,7 +4857,8 @@ function eventAttendance(e, srv) {
 async function loadEvents(m) {
   const s = curServer(); if (!s) return;
   try {
-    const [notices, evs] = await Promise.all([
+    const [rooms, notices, evs] = await Promise.all([
+      rpc('event_rooms',{p_server:s.id}),
       rpc('event_notices', {p_server:s.id}).catch(() => null),
       sb('/rest/v1/server_events?select=id,title,description,place,starts_at,revision&server_id=eq.' + s.id + '&starts_at=gte.' + encodeURIComponent(new Date(Date.now() - 3600000).toISOString()) + '&order=starts_at.asc&limit=25')
     ]);
@@ -4862,7 +4875,9 @@ async function loadEvents(m) {
     } else m.err = 'Não foi possível carregar os avisos.';
     m.items = evs.map(e => {
       const interested = ints.filter(i => i.event_id === e.id), guests = attendance[e.id] || [];
-      return {...e, n: interested.length, mine: interested.some(i => i.user_id === myId()), guests, going: guests.includes(myId())};
+      const linked=Object.hasOwn(rooms,e.id);
+      const room=linked && s.voice.find(c=>c.id===rooms[e.id]);
+      return {...e, linked, roomId:room?.id, place:linked?(room?'Sala de voz · '+room.name:'Sala indisponível'):e.place, n: interested.length, mine: interested.some(i => i.user_id === myId()), guests, going: guests.includes(myId())};
     });
   } catch (e) { if (A.modal !== m) return; m.items = []; m.err = errText(e); }
   render();
@@ -5447,7 +5462,10 @@ async function modalSubmit() {
     const params = { p_title: m.evTitle.trim(), p_description: m.evDesc.trim(), p_place: m.evPlace.trim(),
       p_starts: item && m.originalWhen === m.evWhen ? item.starts_at : when.toISOString() };
     return run(async () => {
-      if (item) await rpc('update_event', { ...params, p_event: item.id, p_revision: item.revision });
+      if(m.evRoom==='missing') throw new Error('invalid_event_room');
+      if(m.evRoom || item?.linked) await rpc('save_room_event',{...params,p_server:s.id,
+        p_event:item?.id||null,p_revision:item?.revision??null,p_channel:m.evRoom||null});
+      else if (item) await rpc('update_event', { ...params, p_event: item.id, p_revision: item.revision });
       else await rpc('create_event', { ...params, p_server: s.id });
       if (A.modal !== m) return;
       Object.assign(m, {view: 'list', busy: false, items: null, editEvent: null});
@@ -6074,6 +6092,18 @@ function modalAct(act, el, ev) {
       }).catch(e => { el.disabled = false; toast(errText(e)); });
       return true;
     }
+    case 'event-room': {
+      const m=A.modal, s=curServer();
+      const item=m?.type==='events' && m.items?.find(e=>e.id===el.dataset.id);
+      if(!item?.roomId || !s?.voice.some(c=>c.id===item.roomId) || m.busy) return true;
+      m.busy=true;
+      rpc('event_rooms',{p_server:s.id}).then(rooms=>{
+        if(A.modal!==m || curServer()?.id!==s.id) return;
+        if(rooms[item.id]!==item.roomId){m.busy=false; m.err=ERRS.invalid_event_room; loadEvents(m); return;}
+        A.modal=null; A.vpage=item.roomId; A.drawer=false; A.panel=null; render();
+      }).catch(e=>{if(A.modal===m){m.busy=false; m.err=errText(e); render();}});
+      return true;
+    }
     case 'event-new':
     case 'event-edit': {
       const m = A.modal;
@@ -6083,7 +6113,7 @@ function modalAct(act, el, ev) {
       const date = item && new Date(item.starts_at);
       const local = date ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
       Object.assign(m, {view: 'new', err: '', editEvent: item, evTitle: item?.title || '',
-        evPlace: item?.place || '', evDesc: item?.description || '', evWhen: local, originalWhen: local});
+        evRoom:item?.linked?(item.roomId||'missing'):'', evPlace: item?.linked?'':item?.place || '', evDesc: item?.description || '', evWhen: local, originalWhen: local});
       render(); focusModal(); return true;
     }
     case 'event-attend':
@@ -7040,6 +7070,9 @@ $root.addEventListener('wheel', (e) => {
 }, { passive: false });
 $root.addEventListener('change', (e) => {
   const t = e.target;
+  if(t.id==='ev-room' && A?.modal?.type==='events'){
+    A.modal.evRoom=t.value; render(); document.getElementById('ev-room')?.focus(); return;
+  }
   if(A?.modal?.section==='directory'){
     const m=A.modal;
     if(t.hasAttribute('data-directory-filter')){m.appGroup=t.value; filterDirectory(m); return;}

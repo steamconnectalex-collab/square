@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-14 — diretório de aplicativos no Preview
+> Última atualização em 2026-12-14 — salas de voz em eventos no Preview
+
+## 2026-12-14 — Eventos com sala de voz
+
+- Seleção opcional ao criar ou editar. Abrir sala verifica o vínculo atual e mostra a sala antes da conexão. Local livre preservado ao escolher evento sem sala. Agenda exportada é uma cópia.
+- Migração 20261214043000 apenas no Preview. Vínculo privado por revisão. Avisos usam local genérico, portanto trocar apenas a sala não gera novo aviso.
+- ECC e OpenDesign. 32 testes Node, 561 verificações no Chromium com serviços simulados e SQL de eventos e diretório com dois usuários temporários e rollback. Pendentes duas sessões autenticadas e aparelho físico.
 
 ## 2026-12-14 — Diretório de aplicativos
 
