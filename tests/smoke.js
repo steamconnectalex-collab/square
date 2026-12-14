@@ -2386,6 +2386,15 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="image-zoom-reset"]');
   const [downloaded]=await Promise.all([page.waitForEvent('download'),page.click('#img-lb-download')]);
   ok('download individual com extensão segura',/^shiqi-imagem-[a-zA-Z0-9_-]+-3\.png$/.test(downloaded.suggestedFilename()) && !(await downloaded.failure()));
+  for(const width of [320,390,768,1366]){
+    await page.setViewportSize({width,height:800});
+    ok('visualizador sem colisão de controles em '+width+' px',await page.locator('.img-lightbox').evaluate(el=>{
+      const a=el.querySelector('.img-lb-download').getBoundingClientRect(), b=el.querySelector('.img-lb-nav').getBoundingClientRect(), c=el.querySelector('.img-lb-close').getBoundingClientRect(), d=el.querySelector('.img-lb-tools').getBoundingClientRect();
+      return a.left>=0 && a.right<=b.left && b.right<=c.left && c.right<=innerWidth && d.left>=0 && d.right<=innerWidth;
+    }));
+  }
+  await page.screenshot({path:OUT+'/chat-image-viewer-desktop.png'});
+  await page.setViewportSize({width:375,height:800});
   await page.screenshot({path:OUT+'/chat-image-viewer-mobile.png'});
   await page.keyboard.press('Escape');
   await page.locator('.img-lightbox').waitFor({state:'detached'});
@@ -2407,6 +2416,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('#msgs .sensitive-media-blur[data-id="' + graphicMedia.id + '"]');
   await page.waitForFunction((id) => !document.querySelector('#msgs .sensitive-media-blur[data-id="' + id + '"]'), graphicMedia.id);
   ok('pessoa pode revelar mídia borrada por decisão explícita', await page.locator('#msgs [data-att-path="u2/graphic.jpg"] img').count() === 1);
+  await page.click('#msgs [data-act="image-open"][data-att-path="u2/graphic.jpg"]');
+  await page.waitForSelector('.img-lb-photo');
+  world.messages.splice(world.messages.findIndex(m=>m.id===graphicMedia.id),1);
+  wsConn.send(JSON.stringify({topic:'realtime:sq',event:'postgres_changes',payload:{data:{type:'DELETE',old_record:{id:graphicMedia.id}}}}));
+  await page.locator('.img-lightbox').waitFor({state:'detached'});
+  ok('visualizador fecha ao receber exclusão da mensagem em tempo real',true);
 
   // Sem idade adulta confirmada, conteúdo sexual permanece oculto sem botão de revelação.
   const sexualMedia = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: '📷 Imagem', attachment_path: 'u2/sexual.jpg', attachment_sensitivity: 'sexual', created_at: new Date().toISOString(), edited_at: null };
