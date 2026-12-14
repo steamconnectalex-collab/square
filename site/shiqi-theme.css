@@ -339,15 +339,15 @@ html[data-theme="dark"] .lj .jp-hero .jgem { filter: none; }
 .x-chat .message-reactions .rxs { justify-content: flex-start; margin-top: 0; }
 .x-chat .message-reactions .rxp { align-self: flex-start; }
 .x-chat .image-reactions .rxs { justify-content: flex-start; margin-top: 0; }
-.x-chat { --chat-avatar:42px; --avatar-gap:10px; }
+.x-chat { --chat-avatar:48px; --avatar-gap:10px; }
 .x-chat .msgs .msg-start { gap:var(--avatar-gap); }
-.x-chat .msg-follow { padding-left: 57px; }
+.x-chat .msg-follow { padding-left: calc(5px + var(--chat-avatar) + var(--avatar-gap)); }
 html:is(.pf-noav,.pf-compact) .x-chat .msg-start > .col { display:none; }
 html.pf-compact .x-chat .msg-follow { padding-left:5px; }
 html.pf-noav .x-chat .msg-follow { padding-left: 5px; }
 .x-chat .msg-start .av40 { width:var(--chat-avatar);height:var(--chat-avatar);border:0;padding:0;box-shadow:none; }
-.x-ub .ub-me .xav.sm {width:38px;height:38px;box-shadow:none}
-.x-ub .ub-me>.notice-count {left:24px}
+.x-ub .ub-me .xav.sm {width:42px;height:42px;box-shadow:none}
+.x-ub .ub-me>.notice-count {left:28px}
 .uav-profile .xav.xl,.profile-modal .pavl {box-shadow:none}
 .x-ub .ub-me .sd {right:0;bottom:0}
 .x-chat .msg-start .av40:focus-visible,.x-ub .ub-me:focus-visible{outline:2px solid var(--accent,#7156df);outline-offset:2px}

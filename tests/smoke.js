@@ -1167,8 +1167,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     const css=getComputedStyle(el);
     return css.width===css.height && css.boxShadow==='none' && css.borderTopWidth==='0px' ? el.offsetWidth : 0;
   };
-  ok('avatar do chat sem aro',await page.locator('#msgs .msg-start .av40').first().evaluate(avatarSize)===42);
-  ok('avatar inferior sem aro',await page.locator('.ub-me .xav').first().evaluate(avatarSize)===38);
+  ok('avatar do chat sem aro',await page.locator('#msgs .msg-start .av40').first().evaluate(avatarSize)===48);
+  ok('avatar inferior sem aro',await page.locator('.ub-me .xav').first().evaluate(avatarSize)===42);
   ok('continuação alinhada ao autor',await follow.evaluate(row=>Math.abs(row.querySelector('.msg-content').getBoundingClientRect().left-row.previousElementSibling.querySelector('.msg-content').getBoundingClientRect().left)<1));
   ok('grupo reinicia após cinco minutos e pausa de dez minutos ganha divisória',
     await page.locator('#msgs [data-message-id="-2"].msg-start').count() === 1 &&

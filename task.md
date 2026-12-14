@@ -780,3 +780,9 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Validação local em Chromium no Linux com serviços simulados. 321 verificações de navegador e 21 testes de contrato aprovados. Sem erros de página.
 
 - O primeiro ciclo Windows do commit 89f8dbe teve falha no Edge 100% ao verificar a cor do perfil após 300 ms. O teste agora aguarda a cor exata por até 5 segundos. O código da interface permanece igual.
+
+## 2026-12-14 — Avatares no Preview
+
+- Chat de 42 para 48 px, menu inferior de 38 para 42 px. Editar perfil preservado. Recuo calculado pelo diâmetro e espaçamento do avatar. Ajustados contador e testes de navegador.
+- ECC com nove guias e SessionStart verificados. Revisão pelo guia design-review do OpenDesign com capturas locais antes e depois em 360 e 1366 px. Aplicativo OpenDesign ainda em instalação durante a revisão.
+- Chromium com componentes isolados e CSS do site passou nas quatro larguras (360, 390, 768 e 1366 px) em modo normal, compacto e sem avatar. Sintaxe do smoke.js válida. Conferir CI e Preview autenticado.
