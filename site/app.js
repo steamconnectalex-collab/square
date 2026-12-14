@@ -1048,6 +1048,7 @@ const imageDraft = window.createChatAttachmentDraft({
 });
 let draftScopeState = null, draftScopeOwner = '', draftScopeKey = '', imageProgress = '', draftGeneration = 0;
 const uploadedDraftImages = new Map();
+let pendingImagePublication = null;
 const ONLINE_MS = 150000;
 const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,extra_attachments,thread_of';
 const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', sensitivity: r.attachment_sensitivity || 'none', extra: Array.isArray(r.extra_attachments) ? r.extra_attachments.slice(0,4) : [], thread: r.thread_of || null });
@@ -3221,7 +3222,7 @@ function updateTyping() {
   const names = Object.keys(A.typing).filter((k) => k.startsWith(key + '|') && now - A.typing[k].t < 5000).map((k) => A.typing[k].name);
   el.textContent = !names.length ? '' : names.length === 1 ? names[0] + ' está digitando…' : names.length === 2 ? names[0] + ' e ' + names[1] + ' estão digitando…' : 'Várias pessoas estão digitando…';
 }
-async function sendTo(key, text, img, alt, sensitivity = 'none', extra = []) {
+async function sendTo(key, text, img, alt, sensitivity = 'none', extra = [], sendId = null) {
   const sessionState = A, sessionOwner = myId();
   if (serverOfChan(key)?.verification?.pending) throw new Error('verification_required');
   if (serverOfChan(key)?.policy?.pending) throw new Error('rules_required');
@@ -3232,12 +3233,32 @@ async function sendTo(key, text, img, alt, sensitivity = 'none', extra = []) {
   }
   if (img && alt) body.attachment_alt = alt;
   if (extra.length) body.extra_attachments = extra;
-  const rows = await sb('/rest/v1/messages?select=' + FIELDS, { method: 'POST', body, prefer: 'return=representation' });
-  if(!rows?.length) throw new Error('automod_block');
+  if (sendId) body.attachment_send_id = sendId;
+  const lookup = async () => {
+    if (A !== sessionState || myId() !== sessionOwner) throw new Error('not_authenticated');
+    const rows = await sb('/rest/v1/messages?select=' + FIELDS + '&author_id=eq.' + encodeURIComponent(sessionOwner) + '&channel_id=eq.' + encodeURIComponent(key) + '&attachment_send_id=eq.' + encodeURIComponent(sendId) + '&limit=1');
+    return rows?.[0] || null;
+  };
+  let rows, recovered = false;
+  if (sendId) {
+    const existing = await lookup();
+    if (existing) { rows = [existing]; recovered = true; }
+  }
+  if (!rows) {
+    try {
+      rows = await sb('/rest/v1/messages?select=' + FIELDS, { method: 'POST', body, prefer: 'return=representation' });
+      if (!rows?.length) throw new Error('automod_block');
+    } catch (error) {
+      if (!sendId) throw error;
+      const existing = await lookup().catch(() => null);
+      if (!existing) throw error;
+      rows = [existing]; recovered = true;
+    }
+  }
   if (A !== sessionState || myId() !== sessionOwner) return;
   const m = mapMsg(rows[0]), th = A.threads[key];
   if (th && !th.some((x) => x.id === m.id)) th.push(m);
-  if (window.SQ_PUSH && typeof window.SQ_PUSH.dispatch === 'function') {
+  if (!recovered && window.SQ_PUSH && typeof window.SQ_PUSH.dispatch === 'function') {
     void window.SQ_PUSH.dispatch(m.id).catch((error) => console.warn('Push dispatch failed:', error?.message || error));
   }
 }
@@ -3259,6 +3280,7 @@ function clearImageDraft() {
   draftGeneration++;
   imageDraft.clear();
   uploadedDraftImages.clear();
+  pendingImagePublication = null;
   imageProgress = '';
 }
 function syncDraftScope() {
@@ -3272,11 +3294,11 @@ function syncDraftScope() {
 function imageDraftHTML() {
   const items = imageDraft.snapshot();
   if (!items.length && !imageProgress) return '';
-  return `<div class="draft-header"><b>Anexos · ${items.length}/5</b><small>${esc(imageProgress || 'Imagens prontas para enviar')}</small></div>
+  return `<div class="draft-header"><b>Anexos · ${items.length}/5</b><small>${esc(imageProgress || (pendingImagePublication ? 'Envio não confirmado. Envie novamente para conferir.' : 'Imagens prontas para enviar'))}</small></div>
     <div class="draft-images">${items.map(item => `<div class="draft-image">
       <img src="${esc(item.url)}" alt="Prévia da imagem anexada">
       <b dir="auto" title="${esc(item.file.name)}">${esc(item.file.name)}</b>
-      <button type="button" data-act="remove-image" data-id="${item.id}" aria-label="Remover imagem ${esc(item.file.name)}" ${imageDraft.busy?'disabled':''}>×</button>
+      <button type="button" data-act="remove-image" data-id="${item.id}" aria-label="Remover imagem ${esc(item.file.name)}" ${imageDraft.busy || pendingImagePublication?'disabled':''}>×</button>
     </div>`).join('')}</div>`;
 }
 function syncImageDraft() {
@@ -3289,6 +3311,7 @@ async function addDraftImages(files) {
   syncDraftScope();
   const state = A, key = curKey(), owner = myId(), generation = draftGeneration;
   if (imageDraft.busy) return;
+  if (pendingImagePublication) return toast('Confirme o envio anterior antes de adicionar imagens.');
   imageProgress = 'Preparando imagens…';
   const adding = imageDraft.add(files);
   syncImageDraft();
@@ -3307,6 +3330,7 @@ async function addDraftImages(files) {
 }
 function pickImage() {
   if (!A || !curKey() || A.sending || imageDraft.busy || showRules(serverOfChan(curKey()))) return;
+  if (pendingImagePublication) return toast('Confirme o envio anterior antes de adicionar imagens.');
   if (imageDraft.snapshot().length >= imageDraft.limit) return toast('Você pode anexar até 5 imagens por mensagem.');
   const key = curKey(), state = A, owner = myId(), generation = draftGeneration;
   const f = document.createElement('input'); f.type = 'file'; f.multiple = true;
@@ -3344,6 +3368,7 @@ async function sendImages() {
   state.sending = true;
   imageProgress = 'Preparando envio…'; syncImageDraft();
   try {
+    if (!pendingImagePublication) {
     const classified = [];
     for (const item of batch.items) {
       const cached = uploadedDraftImages.get(item.id);
@@ -3386,13 +3411,20 @@ async function sendImages() {
     if (!current()) return;
     const sensitivity = ['sexual','graphic'].filter(x => categories.has(x)).join('+') || 'none';
     const [first,...extra] = attachments;
+    pendingImagePublication = {id:crypto.randomUUID(), draft, text:draft.trim() || '📷 Imagem', first, extra, sensitivity};
+    }
+    const publication = pendingImagePublication;
     imageProgress = 'Publicando mensagem…'; syncImageDraft();
-    await sendTo(key, draft.trim() || '📷 Imagem', first.path, first.alt, sensitivity, extra);
+    await sendTo(key, publication.text, publication.first.path, publication.first.alt, publication.sensitivity, publication.extra, publication.id);
     if (!current()) return;
-    imageDraft.finish(batch,true); uploadedDraftImages.clear();
-    if (A.draft === draft) { A.draft = ''; const input = document.getElementById('msg'); if (input) input.value = ''; }
+    imageDraft.finish(batch,true); uploadedDraftImages.clear(); pendingImagePublication = null;
+    if (A.draft === publication.draft) { A.draft = ''; const input = document.getElementById('msg'); if (input) input.value = ''; }
   } catch (e) {
-    if (current()) toast(e?.message === 'upload_failed' ? 'Não foi possível enviar as imagens. Tente novamente.' : errText(e));
+    if (current()) {
+      // An explicit 4xx rejection (except a uniqueness conflict or timeout) is not an ambiguous publish.
+      if (pendingImagePublication && ((e?.status >= 400 && e?.status < 500 && ![408,409,425,429].includes(e.status)) || e?.message === 'automod_block')) pendingImagePublication = null;
+      toast(pendingImagePublication ? 'Não foi possível confirmar o envio. Tente novamente sem duplicar a mensagem.' : e?.message === 'upload_failed' ? 'Não foi possível enviar as imagens. Tente novamente.' : errText(e));
+    }
   } finally {
     state.sending = false;
     if (A === state && owner === myId() && curKey() === key && draftGeneration === generation) {
@@ -7012,7 +7044,7 @@ function appAction(act, el, ev) {
     case 'get-app': window.open('/baixar', '_blank', 'noopener'); return;
     case 'toast-soon': toast(el.dataset.msg || 'Isso chega em breve'); return;
     case 'remove-image':
-      if (imageDraft.remove(Number(el.dataset.id))) { uploadedDraftImages.delete(Number(el.dataset.id)); syncImageDraft(); document.getElementById('msg')?.focus({preventScroll:true}); }
+      if (!pendingImagePublication && imageDraft.remove(Number(el.dataset.id))) { uploadedDraftImages.delete(Number(el.dataset.id)); syncImageDraft(); document.getElementById('msg')?.focus({preventScroll:true}); }
       return;
     case 'attach': pickImage(); return;
     case 'toast-gift': {
