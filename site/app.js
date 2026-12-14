@@ -4334,11 +4334,11 @@ function modalHTML(m = A.modal) {
     const srv = curServer();
     if (m.view === 'new') {
       title = 'Criar evento'; label = 'Criar evento';
-      body = mField('ev-t', 'Nome do evento', 'evTitle', m.evTitle, { ph: 'Ex.: Noite de jogos', max: 80 }) + mField('ev-p', 'Local (opcional)', 'evPlace', m.evPlace, { ph: 'Ex.: Canal de voz Geral', max: 80 }) + `<div class="mf"><label for="ev-d">Data e hora</label><input id="ev-d" data-mf type="datetime-local" data-app-bind="m:evWhen" value="${esc(m.evWhen)}"></div>` + mField('ev-x', 'Descrição (opcional)', 'evDesc', m.evDesc, { area: true, max: 500 });
+      body = mField('ev-t', 'Nome do evento', 'evTitle', m.evTitle, { ph: 'Ex.: Noite de jogos', max: 80 }) + mField('ev-p', 'Local (opcional)', 'evPlace', m.evPlace, { ph: 'Ex.: Canal de voz Geral', max: 80 }) + `<div class="mf"><label for="ev-d">Data e hora (horário local)</label><input id="ev-d" data-mf type="datetime-local" data-app-bind="m:evWhen" value="${esc(m.evWhen)}"></div>` + mField('ev-x', 'Descrição (opcional)', 'evDesc', m.evDesc, { area: true, max: 500 });
     } else {
       title = 'Eventos do servidor';
       const fmt = (d) => new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-      body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small></div><div class="evb"><button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button>${srv && serverCan('manage_events', srv) ? `<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
+      body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small></div><div class="evb"><button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button><button type="button" class="mbtn ghost" data-act="event-calendar" data-id="${e.id}">Salvar no calendário</button>${srv && serverCan('manage_events', srv) ? `<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
       foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${srv && serverCan('manage_events', srv) ? '<button type="button" class="mbtn" data-act="event-new">Criar evento</button>' : ''}`;
     }
   } else if (m.type === 'thread') {
@@ -4425,6 +4425,33 @@ async function loadServerAuditLog(m, reset) {
     if (m.items == null) m.items = [];
   }
   render();
+}
+function downloadEvent(e) {
+  const stamp = date => date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const field = value => String(value || '').replace(/([\\;,])/g, '\\$1').replace(/\r\n?|\n/g, '\\n');
+  const encoder = new TextEncoder();
+  function fold(line) {
+    let result = '', bytes = 0;
+    for (const ch of line) {
+      const size = encoder.encode(ch).length;
+      if (bytes + size > 75) { result += '\r\n '; bytes = 1; }
+      result += ch;
+      bytes += size;
+    }
+    return result;
+  }
+  const calendar = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Shiqi//Eventos//PT-BR',
+    'BEGIN:VEVENT', 'UID:' + e.id + '@shiqi.com.br', 'DTSTAMP:' + stamp(new Date()),
+    'DTSTART:' + stamp(new Date(e.starts_at)), 'SUMMARY:' + field(e.title),
+    'LOCATION:' + field(e.place), 'DESCRIPTION:' + field(e.description),
+    'END:VEVENT', 'END:VCALENDAR', ''].map(fold).join('\r\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([calendar], { type: 'text/calendar;charset=utf-8' }));
+  link.download = 'shiqi-evento.ics';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 async function loadEvents(m) {
   const s = curServer(); if (!s) return;
@@ -4921,7 +4948,7 @@ async function modalSubmit() {
     const when = m.evWhen ? new Date(m.evWhen) : null;
     if (m.evTitle.trim().length < 2) return modalErr('Dê um nome ao evento (de 2 a 80 letras).');
     if (!when || isNaN(when)) return modalErr('Escolha a data e a hora do evento.');
-    if (when.getTime() < Date.now() - 300000) return modalErr('A data do evento precisa ser no futuro.');
+    if (when.getTime() <= Date.now()) return modalErr('A data do evento precisa ser no futuro.');
     return run(async () => { await rpc('create_event', { p_server: s.id, p_title: m.evTitle.trim(), p_description: m.evDesc.trim(), p_place: m.evPlace.trim(), p_starts: when.toISOString() }); if (A.modal === m) { m.view = 'list'; m.busy = false; m.items = null; render(); loadEvents(m); toast('Evento criado'); } });
   }
   if (m.type === 'block') {
@@ -5493,7 +5520,20 @@ function modalAct(act, el, ev) {
     case 'events': { if (!curServer()) { toast('Abra um servidor para ver os eventos.'); return true; } const m = A.modal = { type: 'events', view: 'list', items: null, err: '', busy: false, evTitle: '', evPlace: '', evDesc: '', evWhen: '' }; render(); loadEvents(m); return true; }
     case 'event-new': if (A.modal) { A.modal.view = 'new'; A.modal.err = ''; render(); focusModal(); } return true;
     case 'event-int': { const m = A.modal, id = el.dataset.id; rpc('toggle_event_interest', { p_event: id }).then(() => loadEvents(m)).catch((e) => toast(errText(e))); return true; }
-    case 'event-del': { const m = A.modal, id = el.dataset.id; rpc('delete_event', { p_event: id }).then(() => { toast('Evento excluído'); loadEvents(m); }).catch((e) => toast(errText(e))); return true; }
+    case 'event-calendar':
+    case 'event-del': {
+      const m = A.modal, event = m?.items?.find(item => item.id === el.dataset.id);
+      if (m?.type !== 'events' || !event) return true;
+      if (el.dataset.act === 'event-calendar') { downloadEvent(event); return true; }
+      if (!serverCan('manage_events', curServer()) || m.deleting ||
+          !window.confirm('Excluir “' + event.title + '”? Esta ação é permanente.')) return true;
+      m.deleting = true;
+      rpc('delete_event', { p_event: event.id }).then(() => {
+        toast('Evento excluído');
+        if (A.modal === m) return loadEvents(m);
+      }).catch(e => toast(errText(e))).finally(() => { m.deleting = false; });
+      return true;
+    }
     case 'bans': { const s = curServer(); if (!s || !serverCan('ban_members', s)) return true; const m = A.modal = { type: 'bans', serverId: s.id, items: null, err: '', busy: false }; render(); rpc('list_bans', { p_server: s.id }).then((r) => { if (A.modal === m) { m.items = r || []; render(); } }).catch((e) => { if (A.modal === m) { m.items = []; m.err = errText(e); render(); } }); return true; }
     case 'cancel-unban':
       if (A.modal?.type === 'bans' && !A.modal.busy) { A.modal.confirmUnban = null; render(); }

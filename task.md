@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — bots de comandos no Preview
+> Última atualização em 2026-12-13 — agenda de eventos no Preview
+
+## 2026-12-13 — Agenda de eventos
+
+- Reutilizados eventos, interesse e lembretes. Formulário recusa horários passados, exclusão exige confirmação e exportação ICS gera uma cópia sem sincronização. Sem mudança de banco.
+- ECC e OpenDesign. 11 testes server*.js e 515 verificações Chromium com serviços simulados. Cartão isolado em 320, 375 e 1280 px. Pendentes importação em calendário real, celular físico e presença confirmada distinta de interesse.
 
 ## 2026-12-13 — Bots de comandos
 

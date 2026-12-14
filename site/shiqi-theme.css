@@ -984,3 +984,9 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .bot-editor .mf{display:grid;gap:6px;min-width:0;margin-bottom:12px}
 .bot-editor :is(input,select,textarea){width:100%;max-width:100%;min-width:0}
 .bot-editor textarea{resize:vertical}
+
+.evrow .evtx { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .evrow { flex-direction: column; align-items: stretch; }
+  .evrow .evb .mbtn { min-height: 44px; white-space: normal; }
+}
