@@ -10,6 +10,7 @@ on:
       - 'task.md'
       - 'tests/**'
       - 'supabase/migrations/**'
+      - 'supabase/functions/chat-upload-cleanup/**'
       - '.github/workflows/site-smoke.yml'
   pull_request:
     paths:
@@ -17,6 +18,7 @@ on:
       - 'site/**'
       - 'tests/**'
       - 'supabase/migrations/**'
+      - 'supabase/functions/chat-upload-cleanup/**'
       - '.github/workflows/site-smoke.yml'
   workflow_dispatch:
 
@@ -40,6 +42,8 @@ jobs:
         run: npm install --no-save --no-package-lock playwright
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Run chat attachment unit tests
+        run: node tests/chat-attachment-draft.test.js && node tests/chat-image-optimization.test.js
       - name: Run site smoke tests
         run: node tests/smoke.js
       - name: Run Mercado Pago contract tests
@@ -89,6 +93,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Check chat upload cleanup Edge Function types
+        run: deno check supabase/functions/chat-upload-cleanup/index.ts
       - name: Check Web Push Edge Function types
         run: deno check supabase/functions/web-push/index.ts
       - name: Check GIF search Edge Function types
