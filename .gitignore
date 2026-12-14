@@ -7,3 +7,6 @@ tests/out/
 .vercel/
 supabase/.temp/
 supabase/.branches/
+
+# Build do Rust (gerado, nunca versionar)
+services/core/target/
