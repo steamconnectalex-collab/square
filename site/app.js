@@ -113,6 +113,7 @@ function saveSession(d) {
 }
 function clearSession() {
   clearImageDraft();
+  clearAttachmentCache();
   S.session = null; S.profile = null;
   store.del('sq.session'); store.del('sq.profile');
 }
@@ -310,6 +311,7 @@ let pendingAppReturn = null;
 
 function render(o = {}) {
   syncDraftScope();
+  syncAttachmentCacheScope();
   const returningTool = A?.settingsParent && !A.modal ? A.settingsParent.returnTool : null;
   const ae = document.activeElement;
   const msgs = document.getElementById('msgs');
@@ -1054,7 +1056,17 @@ const ONLINE_MS = 150000;
 const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,extra_attachments,thread_of';
 const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', sensitivity: r.attachment_sensitivity || 'none', extra: Array.isArray(r.extra_attachments) ? r.extra_attachments.slice(0,4) : [], thread: r.thread_of || null });
 const ATT_URL_CACHE = new Map();
+const ATT_URL_PENDING = new Map();
 const ATT_IMAGE_SIZE = new Map();
+let attachmentCacheScope = null, attachmentCacheEpoch = 0;
+function clearAttachmentCache() {
+  attachmentCacheEpoch++; ATT_URL_CACHE.clear(); ATT_URL_PENDING.clear(); ATT_IMAGE_SIZE.clear();
+  IMAGE_VIEWER = null;
+}
+function syncAttachmentCacheScope() {
+  const scope = JSON.stringify([myId(), A ? curKey() : '']);
+  if (scope !== attachmentCacheScope) { clearAttachmentCache(); attachmentCacheScope = scope; }
+}
 let IMAGE_VIEWER = null;
 function imageViewerHTML() {
   if (!IMAGE_VIEWER) return '';
@@ -1085,23 +1097,34 @@ function openImageViewer(src, alt) {
   render();
 }
 async function signedAttachmentUrl(path) {
-  if (!path || typeof path !== 'string') throw new Error('invalid_attachment_path');
+  if (!path || typeof path !== 'string' || !myId()) throw new Error('invalid_attachment_path');
+  syncAttachmentCacheScope();
+  const epoch = attachmentCacheEpoch, owner = myId();
   const cached = ATT_URL_CACHE.get(path);
   if (cached && cached.expiresAt > Date.now()) return cached.url;
+  const pending = ATT_URL_PENDING.get(path);
+  if (pending) return pending;
   const encoded = path.split('/').map(encodeURIComponent).join('/');
-  const result = await sb('/storage/v1/object/sign/attachments/' + encoded, { method: 'POST', body: { expiresIn: 3600 } });
-  const signed = result && (result.signedURL || result.signedUrl);
-  if (!signed || typeof signed !== 'string') throw new Error('attachment_signing_failed');
-  const url = /^https:\/\//i.test(signed) ? signed : C.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1' + (signed.startsWith('/') ? signed : '/' + signed);
-  ATT_URL_CACHE.set(path, { url, expiresAt: Date.now() + 50 * 60 * 1000 });
-  return url;
+  const request = (async () => {
+    const result = await sb('/storage/v1/object/sign/attachments/' + encoded, { method:'POST',body:{expiresIn:3600} });
+    if (epoch !== attachmentCacheEpoch || owner !== myId()) throw new Error('attachment_scope_changed');
+    const signed = result && (result.signedURL || result.signedUrl);
+    if (!signed || typeof signed !== 'string') throw new Error('attachment_signing_failed');
+    const url = /^https:\/\//i.test(signed) ? signed : C.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1' + (signed.startsWith('/') ? signed : '/' + signed);
+    if (ATT_URL_CACHE.size >= 256 && !ATT_URL_CACHE.has(path)) ATT_URL_CACHE.delete(ATT_URL_CACHE.keys().next().value);
+    ATT_URL_CACHE.set(path,{url,expiresAt:Date.now()+50*60*1000});
+    return url;
+  })();
+  ATT_URL_PENDING.set(path,request);
+  try { return await request; }
+  finally { if (ATT_URL_PENDING.get(path) === request) ATT_URL_PENDING.delete(path); }
 }
 async function hydrateAttachmentImages(root = $root) {
   if (!root || !root.querySelectorAll) return;
   const nodes = Array.from(root.querySelectorAll('[data-att-path]'));
   for (const node of nodes) {
     const path = node.dataset.attPath;
-    if (!path || node.dataset.attLoading === '1' || node.dataset.attReady === '1') continue;
+    if (!path || node.dataset.attLoading === '1' || node.dataset.attReady === '1' || node.dataset.act === 'att-show') continue;
     node.dataset.attLoading = '1';
     signedAttachmentUrl(path).then((url) => {
       if (!node.isConnected) return;
@@ -3275,7 +3298,11 @@ async function shrinkMax(file, max) {
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
   try { c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); } finally { bmp.close?.(); }
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('img'))), 'image/jpeg', 0.82));
+  const encode = quality => new Promise((res, rej) => c.toBlob((b) => (b && b.type === 'image/jpeg' ? res(b) : rej(new Error('img'))), 'image/jpeg', quality));
+  let blob = await encode(0.82);
+  if (blob.size > 512*1024) { const smaller = await encode(0.74); if (smaller.size < blob.size) blob = smaller; }
+  c.width = c.height = 1;
+  return blob;
 }
 function clearImageDraft() {
   draftGeneration++;
@@ -6999,8 +7026,8 @@ function appAction(act, el, ev) {
     case 'sensitive-show': { A.sensitiveOk = A.sensitiveOk || {}; A.sensitiveOk[String(el.dataset.id)] = 1; paintMsgs('keep'); return; }
     case 'fav-srv': { const l = favList(), i = l.indexOf(el.dataset.id); if (i >= 0) l.splice(i, 1); else l.push(el.dataset.id); try { localStorage.setItem('sq.favsrv.' + myId(), JSON.stringify(l)); } catch (e) { /* ok */ } toast(i >= 0 ? 'Removido dos favoritos.' : 'Servidor favoritado: fica no topo da lista.'); A.pop = null; render(); return; }
     case 'spoiler': el.classList.toggle('open'); return;
-    case 'att-show': { const path = el.dataset.attPath; signedAttachmentUrl(path).then((url) => openImageViewer(url, el.dataset.alt || 'Imagem enviada')).catch(() => toast('Não foi possível carregar esta imagem.')); return true; }
-    case 'image-open': { const url = el.dataset.src; if (url) openImageViewer(url, el.dataset.alt || 'Imagem enviada'); else signedAttachmentUrl(el.dataset.attPath).then((src) => openImageViewer(src, el.dataset.alt || 'Imagem enviada')).catch(() => toast('Não foi possível carregar esta imagem.')); return true; }
+    case 'att-show': { const path = el.dataset.attPath; signedAttachmentUrl(path).then((url) => { if(el.isConnected) openImageViewer(url, el.dataset.alt || 'Imagem enviada'); }).catch(() => {if(el.isConnected) toast('Não foi possível carregar esta imagem.');}); return true; }
+    case 'image-open': { signedAttachmentUrl(el.dataset.attPath).then((src) => {if(el.isConnected) openImageViewer(src, el.dataset.alt || 'Imagem enviada');}).catch(() => {if(el.isConnected) toast('Não foi possível carregar esta imagem.');}); return true; }
     case 'image-close': if (ev && ev.target && ev.target.closest('.img-lb-stage')) return true; IMAGE_VIEWER = null; render(); return true;
     case 'image-zoom-in': imageZoom(0.25); return true;
     case 'image-zoom-out': imageZoom(-0.25); return true;
