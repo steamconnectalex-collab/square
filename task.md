@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — boas-vindas da comunidade no Preview
+> Última atualização em 2026-12-13 — aceite de regras no Preview
+
+## 2026-12-13 — Aceite das regras
+
+- Publicação opcional e independente dos atalhos. Membros que entram após a ativação precisam aceitar a versão vigente para enviar mensagens e entrar na voz. Revisões preservam o início da exigência. Auditoria de publicação, desativação e aceite. Convite de voz aguarda o aceite.
+- Migrações 20261214025000 e 20261214025100 no Preview. ECC e OpenDesign. Teste SQL com quatro perfis sintéticos e rollback, 531 verificações Chromium com serviços simulados, 15 testes de servidor e boas-vindas. Cartão isolado em 320, 375 e 1280 px. Pendentes celular físico, duas sessões reais e revisão de outras interações.
 
 ## 2026-12-13 — Boas-vindas da comunidade
 

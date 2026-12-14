@@ -400,6 +400,17 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       }
       if (fn === 'delete_event') { world.events = world.events.filter(e => e.id !== body.p_event); return send(204, null); }
       if (fn === 'create_event') { world.events.push({ revision: 0, id: 'ev' + (world.events.length + 1), title: body.p_title, description: body.p_description, place: body.p_place, starts_at: body.p_starts }); return send(200, 'ev1'); }
+      if (fn === 'my_server_rules') return send(200,world.policies || {});
+      if (fn === 'accept_server_rules') {
+        const p=world.policies[body.p_server];
+        if (body.p_version!==p.version) return send(400,{message:'rules_changed'});
+        p.pending=false;
+        return send(200,p);
+      }
+      if (fn === 'publish_server_rules') {
+        world.policies[body.p_server]=body.p_text?{version:'v1',text:body.p_text,pending:false}:null;
+        return send(200,world.policies[body.p_server]);
+      }
       if (fn === 'community_guides') return send(200,world.guides || {});
       if (fn === 'save_community_welcome') {
         world.guides ||= {};
@@ -1036,11 +1047,20 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.keyboard.press('Escape');
   await page.screenshot({ path: OUT + '/2d-servidor.png' });
   // explorar
+  world.policies={pub1:{version:'v1',pending:true,text:'Respeito <img>!'}};
   await page.click('[data-act="srv-explore"]');
   await page.waitForSelector('.exrow');
   ok('Explorar lista servidores públicos', /Servidor Aberto/.test(await page.textContent('.exrow')));
   await page.click('[data-act="explore-join"]');
   await page.waitForFunction(() => document.querySelectorAll('.x-rail .rt[data-act="srv-open"]').length === 2, null, { timeout: 5000 });
+  await page.waitForSelector('[data-act="rules-accept"]',{timeout:5000});
+  ok('regras exibidas como texto', (await page.innerText('.rule-text')).includes('<img>') && !await page.locator('.rule-text img').count());
+  await page.click('.mfoot [data-act="modal-close"]');
+  await page.click('[data-act="rules-open"]');
+  await page.click('[data-act="rules-accept"]');
+  await page.waitForSelector('[data-act="rules-accept"]',{state:'detached',timeout:5000});
+  ok('aceite registrado', !world.policies.pub1.pending);
+  await page.click('[data-act="community-welcome"]');
   await page.waitForSelector('.welcome-card',{timeout:5000});
   ok('boas-vindas com texto seguro e sem canal duplicado', (await page.innerText('.welcome-card')).includes('Olá <img>!') && !await page.locator('.welcome-card img').count() && await page.locator('.welcome-card button').count()===1);
   await page.click('.welcome-card button');
@@ -1403,6 +1423,15 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
   await settingsTab('guide');
+  await page.fill('[data-guide="policy"]','Respeito');
+  page.once('dialog',d=>d.accept());
+  await page.click('[data-act="rules-publish"]');
+  await page.waitForSelector('[data-act="rules-off"]',{timeout:5000});
+  ok('regras publicadas',world.policies[roleServerId].text==='Respeito');
+  page.once('dialog',d=>d.accept());
+  await page.click('[data-act="rules-off"]');
+  await page.waitForSelector('[data-act="rules-off"]',{state:'detached',timeout:5000});
+  ok('aceite desativado',world.policies[roleServerId]===null);
   await page.selectOption('[data-guide="rules"]',firstText.id);
   await page.selectOption('[data-guide="news"]',firstText.id);
   await page.fill('[data-guide="welcome"]','Bem-vindos!');

@@ -29,3 +29,33 @@ test('entrada comum exibe o cartão apenas para novo membro com mensagem configu
     assert.ok(!other.A.modal);
   }
 });
+
+test('convite com regras pendentes aguarda aceite e retoma a sala indicada',async()=>{
+  const ctx=scenario(false);
+  const server=ctx.curServer();
+  server.policy={pending:true,version:'v1'};
+  server.voice=[{id:'sala'}];
+  ctx.toast=()=>{};
+  ctx.rpc=async(name,args)=>{
+    assert.equal(name,'accept_server_rules');
+    assert.equal(args.p_version,'v1');
+    return {version:'v1',pending:false};
+  };
+  vm.runInNewContext(source.slice(source.indexOf('function showRules('),source.indexOf('function communityHTML(')),ctx);
+  await ctx.enterCommunity('s',{voice_channel_id:'sala'});
+  assert.equal(ctx.A.modal.type,'rules');
+  assert.ok(!ctx.called);
+  await ctx.rulesAction(ctx.A.modal,'rules-accept');
+  assert.equal(ctx.called,'sala');
+  assert.ok(!ctx.A.modal);
+});
+test('aceite no primeiro ingresso continua para as boas-vindas',async()=>{
+  const ctx=scenario(false);
+  ctx.curServer().policy={pending:true,version:'v1'};
+  ctx.toast=()=>{};
+  ctx.rpc=async()=>({version:'v1',pending:false});
+  vm.runInNewContext(source.slice(source.indexOf('function showRules('),source.indexOf('function communityHTML(')),ctx);
+  await ctx.enterCommunity('s');
+  await ctx.rulesAction(ctx.A.modal,'rules-accept');
+  assert.equal(ctx.A.modal.type,'welcome');
+});

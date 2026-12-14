@@ -971,6 +971,8 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
+  rules_changed: 'As regras mudaram. Reabra o painel para consultar a versão atual.',
+  rules_required: 'Aceite as regras do servidor para participar.',
   event_changed: 'O evento mudou ou já começou. Feche e abra Eventos novamente para atualizar.',
   automod_block:'Mensagem bloqueada pelo AutoMod. A moderação pode consultar o texto.',
   automod_term:'Esta mensagem contém um termo bloqueado pelo servidor.',
@@ -1252,6 +1254,42 @@ function chatHooks(key){
   }
   return cache.rows;
 }
+function showRules(s,voiceId=null,firstJoin=false) {
+  if (!s?.policy?.pending) return false;
+  A.modal={type:'rules',serverId:s.id,version:s.policy.version,voiceId,firstJoin};
+  render(); focusModal();
+  return true;
+}
+async function rulesAction(m,act) {
+  const s=curServer();
+  if (!s || m?.serverId!==s.id || m.busy) return;
+  const accept=act==='rules-accept';
+  if (accept ? m.type!=='rules' : m.section!=='guide' || !serverCan('manage_server',s)) return;
+  const content=act==='rules-publish' ? $root.querySelector('[data-guide="policy"]').value.trim() : '';
+  if (act==='rules-publish' && !content) return toast('Escreva as regras antes de publicar.');
+  if (!accept && !window.confirm(content ? 'Publicar esta versão e exigir o aceite dos membros sujeitos às regras?' : 'Desativar a exigência de aceite para todos?')) return;
+  m.busy=true; m.err='';
+  try {
+    const policy=await rpc(accept?'accept_server_rules':'publish_server_rules',accept ?
+      {p_server:s.id,p_version:m.version} : {p_server:s.id,p_version:act==='rules-publish' && m.guideDraft?.policy!==undefined ? m.policyVersion : s.policy?.version || null,p_text:content});
+    if (A?.modal!==m || curServer()?.id!==s.id) return;
+    curServer().policy=policy;
+    if (accept) {
+      A.modal=null; render(); toast('Regras aceitas');
+      if (m.voiceId && curServer().voice.some(c=>c.id===m.voiceId)) {
+        A.vpage=m.voiceId; render(); await voiceJoin(m.voiceId);
+      } else if (m.firstJoin && curServer().guide?.welcome) {
+        A.modal={type:'welcome',serverId:s.id}; render(); focusModal();
+      }
+    } else {
+      if (m.guideDraft) delete m.guideDraft.policy;
+      toast(content?'Regras publicadas':'Aceite desativado');
+    }
+  } catch(e) {
+    m.err=errText(e);
+    if (String(e.message).includes('rules_changed')) await loadWorld(()=>{});
+  } finally { m.busy=false; if (A?.modal===m) render(); }
+}
 function communityHTML(m,s) {
   if (!serverCan('manage_server',s)) return '';
   const active = !!s.guide;
@@ -1272,6 +1310,14 @@ function communityHTML(m,s) {
       <p class="mnote">${s.text.length ? 'Excluir um canal escolhido desativa os atalhos.' : 'Crie um canal de texto para começar.'}</p>
       <div class="guide-actions"><button type="button" class="mbtn" data-act="guide-save" ${m.busy || !s.text.length ? 'disabled' : ''}>${active ? 'Salvar comunidade' : 'Ativar comunidade'}</button>
       ${active ? '<button type="button" class="mbtn ghost" data-act="guide-off">Desativar comunidade</button>' : ''}</div>
+    </section>
+    <section class="community-guide rules-config">
+      <h4>Aceite das regras · ${s.policy ? 'Ativo' : 'Desativado'}</h4>
+      <p class="mnote">Quem entrar após a ativação poderá ler os canais disponíveis. Para enviar mensagens e entrar em chamadas, será necessário aceitar esta versão. Alterar o texto exige novo aceite desse grupo.</p>
+      <label class="mf">Regras do servidor<textarea data-guide="policy" maxlength="2000" rows="5" placeholder="Descreva o que todos devem respeitar.">${esc(m.guideDraft?.policy ?? s.policy?.text ?? '')}</textarea></label>
+      <p class="mnote">O aceite funciona independentemente dos atalhos da comunidade. Use o botão abaixo para publicar as regras.</p>
+      <div class="guide-actions"><button type="button" class="mbtn" data-act="rules-publish">Publicar regras</button>
+      ${s.policy ? '<button type="button" class="mbtn ghost" data-act="rules-off">Desativar aceite</button>' : ''}</div>
     </section>`;
 }
 async function saveGuide(m,enable) {
@@ -1876,7 +1922,7 @@ const dmPeer = (key) => A.friends.find((f) => f.dm === key) || (A.dmUser[key] &&
 async function loadWorld(paint) {
   const w = A;
   try {
-    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows, guides] = await Promise.all([
+    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows, guides, policies] = await Promise.all([
       sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public,icon_path,banner_path,accent_color,gradient_start,gradient_end,tags,games&order=created_at.asc')
         .catch(() => sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc')
           .catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'))),
@@ -1891,7 +1937,8 @@ async function loadWorld(paint) {
         .catch(() => sb('/rest/v1/server_roles?select=id,server_id,name,color,position,permissions,is_default,created_at&order=position.desc').catch(() => [])),
       sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => []),
       sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => null),
-      rpc('community_guides',{}).catch(()=>null)
+      rpc('community_guides',{}).catch(()=>null),
+      rpc('my_server_rules',{}).catch(()=>null)
     ]);
     const other = (f) => (f.user_a === myId() ? f.user_b : f.user_a);
     const ids = Array.from(new Set(mem.map((m) => m.user_id).concat(fr.map(other), blk.map((b) => b.blocked), dmm.map((m) => m.user_id), [myId()])));
@@ -1959,6 +2006,7 @@ async function loadWorld(paint) {
         id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null,
         iconPath: s.icon_path || '', bannerPath: s.banner_path || '',
         accentColor: s.accent_color || '#6E5BE0', gradientStart: s.gradient_start || '#D9CDF2', gradientEnd: s.gradient_end || '#9D8CCF',
+        policy: policies?.[s.id] || null,
         guide: guides?.[s.id] || null,
         tags: Array.isArray(s.tags) ? s.tags : [], games: Array.isArray(s.games) ? s.games : [],
         owner: s.owner_id, pub: !!s.is_public, mine: s.owner_id === myId(), users: people.length,
@@ -2662,6 +2710,7 @@ function voicePermissionRevoked() { if (!VC) return; voiceLeave(true, true); loa
 async function voiceJoin(ch) {
   if (VC && VC.ch === ch) return;
   const voiceServer = SERVERS.find((server) => server.voice.some((channel) => channel.id === ch));
+  if (voiceServer && showRules(voiceServer,ch)) return;
   if (voiceServer) await rpc('cleanup_stale_temporary_memberships', { p_server: voiceServer.id }).catch(() => {});
   if (VC && SPV('warn_switch', true) && !window.confirm('Você já está em um canal de voz. Sair dele e entrar neste?')) return;
   if (VC) {
@@ -2953,6 +3002,7 @@ function updateTyping() {
   el.textContent = !names.length ? '' : names.length === 1 ? names[0] + ' está digitando…' : names.length === 2 ? names[0] + ' e ' + names[1] + ' estão digitando…' : 'Várias pessoas estão digitando…';
 }
 async function sendTo(key, text, img, alt, sensitivity = 'none') {
+  if (serverOfChan(key)?.policy?.pending) throw new Error('rules_required');
   const body = { channel_id: key, content: text };
   if (img) {
     body.attachment_path = img;
@@ -3002,7 +3052,7 @@ async function chooseImageSensitivity() {
 }
 async function sendImage(file) {
   const key = A.channel;
-  if (!key || A.sending) return;
+  if (!key || A.sending || showRules(serverOfChan(key))) return;
   if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('Use uma imagem JPG, PNG, WebP ou GIF.');
   if (file.type === 'image/gif' && file.size > 3 * 1024 * 1024) return toast('O GIF é muito grande (máximo 3 MB).');
   if (file.size > 15 * 1024 * 1024) return toast('A imagem é muito grande (máximo 15 MB).');
@@ -3038,7 +3088,7 @@ async function sendImage(file) {
 async function doSend() {
   const key = A.channel;
   const text = A.draft.trim();
-  if (!text || !key || A.sending) return;
+  if (!text || !key || A.sending || showRules(serverOfChan(key))) return;
   A.sending = true;
   A.draft = ''; A.emojiOpen = false;
   const input = document.getElementById('msg'); if (input) { input.value = ''; input.focus({ preventScroll: true }); }
@@ -3068,6 +3118,7 @@ async function enterCommunity(id,result={}) {
   await loadWorld(() => {});
   if (A!==w) return;
   afterJoin(id,'Você entrou no servidor');
+  if (curServer()?.policy?.pending && curServer().id===id && showRules(curServer(),result.voice_channel_id,!joined)) return;
   if (result.voice_channel_id) {
     const target = result.voice_channel_id;
     A.vpage = target; render(); await voiceJoin(target);
@@ -3269,6 +3320,7 @@ function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if(d.automod===true) return 'AutoMod · reincidência';
   if (action === 'server.updated') {
+    if(d.rules) return ({accept:'Regras aceitas',publish:'Regras publicadas',off:'Aceite desativado'}[d.rules] || 'Regras') + ' · ' + String(d.version).slice(0,8);
     if(d.community) return d.community==='off'?'Comunidade desativada':'Atalhos da comunidade configurados';
     if(d.bot) return 'Bot · '+({create:'Criado',enable:'Ativado',pause:'Suspenso',edit:'Editado',delete:'Excluído'}[d.bot]||'Atualizado');
     if(d.hook) return 'Webhook · '+({configure:'Destino ou identidade atualizado',create:'Criado',pause:'Pausado',resume:'Reativado',rotate:'Chave substituída',delete:'Excluído'}[d.hook]||'Atualizado');
@@ -4446,6 +4498,14 @@ function modalHTML(m = A.modal) {
     '</div>';
     foot = '<button type="button" class="mbtn ghost" data-act="audit-clear" '+(m.loading?'disabled':'')+'>Limpar filtros</button><button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
 
+  } else if (m.type === 'rules') {
+    const srv=curServer(), policy=srv?.id===m.serverId && srv.policy;
+    title='Regras do servidor';
+    const current=policy && policy.version===m.version;
+    body=current ? `<section class="welcome-card"><h3>${esc(srv.name)}</h3><p class="rule-text" tabindex="0">${esc(policy.text)}</p></section>
+      ${policy.pending?'<p class="mnote">Aceite para enviar mensagens e entrar em chamadas.</p>':''}` : '<p class="mnote">Esta versão não está mais disponível.</p>';
+    foot='<button type="button" data-mf class="mbtn ghost" data-act="modal-close">Fechar</button>' +
+      (current && policy.pending ? `<button type="button" class="mbtn" data-act="rules-accept" ${m.busy?'disabled':''}>Li e aceito</button>` : '');
   } else if (m.type === 'welcome') {
     const srv=curServer();
     title='Boas-vindas';
@@ -4477,7 +4537,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !(m.type==='welcome'||m.type==='hook-feed'||m.type==='incidents'||(m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !(m.type==='rules'||m.type==='welcome'||m.type==='hook-feed'||m.type==='incidents'||(m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -5189,6 +5249,14 @@ function modalAct(act, el, ev) {
       box.querySelector('.hook-preview').textContent=box.querySelector('[data-hook-icon]').value;
       return true;
     }
+    case 'rules-open': {
+      const s=curServer();
+      if (s?.policy) { A.modal={type:'rules',serverId:s.id,version:s.policy.version}; render(); focusModal(); }
+      return true;
+    }
+    case 'rules-publish':
+    case 'rules-off':
+    case 'rules-accept': rulesAction(A.modal,act); return true;
     case 'community-welcome': {
       const s=curServer();
       if (s?.guide) { A.modal={type:'welcome',serverId:s.id}; render(); focusModal(); }
@@ -5923,7 +5991,7 @@ function srvColHTML(s) {
     ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
   </div>` : '';
   return `<div class="srvh"><button type="button" class="srvn" data-act="srvmenu" aria-haspopup="true" aria-expanded="${!!menu}"><span>${esc(s.name)}</span>${ic(D.down, 14, '#33333A', 2.2)}</button>${serverCan('manage_invites', s) ? '<button type="button" class="hov sq" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">' + ic(D.userPlus, 18, '#33333A', 1.7) + '</button>' : ''}${menu}</div>
-  <div class="cnav">${communityLinks(s)}${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
+  <div class="cnav">${s.policy?nav('rules-open',D.shield,s.policy.pending?'Aceitar regras':'Regras do servidor'):''}${communityLinks(s)}${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
   <hr class="chr0">
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
   ${cs.text ? '' : channelList('text')}
@@ -6671,6 +6739,7 @@ $root.addEventListener('change', (e) => {
   }
   if (t.dataset.guide && A.modal?.section==='guide') {
     A.modal.guideDraft ||= {};
+    if (t.dataset.guide==='policy' && A.modal.guideDraft.policy===undefined) A.modal.policyVersion=curServer().policy?.version || null;
     A.modal.guideDraft[t.dataset.guide]=t.value;
     return;
   }
