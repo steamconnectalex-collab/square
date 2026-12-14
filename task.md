@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-14 — salvamento do banner no Preview
+> Última atualização em 2026-12-14 — diretório de aplicativos no Preview
+
+## 2026-12-14 — Diretório de aplicativos
+
+- Menu do servidor e Configurações abrem o catálogo para quem gerencia o servidor. Busca, categorias, instalados, revisão do canal e da resposta, ativação e remoção com auditoria. Edição em Bots.
+- Quatro comandos internos com resposta configurável (!guia, !ajuda, !agenda e !grupo). Sem execução externa ou leitura dinâmica dos eventos.
+- Migração 20261214040000 aplicada apenas ao Preview. Teste SQL com rollback aprovado, 32 testes Node e 557 verificações no Chromium com API simulada passaram. Pendente validação integrada com contas reais no Preview antes da aprovação.
 
 ## 2026-12-14 — Salvamento do banner e barra de ações
 

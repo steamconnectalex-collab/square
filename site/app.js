@@ -332,6 +332,7 @@ function render(o = {}) {
   }
   const views = { home: homeView, login: loginView, register: registerView, verify: verifyView, forgot: forgotView, forgotSent: forgotSentView, newPass: newPassView, passDone: passDoneView, approve: approveView, guestUnavailable: guestUnavailableView, app: appView };
   $root.innerHTML = (views[S.view] || loginView)();
+  if(A?.modal?.section==='directory') filterDirectory(A.modal);
   if (o.top) window.scrollTo(0, 0);
   Object.keys(snap.scroll).forEach((id) => {
     const el = id.startsWith('key:')
@@ -971,6 +972,9 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
+  app_already_installed:'Aplicativo já instalado.', app_command_taken:'Outro bot já usa esse comando nesse canal.',
+  invalid_app_reply:'Preencha a resposta com até 500 caracteres.', app_not_installed:'A instalação mudou. Reabra o diretório.',
+  bot_limit:'Limite de bots atingido.', invalid_permission_scope:'Confira o canal e suas permissões.',
   verification_required: 'Confira os requisitos de participação do servidor.',
   rules_changed: 'As regras mudaram. Reabra o painel para consultar a versão atual.',
   rules_required: 'Aceite as regras do servidor para participar.',
@@ -1412,6 +1416,101 @@ function communityLinks(s) {
     return c ? `<button type="button" class="cn" data-act="chan" data-id="${esc(c.id)}" title="# ${esc(c.name)}">${ic(icon,20)}<span>${label}</span></button>` : '';
   }).join('');
 }
+const appCatalog = [
+  {key:'welcome',name:'Guia da comunidade',group:'Comunidade',command:'!guia',icon:'users',
+    desc:'Apresente os canais e as regras a quem acabou de chegar.',reply:'Boas-vindas! Veja as regras e os anúncios nos atalhos do servidor.'},
+  {key:'help',name:'Central de ajuda',group:'Suporte',command:'!ajuda',icon:'shield',
+    desc:'Explique onde pedir ajuda e como falar com a equipe.',reply:'Precisa de ajuda? Descreva sua dúvida para a equipe sem compartilhar dados pessoais.'},
+  {key:'agenda',name:'Agenda do servidor',group:'Comunidade',command:'!agenda',icon:'calendar',
+    desc:'Oriente os membros a consultar a programação do servidor.',reply:'Abra Eventos na barra lateral para ver os próximos encontros e confirmar sua presença.'},
+  {key:'team',name:'Encontro de jogadores',group:'Jogos',command:'!grupo',icon:'spark',
+    desc:'Oriente quem procura companhia para jogar.',reply:'Procurando grupo? Informe o jogo, a plataforma e o horário em que você pode jogar.'}
+];
+function directoryHTML(m,s) {
+  if (!serverCan('manage_server',s) || m.serverId!==s.id) return '';
+  if (!m.installed) return m.busy ? '<p role="status">Consultando aplicativos…</p>' :
+    '<button class="mbtn" type="button" data-act="directory-retry">Tentar novamente</button>';
+  const fold=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const cards=appCatalog.map(a=>{
+    const bot=m.installed[a.key];
+    const label=bot ? (bot.enabled?'Ativo':'Suspenso') : a.group;
+    const command=bot?.command || a.command;
+    const channel=s.text.find(c=>c.id===bot?.channel);
+    const open=m.appKey===a.key;
+    return `<article class="directory-item" data-search="${esc(fold([a.name,a.group,command,bot?.name||''].join(' ')))}" data-group="${a.group}" data-installed="${!!bot}">
+      <div class="directory-top"><span class="directory-icon">${ic(D[a.icon],22,'currentColor')}</span>
+        <small>${label}</small></div>
+      <h4>${a.name}</h4><p>${a.desc}</p>
+      <button type="button" class="directory-more" data-act="directory-details" data-key="${a.key}" aria-expanded="${open}">
+        <code>${esc(command)}</code>${open?'Fechar':bot?'Gerenciar':'Ver detalhes'} ${ic(open?D.down:D.chevR,14,'currentColor')}</button>
+      ${open ? `<div class="directory-detail">
+        ${bot ? `<b>${esc(bot.name)} · ${channel?'# '+esc(channel.name):'Canal indisponível'}</b><p>${esc(bot.reply)}</p>
+          <button type="button" class="mbtn" data-act="directory-manage" data-section="bots">Editar em Bots</button>
+          <button type="button" class="mbtn ghost" data-act="directory-remove" data-key="${a.key}">Remover app</button>` :
+        `<label class="mf">Canal de texto<select data-directory-channel>
+          <option value="">Escolha um canal</option>${s.text.map(c=>`<option value="${esc(c.id)}" ${m.appDraft?.channel===c.id?'selected':''}># ${esc(c.name)}</option>`).join('')}</select></label>
+        <label class="mf">Resposta ao comando<textarea rows="4" maxlength="500" data-directory-reply>${esc(m.appDraft?.reply ?? a.reply)}</textarea></label>
+        <p><b>Permissões</b></p>
+        <p>O bot identifica o comando exato e responde apenas no canal escolhido. Guarda as 10 respostas mais recentes e não envia dados a terceiros.</p>
+        <p>Usa uma das 10 vagas de bots do servidor.</p>
+        <button type="button" class="mbtn" data-act="directory-install" data-key="${a.key}" ${!s.text.length||m.busy?'disabled':''}>Autorizar e ativar</button>`}
+      </div>` : ''}
+    </article>`;
+  }).join('');
+  return `<section class="app-directory"><h3>Diretório de aplicativos</h3>
+    <p class="mnote">Bots de comandos da Shiqi para ${esc(s.name)}. ${Object.keys(m.installed).length} de ${appCatalog.length} instalados.</p>
+    <div class="directory-filters">
+      <label class="mf">Buscar<input type="search" data-directory-query value="${esc(m.appQuery||'')}" placeholder="Nome ou comando"></label>
+      <label class="mf">Categoria<select data-directory-filter>${['Todos','Instalados','Comunidade','Suporte','Jogos'].map(x=>`<option ${m.appGroup===x?'selected':''}>${x}</option>`).join('')}</select></label>
+    </div>
+    <div class="directory-grid">${cards}</div>
+    <p role="status" data-directory-empty hidden>Nenhum aplicativo encontrado. Revise a busca ou a categoria.</p>
+    <div class="guide-actions"><button type="button" class="mbtn ghost" data-act="directory-manage" data-section="bots">Gerenciar bots</button>
+    <button type="button" class="mbtn ghost" data-act="directory-manage" data-section="hooks">Gerenciar webhooks</button></div></section>`;
+}
+function filterDirectory(m) {
+  const query=(m.appQuery||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  let count=0;
+  for(const card of $root.querySelectorAll('.directory-item')) {
+    const match=!m.appGroup || m.appGroup==='Todos' || m.appGroup===card.dataset.group ||
+      (m.appGroup==='Instalados' && card.dataset.installed==='true');
+    card.hidden=!match || !card.dataset.search.includes(query);
+    if(!card.hidden) count++;
+  }
+  const empty=$root.querySelector('[data-directory-empty]');
+  if(empty) empty.hidden=count>0;
+}
+async function directoryAction(m,op,el) {
+  const s=curServer();
+  if (!s || m?.section!=='directory' || s.id!==m.serverId || m.busy || !serverCan('manage_server',s)) return;
+  const args={p_server:s.id,p_action:op};
+  if(op!=='list') {
+    const app=appCatalog.find(a=>a.key===el.dataset.key);
+    if(!app || m.appKey!==app.key) return;
+    args.p_key=app.key;
+    if(op==='install') {
+      const box=el.closest('.directory-item');
+      args.p_channel=box.querySelector('[data-directory-channel]').value;
+      args.p_reply=box.querySelector('[data-directory-reply]').value.trim();
+      if(!args.p_channel || !args.p_reply) return toast('Escolha o canal e preencha a resposta.');
+    } else {
+      args.p_id=m.installed[app.key]?.id;
+      if(!args.p_id || !window.confirm('Remover '+app.name+' e suas respostas recentes deste servidor?')) return;
+    }
+  }
+  m.busy=true; m.err=''; render();
+  try {
+    const items=await rpc('server_app_directory',args);
+    if(A?.modal!==m) return;
+    m.installed=items;
+    if(op!=='list') {
+      m.appDraft=null; m.appKey=null; A.chatHooks=null;
+      toast(op==='install'?'Aplicativo ativado':'Aplicativo removido');
+    }
+  } catch(e) {m.err=errText(e);}
+  finally {m.busy=false;if(A?.modal===m) render();}
+}
+
 const botActions={create:'Criar bot',edit:'Salvar e suspender',enable:'Ativar',pause:'Suspender',delete:'Excluir'};
 function botsHTML(m,s){
   if(!serverCan('manage_server',s)||m.serverId!==s.id) return '';
@@ -3406,6 +3505,7 @@ function serverAuditDetail(row) {
     if(d.verification!=null) return 'Verificação · '+verificationLevels[d.verification];
     if(d.rules) return ({accept:'Regras aceitas',publish:'Regras publicadas',off:'Aceite desativado'}[d.rules] || 'Regras') + ' · ' + String(d.version).slice(0,8);
     if(d.community) return d.community==='off'?'Comunidade desativada':'Atalhos da comunidade configurados';
+    if(d.directory) return (d.directory==='install'?'Aplicativo instalado · ':'Aplicativo removido · ')+d.app;
     if(d.bot) return 'Bot · '+({create:'Criado',enable:'Ativado',pause:'Suspenso',edit:'Editado',delete:'Excluído'}[d.bot]||'Atualizado');
     if(d.hook) return 'Webhook · '+({configure:'Destino ou identidade atualizado',create:'Criado',pause:'Pausado',resume:'Reativado',rotate:'Chave substituída',delete:'Excluído'}[d.hook]||'Atualizado');
     if(d.emote) return (d.kind==='emoji'?'Emoji':'Figurinha')+' · '+(d.emote==='add'?'Adição':'Exclusão');
@@ -3536,7 +3636,7 @@ function profileExternalConnectionsHTML(modal) {
 }
 
 const settingsIcons = () => ({
-  overview: D.grid, guide:D.users, bots:D.shield, hooks:D.gear, emotes:D.spark, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
+  overview: D.grid, directory:D.apps, guide:D.users, bots:D.shield, hooks:D.gear, emotes:D.spark, appearance: D.spark, community: D.hash, members: D.users, permissions: D.shield,
   'moderation-center':D.shield, progression:D.shield,automod:D.shield,guard:D.shield, invites: D.mail, 'server-roles': D.badge, 'audit-log': D.threads, bans: D.leave,
   ownership: D.userPlus, danger: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>'
 });
@@ -4207,14 +4307,14 @@ function modalHTML(m = A.modal) {
       ['overview', 'Visão geral'],
       ['appearance', 'Aparência'],
       ['community', 'Características'],
-      ...(serverCan('manage_server',s)?[['guide','Comunidade'],['emotes','Emojis e figurinhas'],['hooks','Integrações'],['bots','Bots']]:[]),
+      ...(serverCan('manage_server',s)?[['guide','Comunidade'],['directory','Diretório de apps'],['emotes','Emojis e figurinhas'],['hooks','Integrações'],['bots','Bots']]:[]),
       ['members', 'Membros'],
       ...(serverCan('manage_invites', s) ? [['invites','Convites']] : []),
       ...(serverCan('manage_channels', s) ? [['permissions', 'Canais e permissões']] : [])
     ];
     title = 'Configurações do servidor';
     label = section === 'danger' ? 'Excluir servidor' : 'Salvar alterações';
-    const admin = ['guide','bots','hooks','emotes','members', 'permissions','invites','ownership'].includes(section);
+    const admin = ['directory','guide','bots','hooks','emotes','members', 'permissions','invites','ownership'].includes(section);
     body = `<div class="server-settings-layout${admin || section === 'danger' ? ' no-preview' : ''}">
       <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">${m.invitesOnly ? 'Administração' : 'Identidade'}</span>
@@ -4254,7 +4354,7 @@ function modalHTML(m = A.modal) {
             <div><b>Servidor público</b><small>${d.isPublic ? 'Pode aparecer em Explorar.' : 'Fica fora de Explorar.'}</small></div>
             <button type="button" class="mtog${d.isPublic ? ' on' : ''}" data-act="server-settings-public" aria-label="Servidor público" aria-pressed="${!!d.isPublic}"><i></i></button>
           </div>
-        ` : section === 'guide' ? communityHTML(m,s) : section === 'bots' ? botsHTML(m,s) : section === 'hooks' ? hooksHTML(m,s) : section === 'emotes' ? emoteSettings(m,s) : section === 'invites' ? inviteAdminHTML(m, s)
+        ` : section === 'directory' ? directoryHTML(m,s) : section === 'guide' ? communityHTML(m,s) : section === 'bots' ? botsHTML(m,s) : section === 'hooks' ? hooksHTML(m,s) : section === 'emotes' ? emoteSettings(m,s) : section === 'invites' ? inviteAdminHTML(m, s)
           : section === 'ownership' && s.mine ? ownershipHTML(m, s)
           : admin ? settingsAdminHTML(s, m) : `
           <div class="server-settings-danger">
@@ -4643,7 +4743,7 @@ function modalHTML(m = A.modal) {
     const badge = server && server.iconPath
       ? '<img src="' + esc(serverAssetUrl(server.iconPath)) + '" alt="">'
       : '<span>' + esc((server && server.name || 'S').slice(0, 1).toUpperCase()) + '</span>';
-    const actions = ['guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverProfileHasChanges(m)
+    const actions = ['directory','guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverProfileHasChanges(m)
       ? '<span class="server-settings-footer-spacer"></span><button type="button" class="mbtn" data-act="modal-close">Concluir</button>'
       : settingsFooter || (showSubmit
       ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.section === 'danger' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>`
@@ -5460,6 +5560,17 @@ function modalAct(act, el, ev) {
     }
     case 'guide-save':
     case 'guide-off': saveGuide(A.modal,act==='guide-save'); return true;
+    case 'directory-details': {
+      const m=A.modal;
+      if(!m || m.busy) return true;
+      m.appKey=m.appKey===el.dataset.key?null:el.dataset.key;
+      m.appDraft=null; m.err=''; render();
+      $root.querySelector('.directory-more[aria-expanded="true"]')?.scrollIntoView({block:'nearest'});
+      return true;
+    }
+    case 'directory-manage': return modalAct('server-settings-tab',el,ev);
+    case 'directory-retry': directoryAction(A.modal,'list'); return true;
+    case 'directory-install': case 'directory-remove': directoryAction(A.modal,act.slice(10),el); return true;
     case 'bot-action': botAction(A.modal,el.dataset.op,el); return true;
     case 'hook-action': hookAction(A.modal,el.dataset.operation,el.dataset.id,el); return true;
     case 'hook-hide': A.modal.hookSecret=null; render(); return true;
@@ -5470,11 +5581,12 @@ function modalAct(act, el, ev) {
       if (m?.type !== 'server-settings' || m.busy || !s || m.serverId !== s.id) return true;
       if (m.invitesOnly && section !== 'invites') return true;
       if (['overview','appearance','community','members'].includes(section) ||
-          (['guide','bots','hooks','emotes'].includes(section) && serverCan('manage_server',s)) || (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
+          (['directory','guide','bots','hooks','emotes'].includes(section) && serverCan('manage_server',s)) || (section === 'invites' && serverCan('manage_invites', s)) || (section === 'ownership' && s.mine) ||
           (section === 'permissions' && serverCan('manage_channels', s)) || (section === 'danger' && s.mine)) {
         m.nickId=''; m.picked=null; m.batchRole=''; m.section = section; m.err = ''; m.confirmName = ''; m.recipient = ''; m.revokeCode = '';
         m.hookSecret=null; m.hooks=null;
-        if(section==='bots'){m.bots=null;render();botAction(m,'list');}
+        if(section==='directory'){ m.installed=null; m.appKey=null; m.appDraft=null; directoryAction(m,'list'); }
+        else if(section==='bots'){m.bots=null;render();botAction(m,'list');}
         else if(section==='hooks') hookAction(m,'list');
         else if (section === 'invites') refreshInvites(m); else render();
         $root.querySelector('.server-settings-tab.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -6178,7 +6290,7 @@ function srvColHTML(s) {
     ${serverCan('view_audit_log', s) ? `<button type="button" class="pi" data-act="audit-log">${ic(D.shield, 16)}Registro de auditoria</button>` : ''}
     ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
     ${serverCan('manage_events', s) ? `<button type="button" class="pi" data-act="event-create">${ic(D.calendar, 16)}Criar evento</button>` : ''}
-    ${s.mine ? `<button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div>` : ''}<button type="button" class="pi" data-act="server-notifications">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="server-privacy">${ic(D.shield, 16)}Config. de privacidade</button>
+    ${serverCan('manage_server',s) ? `<button type="button" class="pi" data-act="settings-shortcut" data-section="directory">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div>` : ''}<button type="button" class="pi" data-act="server-notifications">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="server-privacy">${ic(D.shield, 16)}Config. de privacidade</button>
     ${serverCan('ban_members', s) ? `<button type="button" class="pi" data-act="bans">${ic(D.shield, 16)}Ver banidos</button>` : ''}
     ${SPV('dev_mode', false) ? `<button type="button" class="pi" data-act="copy-id" data-id="${esc(s.id)}">Copiar ID do servidor${ic(D.hash || D.plus, 16)}</button>` : ''}
     ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
@@ -6749,6 +6861,11 @@ function onBound(path, el) {
 
 $root.addEventListener('input', (e) => {
   const t = e.target;
+  if(A?.modal?.section==='directory'){
+    const m=A.modal;
+    if(t.hasAttribute('data-directory-query')){m.appQuery=t.value; filterDirectory(m); return;}
+    if(t.hasAttribute('data-directory-reply')){m.appDraft ||= {}; m.appDraft.reply=t.value; return;}
+  }
   if (t.dataset.guide) return trackGuideField(t);
   if (A?.modal?.type === 'bans' && t.id === 'ban-query') {
     A.modal.query = t.value;
@@ -6923,6 +7040,11 @@ $root.addEventListener('wheel', (e) => {
 }, { passive: false });
 $root.addEventListener('change', (e) => {
   const t = e.target;
+  if(A?.modal?.section==='directory'){
+    const m=A.modal;
+    if(t.hasAttribute('data-directory-filter')){m.appGroup=t.value; filterDirectory(m); return;}
+    if(t.hasAttribute('data-directory-channel')){m.appDraft ||= {}; m.appDraft.channel=t.value; return;}
+  }
   if (t.id === 'role-access-select' && A.modal?.type === 'server-roles' && curServer()) {
     A.modal.accessRole = t.value;
     document.getElementById('role-access-result').innerHTML = roleAccessHTML(curServer(), t.value);

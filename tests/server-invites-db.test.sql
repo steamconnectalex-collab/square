@@ -1417,6 +1417,7 @@ alter table public.server_members add column if not exists joined_at timestamptz
 \ir ../supabase/migrations/20261214030000_server_verification.sql
 create table if not exists auth.mfa_factors(user_id uuid, status text);
 \ir ../supabase/migrations/20261214033500_server_asset_uploads.sql
+\ir ../supabase/migrations/20261214040000_app_directory.sql
 
 do $test$
 declare other_server uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); r uuid;

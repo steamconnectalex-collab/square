@@ -87,6 +87,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     if (path === 'server_permission_overrides') return send(200, world.overrides.filter((x) => !q.get('server_id') || x.server_id === q.get('server_id').replace('eq.', '')));
     if (path.startsWith('rpc/')) {
       const fn = path.slice(4);
+      if(fn==='server_app_directory'){
+        world.apps ||= {};
+        if(body.p_action==='install') world.apps[body.p_key]={id:'app1',channel:body.p_channel,enabled:true,command:'!grupo',reply:body.p_reply,name:'Encontro de jogadores'};
+        if(body.p_action==='remove') delete world.apps[body.p_key];
+        return send(200,world.apps);
+      }
       if(fn==="command_bots_admin"){const op=body.p_action;if(op==="create")world.bot={...body.p_data,id:"b1",enabled:false};if(op==="enable"||op==="pause")world.bot.enabled=op==="enable";if(op==="delete")world.bot=null;return send(200,world.bot?[world.bot]:[]);}
       if(fn==='channel_chat_hooks') return send(200,[{id:'web',name:'Agenda',icon:'📅',events:[{body:'<b>Evento</b>',at:'2026-01-01T00:00:00Z'}]}]);
       if(fn==='channel_hook_events') return send(200,[{name:'Agenda',icon:'📅',body:'<b>Evento</b>',at:new Date().toISOString()}]);
@@ -839,6 +845,13 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     await page.waitForSelector('.wlc',{timeout:5000});
   }
   await page.click('[data-act="srvmenu"]');
+  await page.click('.smenu [data-section="directory"]');
+  await page.waitForSelector('.directory-item',{timeout:5000});
+  ok('diretório pelo menu sem alterações pendentes',!await page.isVisible('.server-draft-status') && await page.locator('.directory-icon svg path,.directory-icon svg rect,.directory-icon svg circle').count()>=4);
+  await page.screenshot({path:OUT+'/directory-menu.png'});
+  await page.click('.server-settings-back');
+  await page.waitForSelector('.wlc',{timeout:5000});
+  await page.click('[data-act="srvmenu"]');
   await page.click('.smenu [data-act="event-create"]');
   await page.waitForSelector('#ev-t',{timeout:5000});
   ok('Criar evento abre formulário diretamente',true);
@@ -1515,6 +1528,28 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="guide-off"]');
   await page.waitForSelector('[data-act="guide-off"]',{state:'detached',timeout:5000});
   ok('desativar comunidade remove atalhos', world.guides[roleServerId]===null);
+  await page.setViewportSize(beforeSettings);
+  await settingsTab('directory');
+  await page.waitForSelector('.directory-item',{timeout:5000});
+  await page.selectOption('[data-directory-filter]','Jogos');
+  await page.fill('[data-directory-query]','xyz');
+  ok('busca sem apps',await page.isVisible('[data-directory-empty]'));
+  await page.fill('[data-directory-query]','grupo');
+  await page.click('.directory-more[data-key="team"]');
+  await page.selectOption('[data-directory-channel]',firstText.id);
+  await page.setViewportSize({width:360,height:740});
+  ok('diretório cabe no celular',await page.locator('.server-settings-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  await page.screenshot({path:OUT+'/directory.png'});
+  await page.click('[data-act="directory-install"]');
+  await page.waitForSelector('.directory-item[data-installed="true"]',{timeout:5000});
+  await page.selectOption('[data-directory-filter]','Instalados');
+  await page.fill('[data-directory-query]','');
+  ok('um app instalado',await page.locator('.directory-item:visible').count()===1 && world.apps.team.channel===firstText.id);
+  await page.click('.directory-more[data-key="team"]');
+  page.once('dialog',d=>d.accept());
+  await page.click('[data-act="directory-remove"]');
+  await page.waitForSelector('[data-directory-empty]:visible',{timeout:5000});
+  ok('remoção do aplicativo',!world.apps.team);
   await page.setViewportSize(beforeSettings);
   await settingsTab('bots');
   await page.click('.bot-editor summary');

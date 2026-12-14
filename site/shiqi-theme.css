@@ -1024,3 +1024,21 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .sn-up:has(img) { border-style: solid; border-color: var(--accent); }
 .sn-clear { align-self: center; margin: -6px 0 10px; }
 .server-settings-page-foot[hidden] { display: none !important; }
+
+/* Diretório de aplicativos */
+.directory-filters,.directory-grid{display:grid;gap:14px;margin:18px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.app-directory .mf{display:grid;gap:6px;min-width:0;margin:0 0 10px}
+.app-directory :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid #ddd9eb;border-radius:10px;background:white;color:#292541;font:inherit}
+.directory-item{min-width:0;border:1px solid #e4e1ef;border-radius:16px;padding:17px;background:linear-gradient(150deg,#f6f4ff,white 58%);overflow-wrap:anywhere}
+.directory-item:not([hidden]){display:flex;flex-direction:column}
+.directory-item:has(.directory-detail){grid-column:1/-1;border-color:#9886ed}
+.directory-top,.directory-more{display:flex;align-items:center;gap:8px;justify-content:space-between;color:#5943bb}
+.directory-icon{display:grid;place-items:center;background:#e5dfff;border-radius:13px;width:42px;height:42px}
+.directory-item[data-installed=true] small{color:#167257}
+.directory-item h4{margin:12px 0 4px;font-size:16px}
+.directory-item p{font-size:14px;line-height:1.5;color:#56526a;margin:4px 0 14px;white-space:pre-wrap}
+.directory-more{margin-top:auto;padding:10px 0 0;border:0;border-top:1px solid #efedf7;background:none;font-weight:650;cursor:pointer;min-height:44px}
+.directory-more code{margin-right:auto}
+.directory-more:hover{text-decoration:underline}
+.directory-detail{margin-top:14px}
+.directory-detail .mbtn{margin:4px 0;max-width:100%}
