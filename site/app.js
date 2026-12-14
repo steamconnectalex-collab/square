@@ -1050,7 +1050,7 @@ const imageDraft = window.createChatAttachmentDraft({
 });
 let draftScopeState = null, draftScopeOwner = '', draftScopeKey = '', imageProgress = '', draftGeneration = 0;
 const uploadedDraftImages = new Map();
-let pendingImagePublication = null;
+let pendingImagePublication = null, imageRetrySendId = null;
 let uploadCleanupOwner = '', uploadCleanupAt = 0;
 const ONLINE_MS = 150000;
 const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,extra_attachments,thread_of';
@@ -3269,13 +3269,18 @@ async function sendTo(key, text, img, alt, sensitivity = 'none', extra = [], sen
     if (existing) { rows = [existing]; recovered = true; }
   }
   if (!rows) {
+    if (A !== sessionState || myId() !== sessionOwner) throw new Error('not_authenticated');
     try {
       rows = await sb('/rest/v1/messages?select=' + FIELDS, { method: 'POST', body, prefer: 'return=representation' });
       if (!rows?.length) throw new Error('automod_block');
     } catch (error) {
       if (!sendId) throw error;
-      const existing = await lookup().catch(() => null);
-      if (!existing) throw error;
+      let existing;
+      try { existing = await lookup(); } catch { throw error; }
+      if (!existing) {
+        if (error?.message === 'upload_reservation_expired') throw Object.assign(new Error('upload_reservation_expired'),{status:error.status,confirmedLookup:true});
+        throw error;
+      }
       rows = [existing]; recovered = true;
     }
   }
@@ -3308,7 +3313,7 @@ function clearImageDraft() {
   draftGeneration++;
   imageDraft.clear();
   uploadedDraftImages.clear();
-  pendingImagePublication = null;
+  pendingImagePublication = null; imageRetrySendId = null;
   imageProgress = '';
 }
 function syncDraftScope() {
@@ -3456,17 +3461,18 @@ async function sendImages() {
     if (!current()) return;
     const sensitivity = ['sexual','graphic'].filter(x => categories.has(x)).join('+') || 'none';
     const [first,...extra] = attachments;
-    pendingImagePublication = {id:crypto.randomUUID(), draft, text:draft.trim() || '📷 Imagem', first, extra, sensitivity};
+    pendingImagePublication = {id:imageRetrySendId || crypto.randomUUID(), draft, text:draft.trim() || '📷 Imagem', first, extra, sensitivity};
     }
     const publication = pendingImagePublication;
     imageProgress = 'Publicando mensagem…'; syncImageDraft();
     await sendTo(key, publication.text, publication.first.path, publication.first.alt, publication.sensitivity, publication.extra, publication.id);
     if (!current()) return;
-    imageDraft.finish(batch,true); uploadedDraftImages.clear(); pendingImagePublication = null;
+    imageDraft.finish(batch,true); uploadedDraftImages.clear(); pendingImagePublication = null; imageRetrySendId = null;
     if (A.draft === publication.draft) { A.draft = ''; const input = document.getElementById('msg'); if (input) input.value = ''; }
   } catch (e) {
     if (current()) {
-      if (!retryingPublication && e?.message === 'upload_reservation_expired') {
+      if (e?.message === 'upload_reservation_expired' && e.confirmedLookup && pendingImagePublication) {
+        imageRetrySendId = pendingImagePublication.id;
         pendingImagePublication = null; uploadedDraftImages.clear();
         toast('O envio anterior expirou. Envie novamente para carregar as imagens.');
       } else {
