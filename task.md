@@ -786,3 +786,9 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - Chat de 42 para 48 px, menu inferior de 38 para 42 px. Editar perfil preservado. Recuo calculado pelo diâmetro e espaçamento do avatar. Ajustados contador e testes de navegador.
 - ECC com nove guias e SessionStart verificados. Revisão pelo guia design-review do OpenDesign com capturas locais antes e depois em 360 e 1366 px. Aplicativo OpenDesign ainda em instalação durante a revisão.
 - Chromium com componentes isolados e CSS do site passou nas quatro larguras (360, 390, 768 e 1366 px) em modo normal, compacto e sem avatar. Sintaxe do smoke.js válida. Conferir CI e Preview autenticado.
+
+## 2026-12-14 — Estabilização dos testes de Preview
+
+- O banco temporário de server-invites agora inclui messages.thread_of e event_interest. A advertência anterior à regra recebe horário explícito para evitar empate de timestamps. PGlite executou 881 instruções incluindo rollback. Sem alteração de migrations ou dos bancos hospedados.
+- A faixa de abas móvel reserva 10 px na rolagem horizontal. O arredondamento antes deixava a aba até 0,47 px fora da tela na reprodução local. Conferidas 32 combinações de larguras e posições com a correção. O teste original permanece sem tolerância extra.
+- ECC verificado e OpenDesign com comparação antes/depois de Comunidade no Chromium em 360 px. A borda direita passou de 359,92 para 349,92 px. Conferir workflows do commit no Preview.

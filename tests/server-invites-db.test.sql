@@ -46,6 +46,7 @@ drop table if exists public.server_roles cascade;
 drop table if exists public.server_bans cascade;
 drop table if exists public.server_audit_logs cascade;
 drop table if exists public.messages cascade;
+drop table if exists public.event_interest cascade;
 drop table if exists public.server_events cascade;
 drop table if exists public.server_categories cascade;
 drop table if exists public.voice_members cascade;
@@ -122,6 +123,11 @@ create table public.server_events (
   starts_at timestamptz not null,
   created_at timestamptz not null default now()
 );
+create table public.event_interest (
+  event_id uuid not null references public.server_events(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  primary key (event_id, user_id)
+);
 create table public.server_members (
   server_id uuid not null references public.servers(id),
   user_id uuid not null,
@@ -159,6 +165,7 @@ create table public.messages (
   author_id uuid not null default auth.uid(),
   content text not null,
   attachment_path text,
+  thread_of bigint references public.messages(id),
   created_at timestamptz not null default now()
 );
 
@@ -1568,6 +1575,7 @@ begin
  r:=public.create_server_role_full(s,'Equipe','#5544AA',array['moderate_members'],'solid','','#5544AA','#CCAAFF');
  perform public.assign_server_role(s,b,r,true);
  perform public.moderate_server_member(s,c,'warn','anterior',null);
+ update private.member_actions set created_at=clock_timestamp()-interval '1 minute' where server_id=s and member_id=c and action='warn';
  perform public.warning_settings(s,'{"days":7,"mute_at":2,"minutes":15,"ban_at":3}');
  perform set_config('request.jwt.claim.sub',b::text,true);
  begin
