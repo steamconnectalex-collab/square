@@ -14,6 +14,9 @@
     if (!apiUrl || apiUrl !== config().CORE_API_URL || !token || !path || !blob || !contentType) {
       throw new Error('core_attachment_config_invalid');
     }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 90000);
+    try {
     const response = await fetch(apiUrl.replace(/\/$/, '') + '/v1/attachments/upload', {
       method: 'POST',
       headers: {
@@ -21,7 +24,8 @@
         'content-type': contentType,
         'x-attachment-path': path
       },
-      body: blob
+      body: blob,
+      signal: controller.signal
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -30,6 +34,7 @@
       throw error;
     }
     return result;
+    } finally { clearTimeout(timeout); }
   }
 
   window.SQ_CORE = Object.freeze({ attachmentsEnabled, uploadAttachment });
