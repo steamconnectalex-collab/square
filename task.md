@@ -23,6 +23,7 @@
 - **Regra de plano:** usuário nunca altera a própria coluna `plan` (grant por coluna na `main`; testado).
 - **Decisão da pessoa (2026-12-14):** trabalhar **direto na `main`**, sem branches paralelas (o trabalho do Codex na `preview/isolated-paralelo` não será mesclado sem revisão). **Conflito de regra:** o `agents.md` ainda manda usar branch e PR. Atualizar o `agents.md` para refletir essa decisão depende de confirmação da pessoa.
 - **Regra de migrations:** migration nova só vai para `supabase/migrations/` depois de aprovada e aplicada. Rascunhos ficam em `supabase/pendentes/`.
+- **Alinhamento de nomes de migrations (2026-12-14, commit `bf71eda`):** 12 arquivos já aplicados em produção (8 e 9/12, feitos pelo Codex) estavam com prefixo de data diferente do histórico remoto. Renomeados para os números registrados no Supabase; SQL intocado. O check `Supabase Preview` do GitHub, que falhava por isso, voltou a ficar verde. Ainda não aplicados (correto que não estejam no histórico): `web_push_subscriptions` e `message_attachment_sensitivity`.
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
