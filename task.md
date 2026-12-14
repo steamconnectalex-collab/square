@@ -2,7 +2,29 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-08 (Presentes e GIFs integrados no código; ativação externa pendente)
+> Última atualização: 2026-12-14 (pausa do envio de imagem com prévia; branch de documentação criada; plano de assinaturas registrado)
+
+## Pausa e próximos passos — 2026-12-14
+
+- [~] **Envio de imagem com prévia (PAUSADO):** hoje a imagem é enviada assim que é escolhida (`site/app.js`, função de envio de imagem; pergunta a sensibilidade e publica sem legenda). O comportamento desejado é: miniatura anexada na caixa de texto, a pessoa escreve (opcional) e confirma com Enter ou botão, com ou sem texto. **Não está integrado na `main` nem no branch `shiqi-parallel-dev`.** O trabalho feito pelo Codex até o limite da conta não foi enviado ao GitHub. Retomar só depois que o branch ou os arquivos do Codex forem enviados; não reescrever do zero sem conferir.
+- [ ] **Assinaturas e limites de plano (prioridade máxima):** ver a seção "Plano de assinaturas" abaixo. Antes de cobrar de verdade, exige autorização explícita da pessoa e validação completa (ver `agents.md`).
+- [ ] **Conteúdo original para a loja:** artes, molduras, banners e cards próprios. Substituir os nomes e preços copiados da captura do Marvel Rivals e revisar termos da marca "Costa Neon" antes de abrir ao público.
+- [ ] **Abertura para beta público:** exige teste com duas contas reais, termos e privacidade revisados e o domínio do e-mail funcionando para qualquer destinatário.
+
+### Plano de assinaturas (rascunho para decisão)
+
+- Planos vigentes: Turbo Basic R$ 8,90 mensal / R$ 89,90 anual; Turbo R$ 24,99 mensal / R$ 249,99 anual. Não alterar sem nova orientação.
+- Estado atual: o backend de cobrança (Mercado Pago, somente Sandbox) já atualiza `profiles.plan` para `turbo_basic`, `turbo` ou `free`. Os benefícios anunciados em `site/loja.js` e `site/settings-pages.js` **ainda não são todos aplicados no servidor**. Ex.: o limite de envio anunciado (50 MB e 1 GB) não é aplicado; o envio hoje aceita 15 MB para todos.
+- Regra: cada benefício vendido precisa ser aplicado no banco ou na função de upload (nunca só na tela). Benefício anunciado e não entregue fica marcado como "em breve" ou sai da lista de venda.
+- Regra de negócio já vigente: itens comprados na loja continuam após o fim da assinatura; a assinatura não libera todo o catálogo.
+- Antes de cobrança real: CNPJ ou MEI, termos de assinatura, política de cancelamento e reembolso (direito de arrependimento de 7 dias no comércio online), nota fiscal e validação das credenciais de produção. Nenhuma credencial live sem pedido explícito.
+
+### Branches de trabalho
+
+- `main`: linha permanente (último commit `47f66dd`). Só recebe merge de PR com CI verde.
+- `shiqi-parallel-dev`: **congelado**. Está 430 commits à frente e 570 atrás da `main`, com alterações fora da sua área (config de produção, `auth`). Não fazer merge direto. Qualquer aproveitamento deve ser cópia seletiva, revisada.
+- Novas frentes: uma branch por tema, sempre a partir da `main`, com PR próprio. Uma IA por branch. Migrations e Edge Functions só com aprovação da pessoa.
+- PRs abertos a revisar (não mesclar sem ler o diff): #78, #75 (rascunho), #40, #31, #29, #16 (rascunho).
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
