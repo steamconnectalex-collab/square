@@ -25,14 +25,17 @@ use tracing_subscriber::EnvFilter;
 use uuid::Uuid;
 
 use crate::{
-    attachments::{validate_image, AttachmentError},
+    attachments::{
+        validate_attachment, AttachmentError, FALLBACK_PLAN_LIMIT_BYTES, MAX_UPLOAD_BYTES,
+    },
     auth::{AuthError, SupabaseClaims, SupabaseJwtVerifier},
     sfu::CloudflareSfu,
     sfu_registry::SfuRegistry,
     storage::{StorageError, StorageProxy},
 };
 
-const MAX_REQUEST_BYTES: usize = attachments::MAX_ATTACHMENT_BYTES;
+/// Limite padrão para todas as rotas, exceto o envio de anexos.
+const DEFAULT_REQUEST_BYTES: usize = 15 * 1024 * 1024;
 
 #[derive(Clone)]
 struct AppState {
@@ -673,6 +676,14 @@ async fn me(State(state): State<AppState>, headers: HeaderMap) -> Response {
 /// Não grava nem publica o arquivo; o armazenamento continua sob as policies
 /// e signed URLs do Supabase até a próxima etapa de integração.
 /// Encaminha o upload ao Supabase Storage com o JWT original do usuário.
+/// Limite de envio do plano de quem está logado (vem do banco; falha = plano gratuito).
+async fn plan_limit_for(state: &AppState, token: &str) -> usize {
+    match state.storage.as_ref() {
+        Some(storage) => storage.plan_limit_bytes(token).await,
+        None => FALLBACK_PLAN_LIMIT_BYTES,
+    }
+}
+
 /// A policy attachments_insert_own continua decidindo se o usuário pode gravar.
 async fn upload_attachment(
     State(state): State<AppState>,
@@ -701,14 +712,15 @@ async fn upload_attachment(
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("");
-    let format = match validate_image(&body, content_type) {
-        Ok(format) => format,
+    let max_bytes = plan_limit_for(&state, token).await;
+    let kind = match validate_attachment(&body, content_type, max_bytes) {
+        Ok(kind) => kind,
         Err(AttachmentError::Empty) => return api_error(StatusCode::BAD_REQUEST, "empty_file"),
         Err(AttachmentError::TooLarge) => {
             return api_error(StatusCode::PAYLOAD_TOO_LARGE, "file_too_large")
         }
         Err(AttachmentError::UnsupportedFormat) => {
-            return api_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_image")
+            return api_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_file_type")
         }
         Err(AttachmentError::ContentTypeMismatch) => {
             return api_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "content_type_mismatch")
@@ -728,7 +740,7 @@ async fn upload_attachment(
     };
 
     match storage
-        .upload(&claims.sub, object_path, token, format, &body)
+        .upload(&claims.sub, object_path, token, kind, &body)
         .await
     {
         Ok(()) => (
@@ -760,11 +772,15 @@ async fn upload_attachment(
     }
 }
 
-async fn validate_attachment(
+async fn validate_attachment_route(
     State(state): State<AppState>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    let token = match bearer_token(&headers) {
+        Ok(token) => token,
+        Err(status) => return api_error(status, "unauthorized"),
+    };
     if let Err(status) = authenticate(&headers, &state).await {
         return api_error(
             status,
@@ -781,12 +797,13 @@ async fn validate_attachment(
         .and_then(|value| value.to_str().ok())
         .unwrap_or("");
 
-    match validate_image(&body, declared_type) {
-        Ok(format) => (
+    let max_bytes = plan_limit_for(&state, token).await;
+    match validate_attachment(&body, declared_type, max_bytes) {
+        Ok(kind) => (
             StatusCode::OK,
             Json(json!({
                 "ok": true,
-                "content_type": format.mime_type(),
+                "content_type": kind.mime_type(),
                 "bytes": body.len()
             })),
         )
@@ -796,7 +813,7 @@ async fn validate_attachment(
             api_error(StatusCode::PAYLOAD_TOO_LARGE, "file_too_large")
         }
         Err(AttachmentError::UnsupportedFormat) => {
-            api_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_image")
+            api_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_file_type")
         }
         Err(AttachmentError::ContentTypeMismatch) => {
             api_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "content_type_mismatch")
@@ -910,9 +927,12 @@ async fn main() {
         .route("/v1/voice/sfu/discover", post(voice_sfu_discover))
         .route("/v1/voice/sfu/leave", post(voice_sfu_leave))
         .route("/v1/voice/sfu/renegotiate", post(voice_sfu_renegotiate))
-        .route("/v1/attachments/validate", post(validate_attachment))
-        .route("/v1/attachments/upload", post(upload_attachment))
-        .layer(DefaultBodyLimit::max(MAX_REQUEST_BYTES))
+        .route("/v1/attachments/validate", post(validate_attachment_route))
+        .route(
+            "/v1/attachments/upload",
+            post(upload_attachment).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES)),
+        )
+        .layer(DefaultBodyLimit::max(DEFAULT_REQUEST_BYTES))
         .layer(TraceLayer::new_for_http())
         .with_state(state);
 
@@ -966,6 +986,53 @@ async fn shutdown_signal() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn only_attachment_upload_accepts_bodies_above_the_default_limit() {
+        use axum::{body::Bytes, routing::post, Router};
+        use tokio::net::TcpListener;
+
+        async fn accept(_body: Bytes) -> StatusCode {
+            StatusCode::OK
+        }
+        let app = Router::new()
+            .route("/small", post(accept))
+            .route(
+                "/v1/attachments/upload",
+                post(accept).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES)),
+            )
+            .layer(DefaultBodyLimit::max(DEFAULT_REQUEST_BYTES));
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind test server");
+        let address = listener.local_addr().expect("test server address");
+        let server = tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("test server");
+        });
+
+        let client = reqwest::Client::new();
+        let payload = vec![0u8; DEFAULT_REQUEST_BYTES + 1024];
+        let upload = client
+            .post(format!("http://{address}/v1/attachments/upload"))
+            .body(payload.clone())
+            .send()
+            .await
+            .expect("upload request");
+        assert_eq!(upload.status(), StatusCode::OK);
+
+        // Outras rotas continuam no limite padrão. Se o servidor fechar a conexão
+        // antes de ler tudo, o cliente pode receber erro de rede; isso também
+        // significa que a rota recusou o corpo grande.
+        if let Ok(small) = client
+            .post(format!("http://{address}/small"))
+            .body(payload)
+            .send()
+            .await
+        {
+            assert_eq!(small.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        server.abort();
+    }
 
     #[test]
     fn browser_cors_accepts_only_explicit_http_origins() {
