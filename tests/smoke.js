@@ -579,6 +579,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         return send(200, { gifs: [{ id: 'gif-1', title: 'Raposa dançando', url: 'https://media.giphy.com/media/test/giphy.gif', still_url: 'https://media.giphy.com/media/test/200_s.gif' }] });
       default:
         if (url.pathname.startsWith('/storage/v1/object/public/server-assets/')) return route.fulfill({status:200,headers:cors,contentType:'image/png',body:serverPng});
+        if (world.holdBanner && req.method()==='POST' && url.pathname.endsWith('-banner.png')) {
+          world.bannerRequested=url.pathname;
+          await world.holdBanner;
+        }
         if (world.rejectImage && url.pathname.startsWith('/storage/v1/object/server-assets/')) {
           world.rejectImage=false;
           return send(400,{statusCode:'403',message:'row-level security'});
@@ -1416,6 +1420,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('.server-settings-page');
   const exitPrompt = page.locator('.server-exit-dialog[open]');
   const dirtyNotice = page.locator('.server-draft-status');
+  const saveBar=page.locator('.server-settings-page-foot');
+  ok('abrir configurações oculta barra de salvamento',!await saveBar.isVisible());
   ok('configurações sem edição não mostram aviso', !await dirtyNotice.isVisible());
   const beforeSettings = page.viewportSize();
   await page.setViewportSize({width:1366,height:610});
@@ -1815,7 +1821,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   }
   await settingsTab('overview');
   ok('ferramentas preservam o rascunho', await page.inputValue('#mf-name') === 'Alteração local');
-  ok('editar sinaliza alterações pendentes', await dirtyNotice.isVisible());
+  ok('editar sinaliza alterações pendentes', await dirtyNotice.isVisible() && await saveBar.isVisible());
   await page.keyboard.press('Escape');
   await exitPrompt.waitFor({timeout: 4000});
   ok('Esc protege a edição e foca a opção segura', await exitPrompt.locator('[value="keep"]').evaluate(b => document.activeElement === b));
@@ -1839,7 +1845,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.setViewportSize(desktop);
   ok('continuar editando mantém o rascunho', await page.inputValue('#mf-name') === 'Alteração local');
   await page.fill('#mf-name', 'Clube do Teste');
-  ok('reverter o campo oculta o aviso', !await dirtyNotice.isVisible());
+  ok('reverter o campo oculta o aviso e a barra', !await dirtyNotice.isVisible() && !await saveBar.isVisible());
   await page.click('[data-act="server-settings-public"]');
   await page.click('.server-settings-back');
   await exitPrompt.locator('[value="discard"]').click();
@@ -1852,6 +1858,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#mf-description', 'Descrição temporária');
   ok('prévia do servidor acompanha nome e descrição antes de salvar', await page.locator('.server-preview-identity b').innerText() === 'Nome temporário' && await page.locator('.server-preview-description').innerText() === 'Descrição temporária');
   await page.click('[data-act="server-settings-reset"]');
+  ok('redefinir oculta a barra', !await saveBar.isVisible());
   ok('Redefinir restaura o estado original sem chamar o backend', await page.inputValue('#mf-name') === 'Clube do Teste' && world.serverSettingsCalls.length === 0 && await page.locator('.server-preview-identity b').innerText() === 'Clube do Teste');
   await page.fill('#mf-name', 'Clube do Teste Atualizado');
   await page.fill('#mf-description', 'Uma comunidade para jogar e conversar.');
@@ -1930,6 +1937,20 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('.server-settings-page', { state: 'detached' });
   const savedServer = world.servers.find((x) => x.id === srvId);
   ok('perfil completo é salvo numa única RPC e persiste todos os campos', world.serverSettingsCalls.length === 1 && world.serverSettingsCalls[0].p_name === 'Clube do Teste Atualizado' && world.serverSettingsCalls[0].p_description === 'Uma comunidade para jogar e conversar.' && world.serverSettingsCalls[0].p_is_public === false && savedServer.description === 'Uma comunidade para jogar e conversar.' && savedServer.tags.join(',') === 'Amizade,Competitivo' && savedServer.games.join(',') === 'Minecraft,Valorant' && savedServer.accent_color === '#6655cc' && savedServer.icon_path && savedServer.banner_path);
+  await page.click('[data-act="srvmenu"]');
+  await page.click('[data-act="server-settings"]');
+  await settingsTab('appearance');
+  ok('aparência sem edição não mostra ações', !await saveBar.isVisible());
+  let releaseBanner;
+  world.holdBanner=new Promise(resolve=>{releaseBanner=resolve;});
+  await page.setInputFiles('[data-server-asset="banner"]',{name:'lento.png',mimeType:'image/png',buffer:serverPng});
+  await page.click('.server-settings-page-foot [data-act="modal-submit"]',{timeout:5000});
+  await page.waitForSelector('.server-settings-page-foot [data-act="modal-submit"]:disabled',{timeout:5000});
+  ok('salvar durante envio aguarda sem erro',world.serverSettingsCalls.length===1 && !await page.locator('.server-settings-page .merr').count() && (await saveBar.innerText()).includes('Enviando'));
+  releaseBanner();
+  await page.waitForSelector('.server-settings-page',{state:'detached',timeout:5000});
+  ok('um clique salva exatamente o novo banner',world.serverSettingsCalls.length===2 && world.bannerRequested.endsWith('/'+savedServer.banner_path));
+  world.holdBanner=null;
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-settings"]');
   await page.waitForSelector('.server-settings-page');

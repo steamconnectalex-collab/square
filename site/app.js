@@ -1850,7 +1850,18 @@ window.addEventListener('beforeunload', event => {
   }
 });
 
+function syncProfileFooter(m) {
+  const footer=$root.querySelector('.server-settings-page-foot[data-profile-actions]');
+  if (!footer) return;
+  footer.hidden=!serverProfileHasChanges(m);
+  const status=footer.querySelector('.server-draft-status');
+  if (status) status.textContent=profileStatus(m);
+}
+function profileStatus(m) {
+  return Object.values(m.assetErrors || {}).includes(true) ? 'Enviando imagem…' : 'Alterações não salvas';
+}
 function updateServerSettingsPreview(modal) {
+  syncProfileFooter(modal);
   const status = $root.querySelector('.server-draft-status');
   if (status) status.hidden = !serverHasChanges(modal);
   const root = $root.querySelector('.server-settings-preview');
@@ -4643,8 +4654,8 @@ function modalHTML(m = A.modal) {
         <div class="server-settings-page-brand"><span class="server-settings-page-icon">${badge}</span><div><h1>Configurações do servidor</h1><p>${esc(server ? server.name : '')}</p></div></div>
         <span class="server-settings-page-mark">${ic(D.users,16,'currentColor')}${server.users} ${server.users === 1 ? 'membro' : 'membros'}</span>
       </header>
-      <section class="server-settings-page-main">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</section>
-      <footer class="server-settings-page-foot"><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>Alterações não salvas</span>${actions}</footer>
+      <section class="server-settings-page-main"${m.waitingForImages?' inert':''}>${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</section>
+      <footer class="server-settings-page-foot"${actions===settingsFooter ? ' data-profile-actions'+(serverProfileHasChanges(m)?'':' hidden') : ''}><span class="server-draft-status" role="status"${serverHasChanges(m) ? '' : ' hidden'}>${profileStatus(m)}</span>${actions}</footer>
     </main>`;
   }
   return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type==='incidents' ? ' moderation-modal reports-modal incident-modal' : m.type==='mod-stats' ? ' moderation-modal stats-modal' : m.type==='mod-inbox' ? ' moderation-modal reports-modal inbox-modal' : m.type==='appeals' ? ' moderation-modal appeals-modal '+(m.item?'report-form':'reports-modal') : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'progression' ? ' moderation-modal progression-modal' : m.type==='automod' ? ' moderation-modal am-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -4781,14 +4792,22 @@ function selectCreationIcon(m,file) {
   }
   render();
 }
-async function uploadServerAsset(input) {
+function uploadServerAsset(input) {
+  const m=A.modal, kind=input.dataset.serverAsset, file=input.files?.[0];
+  if (!file || m?.type!=='server-settings' || m.busy || !['icon','banner'].includes(kind)) return;
+  const error=serverImageError(file);
+  if (error) { m.err=error; render(); return; }
+  m.assetJobs ||= {};
+  const job=sendServerAsset(input);
+  m.assetJobs[kind]=job;
+  job.finally(()=>{ if (m.assetJobs[kind]===job) delete m.assetJobs[kind]; });
+}
+async function sendServerAsset(input) {
   const m = A.modal, kind = input.dataset.serverAsset, file = input.files && input.files[0], s = curServer();
   if (!m || m.busy || m.type !== 'server-settings' || !file || !s || m.serverId!==s.id) return;
   const key = kind === 'icon' ? 'iconPath' : kind === 'banner' ? 'bannerPath' : '';
   const previewKey = kind === 'icon' ? 'iconPreviewUrl' : kind === 'banner' ? 'bannerPreviewUrl' : '';
   if (!key) return;
-  m.err=serverImageError(file);
-  if (m.err) { render(); return; }
   input.value='';
   $root.querySelector('.server-settings-page-main > .merr')?.remove();
   if (m[previewKey] && m[previewKey].startsWith('blob:')) URL.revokeObjectURL(m[previewKey]);
@@ -4798,7 +4817,7 @@ async function uploadServerAsset(input) {
   updateServerSettingsPreview(m);
   const thumb = input.closest('.mf') && input.closest('.mf').querySelector('.server-asset-thumb');
   if (thumb) thumb.innerHTML = '<img src="' + esc(m[previewKey]) + '" alt="Prévia local">';
-  const token = crypto.randomUUID();
+  const token = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   const objectPath = serverImagePath(s.id,kind,file,token);
   m.assetUploadTokens = Object.assign({}, m.assetUploadTokens, { [kind]: token });
   try {
@@ -4810,9 +4829,9 @@ async function uploadServerAsset(input) {
     m.draft[key] = objectPath;
     m.uploadedPaths = Array.from(new Set([...(m.uploadedPaths || []), objectPath]));
     m.assetErrors[kind] = false;
-    m.err = '';
+    if (!Object.values(m.assetErrors).includes('failed')) m.err = '';
     updateServerSettingsPreview(m);
-    toast(kind === 'icon' ? 'Ícone enviado. Salve para aplicar.' : 'Banner enviado. Salve para aplicar.');
+    if (!m.busy) toast(kind === 'icon' ? 'Ícone enviado. Salve para aplicar.' : 'Banner enviado. Salve para aplicar.');
   } catch (error) {
     if (A.modal !== m || !m.assetUploadTokens || m.assetUploadTokens[kind] !== token) return;
     m.err = uploadError(error);
@@ -4828,7 +4847,12 @@ async function storageCall(method, path, body, type, bucket) {
   const t = await freshToken(); if (!t) throw { message: 'not_authenticated', status: 401 };
   const h = { apikey: C.SUPABASE_KEY, authorization: 'Bearer ' + t };
   if (type) h['content-type'] = type;
-  let r; try { r = await fetch(C.SUPABASE_URL + '/storage/v1/object/' + (bucket || 'avatars') + '/' + path, { method, headers: h, body }); } catch (e) { throw { message: 'network', status: 0 }; }
+  const controller = new AbortController();
+  const timeout = bucket==='server-assets' ? setTimeout(()=>controller.abort(),90000) : null;
+  let r;
+  try { r = await fetch(C.SUPABASE_URL + '/storage/v1/object/' + (bucket || 'avatars') + '/' + path, { method, headers: h, body, signal:controller.signal }); }
+  catch (e) { throw { message: 'network', status: 0 }; }
+  finally { clearTimeout(timeout); }
   if (!r.ok) {
     const detail=await r.json().catch(()=>null);
     throw {message:'upload_failed',status:Number(detail?.statusCode)||r.status,denied:/row.level security|unauthorized|permission denied/i.test(detail?.message||'')};
@@ -4876,6 +4900,7 @@ function cleanupServerSettingsUploads(modal, keepPaths) {
   });
   modal.uploadedPaths = [];
   modal.assetUploadTokens = {};
+  modal.assetJobs = {};
   modal.iconPreviewUrl = '';
   modal.bannerPreviewUrl = '';
 }
@@ -5148,9 +5173,18 @@ async function modalSubmit() {
         await loadWorld(() => {}); render(); toast('Servidor excluído');
       });
     }
-    if (Object.values(m.assetErrors || {}).includes('failed')) return modalErr('Selecione novamente a imagem que falhou ou remova-a antes de salvar.');
-    if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Aguarde o envio das imagens antes de salvar.');
-    if (['guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverProfileHasChanges(m)) return;
+    if (!serverProfileHasChanges(m)) return;
+    const uploads=Object.values(m.assetJobs || {});
+    if (uploads.length) {
+      m.busy=true;
+      m.waitingForImages=true;
+      render();
+      try { await Promise.all(uploads); }
+      finally { m.busy=false; m.waitingForImages=false; }
+      if (A?.modal!==m) return;
+      if (curServer()?.id!==m.serverId || !serverCan('manage_server',curServer())) return modalErr('Verifique sua permissão para salvar este servidor.');
+    }
+    if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr(m.err || 'Selecione novamente a imagem que falhou ou remova-a antes de salvar.');
     const d = serverSettingsDraftValues(m);
     d.name = String(d.name || '').trim();
     d.description = String(d.description || '').trim();
@@ -5548,7 +5582,7 @@ function modalAct(act, el, ev) {
         const key = kind === 'icon' ? 'iconPath' : 'bannerPath';
         const previewKey = kind === 'icon' ? 'iconPreviewUrl' : 'bannerPreviewUrl';
         if (m[previewKey] && m[previewKey].startsWith('blob:')) URL.revokeObjectURL(m[previewKey]);
-        m[previewKey] = ''; m.draft[key] = ''; if (m.assetErrors) m.assetErrors[kind] = false; if (m.assetUploadTokens) delete m.assetUploadTokens[kind];
+        m[previewKey] = ''; m.draft[key] = ''; if (m.assetErrors) m.assetErrors[kind] = false; if (m.assetUploadTokens) delete m.assetUploadTokens[kind]; if (m.assetJobs) delete m.assetJobs[kind];
         render();
       }
       return true;

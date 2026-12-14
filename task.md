@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-14 — imagens de servidor no Preview
+> Última atualização em 2026-12-14 — salvamento do banner no Preview
+
+## 2026-12-14 — Salvamento do banner e barra de ações
+
+- A prévia local aparece antes da conclusão do envio. Salvar agora aguarda os envios ativos do ícone e banner e persiste o perfil sem outro clique. Timeout de 90 segundos no envio ao Storage. Falha mantém o rascunho e impede salvar caminhos incompletos.
+- Redefinir, Cancelar e Salvar alterações ficam ocultos até haver edição de perfil. Reverter e redefinir ocultam a barra. Preservadas ações de administração e exclusão. ECC, OpenDesign, 32 testes Node, 552 verificações Chromium simuladas incluindo envio lento, e teste SQL de imagens no Preview com rollback. Pendente validação do fluxo atualizado com upload real.
 
 ## 2026-12-14 — Ícone na criação e salvamento do banner
 
