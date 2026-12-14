@@ -14,7 +14,9 @@
       SUPABASE_KEY: 'sb_publishable_CIp2fqI3eX1NG1vPljxYIw_M-LU2YkA',
       FN: 'https://vjkqyqdabypdylhoupha.supabase.co/functions/v1/auth',
       ...(productionHosts.has(host) ? { CORE_API_URL: 'https://shiqi-core-production.up.railway.app' } : {}),
-      CORE_ATTACHMENTS_ENABLED: productionHosts.has(host)
+      CORE_ATTACHMENTS_ENABLED: productionHosts.has(host),
+      // Arquivos além de imagem (PDF, TXT, XML, vídeo). Ligar só depois de Rust, bucket e Supabase Pro publicados.
+      FILE_ATTACHMENTS_ENABLED: false
     };
     return;
   }
@@ -22,7 +24,8 @@
   // Fail closed em domínios desconhecidos: não conecta ao banco de produção.
   window.SQ_CONFIG = {
     ENVIRONMENT_UNCONFIGURED: true,
-    CORE_ATTACHMENTS_ENABLED: false
+    CORE_ATTACHMENTS_ENABLED: false,
+    FILE_ATTACHMENTS_ENABLED: false
   };
   console.error('[Shiqi] Hostname sem configuração de ambiente autorizada:', host);
 })();

@@ -969,8 +969,9 @@ function errText(e) {
 let SERVERS = [];
 let A = null;
 const ONLINE_MS = 150000;
-const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,thread_of';
-const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', sensitivity: r.attachment_sensitivity || 'none', thread: r.thread_of || null });
+const FILES_ON = () => !!(window.SQ_CONFIG && window.SQ_CONFIG.FILE_ATTACHMENTS_ENABLED === true);
+const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,thread_of' + (FILES_ON() ? ',attachment_name,attachment_size,attachment_mime' : '');
+const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', sensitivity: r.attachment_sensitivity || 'none', thread: r.thread_of || null, file: r.attachment_name ? { name: r.attachment_name, size: Number(r.attachment_size) || 0, mime: r.attachment_mime || 'application/octet-stream' } : null });
 const ATT_URL_CACHE = new Map();
 const ATT_IMAGE_SIZE = new Map();
 let IMAGE_VIEWER = null;
@@ -1139,7 +1140,7 @@ function msgBody(m) {
       <div class="server-invite-preview"><div class="server-invite-banner"></div><div class="server-invite-avatar">${esc((invite.serverName || 'S').slice(0,1).toUpperCase())}</div><div class="server-invite-details"><b>${esc(invite.serverName || 'Servidor')}</b><small>Convite de servidor Shiqi</small><span>${expired ? 'Convite expirado' : 'Convite válido'}</span></div><button type="button" class="server-invite-join" data-act="invite-join" data-code="${esc(invite.code)}" ${expired ? 'disabled' : ''}>${expired ? 'Convite expirado' : 'Juntar-se'}</button></div>
     </div>`;
   }
-  let t = m.img && m.text === '📷 Imagem' ? '' : esc(m.text);
+  let t = m.img && (m.text === '📷 Imagem' || (m.file && m.text === '📎 ' + m.file.name)) ? '' : esc(m.text);
   const SPV2 = (k) => (window.SQ_SET ? window.SQ_SET.P(k) : undefined);
   // links clicáveis (só http/https) e, se ligado, um selo com o endereço do site
   t = t.replace(/(https?:\/\/[^\s<]+)/g, (u) => { let host = ''; try { host = new URL(u.replace(/&amp;/g, '&')).hostname.replace(/^www\./, ''); } catch (e) { return u; } return `<a class="lk" href="${u}" target="_blank" rel="noopener noreferrer nofollow">${u}</a>${SPV2('msg_links') !== false && SPV2('msg_attach') !== false ? `<span class="lkchip" title="${esc(host)}">🔗 ${esc(host)}</span>` : ''}`; });
@@ -1148,7 +1149,9 @@ function msgBody(m) {
   t = t.replace(/\|\|([^|]{1,500}?)\|\|/g, (x, a) => (spMode === 'always' || iMod ? `<span class="spoiler open">${a}</span>` : `<button type="button" class="spoiler" data-act="spoiler" aria-label="Spoiler: clique para mostrar">${a}</button>`));
   t = t.replace(/(^|[\s(])@([a-zA-Z0-9_]{2,30})/g, (x, a, u) => a + '<span class="mention' + (u.toLowerCase() === me ? ' me' : '') + '">@' + u + '</span>');
   let img = '';
-  if (m.img) {
+  if (m.img && m.file) {
+    img = fileCardHTML(m);
+  } else if (m.img) {
     const filter = sensitiveImageMode(m);
     const alreadyRevealed = !!(A && A.sensitiveOk && A.sensitiveOk[String(m.id)]);
     const canReveal = !!filter && !filter.ageRestricted && filter.mode === 'blur';
@@ -2417,13 +2420,18 @@ function updateTyping() {
   const names = Object.keys(A.typing).filter((k) => k.startsWith(key + '|') && now - A.typing[k].t < 5000).map((k) => A.typing[k].name);
   el.textContent = !names.length ? '' : names.length === 1 ? names[0] + ' está digitando…' : names.length === 2 ? names[0] + ' e ' + names[1] + ' estão digitando…' : 'Várias pessoas estão digitando…';
 }
-async function sendTo(key, text, img, alt, sensitivity = 'none') {
+async function sendTo(key, text, img, alt, sensitivity = 'none', file = null) {
   const body = { channel_id: key, content: text };
   if (img) {
     body.attachment_path = img;
     body.attachment_sensitivity = ['none', 'sexual', 'graphic', 'sexual+graphic'].includes(sensitivity) ? sensitivity : 'none';
   }
   if (img && alt) body.attachment_alt = alt;
+  if (img && file) {
+    body.attachment_name = file.name;
+    body.attachment_size = file.size;
+    body.attachment_mime = file.mime;
+  }
   const rows = await sb('/rest/v1/messages?select=' + FIELDS, { method: 'POST', body, prefer: 'return=representation' });
   const m = mapMsg(rows[0]), th = A.threads[key];
   if (th && !th.some((x) => x.id === m.id)) th.push(m);
@@ -2441,18 +2449,73 @@ async function shrinkMax(file, max) {
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('img'))), 'image/jpeg', 0.82));
 }
+// Tipos de arquivo além de imagem. Só valem com FILE_ATTACHMENTS_ENABLED ligado.
+const FILE_MIME_BY_EXT = { pdf: 'application/pdf', txt: 'text/plain', xml: 'application/xml', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif';
+const FILE_ACCEPT = IMAGE_ACCEPT + ',.pdf,.txt,.xml,.mp4,.webm,.mov,application/pdf,text/plain,application/xml,text/xml,video/mp4,video/webm,video/quicktime';
+const fileExt = (name) => String(name || '').split('.').pop().toLowerCase();
+const cleanFileName = (name) => String(name || 'arquivo').replace(/[\u0000-\u001f\u007f\\/]/g, '_').trim().slice(0, 200) || 'arquivo';
+function fmtFileSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+  if (n < 1073741824) return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+  return (n / 1073741824).toFixed(1) + ' GB';
+}
+// Cartão de arquivo: nunca abre o arquivo na tela; o botão Baixar força o download como anexo.
+function fileCardHTML(m) {
+  const f = m.file, ext = fileExt(f.name).slice(0, 4).toUpperCase() || 'ARQ';
+  const filter = sensitiveImageMode(m);
+  if (filter && filter.mode === 'block') return `<div class="sensitive-media blocked" role="group" aria-label="${esc(filter.label)}"><span class="sensitive-media-icon" aria-hidden="true">◉</span><span class="sensitive-media-label"><b>${esc(filter.label)}</b><small>Arquivo ocultado conforme suas preferências.</small></span></div>`;
+  const warn = filter ? `<small class="fcard-warn">Marcado como sensível. Confira antes de baixar.</small>` : '';
+  return `<div class="fcard" data-file-path="${esc(m.img)}"><span class="fcard-ext" aria-hidden="true">${esc(ext)}</span><span class="fcard-info"><b>${esc(f.name)}</b><small>${esc(fmtFileSize(f.size))} · ${esc(f.mime)}</small>${warn}</span><button type="button" class="fcard-dl" data-act="file-download" data-file-path="${esc(m.img)}" data-name="${esc(f.name)}" aria-label="Baixar ${esc(f.name)}">Baixar</button></div>`;
+}
+// Escolhe arquivos (um ou vários). Cada arquivo vira uma mensagem, enviada em sequência.
 function pickImage() {
-  const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/jpeg,image/png,image/webp,image/gif';
-  f.addEventListener('change', () => { if (f.files && f.files[0]) sendImage(f.files[0]); });
+  const on = FILES_ON();
+  const f = document.createElement('input'); f.type = 'file'; f.accept = on ? FILE_ACCEPT : IMAGE_ACCEPT;
+  f.multiple = on;
+  f.addEventListener('change', async () => {
+    const list = Array.from(f.files || []);
+    for (const file of list) await sendAttachment(file);
+  });
   f.click();
 }
-async function chooseImageSensitivity() {
+async function sendAttachment(file) {
+  if (!FILES_ON() || /^image\/(jpeg|png|webp|gif)$/.test(file.type)) return sendImage(file);
+  const key = A.channel;
+  if (!key || A.sending) return;
+  const ext = fileExt(file.name), mime = FILE_MIME_BY_EXT[ext];
+  if (!mime) return toast('Tipo não aceito. Use imagem, PDF, TXT, XML, MP4, WebM ou MOV.');
+  const limitMb = await uploadLimitMb();
+  if (file.size > limitMb * 1024 * 1024) return toast(`"${cleanFileName(file.name)}" é grande demais para o seu plano (máximo ${limitMb} MB).`);
+  const sensitivity = await chooseImageSensitivity('este arquivo');
+  if (sensitivity === null) return;
+  A.sending = true; toast('Enviando arquivo…');
+  const caption = A.draft.trim();
+  const name = cleanFileName(file.name);
+  try {
+    const path = myId() + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random().toString(16).slice(2)) + '.' + ext;
+    if (window.SQ_CORE && window.SQ_CORE.attachmentsEnabled()) {
+      const token = await freshToken();
+      if (!token) throw { message: 'not_authenticated', status: 401 };
+      await window.SQ_CORE.uploadAttachment({ apiUrl: C.CORE_API_URL, token, path, blob: file, contentType: mime });
+    } else {
+      await storageCall('POST', path, file, mime, 'attachments');
+    }
+    await sendTo(key, caption || '📎 ' + name, path, '', sensitivity, { name, size: file.size, mime });
+    if (caption) { A.draft = ''; const i = document.getElementById('msg'); if (i) i.value = ''; syncSend(); }
+  } catch (e) { toast(e && e.message === 'upload_failed' ? 'Não foi possível enviar o arquivo. Tente outro.' : errText(e)); }
+  A.sending = false;
+  if (curKey() === key) paintMsgs(true);
+}
+async function chooseImageSensitivity(label = 'esta imagem') {
   const age = await loadMessageAgeGroup();
   const options = age === 'adult'
     ? '0 — Sem aviso\n1 — Conteúdo sexual adulto (18+)\n2 — Mídia gráfica\n3 — Ambos'
     : '0 — Sem aviso\n2 — Mídia gráfica';
   const answer = window.prompt(
-    'Classifique esta imagem para que os filtros de conteúdo funcionem. A Shiqi não analisa imagens automaticamente.\n\n' + options + '\n\nDigite uma das opções:',
+    'Classifique ' + label + ' para que os filtros de conteúdo funcionem. A Shiqi não analisa arquivos automaticamente.\n\n' + options + '\n\nDigite uma das opções:',
     '0'
   );
   if (answer === null) return null;
@@ -2610,7 +2673,7 @@ function serverMsgsHTML() {
       const profile = `<button type="button" class="an" data-act="profile" data-id="${esc(m.from)}">${esc(name)}</button>`;
       const avatar = startsGroup ? `<div class="col"><button type="button" class="av40" data-act="profile" data-id="${esc(m.from)}" aria-label="Ver perfil de ${esc(name)}" style="background:${person?.g || G.slate}">${esc(person?.ini || '')}</button></div>` : '';
       const edited = m.edited ? ' <small class="ed">(editada)</small>' : '';
-      const imageOnly = m.img && (!m.text?.trim() || m.text === '📷 Imagem') && !isSpam(m);
+      const imageOnly = m.img && !m.file && (!m.text?.trim() || m.text === '📷 Imagem') && !isSpam(m);
       const bubble = imageOnly ? 'bub image-only' : 'bub';
       const reactions = rxHTML(m);
       return `${divider}<div class="${own ? 'mout' : 'min'} msg-row ${startsGroup ? 'msg-start' : 'msg-follow'}" data-message-id="${esc(String(m.id))}">${avatar}
@@ -4278,6 +4341,16 @@ function appAction(act, el, ev) {
     case 'sensitive-show': { A.sensitiveOk = A.sensitiveOk || {}; A.sensitiveOk[String(el.dataset.id)] = 1; paintMsgs('keep'); return; }
     case 'fav-srv': { const l = favList(), i = l.indexOf(el.dataset.id); if (i >= 0) l.splice(i, 1); else l.push(el.dataset.id); try { localStorage.setItem('sq.favsrv.' + myId(), JSON.stringify(l)); } catch (e) { /* ok */ } toast(i >= 0 ? 'Removido dos favoritos.' : 'Servidor favoritado: fica no topo da lista.'); A.pop = null; render(); return; }
     case 'spoiler': el.classList.toggle('open'); return;
+    case 'file-download': {
+      const path = el.dataset.filePath, name = el.dataset.name || 'arquivo';
+      signedAttachmentUrl(path).then((url) => {
+        // download= faz o servidor responder com Content-Disposition: attachment (PDF e XML nunca abrem na aba)
+        const a = document.createElement('a');
+        a.href = url + (url.includes('?') ? '&' : '?') + 'download=' + encodeURIComponent(name);
+        a.rel = 'noopener'; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      }).catch(() => toast('Não foi possível baixar este arquivo.'));
+      return true;
+    }
     case 'att-show': { const path = el.dataset.attPath; signedAttachmentUrl(path).then((url) => openImageViewer(url, el.dataset.alt || 'Imagem enviada')).catch(() => toast('Não foi possível carregar esta imagem.')); return true; }
     case 'image-open': { const url = el.dataset.src; if (url) openImageViewer(url, el.dataset.alt || 'Imagem enviada'); else signedAttachmentUrl(el.dataset.attPath).then((src) => openImageViewer(src, el.dataset.alt || 'Imagem enviada')).catch(() => toast('Não foi possível carregar esta imagem.')); return true; }
     case 'image-close': if (ev && ev.target && ev.target.closest('.img-lb-stage')) return true; IMAGE_VIEWER = null; render(); return true;
