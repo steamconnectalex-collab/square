@@ -1075,8 +1075,9 @@ function imageViewerHTML() {
   const nav = items.length > 1 ? `<div class="img-lb-nav" role="group" aria-label="Navegação de imagens"><button type="button" id="img-lb-prev" data-act="image-prev" aria-label="Imagem anterior" ${index===0?'disabled':''}>‹</button><span class="img-lb-count" aria-live="polite">${index+1}/${items.length}</span><button type="button" id="img-lb-next" data-act="image-next" aria-label="Próxima imagem" ${index===items.length-1?'disabled':''}>›</button></div>` : '';
   return `<div class="img-lightbox" data-act="image-close" role="dialog" aria-modal="true" aria-label="Visualizador de imagem">
     ${nav}
+    <button type="button" id="img-lb-download" class="img-lb-download" data-act="image-download" aria-label="Baixar imagem" ${IMAGE_VIEWER.downloading?'disabled':''}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
     <button type="button" id="img-lb-close" class="img-lb-close" data-act="image-close" aria-label="Fechar imagem">${ic(D.close, 22, "currentColor", 2)}</button>
-    <div class="img-lb-stage" data-image-stage>
+    <div class="img-lb-stage${z===1?' img-lb-fitted':''}" data-image-stage>
       <img class="img-lb-photo" src="${esc(IMAGE_VIEWER.src)}" alt="${esc(IMAGE_VIEWER.alt || 'Imagem ampliada')}" draggable="false" style="transform:scale(${z})">
     </div>
     <div class="img-lb-tools" role="toolbar" aria-label="Controles de zoom">
@@ -1092,6 +1093,7 @@ function imageZoom(delta) {
   IMAGE_VIEWER.zoom = Math.max(0.5, Math.min(4, Math.round((IMAGE_VIEWER.zoom + delta) * 100) / 100));
   const img = document.querySelector('.img-lb-photo'), label = document.querySelector('.img-lb-tools span');
   if (img) img.style.transform = `scale(${IMAGE_VIEWER.zoom})`;
+  document.querySelector('.img-lb-stage')?.classList.toggle('img-lb-fitted',IMAGE_VIEWER.zoom===1);
   if (label) label.textContent = Math.round(IMAGE_VIEWER.zoom * 100) + '%';
 }
 function imageViewerButtons(messageId) {
@@ -1141,6 +1143,39 @@ async function navigateImageViewer(delta) {
   } catch {
     if(IMAGE_VIEWER===viewer) toast('Não foi possível carregar esta imagem.');
   } finally { viewer.busy=false; }
+}
+async function downloadImageViewer() {
+  const viewer=IMAGE_VIEWER, item=viewer?.items[viewer.index];
+  if(!item || viewer.downloading) return;
+  const allowed=()=>IMAGE_VIEWER===viewer && viewer.epoch===attachmentCacheEpoch && viewer.items[viewer.index]===item &&
+    imageViewerButtons(viewer.messageId).some(button=>button.dataset.attPath===item.path);
+  if(!allowed()) return;
+  viewer.downloading=true;
+  const control=document.getElementById('img-lb-download');
+  if(control) control.disabled=true;
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),30000);
+  try {
+    const src=await signedAttachmentUrl(item.path);
+    if(!allowed()) return;
+    const url=new URL(src);
+    if(url.origin!==new URL(C.SUPABASE_URL).origin || url.protocol!=='https:') throw new Error('invalid_attachment_origin');
+    const response=await fetch(url.href,{credentials:'omit',redirect:'error',signal:controller.signal});
+    const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
+    const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+    if(!response.ok || !Object.hasOwn(types,type) || Number(response.headers.get('content-length'))>15*1024*1024) throw new Error('invalid_attachment_download');
+    const blob=await response.blob();
+    if(!blob.size || blob.size>15*1024*1024 || !allowed()) return;
+    const objectUrl=URL.createObjectURL(blob), link=document.createElement('a');
+    try {
+      link.href=objectUrl; link.download='shiqi-imagem-'+String(viewer.messageId).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,64)+'-'+(viewer.index+1)+'.'+types[type];
+      document.body.appendChild(link); link.click();
+    } finally { link.remove(); setTimeout(()=>URL.revokeObjectURL(objectUrl),30000); }
+  } catch {
+    if(IMAGE_VIEWER===viewer) toast('Não foi possível baixar esta imagem. Tente novamente.');
+  } finally {
+    clearTimeout(timer); viewer.downloading=false;
+    if(IMAGE_VIEWER===viewer) { const button=document.getElementById('img-lb-download'); if(button) button.disabled=false; }
+  }
 }
 async function signedAttachmentUrl(path) {
   if (!path || typeof path !== 'string' || !myId()) throw new Error('invalid_attachment_path');
@@ -7083,6 +7118,7 @@ function appAction(act, el, ev) {
     case 'image-close': if (ev && ev.target!==el && !el.matches('.img-lb-close')) return true; closeImageViewer(); return true;
     case 'image-prev': navigateImageViewer(-1); return true;
     case 'image-next': navigateImageViewer(1); return true;
+    case 'image-download': downloadImageViewer(); return true;
     case 'image-zoom-in': imageZoom(0.25); return true;
     case 'image-zoom-out': imageZoom(-0.25); return true;
     case 'image-zoom-reset': imageZoom(1 - (IMAGE_VIEWER ? IMAGE_VIEWER.zoom : 1)); return true;
@@ -7530,6 +7566,28 @@ document.addEventListener('wheel', (e) => {
   e.preventDefault();
   imageZoom(e.deltaY < 0 ? 0.15 : -0.15);
 }, { passive: false });
+
+let imageTouch=null, imageLastTap=null;
+$root.addEventListener('touchstart',e=>{
+  const viewer=IMAGE_VIEWER;
+  if(!viewer || !e.target.closest('.img-lb-stage') || e.touches.length!==1) { imageTouch=null; imageLastTap=null; return; }
+  const p=e.touches[0];
+  imageTouch={viewer,index:viewer.index,x:p.clientX,y:p.clientY,t:Date.now(),photo:!!e.target.closest('.img-lb-photo')};
+},{passive:true});
+$root.addEventListener('touchcancel',()=>{imageTouch=null;imageLastTap=null;},{passive:true});
+$root.addEventListener('touchend',e=>{
+  const start=imageTouch; imageTouch=null;
+  if(!start || IMAGE_VIEWER!==start.viewer || start.index!==IMAGE_VIEWER.index || e.touches.length || e.changedTouches.length!==1) return;
+  const p=e.changedTouches[0], dx=p.clientX-start.x,dy=p.clientY-start.y, now=Date.now();
+  if(IMAGE_VIEWER.zoom===1 && now-start.t<700 && Math.abs(dx)>=55 && Math.abs(dx)>Math.abs(dy)*1.5) {
+    imageLastTap=null; navigateImageViewer(dx<0?1:-1); return;
+  }
+  if(!start.photo || Math.hypot(dx,dy)>12 || now-start.t>300) {imageLastTap=null;return;}
+  const last=imageLastTap;
+  if(last && last.viewer===IMAGE_VIEWER && last.index===IMAGE_VIEWER.index && now-last.t<320 && Math.hypot(p.clientX-last.x,p.clientY-last.y)<30) {
+    imageLastTap=null; imageZoom((IMAGE_VIEWER.zoom===1?2:1)-IMAGE_VIEWER.zoom);
+  } else imageLastTap={viewer:IMAGE_VIEWER,index:IMAGE_VIEWER.index,t:now,x:p.clientX,y:p.clientY};
+},{passive:true});
 
 function speakMessage(messageId) {
   if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') { toast('Este navegador não oferece leitura de mensagens em voz alta.'); return false; }
