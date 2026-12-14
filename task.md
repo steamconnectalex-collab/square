@@ -2,7 +2,16 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-08 (Presentes e GIFs integrados no código; ativação externa pendente)
+> Última atualização: 2026-12-14 (limites por plano em rascunho na branch `feat/limites-de-plano-servidor`; teste local aprovado)
+
+## Em andamento — 2026-12-14: limites por plano (branch `feat/limites-de-plano-servidor`)
+
+- [~] **Limites por plano no servidor (1ª fatia):** criado rascunho `supabase/migrations/20261214120000_plan_entitlements.sql` (tabela `plan_entitlements` sem acesso direto, função `my_entitlements()` que devolve só o limite do próprio usuário; plano desconhecido vira `free`). Teste isolado `tests/plan-entitlements-db.test.sql`: **6/6 passaram** em Postgres 16 local descartável (não é o Supabase; a produção usa Postgres 17 e as regras reais de auth). **Não aplicado** em nenhum banco. Falta: decidir os valores de upload e aplicar o limite no envio (bucket de anexos, função `core` ou Edge Function). Cliente e `services/core` **não foram alterados** nesta fatia.
+- **Ambiente de teste:** não existe banco de desenvolvimento no Supabase (só o projeto `square`, produção). Criar branch do Supabase tem custo, então depende de aprovação. Teste local: Postgres 16 em `127.0.0.1:54329`, criado só para esta sessão.
+- **Vercel:** o push desta branch gera preview próprio. Pelo `site/config.js`, hosts de preview fora da lista ficam **sem banco, de propósito**; o preview serve para ver a interface, não para testar dados.
+- **Correção de registro (2026-12-14):** o item "Envio de imagem com prévia" dizia que o trabalho do Codex não estava no GitHub. **Estava errado.** Ele existe na branch `preview/isolated-paralelo` (commit `bb19dde`, "Mostra a imagem no compositor e aguarda envio explícito em canais e DMs"), com preview na Vercel. Essa branch tem **188 commits fora da `main`, 144 arquivos e 41 migrations em `supabase/`**.
+- **Risco bloqueante na `preview/isolated-paralelo` (não mesclar assim):** a migration `20261209192510_grant_profiles_select_authenticated.sql` volta a dar `GRANT SELECT` na tabela inteira de `profiles` para `authenticated`. Nenhuma migration posterior restaura a proteção por coluna. Resultado: qualquer usuário logado pode ler `birth_date` (e `plan`) de amigos e de pessoas de servidores em comum. A `main` não tem esse problema. Corrigir antes de qualquer merge.
+- **Regra de plano:** usuário nunca altera a própria coluna `plan` (grant por coluna na `main`; testado).
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
