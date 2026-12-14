@@ -1049,6 +1049,7 @@ const imageDraft = window.createChatAttachmentDraft({
 let draftScopeState = null, draftScopeOwner = '', draftScopeKey = '', imageProgress = '', draftGeneration = 0;
 const uploadedDraftImages = new Map();
 let pendingImagePublication = null;
+let uploadCleanupOwner = '', uploadCleanupAt = 0;
 const ONLINE_MS = 150000;
 const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,extra_attachments,thread_of';
 const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', sensitivity: r.attachment_sensitivity || 'none', extra: Array.isArray(r.extra_attachments) ? r.extra_attachments.slice(0,4) : [], thread: r.thread_of || null });
@@ -3358,6 +3359,19 @@ async function chooseImageSensitivity(fileName = '') {
   toast('Escolha 0' + (age === 'adult' ? ', 1, 2 ou 3.' : ' ou 2.'));
   return null;
 }
+async function cleanupExpiredChatUploads(owner) {
+  if (owner !== myId() || !owner) return;
+  if (uploadCleanupOwner === owner && Date.now()-uploadCleanupAt < 10*60*1000) return;
+  uploadCleanupOwner = owner; uploadCleanupAt = Date.now();
+  try {
+    const token = await freshToken();
+    if (!token || owner !== myId()) return;
+    await fetch(C.SUPABASE_URL+'/functions/v1/chat-upload-cleanup',{
+      method:'POST',headers:{apikey:C.SUPABASE_KEY,authorization:'Bearer '+token,'content-type':'application/json'},
+      body:'{}',signal:AbortSignal.timeout(45000)
+    });
+  } catch { /* Optional maintenance must never prevent sending. */ }
+}
 async function sendImages() {
   if (!A || A.sending || !curKey() || showRules(serverOfChan(curKey()))) return;
   syncDraftScope();
@@ -3368,6 +3382,7 @@ async function sendImages() {
   state.sending = true;
   imageProgress = 'Preparando envio…'; syncImageDraft();
   const retryingPublication = !!pendingImagePublication;
+  void cleanupExpiredChatUploads(owner);
   try {
     if (!pendingImagePublication) {
     const classified = [];
@@ -3393,7 +3408,9 @@ async function sendImages() {
         const file = item.file, isGif = file.type === 'image/gif';
         const blob = isGif ? file : await shrinkMax(file, 1280);
         if (!current()) return;
-        path = owner + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random().toString(16).slice(2)) + (isGif ? '.gif' : '.jpg');
+        path = await rpc('reserve_chat_upload',{p_extension:isGif?'gif':'jpg'});
+        if (!current()) return;
+        if (typeof path !== 'string' || !path.startsWith(owner+'/draft-') || !/^draft-[0-9a-f-]{36}\.(jpg|gif)$/i.test(path.slice(owner.length+1))) throw new Error('invalid_upload_reservation');
         const contentType = isGif ? 'image/gif' : 'image/jpeg';
         if (window.SQ_CORE && window.SQ_CORE.attachmentsEnabled()) {
           const token = await freshToken();
@@ -3422,9 +3439,14 @@ async function sendImages() {
     if (A.draft === publication.draft) { A.draft = ''; const input = document.getElementById('msg'); if (input) input.value = ''; }
   } catch (e) {
     if (current()) {
+      if (!retryingPublication && e?.message === 'upload_reservation_expired') {
+        pendingImagePublication = null; uploadedDraftImages.clear();
+        toast('O envio anterior expirou. Envie novamente para carregar as imagens.');
+      } else {
       // An explicit 4xx rejection (except a uniqueness conflict or timeout) is not an ambiguous publish.
       if (!retryingPublication && pendingImagePublication && ((e?.status >= 400 && e?.status < 500 && ![408,409,425,429].includes(e.status)) || e?.message === 'automod_block')) pendingImagePublication = null;
-      toast(pendingImagePublication ? 'Não foi possível confirmar o envio. Tente novamente sem duplicar a mensagem.' : e?.message === 'upload_failed' ? 'Não foi possível enviar as imagens. Tente novamente.' : errText(e));
+      toast(pendingImagePublication ? 'Não foi possível confirmar o envio. Tente novamente sem duplicar a mensagem.' : e?.message === 'upload_failed' ? 'Não foi possível enviar as imagens. Tente novamente.' : e?.message === 'upload_reservation_limit' ? 'Muitos envios pendentes. Tente novamente mais tarde.' : errText(e));
+      }
     }
   } finally {
     state.sending = false;
