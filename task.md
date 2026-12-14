@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — configurações da comunidade no Preview
+> Última atualização em 2026-12-13 — boas-vindas da comunidade no Preview
+
+## 2026-12-13 — Boas-vindas da comunidade
+
+- Mensagem opcional de até 500 caracteres, canal recomendado e links únicos conforme permissões. Entrada por convite comum ou Explorar mostra o cartão ao novo membro com mensagem configurada. Convite de voz prioriza a chamada. Reabertura pela lateral.
+- Migração 20261214024000 no Preview. ECC, OpenDesign, teste SQL com rollback, 527 verificações Chromium simuladas e 13 testes incluindo o fluxo de voz isolado. Pendentes aceite de regras, requisitos de segurança, celular físico e sessões reais.
 
 ## 2026-12-13 — Configurações da comunidade
 

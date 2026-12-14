@@ -181,6 +181,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
           world.servers.push({ id: 'pub1', name: 'Servidor Aberto', owner_id: 'u2', created_at: new Date().toISOString(), is_public: true });
           world.serverRoles.push({ id: 'pub1-everyone', server_id: 'pub1', name: '@everyone', color: '#99AAB5', position: 0, permissions: [], is_default: true });
           world.members.push({ server_id: 'pub1', user_id: 'u1', role: 'member' }, { server_id: 'pub1', user_id: 'u2', role: 'owner' });
+          world.guides ||= {};
+          world.guides.pub1={rules:'pub1c1',news:'pub1c1',start:'pub1c1',welcome:'Olá <img>!'};
           world.channels.push({ id: 'pub1c1', server_id: 'pub1', name: 'Geral', kind: 'text', position: 0 });
         }
         return send(200, 'pub1');
@@ -399,9 +401,9 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       if (fn === 'delete_event') { world.events = world.events.filter(e => e.id !== body.p_event); return send(204, null); }
       if (fn === 'create_event') { world.events.push({ revision: 0, id: 'ev' + (world.events.length + 1), title: body.p_title, description: body.p_description, place: body.p_place, starts_at: body.p_starts }); return send(200, 'ev1'); }
       if (fn === 'community_guides') return send(200,world.guides || {});
-      if (fn === 'save_community_guide') {
+      if (fn === 'save_community_welcome') {
         world.guides ||= {};
-        world.guides[body.p_server] = body.p_rules ? {rules:body.p_rules,news:body.p_news} : null;
+        world.guides[body.p_server] = body.p_rules ? {rules:body.p_rules,news:body.p_news,welcome:body.p_welcome,start:body.p_start} : null;
         return send(200,world.guides[body.p_server]);
       }
       if (fn === 'event_notices') {
@@ -1039,6 +1041,11 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('Explorar lista servidores públicos', /Servidor Aberto/.test(await page.textContent('.exrow')));
   await page.click('[data-act="explore-join"]');
   await page.waitForFunction(() => document.querySelectorAll('.x-rail .rt[data-act="srv-open"]').length === 2, null, { timeout: 5000 });
+  await page.waitForSelector('.welcome-card',{timeout:5000});
+  ok('boas-vindas com texto seguro e sem canal duplicado', (await page.innerText('.welcome-card')).includes('Olá <img>!') && !await page.locator('.welcome-card img').count() && await page.locator('.welcome-card button').count()===1);
+  await page.click('.welcome-card button');
+  await page.click('[data-act="community-welcome"]',{timeout:5000});
+  await page.click('.modal .mfoot [data-act="modal-close"]');
   await page.locator('.mback').waitFor({ state: 'hidden', timeout: 8000 });
   ok('entrar por Explorar põe o servidor no trilho e abre ele', /Servidor Aberto/.test(await page.textContent('.x-tt')));
   await page.click('.x-rail .rt[data-act="srv-open"] >> nth=0');
@@ -1398,8 +1405,11 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await settingsTab('guide');
   await page.selectOption('[data-guide="rules"]',firstText.id);
   await page.selectOption('[data-guide="news"]',firstText.id);
+  await page.fill('[data-guide="welcome"]','Bem-vindos!');
+  await page.selectOption('[data-guide="start"]',firstText.id);
   await page.click('[data-act="guide-save"]');
   await page.waitForSelector('[data-act="guide-off"]',{timeout:5000});
+  ok('salva mensagem e recomendação',world.guides[roleServerId].welcome==='Bem-vindos!' && world.guides[roleServerId].start===firstText.id);
   ok('ativar comunidade persiste canais',world.guides[roleServerId].rules===firstText.id && await page.inputValue('[data-guide="news"]')===firstText.id);
   await page.setViewportSize({width:360,height:740});
   ok('comunidade cabe no celular',await page.locator('.server-settings-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));

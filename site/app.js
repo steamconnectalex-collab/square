@@ -1264,8 +1264,13 @@ function communityHTML(m,s) {
       <h4 role="status">${active ? 'Comunidade ativa' : 'Comunidade desativada'}</h4>
       <p class="mnote">A visibilidade do servidor e as permissões permanecem iguais. Você pode usar o mesmo canal para os dois atalhos.</p>
       <div class="srv-admin-filters">${picker('rules','Canal de regras')}${picker('news','Canal de anúncios')}</div>
+      <label class="mf">Boas-vindas (opcional)
+        <textarea data-guide="welcome" maxlength="500" rows="4" placeholder="Conte aos novos membros por onde começar.">${esc(m.guideDraft?.welcome ?? s.guide?.welcome ?? '')}</textarea>
+      </label>
+      ${picker('start','Canal recomendado (opcional)')}
+      <p class="mnote">Preencha a mensagem para exibir as boas-vindas na entrada. Convites de voz abrem a chamada diretamente.</p>
       <p class="mnote">${s.text.length ? 'Excluir um canal escolhido desativa os atalhos.' : 'Crie um canal de texto para começar.'}</p>
-      <div class="guide-actions"><button type="button" class="mbtn" data-act="guide-save" ${m.busy || !s.text.length ? 'disabled' : ''}>${active ? 'Salvar atalhos' : 'Ativar comunidade'}</button>
+      <div class="guide-actions"><button type="button" class="mbtn" data-act="guide-save" ${m.busy || !s.text.length ? 'disabled' : ''}>${active ? 'Salvar comunidade' : 'Ativar comunidade'}</button>
       ${active ? '<button type="button" class="mbtn ghost" data-act="guide-off">Desativar comunidade</button>' : ''}</div>
     </section>`;
 }
@@ -1277,17 +1282,34 @@ async function saveGuide(m,enable) {
   if (enable && (!rules || !news)) return toast('Escolha os canais de regras e anúncios.');
   m.busy=true; m.err='';
   try {
-    const result=await rpc('save_community_guide',{p_server:s.id,p_rules:enable?rules:null,p_news:enable?news:null});
+    const welcome=$root.querySelector('[data-guide="welcome"]').value.trim();
+    const start=$root.querySelector('[data-guide="start"]').value || null;
+    const result=await rpc('save_community_welcome',{p_server:s.id,p_rules:enable?rules:null,p_news:enable?news:null,
+      p_welcome:enable?welcome:'',p_start:enable?start:null});
     if (A?.modal!==m || curServer()?.id!==s.id) return;
     curServer().guide=result;
     m.guideDraft=null;
-    toast(enable?'Atalhos da comunidade salvos':'Comunidade desativada');
+    toast(enable?'Comunidade atualizada':'Comunidade desativada');
   } catch(e) { m.err=errText(e); }
   finally { m.busy=false; if (A?.modal===m) render(); }
 }
+function welcomeBody(s) {
+  const seen=new Set();
+  const links=[['rules','Regras'],['news','Anúncios'],['start','Comece aqui']].map(([key,label])=>{
+    const channel=s.text.find(c=>c.id===s.guide[key]);
+    if (!channel || seen.has(channel.id)) return '';
+    seen.add(channel.id);
+    return `<button type="button" data-act="welcome-channel" data-id="${esc(channel.id)}">
+      <strong>${label}</strong><span># ${esc(channel.name)}</span></button>`;
+  }).join('');
+  return `<section class="welcome-card"><h3>${esc(s.name)}</h3>
+    <p>${esc(s.guide.welcome || 'Conheça os canais da comunidade.')}</p>${links}</section>`;
+}
 function communityLinks(s) {
   if (!s.guide) return '';
-  return [['rules','Regras',D.shield],['news','Anúncios',D.spark]].map(([key,label,icon])=>{
+  const welcome=s.guide.welcome || s.guide.start ?
+    `<button type="button" class="cn" data-act="community-welcome">${ic(D.users,20)}<span>Boas-vindas</span></button>` : '';
+  return welcome + [['rules','Regras',D.shield],['news','Anúncios',D.spark]].map(([key,label,icon])=>{
     const c=s.text.find(c=>c.id===s.guide[key]);
     return c ? `<button type="button" class="cn" data-act="chan" data-id="${esc(c.id)}" title="# ${esc(c.name)}">${ic(icon,20)}<span>${label}</span></button>` : '';
   }).join('');
@@ -3041,6 +3063,19 @@ function loadExplore() {
   rpc('list_public_servers').then((rows) => { if (A.modal === m) { m.list = rows || []; render(); } })
     .catch((e) => { if (A.modal === m) { m.list = []; m.err = errText(e); render(); } });
 }
+async function enterCommunity(id,result={}) {
+  const w=A, joined=SERVERS.some(s=>s.id===id);
+  await loadWorld(() => {});
+  if (A!==w) return;
+  afterJoin(id,'Você entrou no servidor');
+  if (result.voice_channel_id) {
+    const target = result.voice_channel_id;
+    A.vpage = target; render(); await voiceJoin(target);
+  } else if (!joined && curServer()?.id===id && curServer().guide?.welcome && !A.modal) {
+    A.modal={type:'welcome',serverId:id};
+    render(); focusModal();
+  }
+}
 function afterJoin(id, msg) {
   if (location.pathname === '/explorar') setAppPath('friends', true);
   A.modal = null; selectServer(id);
@@ -4411,6 +4446,11 @@ function modalHTML(m = A.modal) {
     '</div>';
     foot = '<button type="button" class="mbtn ghost" data-act="audit-clear" '+(m.loading?'disabled':'')+'>Limpar filtros</button><button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
 
+  } else if (m.type === 'welcome') {
+    const srv=curServer();
+    title='Boas-vindas';
+    body=srv?.id===m.serverId && srv.guide ? welcomeBody(srv) : '<p class="mnote">Guia indisponível.</p>';
+    foot='<button type="button" data-mf class="mbtn" data-act="modal-close">Continuar</button>';
   } else if (m.type === 'events') {
     const srv = curServer();
     if (m.view === 'new') {
@@ -4437,7 +4477,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !(m.type==='hook-feed'||m.type==='incidents'||(m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !(m.type==='welcome'||m.type==='hook-feed'||m.type==='incidents'||(m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -4794,7 +4834,7 @@ async function modalSubmit() {
   if (m.type === 'srv') {
     const code = inviteCode(m.code);
     if (code.length < 4) return modalErr('Cole o código ou o link do convite.');
-    return run(async () => { const result = await rpc('join_server_with_invite', { p_code: code }); const id = result && result.server_id; if (!id) throw new Error('invalid_invite'); await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); if (result.voice_channel_id) { const target = result.voice_channel_id; A.vpage = target; render(); await voiceJoin(target); } });
+    return run(async () => { const result = await rpc('join_server_with_invite', { p_code: code }); const id = result && result.server_id; if (!id) throw new Error('invalid_invite'); await enterCommunity(id,result); });
   }
   if (m.type === 'chan') {
     const name = m.name.trim(), s = curServer();
@@ -5147,6 +5187,20 @@ function modalAct(act, el, ev) {
       const box=el.closest('.hook-config');
       box.dataset.avatar='';
       box.querySelector('.hook-preview').textContent=box.querySelector('[data-hook-icon]').value;
+      return true;
+    }
+    case 'community-welcome': {
+      const s=curServer();
+      if (s?.guide) { A.modal={type:'welcome',serverId:s.id}; render(); focusModal(); }
+      return true;
+    }
+    case 'welcome-channel': {
+      const s=curServer(), id=el.dataset.id;
+      if (A.modal?.type==='welcome' && s?.id===A.modal.serverId && s.text.some(c=>c.id===id) &&
+          [s.guide?.rules,s.guide?.news,s.guide?.start].includes(id)) {
+        A.modal=null;
+        appAction('chan',el,ev);
+      }
       return true;
     }
     case 'guide-save':
@@ -5588,8 +5642,7 @@ function modalAct(act, el, ev) {
       if (!code) return toast('Este convite é inválido.');
       rpc('join_server_with_invite', { p_code: code }).then(async (result) => {
         if (!result || !result.server_id) throw new Error('invalid_invite');
-        await loadWorld(() => {}); afterJoin(result.server_id, 'Você entrou no servidor');
-        if (result.voice_channel_id) { const target = result.voice_channel_id; A.vpage = target; render(); await voiceJoin(target); }
+        await enterCommunity(result.server_id,result);
       }).catch((e) => toast(/invalid_invite/i.test(errText(e)) ? 'Este convite expirou ou não está mais disponível.' : errText(e)));
       return true;
     }
@@ -5613,7 +5666,7 @@ function modalAct(act, el, ev) {
       render({ scroll: true }); return true;
     }
     case 'm-pub': if (A.modal) { A.modal.pub = !A.modal.pub; render(); focusModal(); } return true;
-    case 'explore-join': { const m = A.modal; if (!m || m.busy) return true; m.busy = true; m.err = ''; render(); const id = el.dataset.id; rpc('join_public_server', { p_server: id }).then(async () => { await loadWorld(() => {}); afterJoin(id, 'Você entrou no servidor'); }).catch((e) => { m.busy = false; m.err = errText(e); if (A.modal === m) render(); }); return true; }
+    case 'explore-join': { const m = A.modal; if (!m || m.busy) return true; m.busy = true; m.err = ''; render(); const id = el.dataset.id; rpc('join_public_server', { p_server: id }).then(async () => { await enterCommunity(id); }).catch((e) => { m.busy = false; m.err = errText(e); if (A.modal === m) render(); }); return true; }
     case 'profile-connection-toggle': {
       const m = A.modal;
       if (m && m.type === 'profile') {

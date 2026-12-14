@@ -1009,3 +1009,9 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
   .community-guide .srv-admin-filters { display: grid; grid-template-columns: minmax(0,1fr); }
   .guide-actions .mbtn { width: 100%; }
 }
+.welcome-card { overflow-wrap: anywhere; }
+.welcome-card h3 { margin: 0; }
+.welcome-card p { white-space: pre-wrap; line-height: 1.55; font-size: 14px; }
+.welcome-card button { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; width: 100%; min-height: 48px; color: inherit; padding: 12px; margin-top: 8px; border-radius: 12px; background: rgba(130,105,215,.1); text-align: left; }
+.welcome-card button:hover, .welcome-card button:focus-visible { background: rgba(130,105,215,.2); }
+.welcome-card button span { overflow-wrap: anywhere; min-width: 0; }

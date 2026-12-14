@@ -17,11 +17,22 @@ begin
      raise exception 'invalid accepted';
    exception when others then if sqlerrm<>'invalid_permission_scope' then raise; end if; end;
  end loop;
- perform public.save_community_guide(s,c,d);
- perform set_config('request.jwt.claim.sub',b::text,true);
- if (public.community_guides()->s::text) is distinct from jsonb_build_object('rules',c) then raise exception 'visibility'; end if;
+ perform public.save_community_welcome(s,c,d,'Olá!',d);
+ foreach invalid in array array[v,x] loop
+   begin
+     perform public.save_community_welcome(s,c,c,'Outra',invalid);
+     raise exception 'invalid welcome channel';
+   exception when others then if sqlerrm<>'invalid_permission_scope' then raise; end if; end;
+ end loop;
  begin
-   perform public.save_community_guide(s,null,null);
+   perform public.save_community_welcome(s,c,c,repeat('x',501),c);
+   raise exception 'message too long';
+ exception when others then if sqlerrm<>'invalid_description' then raise; end if; end;
+ if public.community_guides()->s::text->>'start' is distinct from d::text then raise exception 'owner recommendation'; end if;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ if (public.community_guides()->s::text) is distinct from jsonb_build_object('rules',c,'welcome','Olá!') then raise exception 'visibility'; end if;
+ begin
+   perform public.save_community_welcome(s,c,c,'Troca',c);
    raise exception 'member wrote';
  exception when others then if sqlerrm<>'missing_permission:manage_server' then raise; end if; end;
  perform set_config('request.jwt.claim.sub',a::text,true);
