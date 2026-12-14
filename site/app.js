@@ -309,7 +309,7 @@ function route() {
 let pendingAppReturn = null;
 
 function render(o = {}) {
-  if (pendingImage && (!A || pendingImage.owner !== myId() || pendingImage.key !== curKey())) clearImageDraft();
+  syncDraftScope();
   const returningTool = A?.settingsParent && !A.modal ? A.settingsParent.returnTool : null;
   const ae = document.activeElement;
   const msgs = document.getElementById('msgs');
@@ -1041,10 +1041,16 @@ function errText(e) {
 /* ---------------------------------------------------------------- estado */
 let SERVERS = [];
 let A = null;
-let pendingImage = null;
+const imageDraft = window.createChatAttachmentDraft({
+  createURL: file => URL.createObjectURL(file),
+  revokeURL: url => URL.revokeObjectURL(url),
+  decode: async url => { const img = new Image(); img.src = url; await img.decode(); }
+});
+let draftScopeState = null, draftScopeOwner = '', draftScopeKey = '', imageProgress = '';
+const uploadedDraftImages = new Map();
 const ONLINE_MS = 150000;
-const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,thread_of';
-const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', sensitivity: r.attachment_sensitivity || 'none', thread: r.thread_of || null });
+const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,extra_attachments,thread_of';
+const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', sensitivity: r.attachment_sensitivity || 'none', extra: Array.isArray(r.extra_attachments) ? r.extra_attachments.slice(0,4) : [], thread: r.thread_of || null });
 const ATT_URL_CACHE = new Map();
 const ATT_IMAGE_SIZE = new Map();
 let IMAGE_VIEWER = null;
@@ -1707,7 +1713,12 @@ function msgBody(m) {
   t = t.replace(/\|\|([^|]{1,500}?)\|\|/g, (x, a) => (spMode === 'always' || iMod ? `<span class="spoiler open">${a}</span>` : `<button type="button" class="spoiler" data-act="spoiler" aria-label="Spoiler: clique para mostrar">${a}</button>`));
   t = t.replace(/(^|[\s(])@([a-zA-Z0-9_]{2,30})/g, (x, a, u) => a + '<span class="mention' + (u.toLowerCase() === me ? ' me' : '') + '">@' + u + '</span>');
   let img = '';
-  if (m.img) {
+  const original = m;
+  const imageItems = m.img ? [{path:m.img,alt:m.alt},...(m.extra || [])].slice(0,5) : [];
+  const imageParts = [];
+  for (const item of imageItems) {
+    const m = {...original,img:item.path,alt:item.alt};
+    let img = '';
     const filter = sensitiveImageMode(m);
     const alreadyRevealed = !!(A && A.sensitiveOk && A.sensitiveOk[String(m.id)]);
     const canReveal = !!filter && !filter.ageRestricted && filter.mode === 'blur';
@@ -1733,7 +1744,9 @@ function msgBody(m) {
         : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${src}${dimensions}${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
       if (SPV2('img_desc') && m.alt) img += `<small class="altd">${esc(m.alt)}</small>`;
     }
+    imageParts.push(img);
   }
+  img = imageParts.length > 1 ? '<div class="chat-image-gallery">'+imageParts.map(part=>'<div class="chat-gallery-item">'+part+'</div>').join('')+'</div>' : (imageParts[0] || '');
   if(A?.view==='server' && /:[a-z0-9_]{2,24}:/.test(t)){
     const items=serverEmotes(curServer()).filter(e=>e.kind==='emoji');
     t=t.replace(/<[^>]*>|:([a-z0-9_]{2,24}):/g,(match,name)=>{
@@ -3208,7 +3221,8 @@ function updateTyping() {
   const names = Object.keys(A.typing).filter((k) => k.startsWith(key + '|') && now - A.typing[k].t < 5000).map((k) => A.typing[k].name);
   el.textContent = !names.length ? '' : names.length === 1 ? names[0] + ' está digitando…' : names.length === 2 ? names[0] + ' e ' + names[1] + ' estão digitando…' : 'Várias pessoas estão digitando…';
 }
-async function sendTo(key, text, img, alt, sensitivity = 'none') {
+async function sendTo(key, text, img, alt, sensitivity = 'none', extra = []) {
+  const sessionState = A, sessionOwner = myId();
   if (serverOfChan(key)?.verification?.pending) throw new Error('verification_required');
   if (serverOfChan(key)?.policy?.pending) throw new Error('rules_required');
   const body = { channel_id: key, content: text };
@@ -3217,8 +3231,10 @@ async function sendTo(key, text, img, alt, sensitivity = 'none') {
     body.attachment_sensitivity = ['none', 'sexual', 'graphic', 'sexual+graphic'].includes(sensitivity) ? sensitivity : 'none';
   }
   if (img && alt) body.attachment_alt = alt;
+  if (extra.length) body.extra_attachments = extra;
   const rows = await sb('/rest/v1/messages?select=' + FIELDS, { method: 'POST', body, prefer: 'return=representation' });
   if(!rows?.length) throw new Error('automod_block');
+  if (A !== sessionState || myId() !== sessionOwner) return;
   const m = mapMsg(rows[0]), th = A.threads[key];
   if (th && !th.some((x) => x.id === m.id)) th.push(m);
   if (window.SQ_PUSH && typeof window.SQ_PUSH.dispatch === 'function') {
@@ -3226,7 +3242,11 @@ async function sendTo(key, text, img, alt, sensitivity = 'none') {
   }
 }
 function syncSend() {
-  const b = document.getElementById('send-btn'); if (b) b.hidden = !pendingImage && !A.draft.trim() && !SPV('send_btn', false);
+  const b = document.getElementById('send-btn');
+  if (b && A) {
+    b.hidden = !imageDraft.snapshot().length && !A.draft.trim() && !SPV('send_btn', false);
+    b.disabled = imageDraft.busy || A.sending;
+  }
 }
 async function shrinkMax(file, max) {
   const bmp = await createImageBitmap(file);
@@ -3236,44 +3256,62 @@ async function shrinkMax(file, max) {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('img'))), 'image/jpeg', 0.82));
 }
 function clearImageDraft() {
-  if (pendingImage) URL.revokeObjectURL(pendingImage.url);
-  pendingImage = null;
+  imageDraft.clear();
+  uploadedDraftImages.clear();
+  imageProgress = '';
+}
+function syncDraftScope() {
+  const owner = myId(), key = A ? curKey() : '';
+  if (draftScopeState !== A || draftScopeOwner !== owner || draftScopeKey !== key) {
+    clearImageDraft();
+    draftScopeState = A; draftScopeOwner = owner; draftScopeKey = key;
+  }
+  imageDraft.setScope(owner, key);
 }
 function imageDraftHTML() {
-  if (!pendingImage) return '';
-  const {file,url,busy} = pendingImage;
-  return `<img src="${esc(url)}" alt="Prévia da imagem anexada">
-    <span><b dir="auto">${esc(file.name)}</b><small>${busy?'Enviando…':'Imagem anexada'}</small></span>
-    <button type="button" data-act="remove-image" aria-label="Remover imagem" ${busy?'disabled':''}>×</button>`;
+  const items = imageDraft.snapshot();
+  if (!items.length && !imageProgress) return '';
+  return `<div class="draft-header"><b>Anexos · ${items.length}/5</b><small>${esc(imageProgress || 'Imagens prontas para enviar')}</small></div>
+    <div class="draft-images">${items.map(item => `<div class="draft-image">
+      <img src="${esc(item.url)}" alt="Prévia da imagem anexada">
+      <b dir="auto" title="${esc(item.file.name)}">${esc(item.file.name)}</b>
+      <button type="button" data-act="remove-image" data-id="${item.id}" aria-label="Remover imagem ${esc(item.file.name)}" ${imageDraft.busy?'disabled':''}>×</button>
+    </div>`).join('')}</div>`;
 }
 function syncImageDraft() {
   const slot = document.getElementById('image-draft');
   if (slot) slot.innerHTML = imageDraftHTML();
   syncSend();
 }
+async function addDraftImages(files) {
+  if (!A || !curKey() || A.sending || !document.getElementById('msg') || document.getElementById('msg').disabled || showRules(serverOfChan(curKey()))) return;
+  syncDraftScope();
+  const state = A, key = curKey(), owner = myId();
+  if (imageDraft.busy) return;
+  imageProgress = 'Preparando imagens…';
+  const adding = imageDraft.add(files);
+  syncImageDraft();
+  const result = await adding;
+  if (A !== state || curKey() !== key || myId() !== owner) return;
+  imageProgress = '';
+  if (result.rejected.includes('limit')) toast('Você pode anexar até 5 imagens por mensagem.');
+  else if (result.rejected.includes('type')) toast('Use uma imagem JPG, PNG, WebP ou GIF.');
+  else if (result.rejected.includes('size')) toast('Imagem muito grande (máximo 15 MB; GIF 3 MB).');
+  else if (result.rejected.includes('decode')) toast('Não foi possível abrir uma das imagens.');
+  const members = $root.querySelector('.x-mem');
+  if (result.accepted && members && getComputedStyle(members).position === 'absolute') {
+    A.showMembers = false; render();
+  } else syncImageDraft();
+  document.getElementById('msg')?.focus({preventScroll:true});
+}
 function pickImage() {
-  const key = curKey(), state = A;
-  if (!key || A.sending || showRules(serverOfChan(key))) return;
-  const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/jpeg,image/png,image/webp,image/gif';
-  f.addEventListener('change', async () => {
-    const file = f.files?.[0];
-    if (!file || A !== state || A.sending || key !== curKey()) return;
-    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('Use uma imagem JPG, PNG, WebP ou GIF.');
-    if (file.type === 'image/gif' && file.size > 3 * 1024 * 1024) return toast('O GIF é muito grande (máximo 3 MB).');
-    if (file.size > 15 * 1024 * 1024) return toast('A imagem é muito grande (máximo 15 MB).');
-    const url = URL.createObjectURL(file), img = new Image(), previous = pendingImage;
-    img.src = url;
-    try { await img.decode(); }
-    catch { URL.revokeObjectURL(url); return toast('Não foi possível abrir esta imagem.'); }
-    if (state !== A || A.sending || curKey() !== key || previous !== pendingImage) return URL.revokeObjectURL(url);
-    clearImageDraft();
-    pendingImage = {file, url, key, owner:myId(), busy:false};
-    const members = $root.querySelector('.x-mem');
-    if (members && getComputedStyle(members).position === 'absolute') {
-      A.showMembers = false;
-      render();
-    } else syncImageDraft();
-    document.getElementById('msg')?.focus({preventScroll:true});
+  if (!A || !curKey() || A.sending || imageDraft.busy || showRules(serverOfChan(curKey()))) return;
+  if (imageDraft.snapshot().length >= imageDraft.limit) return toast('Você pode anexar até 5 imagens por mensagem.');
+  const key = curKey(), state = A, owner = myId();
+  const f = document.createElement('input'); f.type = 'file'; f.multiple = true;
+  f.accept = 'image/jpeg,image/png,image/webp,image/gif';
+  f.addEventListener('change', () => {
+    if (A === state && myId() === owner && curKey() === key && f.files?.length) void addDraftImages(f.files);
   });
   f.click();
 }
@@ -3295,54 +3333,76 @@ async function chooseImageSensitivity() {
   toast('Escolha 0' + (age === 'adult' ? ', 1, 2 ou 3.' : ' ou 2.'));
   return null;
 }
-async function sendImage(item) {
-  const {file,key,owner} = item, state = A;
-  if (!state || state.sending || owner !== myId() || curKey() !== key || showRules(serverOfChan(key))) return;
-  const current = () => A === state && item === pendingImage && owner === myId() && curKey() === key;
-  const draft = A.draft, caption = draft.trim();
+async function sendImages() {
+  if (!A || A.sending || !curKey() || showRules(serverOfChan(curKey()))) return;
+  syncDraftScope();
+  const state = A, key = curKey(), owner = myId(), draft = A.draft;
+  const batch = imageDraft.begin();
+  if (!batch) return;
+  const current = () => A === state && owner === myId() && curKey() === key && imageDraft.snapshot()[0]?.id === batch.items[0].id;
   state.sending = true;
+  imageProgress = 'Preparando envio…'; syncImageDraft();
   try {
-    const sensitivity = await chooseImageSensitivity();
-    if (sensitivity === null || !current()) return;
-    item.busy = true;
-    syncImageDraft();
-    const isGif = file.type === 'image/gif';
-    const blob = isGif ? file : await shrinkMax(file, 1280);
-    if (!current()) return;
-    const path = myId() + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random().toString(16).slice(2)) + (isGif ? '.gif' : '.jpg');
-    if (window.SQ_CORE && window.SQ_CORE.attachmentsEnabled()) {
-      const token = await freshToken();
-      if (!token) throw { message: 'not_authenticated', status: 401 };
+    const classified = [];
+    for (const item of batch.items) {
+      const cached = uploadedDraftImages.get(item.id);
+      if (cached) { classified.push({item, ...cached}); continue; }
+      const sensitivity = await chooseImageSensitivity();
+      if (sensitivity === null || !current()) return;
+      let alt = '';
+      if (SPV('img_desc', false)) {
+        try { alt = (window.prompt('Descreva a imagem ' + item.file.name + ' (opcional):', '') || '').trim().slice(0, 300); } catch {}
+      }
+      classified.push({item,sensitivity,alt});
+    }
+    const attachments = [];
+    const categories = new Set();
+    for (const [i, entry] of classified.entries()) {
       if (!current()) return;
-      await window.SQ_CORE.uploadAttachment({
-        apiUrl: C.CORE_API_URL,
-        token,
-        path,
-        blob,
-        contentType: isGif ? 'image/gif' : 'image/jpeg'
-      });
-    } else {
-      await storageCall('POST', path, blob, isGif ? 'image/gif' : 'image/jpeg', 'attachments');
+      const {item,sensitivity,alt} = entry;
+      imageProgress = 'Enviando imagem ' + (i+1) + ' de ' + classified.length + '…'; syncImageDraft();
+      let path = entry.path;
+      if (!path) {
+        const file = item.file, isGif = file.type === 'image/gif';
+        const blob = isGif ? file : await shrinkMax(file, 1280);
+        if (!current()) return;
+        path = owner + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random().toString(16).slice(2)) + (isGif ? '.gif' : '.jpg');
+        const contentType = isGif ? 'image/gif' : 'image/jpeg';
+        if (window.SQ_CORE && window.SQ_CORE.attachmentsEnabled()) {
+          const token = await freshToken();
+          if (!token) throw { message: 'not_authenticated', status: 401 };
+          if (!current()) return;
+          await window.SQ_CORE.uploadAttachment({apiUrl:C.CORE_API_URL,token,path,blob,contentType});
+        } else {
+          await storageCall('POST', path, blob, contentType, 'attachments');
+        }
+        if (!current()) return;
+        uploadedDraftImages.set(item.id,{path,sensitivity,alt});
+      }
+      sensitivity.split('+').filter(x => x !== 'none').forEach(x => categories.add(x));
+      attachments.push({path,alt});
     }
     if (!current()) return;
-    let alt = '';
-    if (SPV('img_desc', false)) { try { alt = (window.prompt('Descreva a imagem para quem usa leitor de tela (opcional):', '') || '').trim().slice(0, 300); } catch (e) { alt = ''; } }
-    await sendTo(key, caption || '📷 Imagem', path, alt, sensitivity);
+    const sensitivity = ['sexual','graphic'].filter(x => categories.has(x)).join('+') || 'none';
+    const [first,...extra] = attachments;
+    imageProgress = 'Publicando mensagem…'; syncImageDraft();
+    await sendTo(key, draft.trim() || '📷 Imagem', first.path, first.alt, sensitivity, extra);
     if (!current()) return;
-    clearImageDraft();
-    if (A.draft === draft) { A.draft = ''; const i = document.getElementById('msg'); if (i) i.value = ''; }
-    syncImageDraft();
+    imageDraft.finish(batch,true); uploadedDraftImages.clear();
+    if (A.draft === draft) { A.draft = ''; const input = document.getElementById('msg'); if (input) input.value = ''; }
   } catch (e) {
-    if (current()) toast(e?.message === 'upload_failed' ? 'Não foi possível enviar a imagem. Tente novamente.' : errText(e));
+    if (current()) toast(e?.message === 'upload_failed' ? 'Não foi possível enviar as imagens. Tente novamente.' : errText(e));
   } finally {
     state.sending = false;
-    item.busy = false;
-    if (current()) syncImageDraft();
-    if (A === state && curKey() === key) paintMsgs(true);
+    if (A === state && owner === myId() && curKey() === key) {
+      imageDraft.finish(batch,false);
+      imageProgress = ''; syncImageDraft(); paintMsgs(true);
+    }
   }
 }
 async function doSend() {
-  if (pendingImage) return sendImage(pendingImage);
+  if (imageDraft.busy) return;
+  if (imageDraft.snapshot().length) return sendImages();
   const key = A.channel;
   const text = A.draft.trim();
   if (!text || !key || A.sending || showRules(serverOfChan(key))) return;
@@ -3534,7 +3594,7 @@ function composerHTML(ok, ph) {
           <button type="button" class="hov ib" data-act="sticker-toggle" aria-label="Escolher figurinha" aria-expanded="${!!A.stickerOpen}">${ic(D.sticker, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="emoji-toggle" aria-label="Escolher emoji" aria-expanded="${A.emojiOpen}">${ic(D.smile, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="toast-soon" data-msg="Os apps chegam em breve" aria-label="Apps">${ic(D.apps, 19, '#55555F', 1.6)}</button>
-          <button type="button" class="go" id="send-btn" data-act="send" aria-label="Enviar mensagem"${pendingImage || A.draft.trim() || SPV('send_btn', false) ? '' : ' hidden'}>${ic(D.send, 18, '#FFFFFF', 1.8)}</button>
+          <button type="button" class="go" id="send-btn" data-act="send" aria-label="Enviar mensagem"${imageDraft.snapshot().length || A.draft.trim() || SPV('send_btn', false) ? '' : ' hidden'}>${ic(D.send, 18, '#FFFFFF', 1.8)}</button>
         </div>
       </div>`;
 }
@@ -6950,7 +7010,7 @@ function appAction(act, el, ev) {
     case 'get-app': window.open('/baixar', '_blank', 'noopener'); return;
     case 'toast-soon': toast(el.dataset.msg || 'Isso chega em breve'); return;
     case 'remove-image':
-      if (!pendingImage?.busy) { clearImageDraft(); syncImageDraft(); document.getElementById('msg')?.focus({preventScroll:true}); }
+      if (imageDraft.remove(Number(el.dataset.id))) { uploadedDraftImages.delete(Number(el.dataset.id)); syncImageDraft(); document.getElementById('msg')?.focus({preventScroll:true}); }
       return;
     case 'attach': pickImage(); return;
     case 'toast-gift': {
@@ -7131,7 +7191,14 @@ $root.addEventListener('dragstart', (e) => {
   }
   row.classList.add('dragging');
 });
+$root.addEventListener('paste', e => {
+  if (e.target.id !== 'msg') return;
+  const images = Array.from(e.clipboardData?.files || []).filter(file=>file.type.startsWith('image/'));
+  if (!images.length) return;
+  e.preventDefault(); void addDraftImages(images);
+});
 $root.addEventListener('dragover', (e) => {
+  if (e.target.closest('.comp') && Array.from(e.dataTransfer?.types || []).includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect='copy'; return; }
   if(draggedChannel && e.target.closest('[data-sort-id]')?.parentElement===draggedChannel.parentElement){ e.preventDefault(); return; }
   const row = e.target && e.target.closest ? e.target.closest('[data-role-drag]') : null;
   if (!row || !A.roleDragId || !A.modal || A.modal.type !== 'server-roles') return;
@@ -7140,6 +7207,7 @@ $root.addEventListener('dragover', (e) => {
   $root.querySelectorAll('[data-role-drag]').forEach((el) => el.classList.toggle('drag-over', el === row));
 });
 $root.addEventListener('drop', (e) => {
+  if (e.target.closest('.comp') && e.dataTransfer?.files?.length) { e.preventDefault(); void addDraftImages(e.dataTransfer.files); return; }
   if(draggedChannel){ e.preventDefault(); moveChannel(draggedChannel,e.target.closest('[data-sort-id]')); draggedChannel=null; return; }
   const row = e.target && e.target.closest ? e.target.closest('[data-role-drag]') : null;
   if (!row || !A.roleDragId || !A.modal || A.modal.type !== 'server-roles') return;
