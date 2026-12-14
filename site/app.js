@@ -1345,6 +1345,14 @@ async function verificationAction(m,save) {
   } catch(e) { m.err=errText(e); }
   finally { m.busy=false; if (A?.modal===m) render(); }
 }
+function welcomeSample(m,s) {
+  const welcome=(m.guideDraft?.welcome ?? s.guide?.welcome ?? '').trim();
+  if(!welcome) return '';
+  const id=m.guideDraft?.start ?? s.guide?.start;
+  const channel=s.text.find(c=>c.id===id);
+  return `<small>Prévia de boas-vindas</small><b>${esc(s.name)}</b><p>${esc(welcome)}</p>
+    ${channel?`<span>Comece por #${esc(channel.name)}</span>`:''}`;
+}
 function communityHTML(m,s) {
   if (!serverCan('manage_server',s)) return '';
   const active = !!s.guide;
@@ -1361,6 +1369,7 @@ function communityHTML(m,s) {
         <textarea data-guide="welcome" maxlength="500" rows="4" placeholder="Conte aos novos membros por onde começar.">${esc(m.guideDraft?.welcome ?? s.guide?.welcome ?? '')}</textarea>
       </label>
       ${picker('start','Canal recomendado (opcional)')}
+      <aside class="welcome-sample">${welcomeSample(m,s)}</aside>
       <p class="mnote">Preencha a mensagem para exibir as boas-vindas na entrada. Convites de voz abrem a chamada diretamente.</p>
       <p class="mnote">${s.text.length ? 'Excluir um canal escolhido desativa os atalhos.' : 'Crie um canal de texto para começar.'}</p>
       <div class="guide-actions"><button type="button" class="mbtn" data-act="guide-save" ${m.busy || !s.text.length ? 'disabled' : ''}>${active ? 'Salvar comunidade' : 'Ativar comunidade'}</button>
@@ -1423,7 +1432,7 @@ const appCatalog = [
   {key:'help',name:'Central de ajuda',group:'Suporte',command:'!ajuda',icon:'shield',
     desc:'Explique onde pedir ajuda e como falar com a equipe.',reply:'Precisa de ajuda? Descreva sua dúvida para a equipe sem compartilhar dados pessoais.'},
   {key:'agenda',name:'Agenda do servidor',group:'Comunidade',command:'!agenda',icon:'calendar',
-    desc:'Oriente os membros a consultar a programação do servidor.',reply:'Abra Eventos na barra lateral para ver os próximos encontros e confirmar sua presença.'},
+    desc:'Mostre até três próximos eventos em ordem de início, no horário de Brasília.',reply:'Abra Eventos na barra lateral para ver os próximos encontros e confirmar sua presença.'},
   {key:'team',name:'Encontro de jogadores',group:'Jogos',command:'!grupo',icon:'spark',
     desc:'Oriente quem procura companhia para jogar.',reply:'Procurando grupo? Informe o jogo, a plataforma e o horário em que você pode jogar.'}
 ];
@@ -1450,7 +1459,7 @@ function directoryHTML(m,s) {
           <button type="button" class="mbtn ghost" data-act="directory-remove" data-key="${a.key}">Remover app</button>` :
         `<label class="mf">Canal de texto<select data-directory-channel>
           <option value="">Escolha um canal</option>${s.text.map(c=>`<option value="${esc(c.id)}" ${m.appDraft?.channel===c.id?'selected':''}># ${esc(c.name)}</option>`).join('')}</select></label>
-        <label class="mf">Resposta ao comando<textarea rows="4" maxlength="500" data-directory-reply>${esc(m.appDraft?.reply ?? a.reply)}</textarea></label>
+        <label class="mf">${a.key==='agenda'?'Mensagem antes da agenda':'Resposta ao comando'}<textarea rows="4" maxlength="500" data-directory-reply>${esc(m.appDraft?.reply ?? a.reply)}</textarea></label>
         <p><b>Permissões</b></p>
         <p>O bot identifica o comando exato e responde apenas no canal escolhido. Guarda as 10 respostas mais recentes e não envia dados a terceiros.</p>
         <p>Usa uma das 10 vagas de bots do servidor.</p>
@@ -1903,6 +1912,8 @@ function trackGuideField(t) {
   if (key==='policy' && m.guideDraft.policy===undefined) m.policyVersion=s.policy?.version || null;
   if (t.value===(saved ?? '')) delete m.guideDraft[key];
   else m.guideDraft[key]=t.value;
+  const sample=$root.querySelector('.welcome-sample');
+  if(sample && (key==='welcome'||key==='start')) sample.innerHTML=welcomeSample(m,s);
   const status=$root.querySelector('.server-draft-status');
   if (status) status.hidden=!serverHasChanges(m);
 }
@@ -3784,6 +3795,15 @@ function guardHTML(m) {
         ${m.pause!==null?'Desfazer · '+(m.pause?'pausa de 15 min':'retomada'):paused?'Retomar entradas':'Pausar por 15 minutos'}</button>
     </section></div>`;
 }
+// Keep the active tab in view when the sidebar becomes a horizontal strip.
+window.addEventListener('resize',()=>{
+  const nav=$root.querySelector('.server-settings-nav');
+  const tab=nav?.querySelector('.server-settings-tab.active');
+  if(!tab) return;
+  const area=nav.getBoundingClientRect(), box=tab.getBoundingClientRect();
+  if(box.right>area.right || box.left<area.left || box.top<area.top || box.bottom>area.bottom)
+    tab.scrollIntoView({block:'nearest',inline:'nearest'});
+});
 const settingsTools = [
   ['moderation-center','Central de moderação','moderate_members'],
   ['progression','Punições progressivas','manage_server'],
@@ -4319,14 +4339,15 @@ function modalHTML(m = A.modal) {
     body = `<div class="server-settings-layout${admin || section === 'danger' ? ' no-preview' : ''}">
       <nav class="server-settings-nav" data-scroll-key="server-settings-nav" aria-label="Seções das configurações">
         <span class="server-settings-nav-title">${m.invitesOnly ? 'Administração' : 'Identidade'}</span>
-        ${nav.map(([id, text]) => `${id === 'members' ? '<span class="server-settings-nav-title">Administração</span>' : ''}<button type="button" class="server-settings-tab${section === id ? ' active' : ''}" data-act="server-settings-tab" data-section="${id}" aria-current="${section === id ? 'page' : 'false'}">${settingIcon(id)}${text}</button>`).join('')}
+        ${nav.map(([id, text]) => `${id==='directory'?'<span class="server-settings-nav-title">Aplicativos e mídia</span>':id==='members'?'<span class="server-settings-nav-title">Administração</span>':''}<button type="button" class="server-settings-tab${section === id ? ' active' : ''}" data-act="server-settings-tab" data-section="${id}" aria-current="${section === id ? 'page' : 'false'}">${settingIcon(id)}${text}</button>`).join('')}
         ${settingsTools.filter(([key, , perm]) => (key!=='progression'||s.mine) && serverCan(perm, s)).map(([tool, text]) =>
           `<button type="button" class="server-settings-tab" data-act="settings-tool" data-tool="${tool}" aria-haspopup="dialog">${settingIcon(tool)}${text}</button>`).join('')}
         ${s?.mine ? `<span class="server-settings-nav-title">Propriedade</span>
           <button type="button" class="server-settings-tab${section === 'ownership' ? ' active' : ''}" data-act="server-settings-tab" data-section="ownership">${settingIcon('ownership')}Transferir servidor</button>
           <button type="button" class="server-settings-tab${section === 'danger' ? ' active' : ''}" data-act="server-settings-tab" data-section="danger">${settingIcon('danger')}Zona de perigo</button>` : ''}
       </nav>
-      <section class="server-settings-content" data-scroll-key="server-settings-content">
+      <section class="server-settings-content" data-scroll-key="server-settings-content" data-current="${section}">
+        <div class="settings-context" aria-hidden="true">${settingIcon(section)}<span>${['danger','ownership'].includes(section)?'Propriedade':['directory','emotes','hooks','bots'].includes(section)?'Aplicativos e mídia':['permissions','invites','members'].includes(section)?'Administração':'Identidade'}</span></div>
         ${section === 'overview' ? `
           <h3>Visão geral</h3>
           <p class="mnote">Defina a identidade e a descrição que os membros verão no servidor.</p>

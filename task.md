@@ -2,7 +2,14 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-14 — salas de voz em eventos no Preview
+> Última atualização em 2026-12-14 — agenda dinâmica, avisos e revisão visual no Preview
+
+## 2026-12-14 — Eventos, Comunidade e Configurações do Servidor
+
+- Migração 20261214050000 somente no Preview. A troca de sala pelo editor agora avisa confirmados e interessados no app, sem duplicar destinatários ou divulgar canais privados. O autor fica de fora.
+- Aplicativo Agenda instalado mantém a mensagem do gestor e inclui até três eventos futuros em horário de Brasília. Respostas anteriores são registros do momento da consulta. Bots personalizados continuam independentes.
+- Prévia de boas-vindas com canal, agrupamento do menu, aba ativa visível após redimensionar, estados de foco, hierarquia visual e ações móveis. Revisão das 13 seções principais. SHIQI_VISUAL=1 registra capturas adicionais.
+- ECC e OpenDesign. 594 verificações Chromium com API simulada, 32 testes Node e cinco roteiros SQL com rollback aprovados. Pendentes validação com sessões reais, aparelho físico e aprovação antes de produção.
 
 ## 2026-12-14 — Eventos com sala de voz
 

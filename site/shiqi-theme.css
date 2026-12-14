@@ -1043,3 +1043,42 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .directory-detail{margin-top:14px}
 .directory-detail .mbtn{margin:4px 0;max-width:100%}
 #ev-room{width:100%;max-width:100%;min-width:0;min-height:44px;padding:9px 12px;border:1px solid #dcd7ed;border-radius:10px;background:inherit;color:inherit;font:inherit}
+
+/* Configurações do servidor */
+.server-settings-page{--settings-line:#e5e3ef;--settings-accent:#5b40be}
+.server-settings-page-head{border-bottom:1px solid var(--settings-line);box-shadow:0 2px 12px #35257306}
+.server-settings-page-mark{padding:7px 12px;background:#f5f3fc;border-radius:20px}
+.server-settings-page .server-settings-nav{background:radial-gradient(ellipse at 12% 0,#403468 0,transparent 52%),#211d39}
+.server-settings-page .server-settings-tab.active{background:linear-gradient(115deg,#7659e8,#6045c4);border-color:#aa94ff80;box-shadow:inset 0 1px #ffffff1c,0 4px 12px #1008322e}
+.server-settings-page .server-settings-tab[data-section=danger].active{color:#fff;background:#a42f52;border-color:#f586a2}
+.server-settings-page .server-settings-content{background:linear-gradient(165deg,#f6f4ff 0,transparent 220px),#fdfdff}
+.settings-context{display:flex;align-items:center;gap:9px;color:var(--settings-accent);font-weight:750;letter-spacing:.105em;font-size:10px;text-transform:uppercase;margin-bottom:12px}
+.settings-context svg{padding:7px;background:#ebe6ff;border:1px solid #ded7ff;border-radius:11px;box-sizing:content-box}
+.settings-context:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#ded9ee,transparent)}
+[data-current=danger] .settings-context{color:#a0274d}
+[data-current=danger] .settings-context svg{background:#ffedf3;border-color:#ffdce5}
+.server-settings-page .server-settings-content h3{font-size:clamp(22px,2vw,29px);line-height:1.2;letter-spacing:-.035em;overflow-wrap:anywhere}
+.server-settings-page .server-settings-content .mf :is(input:not([type=file],[type=color]),textarea,select){background:white;box-shadow:0 2px 4px #36236a06}
+.server-settings-page .server-settings-content .mf :is(input,textarea,select):focus-visible{outline:3px solid #785aea30;outline-offset:1px;border-color:#8169da}
+.server-settings-page .server-settings-content :is(.srv-admin-row,.community-guide,.server-settings-upload-grid>.mf,.server-settings-color-grid>.mf,.directory-item){border:1px solid var(--settings-line);background:white;box-shadow:0 4px 14px #33226906,0 1px 2px #33226904}
+.server-settings-page .server-settings-content .directory-item:has(.directory-detail){border-color:#9582df;box-shadow:0 4px 20px #47269910}
+.server-settings-page .server-settings-content .mbtn:not(.ghost,.danger,[disabled]){background:#6146c9;color:white;box-shadow:0 3px 8px #44219c20}
+.server-settings-page .server-settings-content .mbtn:not(.ghost,.danger,[disabled]):hover{background:#5037ae}
+.server-settings-page .server-settings-preview{background-color:#f3f1fa}
+.server-settings-page .server-preview-card{box-shadow:0 12px 28px #32236b12,0 2px 6px #32236b08;border:1px solid #e0dced}
+.server-settings-page .community-guide{margin:14px 0}
+.server-settings-page .community-guide h4{font-size:16px;letter-spacing:-.02em}
+.welcome-sample:not(:empty){border-radius:14px;border:1px solid #ded6fb;padding:16px;margin:0 0 16px;background:linear-gradient(130deg,#f2efff,#fbfaff);overflow-wrap:anywhere}
+.welcome-sample small,.welcome-sample span{display:block;font-size:12px;color:#5943ad;font-weight:650}
+.welcome-sample b{display:block;margin:9px 0 4px}
+.welcome-sample p{white-space:pre-wrap;line-height:1.5;margin:0 0 8px;font-size:14px}
+@media(min-width:1051px){
+ .server-settings-page .no-preview .server-settings-content{padding-inline:max(3vw,calc((100% - 1080px)/2))}
+}
+@media(max-width:620px){
+ .server-settings-page .server-settings-tab{min-height:44px}
+ .settings-context{margin-bottom:7px}
+ .settings-context svg{padding:5px;border-radius:9px}
+ .server-settings-page .server-settings-content .mbtn{min-height:44px}
+ .server-settings-page .community-guide{padding:14px}
+}

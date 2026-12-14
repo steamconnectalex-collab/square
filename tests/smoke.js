@@ -1494,8 +1494,13 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#mf-name','W'.repeat(40));
   for (const width of [320,390,768,1024,1366]) {
     await page.setViewportSize({width,height:width === 1366 ? 610 : 812});
-    for (const section of ['appearance','community','members','permissions','ownership','danger','overview']) {
+    for (const section of ['appearance','community','guide','directory','emotes','hooks','bots','members','invites','permissions','ownership','danger','overview']) {
       await openAdmin(section);
+      await page.waitForSelector('.server-settings-content[data-current="'+section+'"]',{timeout:5000});
+      if(section==='directory') await page.waitForSelector('.directory-item',{timeout:5000});
+      if(section==='bots') await page.waitForSelector('.bot-editor',{timeout:5000});
+      if(process.env.SHIQI_VISUAL && (width===320 || width===1366))
+        await page.screenshot({path:OUT+'/review-'+width+'-'+section+'.png'});
       ok(width + 'px ' + section + ' sem texto fora do botão ou do painel', await page.evaluate(() =>
         [...document.querySelectorAll('.server-settings-content,.server-settings-preview,.server-settings-page button')]
           .filter(node => node.clientWidth && !node.classList.contains('mtog')).every(node =>
@@ -1521,8 +1526,11 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('aceite desativado',world.policies[roleServerId]===null);
   await page.selectOption('[data-guide="rules"]',firstText.id);
   await page.selectOption('[data-guide="news"]',firstText.id);
+  await page.fill('[data-guide="welcome"]','<img> Olá!');
+  ok('prévia de boas-vindas trata texto literal',!await page.locator('.welcome-sample img').count() && (await page.innerText('.welcome-sample')).includes('<img> Olá!'));
   await page.fill('[data-guide="welcome"]','Bem-vindos!');
   await page.selectOption('[data-guide="start"]',firstText.id);
+  ok('prévia acompanha canal', (await page.innerText('.welcome-sample')).includes('#'+firstText.name));
   await page.fill('[data-guide="policy"]','Regras em edição');
   await page.selectOption('[data-guide="verification"]','2');
   await page.click('[data-act="guide-save"]');
@@ -1533,6 +1541,9 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('salva mensagem e recomendação',world.guides[roleServerId].welcome==='Bem-vindos!' && world.guides[roleServerId].start===firstText.id);
   ok('ativar comunidade persiste canais',world.guides[roleServerId].rules===firstText.id && await page.inputValue('[data-guide="news"]')===firstText.id);
   await page.setViewportSize({width:360,height:740});
+  await page.waitForFunction(()=>{const r=document.querySelector('.server-settings-tab.active').getBoundingClientRect();return r.x>=0 && r.right<=innerWidth},null,{timeout:5000});
+  await page.locator('.welcome-sample').scrollIntoViewIfNeeded();
+  await page.screenshot({path:OUT+'/community-mobile.png'});
   ok('comunidade cabe no celular',await page.locator('.server-settings-content').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
   await page.click('[data-act="guide-off"]');
   await page.waitForSelector('[data-act="guide-off"]',{state:'detached',timeout:5000});
@@ -1540,6 +1551,8 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.setViewportSize(beforeSettings);
   await settingsTab('directory');
   await page.waitForSelector('.directory-item',{timeout:5000});
+  await page.click('.directory-more[data-key="agenda"]');
+  ok('agenda explica horário e mensagem', (await page.innerText('.app-directory')).includes('horário de Brasília') && (await page.innerText('.directory-detail')).includes('Mensagem antes da agenda'));
   await page.selectOption('[data-directory-filter]','Jogos');
   await page.fill('[data-directory-query]','xyz');
   ok('busca sem apps',await page.isVisible('[data-directory-empty]'));
