@@ -1,0 +1,37 @@
+'use strict';
+const assert = require('node:assert/strict');
+const createDraft = require('../site/chat-attachment-draft.js');
+async function runTests(createDraft, assert) {
+  let n=0, revoked=[];
+  const draft=createDraft({createURL:()=>`blob:${++n}`,revokeURL:u=>revoked.push(u),decode:async()=>{}});
+  const file=(type='image/png',size=100)=>({name:'image',type,size});
+  draft.setScope('user','channel');
+  let result=await draft.add(Array.from({length:6},()=>file()));
+  assert(result.accepted===5 && result.rejected.includes('limit'),'maximum five');
+  assert(draft.snapshot().length===5,'five retained');
+  const id=draft.snapshot()[0].id;
+  assert(draft.remove(id) && revoked.length===1,'individual removal');
+  result=await draft.add([file('text/plain'),file('image/gif',4*1024*1024),file()]);
+  assert(result.accepted===1 && result.rejected.join(',')==='type,size','existing file restrictions');
+  let batch=draft.begin();
+  assert(batch.items.length===5 && !draft.remove(batch.items[0].id),'locked during send');
+  assert((await draft.add([file()])).accepted===0,'no add while sending');
+  assert(draft.finish(batch,false) && draft.snapshot().length===5,'retain after failure');
+  batch=draft.begin();
+  assert(draft.finish(batch,true) && draft.snapshot().length===0 && revoked.length===6,'clear after success');
+  await draft.add([file()]);
+  batch=draft.begin();
+  draft.setScope('other','channel');
+  assert(!draft.finish(batch,true) && draft.snapshot().length===0,'scope isolation');
+  let resolveDecode;
+  const race=createDraft({createURL:()=> 'blob:race',revokeURL:u=>revoked.push(u),decode:()=>new Promise(resolve=>{resolveDecode=resolve;})});
+  race.setScope('user','one');
+  const pending=race.add([file()]);
+  assert((await race.add([file()])).accepted===0,'concurrent selection blocked');
+  race.setScope('user','two'); resolveDecode();
+  assert((await pending).accepted===0 && race.snapshot().length===0 && revoked.includes('blob:race'),'stale decode revoked');
+  const invalid=createDraft({createURL:()=> 'blob:invalid',revokeURL:u=>revoked.push(u),decode:async()=>{throw Error('invalid');}});
+  invalid.setScope('user','one');
+  assert((await invalid.add([file()])).rejected[0]==='decode' && revoked.includes('blob:invalid'),'invalid image cleanup');
+}
+runTests(createDraft, assert.ok).then(() => console.log('Chat attachment draft: OK')).catch(error => { console.error(error); process.exitCode = 1; });
