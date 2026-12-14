@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-14 — agenda dinâmica, avisos e revisão visual no Preview
+> Última atualização em 2026-12-14 — avatares e modais administrativos no Preview
+
+## 2026-12-14 — Chat e ferramentas administrativas
+
+- Avatares sem aro no chat (42 px), barra inferior (38 px), menu e cartão de perfil (dimensões mantidas). Preservados presença, foco, modo compacto e alinhamento das mensagens agrupadas.
+- Modais de cargos, canais, auditoria, banimentos e moderação com ícones, cabeçalhos e rodapés consistentes e ações móveis maiores.
+- ECC e OpenDesign. 32 testes Node, 600 verificações Chromium com API simulada, 19 roteiros SQL com rollback no Preview. Conferidas oito funções de agenda, eventos, bots e diretório, nenhuma executável por anônimos. Revisão parcial. Pendentes testes com sessões reais, aparelho físico, desempenho e aprovação para produção.
 
 ## 2026-12-14 — Eventos, Comunidade e Configurações do Servidor
 

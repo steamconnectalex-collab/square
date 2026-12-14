@@ -339,9 +339,18 @@ html[data-theme="dark"] .lj .jp-hero .jgem { filter: none; }
 .x-chat .message-reactions .rxs { justify-content: flex-start; margin-top: 0; }
 .x-chat .message-reactions .rxp { align-self: flex-start; }
 .x-chat .image-reactions .rxs { justify-content: flex-start; margin-top: 0; }
+.x-chat { --chat-avatar:42px; --avatar-gap:10px; }
+.x-chat .msgs .msg-start { gap:var(--avatar-gap); }
 .x-chat .msg-follow { padding-left: 57px; }
+html:is(.pf-noav,.pf-compact) .x-chat .msg-start > .col { display:none; }
+html.pf-compact .x-chat .msg-follow { padding-left:5px; }
 html.pf-noav .x-chat .msg-follow { padding-left: 5px; }
-.x-chat .msg-start .av40 { width: 36px; height: 36px; }
+.x-chat .msg-start .av40 { width:var(--chat-avatar);height:var(--chat-avatar);border:0;padding:0;box-shadow:none; }
+.x-ub .ub-me .xav.sm {width:38px;height:38px;box-shadow:none}
+.x-ub .ub-me>.notice-count {left:24px}
+.uav-profile .xav.xl,.profile-modal .pavl {box-shadow:none}
+.x-ub .ub-me .sd {right:0;bottom:0}
+.x-chat .msg-start .av40:focus-visible,.x-ub .ub-me:focus-visible{outline:2px solid var(--accent,#7156df);outline-offset:2px}
 .x-chat .msg-row > .col { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .x-chat .msg-meta { display: flex; align-items: baseline; justify-content: flex-start; flex-wrap: wrap; gap: 4px 7px; }
 .x-chat .msg-meta .an { margin: 0; opacity: 1; overflow-wrap: anywhere; }
@@ -1081,4 +1090,22 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
  .settings-context svg{padding:5px;border-radius:9px}
  .server-settings-page .server-settings-content .mbtn{min-height:44px}
  .server-settings-page .community-guide{padding:14px}
+}
+
+/* Ferramentas administrativas abertas a partir das configurações */
+.modal .mhead:has(>.admin-heading-icon){
+ display:flex;align-items:center;gap:12px;flex:none;padding:16px 20px;
+ background:linear-gradient(115deg,#f2efff,#fdfcff);border-bottom:1px solid #e6e1f4
+}
+.admin-heading-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;color:#6046bc;border-radius:12px;background:#e8e2ff;border:1px solid #dbd1ff}
+.modal .mhead:has(>.admin-heading-icon) h2{flex:1;min-width:0;margin:0;color:#30244d;font-size:18px;line-height:1.25;letter-spacing:-.025em;overflow-wrap:anywhere}
+.modal .mhead:has(>.admin-heading-icon) .sq{flex:none;background:#fff;border:1px solid #e5e1f0;border-radius:11px}
+.modal:has(>.mhead>.admin-heading-icon)>.mbody{min-height:0;overscroll-behavior:contain;scroll-padding-block:14px}
+.modal:has(>.mhead>.admin-heading-icon)>.mfoot{flex:none;gap:8px;border-top:1px solid #e8e4f2;background:#fbfaff;flex-wrap:wrap}
+.modal:has(>.mhead>.admin-heading-icon) :is(button,input,textarea,select):focus-visible{outline:2px solid #7656dc;outline-offset:2px}
+@media(max-width:620px){
+ .modal .mhead:has(>.admin-heading-icon){padding:10px 12px;gap:9px}
+ .modal .mhead:has(>.admin-heading-icon) h2{font-size:16px}
+ .modal .mhead:has(>.admin-heading-icon) .sq{width:40px;height:40px}
+ .modal:has(>.mhead>.admin-heading-icon)>.mfoot .mbtn{min-height:44px;white-space:normal;overflow-wrap:anywhere}
 }

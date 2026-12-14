@@ -3804,6 +3804,16 @@ window.addEventListener('resize',()=>{
   if(box.right>area.right || box.left<area.left || box.top<area.top || box.bottom>area.bottom)
     tab.scrollIntoView({block:'nearest',inline:'nearest'});
 });
+function adminHeadingIcon(type) {
+  const key={
+    'server-role-edit':'server-roles','server-role-delete':'server-roles',
+    'server-member-roles':'server-roles','channel-permissions':'permissions',
+    moderation:'moderation-center',reports:'moderation-center',appeals:'moderation-center',
+    incidents:'moderation-center','mod-stats':'moderation-center'
+  }[type] || type;
+  if(key!=='permissions' && !settingsTools.some(([id])=>id===key)) return '';
+  return `<span class="admin-heading-icon" aria-hidden="true">${settingIcon(key)}</span>`;
+}
 const settingsTools = [
   ['moderation-center','Central de moderação','moderate_members'],
   ['progression','Punições progressivas','manage_server'],
@@ -4782,7 +4792,7 @@ function modalHTML(m = A.modal) {
     </main>`;
   }
   return `<div class="mback" data-act="modal-bg"><div class="modal${m.type === 'profile' ? ' profile-modal' : ''}${m.type === 'invite' ? ' invite-main-modal' : m.type === 'invite-settings' ? ' invite-settings-modal' : m.type === 'server-settings' ? ' server-settings-modal' : ['server-notification-settings','server-privacy-settings'].includes(m.type) ? ' server-quick-settings-modal' : ['server-roles','server-role-edit','server-member-roles','server-role-delete'].includes(m.type) ? ' server-roles-modal' : m.type === 'audit-log' ? ' server-audit-modal' : m.type === 'channel-permissions' ? ' channel-permissions-modal' : m.type==='incidents' ? ' moderation-modal reports-modal incident-modal' : m.type==='mod-stats' ? ' moderation-modal stats-modal' : m.type==='mod-inbox' ? ' moderation-modal reports-modal inbox-modal' : m.type==='appeals' ? ' moderation-modal appeals-modal '+(m.item?'report-form':'reports-modal') : m.type === 'reports' ? ' moderation-modal reports-modal' : ['report-message','report-review'].includes(m.type) ? ' moderation-modal report-form' : m.type === 'moderation-center' ? ' moderation-modal mc-modal' : m.type === 'progression' ? ' moderation-modal progression-modal' : m.type==='automod' ? ' moderation-modal am-modal' : m.type === 'guard' ? ' moderation-modal guard-modal' : m.type === 'moderation' ? ' moderation-modal' : m.type === 'bans' ? ' bans-modal' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-    <header class="mhead"><h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
+    <header class="mhead">${adminHeadingIcon(m.type)}<h2>${esc(title)}</h2><button type="button" class="hov sq" data-act="modal-close" aria-label="Fechar">${ic(D.close, 16, '#55555F', 1.8)}</button></header>
     <div class="mbody" data-scroll-key="modal-${m.type}-body">${body}${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}</div>
     <footer class="mfoot">${settingsFooter || roleEditorFooter || (showSubmit ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.type === 'del' || m.type === 'block' || m.type === 'mod' || (m.type === 'server-settings' && m.section === 'danger') || m.type === 'server-role-delete' || (m.type === 'channel-permissions' && m.tab === 'delete') ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>` : foot)}</footer>
   </div></div>`;

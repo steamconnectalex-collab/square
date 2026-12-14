@@ -914,6 +914,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="srvmenu"]');
   await page.click('[data-act="server-roles"]');
   await page.waitForSelector('.server-roles-modal .server-roles-list');
+  ok('cargos com ícone e título visível',await page.isVisible('.server-roles-modal .admin-heading-icon') && await page.locator('.server-roles-modal .mhead').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await page.selectOption("#role-access-select", { label: "@everyone" });
   ok("prévia do cargo base lista canais", await page.locator("#role-access-result li").count() > 0);
   await page.click('[data-act="server-role-new"]');
@@ -1161,6 +1162,13 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('#msgs .bub', { timeout: 6000 });
   // mandar mensagem de verdade
   const follow = page.locator('#msgs [data-message-id="-1"]');
+  const avatarSize = el => {
+    const css=getComputedStyle(el);
+    return css.width===css.height && css.boxShadow==='none' && css.borderTopWidth==='0px' ? el.offsetWidth : 0;
+  };
+  ok('avatar do chat sem aro',await page.locator('#msgs .msg-start .av40').first().evaluate(avatarSize)===42);
+  ok('avatar inferior sem aro',await page.locator('.ub-me .xav').first().evaluate(avatarSize)===38);
+  ok('continuação alinhada ao autor',await follow.evaluate(row=>Math.abs(row.querySelector('.msg-content').getBoundingClientRect().left-row.previousElementSibling.querySelector('.msg-content').getBoundingClientRect().left)<1));
   ok('grupo reinicia após cinco minutos e pausa de dez minutos ganha divisória',
     await page.locator('#msgs [data-message-id="-2"].msg-start').count() === 1 &&
     await follow.locator('.msg-meta').count() === 0 &&
@@ -1296,8 +1304,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   // O próprio usuário abre o menu inferior e toca novamente no próprio avatar para ver seu cartão.
   await page.click('.x-ub .ub-me');
   await page.waitForSelector('.upop .uav-profile[data-act="profile"][data-id="u1"]');
+  ok('avatar do menu de perfil sem aro',await page.locator('.upop .uav-profile .xav').evaluate(avatarSize)===80);
   await page.click('.upop .uav-profile');
   await page.waitForSelector('.pcard');
+  ok('cartão mantém avatar sem aro',await page.locator('.profile-modal .pavl').evaluate(avatarSize)===76);
   ok('menu do usuário abre o próprio cartão ao tocar no avatar pela segunda vez', (await page.locator('.pcard h3').textContent()).trim().length > 0);
   await page.waitForSelector('.profile-modal .pconnection-icon[data-provider="steam"]');
   ok('cartão próprio exibe o ícone quadrado da Steam inicialmente recolhido', await page.locator('.profile-modal .pconnection-icon[data-provider="steam"]').getAttribute('aria-expanded') === 'false' && await page.locator('.profile-modal .pconnection-name').count() === 0);
