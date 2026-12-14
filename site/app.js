@@ -336,6 +336,7 @@ function render(o = {}) {
   }
   const views = { home: homeView, login: loginView, register: registerView, verify: verifyView, forgot: forgotView, forgotSent: forgotSentView, newPass: newPassView, passDone: passDoneView, approve: approveView, guestUnavailable: guestUnavailableView, app: appView };
   $root.innerHTML = (views[S.view] || loginView)();
+  validateOpenImageViewer();
   if(A?.modal?.section==='directory') filterDirectory(A.modal);
   if (o.top) window.scrollTo(0, 0);
   Object.keys(snap.scroll).forEach((id) => {
@@ -1061,6 +1062,7 @@ const ATT_IMAGE_SIZE = new Map();
 let attachmentCacheScope = null, attachmentCacheEpoch = 0;
 function clearAttachmentCache() {
   attachmentCacheEpoch++; ATT_URL_CACHE.clear(); ATT_URL_PENDING.clear(); ATT_IMAGE_SIZE.clear();
+  IMAGE_VIEWER?.downloadController?.abort();
   IMAGE_VIEWER = null;
 }
 function syncAttachmentCacheScope() {
@@ -1111,7 +1113,7 @@ async function openImageViewer(button) {
   try {
     const src=await signedAttachmentUrl(path);
     if(request!==imageViewerRequest || epoch!==attachmentCacheEpoch || !button.isConnected) return;
-    IMAGE_VIEWER={src,alt:items[index].alt,zoom:1,items,index,messageId,originPath:path,epoch};
+    IMAGE_VIEWER={src,alt:items[index].alt,zoom:1,items,index,messageId,originPath:path,epoch,openAction:button.dataset.act};
     render();
     document.getElementById('img-lb-close')?.focus({preventScroll:true});
   } catch {
@@ -1121,9 +1123,20 @@ async function openImageViewer(button) {
 function closeImageViewer() {
   const viewer=IMAGE_VIEWER;
   imageViewerRequest++;
+  viewer?.downloadController?.abort();
   IMAGE_VIEWER=null;
   render();
   if(viewer) imageViewerButtons(viewer.messageId).find(button=>button.dataset.attPath===viewer.originPath)?.focus({preventScroll:true});
+}
+function validateOpenImageViewer() {
+  const viewer=IMAGE_VIEWER;
+  if(!viewer) return;
+  const item=viewer.items[viewer.index];
+  if(viewer.epoch===attachmentCacheEpoch && imageViewerButtons(viewer.messageId).some(button=>button.dataset.attPath===item?.path && button.dataset.act===viewer.openAction)) return;
+  viewer.downloadController?.abort();
+  imageViewerRequest++;
+  IMAGE_VIEWER=null;
+  $root.querySelector('.img-lightbox')?.remove();
 }
 async function navigateImageViewer(delta) {
   const viewer=IMAGE_VIEWER;
@@ -1133,6 +1146,7 @@ async function navigateImageViewer(delta) {
   const allowed=()=>imageViewerButtons(viewer.messageId).some(button=>button.dataset.act==='image-open' && button.dataset.attPath===item.path);
   if(!allowed()) { closeImageViewer(); return; }
   viewer.busy=true;
+  viewer.downloadController?.abort();
   try {
     const src=await signedAttachmentUrl(item.path);
     if(IMAGE_VIEWER!==viewer || viewer.epoch!==attachmentCacheEpoch) return;
@@ -1148,12 +1162,13 @@ async function downloadImageViewer() {
   const viewer=IMAGE_VIEWER, item=viewer?.items[viewer.index];
   if(!item || viewer.downloading) return;
   const allowed=()=>IMAGE_VIEWER===viewer && viewer.epoch===attachmentCacheEpoch && viewer.items[viewer.index]===item &&
-    imageViewerButtons(viewer.messageId).some(button=>button.dataset.attPath===item.path);
+    imageViewerButtons(viewer.messageId).some(button=>button.dataset.attPath===item.path && button.dataset.act===viewer.openAction);
   if(!allowed()) return;
   viewer.downloading=true;
   const control=document.getElementById('img-lb-download');
   if(control) control.disabled=true;
   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),30000);
+  viewer.downloadController=controller;
   try {
     const src=await signedAttachmentUrl(item.path);
     if(!allowed()) return;
@@ -1163,17 +1178,30 @@ async function downloadImageViewer() {
     const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
     const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
     if(!response.ok || !Object.hasOwn(types,type) || Number(response.headers.get('content-length'))>15*1024*1024) throw new Error('invalid_attachment_download');
-    const blob=await response.blob();
-    if(!blob.size || blob.size>15*1024*1024 || !allowed()) return;
+    const reader=response.body?.getReader();
+    if(!reader) throw new Error('attachment_stream_unavailable');
+    const chunks=[]; let size=0;
+    try {
+      for (;;) {
+        const {done,value}=await reader.read();
+        if(done) break;
+        size+=value.byteLength;
+        if(size>15*1024*1024 || !allowed()) { await reader.cancel(); throw new Error('attachment_download_cancelled'); }
+        chunks.push(value);
+      }
+    } finally { reader.releaseLock(); }
+    if(!size || !allowed()) return;
+    const blob=new Blob(chunks,{type});
     const objectUrl=URL.createObjectURL(blob), link=document.createElement('a');
     try {
       link.href=objectUrl; link.download='shiqi-imagem-'+String(viewer.messageId).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,64)+'-'+(viewer.index+1)+'.'+types[type];
       document.body.appendChild(link); link.click();
     } finally { link.remove(); setTimeout(()=>URL.revokeObjectURL(objectUrl),30000); }
   } catch {
-    if(IMAGE_VIEWER===viewer) toast('Não foi possível baixar esta imagem. Tente novamente.');
+    if(allowed() && !controller.signal.aborted) toast('Não foi possível baixar esta imagem. Tente novamente.');
+    else if(allowed() && controller.signal.aborted && !viewer.busy) toast('Download interrompido. Tente novamente.');
   } finally {
-    clearTimeout(timer); viewer.downloading=false;
+    clearTimeout(timer); viewer.downloading=false; viewer.downloadController=null;
     if(IMAGE_VIEWER===viewer) { const button=document.getElementById('img-lb-download'); if(button) button.disabled=false; }
   }
 }
@@ -2630,6 +2658,7 @@ function paintMsgs(stick) {
   const top = el.scrollTop;
   const near = el.scrollHeight - top - el.clientHeight < 24;
   el.innerHTML = serverMsgsHTML();
+  validateOpenImageViewer();
   freezeGifs(el);
   hydrateAttachmentImages(el);
   el.scrollTop = stick === true || (stick !== 'keep' && near) ? el.scrollHeight : top;
