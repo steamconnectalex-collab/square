@@ -6,6 +6,8 @@ on:
       - '.github/workflows/ecc-opendesign-preview.yml'
       - '.codex/**'
       - '.agents/skills/**'
+      - 'site/chat-document-policy.js'
+      - 'tests/chat-document-policy.test.js'
       - 'site/app.js'
       - 'site/style.css'
       - 'site/shiqi-theme.css'
