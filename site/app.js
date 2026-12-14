@@ -3367,6 +3367,7 @@ async function sendImages() {
   const current = () => A === state && owner === myId() && curKey() === key && draftGeneration === generation && imageDraft.snapshot()[0]?.id === batch.items[0].id;
   state.sending = true;
   imageProgress = 'Preparando envio…'; syncImageDraft();
+  const retryingPublication = !!pendingImagePublication;
   try {
     if (!pendingImagePublication) {
     const classified = [];
@@ -3422,7 +3423,7 @@ async function sendImages() {
   } catch (e) {
     if (current()) {
       // An explicit 4xx rejection (except a uniqueness conflict or timeout) is not an ambiguous publish.
-      if (pendingImagePublication && ((e?.status >= 400 && e?.status < 500 && ![408,409,425,429].includes(e.status)) || e?.message === 'automod_block')) pendingImagePublication = null;
+      if (!retryingPublication && pendingImagePublication && ((e?.status >= 400 && e?.status < 500 && ![408,409,425,429].includes(e.status)) || e?.message === 'automod_block')) pendingImagePublication = null;
       toast(pendingImagePublication ? 'Não foi possível confirmar o envio. Tente novamente sem duplicar a mensagem.' : e?.message === 'upload_failed' ? 'Não foi possível enviar as imagens. Tente novamente.' : errText(e));
     }
   } finally {
@@ -5152,7 +5153,7 @@ async function storageCall(method, path, body, type, bucket) {
   const h = { apikey: C.SUPABASE_KEY, authorization: 'Bearer ' + t };
   if (type) h['content-type'] = type;
   const controller = new AbortController();
-  const timeout = bucket==='server-assets' ? setTimeout(()=>controller.abort(),90000) : null;
+  const timeout = ['server-assets','attachments'].includes(bucket) ? setTimeout(()=>controller.abort(),90000) : null;
   let r;
   try { r = await fetch(C.SUPABASE_URL + '/storage/v1/object/' + (bucket || 'avatars') + '/' + path, { method, headers: h, body, signal:controller.signal }); }
   catch (e) { throw { message: 'network', status: 0 }; }
