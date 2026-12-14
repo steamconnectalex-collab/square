@@ -507,7 +507,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     if (path === 'messages') {
       if(m==='POST'&&body.content==='bloqueio de teste') return send(201,[]);
       const ch = (q.get('channel_id') || '').replace('eq.', '');
-      if (m === 'POST') { const row = { id: world.nextMsg++, channel_id: body.channel_id, author_id: 'u1', content: body.content, created_at: new Date().toISOString(), edited_at: null, attachment_path: body.attachment_path || null, attachment_sensitivity: body.attachment_sensitivity || 'none', thread_of: body.thread_of || null }; world.messages.push(row); return send(201, [row]); }
+      if (m === 'POST') { const row = { id: world.nextMsg++, channel_id: body.channel_id, author_id: 'u1', content: body.content, created_at: new Date().toISOString(), edited_at: null, attachment_path: body.attachment_path || null, attachment_alt: body.attachment_alt || null, extra_attachments: body.extra_attachments || [], attachment_sensitivity: body.attachment_sensitivity || 'none', thread_of: body.thread_of || null }; world.messages.push(row); return send(201, [row]); }
       if (m === 'GET') {
         let rows = world.messages.filter((r) => !ch || r.channel_id === ch);
         const tof = q.get('thread_of') || '';
