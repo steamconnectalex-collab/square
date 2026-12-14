@@ -12,7 +12,8 @@ assert.match(app, /const avatar = startsGroup \?/, 'mensagens próprias e recebi
 assert.match(theme, /\.x-chat \.msgs \.min \{ flex-direction: row;/, 'mensagens recebidas devem usar avatar à esquerda');
 assert.match(theme, /\.x-chat \.msgs \.mout \{ justify-content: flex-start;/, 'mensagens próprias devem alinhar à esquerda');
 assert.match(theme, /\.x-chat \.msg-content \{[^}]*align-items: flex-start;/, 'conteúdo e metadados devem alinhar à esquerda');
-assert.match(theme, /\.x-chat \.msg-follow \{ padding-left: 57px; \}/, 'mensagens agrupadas devem reservar espaço à esquerda para avatar');
+assert.match(theme, /\.x-chat \{ --chat-avatar:48px; --avatar-gap:10px; \}/, 'avatar e intervalo do chat devem reservar 58 px');
+assert.match(theme, /\.x-chat \.msg-follow \{ padding-left: calc\(5px \+ var\(--chat-avatar\) \+ var\(--avatar-gap\)\); \}/, 'mensagens agrupadas devem reservar espaço à esquerda para avatar');
 assert.match(theme, /\.x-chat \.msg-row > \.col \{ flex: none;/, 'avatar próprio e de terceiros deve manter dimensões e alinhamento');
 
 assert.match(settings, /saveQueue = saveQueue\.catch\(\(\) => \{\}\)\.then\(/, 'gravações de preferências devem ser serializadas');
