@@ -17,7 +17,9 @@ async function runTests(createDraft, assert) {
   assert(batch.items.length===5 && !draft.remove(batch.items[0].id),'locked during send');
   assert((await draft.add([file()])).accepted===0,'no add while sending');
   assert(draft.finish(batch,false) && draft.snapshot().length===5,'retain after failure');
+  const previousBatch=batch;
   batch=draft.begin();
+  assert(!draft.finish(previousBatch,true),'stale send attempt cannot finish a retry');
   assert(draft.finish(batch,true) && draft.snapshot().length===0 && revoked.length===6,'clear after success');
   await draft.add([file()]);
   batch=draft.begin();
