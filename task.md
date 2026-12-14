@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — aceite de regras no Preview
+> Última atualização em 2026-12-13 — verificação de novos membros no Preview
+
+## 2026-12-13 — Verificação de novos membros
+
+- Quatro níveis para mensagens e entrada em voz. Desativado por padrão. Básico exige e-mail confirmado, Moderado acrescenta conta com 5 minutos, Alto acrescenta permanência de 10 minutos. Troca entre níveis ativos mantém o início da exigência. Aceite das regras independente.
+- Migração 20261214030000 no Preview. ECC e OpenDesign. Testes SQL de verificação e regras com rollback, 534 verificações Chromium simuladas, 16 testes de servidor e boas-vindas. Diálogo em 320, 375 e 1280 px. Pendentes auditoria de outras interações, celular físico e duas sessões reais.
 
 ## 2026-12-13 — Aceite das regras
 

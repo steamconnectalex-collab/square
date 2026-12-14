@@ -55,6 +55,7 @@ drop table if exists public.channels cascade;
 drop table if exists public.servers cascade;
 
 create table if not exists auth.users (id uuid primary key);
+alter table auth.users add column if not exists created_at timestamptz, add column if not exists email_confirmed_at timestamptz;
 create table if not exists public.profiles (id uuid primary key, username text, display_name text);
 create or replace function auth.uid()
 returns uuid language sql stable
@@ -1413,6 +1414,7 @@ alter table public.server_members add column if not exists joined_at timestamptz
 \ir ../supabase/migrations/20261214024000_community_welcome.sql
 \ir ../supabase/migrations/20261214025000_server_rules.sql
 \ir ../supabase/migrations/20261214025100_legacy_voice_rules.sql
+\ir ../supabase/migrations/20261214030000_server_verification.sql
 
 do $test$
 declare other_server uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); r uuid;

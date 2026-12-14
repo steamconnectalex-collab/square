@@ -1017,3 +1017,5 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .welcome-card button span { overflow-wrap: anywhere; min-width: 0; }
 .rules-config { margin-top: 16px; }
 .rule-text { max-height: min(42dvh, 360px); overflow-y: auto; overscroll-behavior: contain; }
+.verification-levels { margin: 12px 0 18px; padding-inline-start: 20px; font-size: 14px; line-height: 1.55; }
+.verification-levels li + li { margin-top: 6px; }

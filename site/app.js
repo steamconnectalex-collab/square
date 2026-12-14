@@ -971,6 +971,7 @@ window.SQ_API = {
   accents: ACCENTS, avatarUrl,
 };
 const ERRS = {
+  verification_required: 'Confira os requisitos de participação do servidor.',
   rules_changed: 'As regras mudaram. Reabra o painel para consultar a versão atual.',
   rules_required: 'Aceite as regras do servidor para participar.',
   event_changed: 'O evento mudou ou já começou. Feche e abra Eventos novamente para atualizar.',
@@ -1255,6 +1256,11 @@ function chatHooks(key){
   return cache.rows;
 }
 function showRules(s,voiceId=null,firstJoin=false) {
+  if (!s?.policy?.pending && s?.verification?.pending) {
+    A.modal={type:'verification',serverId:s.id,voiceId,firstJoin};
+    render(); focusModal();
+    return true;
+  }
   if (!s?.policy?.pending) return false;
   A.modal={type:'rules',serverId:s.id,version:s.policy.version,voiceId,firstJoin};
   render(); focusModal();
@@ -1290,6 +1296,50 @@ async function rulesAction(m,act) {
     if (String(e.message).includes('rules_changed')) await loadWorld(()=>{});
   } finally { m.busy=false; if (A?.modal===m) render(); }
 }
+const verificationLevels=['Desativado','Básico','Moderado','Alto'];
+function verificationSettings(m,s) {
+  const current=s.verification?.level ?? 0;
+  return `<section class="community-guide rules-config">
+    <h4>Verificação de novos membros · ${verificationLevels[current]}</h4>
+    <p class="mnote">Aplica-se a quem entrar após a ativação. A leitura continua disponível. O envio de mensagens e a entrada em chamadas dependem dos requisitos do nível escolhido.</p>
+    <label class="mf">Nível de verificação<select data-guide="verification">
+      ${verificationLevels.map((label,i)=>`<option value="${i}" ${Number(m.guideDraft?.verification ?? current)===i?'selected':''}>${label}</option>`).join('')}
+    </select></label>
+    <ul class="verification-levels">
+      <li><b>Básico</b> exige e-mail confirmado.</li>
+      <li><b>Moderado</b> também exige uma conta criada há pelo menos 5 minutos.</li>
+      <li><b>Alto</b> acrescenta 10 minutos de permanência no servidor.</li>
+    </ul>
+    <button type="button" class="mbtn" data-act="verification-save">Salvar verificação</button>
+  </section>`;
+}
+async function verificationAction(m,save) {
+  const s=curServer();
+  if (!s || m?.serverId!==s.id || m.busy) return;
+  if (save ? m.section!=='guide' || !serverCan('manage_server',s) : m.type!=='verification') return;
+  const level=save ? Number($root.querySelector('[data-guide="verification"]').value) : null;
+  m.busy=true; m.err='';
+  try {
+    const states=await rpc(save?'set_server_verification':'my_server_verification',save?{p_server:s.id,p_level:level}:{});
+    if (A?.modal!==m || curServer()?.id!==s.id) return;
+    const state=states[s.id] || null;
+    curServer().verification=state;
+    if (save) {
+      if (m.guideDraft) delete m.guideDraft.verification;
+      toast('Verificação atualizada');
+    } else if (!state?.pending) {
+      A.modal=null; render();
+      if (showRules(curServer(),m.voiceId,m.firstJoin)) return;
+      toast('Requisitos atendidos');
+      if (m.voiceId && curServer().voice.some(c=>c.id===m.voiceId)) {
+        A.vpage=m.voiceId; render(); await voiceJoin(m.voiceId);
+      } else if (m.firstJoin && curServer().guide?.welcome) {
+        A.modal={type:'welcome',serverId:s.id}; render(); focusModal();
+      }
+    }
+  } catch(e) { m.err=errText(e); }
+  finally { m.busy=false; if (A?.modal===m) render(); }
+}
 function communityHTML(m,s) {
   if (!serverCan('manage_server',s)) return '';
   const active = !!s.guide;
@@ -1318,7 +1368,7 @@ function communityHTML(m,s) {
       <p class="mnote">O aceite funciona independentemente dos atalhos da comunidade. Use o botão abaixo para publicar as regras.</p>
       <div class="guide-actions"><button type="button" class="mbtn" data-act="rules-publish">Publicar regras</button>
       ${s.policy ? '<button type="button" class="mbtn ghost" data-act="rules-off">Desativar aceite</button>' : ''}</div>
-    </section>`;
+    </section>${verificationSettings(m,s)}`;
 }
 async function saveGuide(m,enable) {
   const s=curServer();
@@ -1922,7 +1972,7 @@ const dmPeer = (key) => A.friends.find((f) => f.dm === key) || (A.dmUser[key] &&
 async function loadWorld(paint) {
   const w = A;
   try {
-    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows, guides, policies] = await Promise.all([
+    const [srv, chs, mem, cats, fr, dmc, dmm, blk, roleRows, memberRoleRows, overrideRows, guides, policies, verification] = await Promise.all([
       sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public,icon_path,banner_path,accent_color,gradient_start,gradient_end,tags,games&order=created_at.asc')
         .catch(() => sb('/rest/v1/servers?select=id,name,description,owner_id,created_at,updated_at,is_public&order=created_at.asc')
           .catch(() => sb('/rest/v1/servers?select=id,name,owner_id,created_at,is_public&order=created_at.asc'))),
@@ -1938,7 +1988,8 @@ async function loadWorld(paint) {
       sb('/rest/v1/server_member_roles?select=server_id,user_id,role_id').catch(() => []),
       sb('/rest/v1/server_permission_overrides?select=server_id,scope_type,scope_id,target_type,target_id,allow_permissions,deny_permissions').catch(() => null),
       rpc('community_guides',{}).catch(()=>null),
-      rpc('my_server_rules',{}).catch(()=>null)
+      rpc('my_server_rules',{}).catch(()=>null),
+      rpc('my_server_verification',{}).catch(()=>null)
     ]);
     const other = (f) => (f.user_a === myId() ? f.user_b : f.user_a);
     const ids = Array.from(new Set(mem.map((m) => m.user_id).concat(fr.map(other), blk.map((b) => b.blocked), dmm.map((m) => m.user_id), [myId()])));
@@ -2006,6 +2057,7 @@ async function loadWorld(paint) {
         id: s.id, name: s.name, description: s.description || '', updatedAt: s.updated_at || null,
         iconPath: s.icon_path || '', bannerPath: s.banner_path || '',
         accentColor: s.accent_color || '#6E5BE0', gradientStart: s.gradient_start || '#D9CDF2', gradientEnd: s.gradient_end || '#9D8CCF',
+        verification: verification?.[s.id] || null,
         policy: policies?.[s.id] || null,
         guide: guides?.[s.id] || null,
         tags: Array.isArray(s.tags) ? s.tags : [], games: Array.isArray(s.games) ? s.games : [],
@@ -3002,6 +3054,7 @@ function updateTyping() {
   el.textContent = !names.length ? '' : names.length === 1 ? names[0] + ' está digitando…' : names.length === 2 ? names[0] + ' e ' + names[1] + ' estão digitando…' : 'Várias pessoas estão digitando…';
 }
 async function sendTo(key, text, img, alt, sensitivity = 'none') {
+  if (serverOfChan(key)?.verification?.pending) throw new Error('verification_required');
   if (serverOfChan(key)?.policy?.pending) throw new Error('rules_required');
   const body = { channel_id: key, content: text };
   if (img) {
@@ -3118,7 +3171,7 @@ async function enterCommunity(id,result={}) {
   await loadWorld(() => {});
   if (A!==w) return;
   afterJoin(id,'Você entrou no servidor');
-  if (curServer()?.policy?.pending && curServer().id===id && showRules(curServer(),result.voice_channel_id,!joined)) return;
+  if ((curServer()?.policy?.pending || curServer()?.verification?.pending) && curServer().id===id && showRules(curServer(),result.voice_channel_id,!joined)) return;
   if (result.voice_channel_id) {
     const target = result.voice_channel_id;
     A.vpage = target; render(); await voiceJoin(target);
@@ -3320,6 +3373,7 @@ function serverAuditDetail(row) {
   const d = row && row.details || {}, action = row && row.action || '';
   if(d.automod===true) return 'AutoMod · reincidência';
   if (action === 'server.updated') {
+    if(d.verification!=null) return 'Verificação · '+verificationLevels[d.verification];
     if(d.rules) return ({accept:'Regras aceitas',publish:'Regras publicadas',off:'Aceite desativado'}[d.rules] || 'Regras') + ' · ' + String(d.version).slice(0,8);
     if(d.community) return d.community==='off'?'Comunidade desativada':'Atalhos da comunidade configurados';
     if(d.bot) return 'Bot · '+({create:'Criado',enable:'Ativado',pause:'Suspenso',edit:'Editado',delete:'Excluído'}[d.bot]||'Atualizado');
@@ -4498,6 +4552,16 @@ function modalHTML(m = A.modal) {
     '</div>';
     foot = '<button type="button" class="mbtn ghost" data-act="audit-clear" '+(m.loading?'disabled':'')+'>Limpar filtros</button><button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>';
 
+  } else if (m.type === 'verification') {
+    const v=curServer()?.verification;
+    title='Verificação de participação';
+    body=v?.pending ? `<p class="mnote">Você pode ler os canais disponíveis. Para enviar mensagens e entrar em chamadas, conclua os requisitos abaixo.</p>
+      <ul class="verification-levels">
+        ${v.email?'<li>Confirme o e-mail da conta.</li>':''}
+        ${v.account?'<li>Aguarde a conta completar 5 minutos.</li>':''}
+        ${v.membership?'<li>Aguarde 10 minutos desde a entrada no servidor.</li>':''}
+      </ul>` : '<p class="mnote">Requisitos atendidos. Confira para continuar.</p>';
+    foot='<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button><button type="button" class="mbtn" data-mf data-act="verification-check">Verificar agora</button>';
   } else if (m.type === 'rules') {
     const srv=curServer(), policy=srv?.id===m.serverId && srv.policy;
     title='Regras do servidor';
@@ -4537,7 +4601,7 @@ function modalHTML(m = A.modal) {
     title = 'Bloquear pessoa'; label = 'Bloquear';
     body = `<p class="mnote">Bloquear ${esc(m.name)}? Vocês deixam de ser amigos e você não verá as mensagens dela nos servidores. Você pode desbloquear depois, no perfil dela.</p>`;
   }
-  const showSubmit = !(m.type==='rules'||m.type==='welcome'||m.type==='hook-feed'||m.type==='incidents'||(m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
+  const showSubmit = !(m.type==='verification'||m.type==='rules'||m.type==='welcome'||m.type==='hook-feed'||m.type==='incidents'||(m.type==='automod'&&!m.edit)||m.type==='mod-stats'||m.type==='mod-inbox'||(m.type==='appeals'&&!m.item) || (m.type==='progression'&&!m.ready) || m.type==='reports' || m.type==='moderation-center' || (m.type==='guard' && !m.rules) || (m.type==='moderation' && (m.self || !m.history)) || (m.type === 'events' && m.view !== 'new') || m.type === 'invite' || m.type === 'invite-settings' || m.type === 'profile' || m.type === 'bans' || m.type === 'vinvite' || m.type === 'server-notification-settings' || m.type === 'server-privacy-settings' || m.type === 'server-roles' || m.type === 'server-member-roles' || m.type === 'audit-log' || (m.type === 'srv' && m.mode === 'explore'));
   const settingsFooter = m.type === 'server-settings' && m.section !== 'danger'
     ? `<button type="button" class="mbtn ghost" data-act="server-settings-reset"${m.busy ? ' disabled' : ''}>Redefinir</button><span class="server-settings-footer-spacer"></span><button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Salvando…' : 'Salvar alterações'}</button>`
     : null;
@@ -5249,6 +5313,9 @@ function modalAct(act, el, ev) {
       box.querySelector('.hook-preview').textContent=box.querySelector('[data-hook-icon]').value;
       return true;
     }
+    case 'verification-open': showRules(curServer()); return true;
+    case 'verification-save':
+    case 'verification-check': verificationAction(A.modal,act==='verification-save'); return true;
     case 'rules-open': {
       const s=curServer();
       if (s?.policy) { A.modal={type:'rules',serverId:s.id,version:s.policy.version}; render(); focusModal(); }
@@ -5991,7 +6058,7 @@ function srvColHTML(s) {
     ${SPV('fav_servers', false) ? `<button type="button" class="pi" data-act="fav-srv" data-id="${esc(s.id)}">${favSrv(s.id) ? 'Remover dos favoritos' : 'Favoritar servidor'}${ic(D.pin || D.plus, 16)}</button>` : ''}
   </div>` : '';
   return `<div class="srvh"><button type="button" class="srvn" data-act="srvmenu" aria-haspopup="true" aria-expanded="${!!menu}"><span>${esc(s.name)}</span>${ic(D.down, 14, '#33333A', 2.2)}</button>${serverCan('manage_invites', s) ? '<button type="button" class="hov sq" data-act="nav" data-k="invite" aria-label="Convidar pessoas" title="Convidar pessoas">' + ic(D.userPlus, 18, '#33333A', 1.7) + '</button>' : ''}${menu}</div>
-  <div class="cnav">${s.policy?nav('rules-open',D.shield,s.policy.pending?'Aceitar regras':'Regras do servidor'):''}${communityLinks(s)}${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
+  <div class="cnav">${s.verification?.pending?nav('verification-open',D.shield,'Verificação pendente'):''}${s.policy?nav('rules-open',D.shield,s.policy.pending?'Aceitar regras':'Regras do servidor'):''}${communityLinks(s)}${nav('events', D.calendar, 'Eventos')}${nav('open-boost', D.shield, 'Impulsos de servidor')}</div>
   <hr class="chr0">
   ${sec('text', 'Canais de Texto', 'text', 'Adicionar canal de texto')}
   ${cs.text ? '' : channelList('text')}

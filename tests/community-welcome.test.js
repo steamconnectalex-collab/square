@@ -59,3 +59,23 @@ test('aceite no primeiro ingresso continua para as boas-vindas',async()=>{
   await ctx.rulesAction(ctx.A.modal,'rules-accept');
   assert.equal(ctx.A.modal.type,'welcome');
 });
+test('verificação conserva o destino de voz ou as boas-vindas após liberação',async()=>{
+  for(const voiceId of [null,'sala']) {
+    const ctx=scenario(false);
+    const server=ctx.curServer();
+    server.verification={level:3,pending:true,membership:true};
+    server.voice=[{id:'sala'}];
+    ctx.toast=()=>{};
+    ctx.rpc=async()=>({s:server.verification});
+    vm.runInNewContext(source.slice(source.indexOf('function showRules('),source.indexOf('function communityHTML(')),ctx);
+    await ctx.enterCommunity('s',{voice_channel_id:voiceId});
+    assert.equal(ctx.A.modal.type,'verification');
+    await ctx.verificationAction(ctx.A.modal,false);
+    assert.ok(!ctx.called);
+    assert.equal(ctx.A.modal.type,'verification');
+    ctx.rpc=async()=>({s:{level:3,pending:false}});
+    await ctx.verificationAction(ctx.A.modal,false);
+    if (voiceId) assert.equal(ctx.called,voiceId);
+    else assert.equal(ctx.A.modal.type,'welcome');
+  }
+});

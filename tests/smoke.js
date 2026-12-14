@@ -400,6 +400,11 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       }
       if (fn === 'delete_event') { world.events = world.events.filter(e => e.id !== body.p_event); return send(204, null); }
       if (fn === 'create_event') { world.events.push({ revision: 0, id: 'ev' + (world.events.length + 1), title: body.p_title, description: body.p_description, place: body.p_place, starts_at: body.p_starts }); return send(200, 'ev1'); }
+      if (fn === 'my_server_verification') return send(200,world.verification || {});
+      if (fn === 'set_server_verification') {
+        world.verification[body.p_server]={level:body.p_level,pending:false};
+        return send(200,world.verification);
+      }
       if (fn === 'my_server_rules') return send(200,world.policies || {});
       if (fn === 'accept_server_rules') {
         const p=world.policies[body.p_server];
@@ -1047,6 +1052,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.keyboard.press('Escape');
   await page.screenshot({ path: OUT + '/2d-servidor.png' });
   // explorar
+  world.verification={pub1:{level:3,pending:true,email:true,account:true,membership:true}};
   world.policies={pub1:{version:'v1',pending:true,text:'Respeito <img>!'}};
   await page.click('[data-act="srv-explore"]');
   await page.waitForSelector('.exrow');
@@ -1060,6 +1066,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="rules-accept"]');
   await page.waitForSelector('[data-act="rules-accept"]',{state:'detached',timeout:5000});
   ok('aceite registrado', !world.policies.pub1.pending);
+  await page.click('[data-act="verification-open"]',{timeout:5000});
+  ok('exibe requisitos restantes',await page.locator('.verification-levels li').count()===3);
+  world.verification.pub1.pending=false;
+  await page.click('[data-act="verification-check"]');
+  await page.waitForSelector('[data-act="verification-open"]',{state:'detached',timeout:5000});
+  ok('nova consulta libera participação',!await page.locator('[data-act="verification-check"]').count());
   await page.click('[data-act="community-welcome"]');
   await page.waitForSelector('.welcome-card',{timeout:5000});
   ok('boas-vindas com texto seguro e sem canal duplicado', (await page.innerText('.welcome-card')).includes('Olá <img>!') && !await page.locator('.welcome-card img').count() && await page.locator('.welcome-card button').count()===1);
@@ -1423,6 +1435,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.fill('#mf-name', 'Alteração local');
   const settingsTab = section => page.click('[data-act="server-settings-tab"][data-section="' + section + '"]');
   await settingsTab('guide');
+  await page.selectOption('[data-guide="verification"]','3');
+  await page.click('[data-act="verification-save"]');
+  await page.waitForFunction(()=>document.querySelector('.server-settings-content').innerText.includes('Verificação de novos membros · Alto'),null,{timeout:5000});
+  ok('salva nível alto',world.verification[roleServerId].level===3);
   await page.fill('[data-guide="policy"]','Respeito');
   page.once('dialog',d=>d.accept());
   await page.click('[data-act="rules-publish"]');
