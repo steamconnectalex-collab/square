@@ -1,0 +1,28 @@
+name: ECC and OpenDesign Preview
+on:
+  push:
+    branches: [preview/isolated-paralelo]
+    paths:
+      - '.github/workflows/ecc-opendesign-preview.yml'
+      - '.codex/**'
+      - '.agents/skills/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ecc-opendesign-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/preview/isolated-paralelo'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Verify ECC and OpenDesign
+        run: node .codex/check-workflow.mjs
