@@ -2468,7 +2468,7 @@ function fileCardHTML(m) {
   const filter = sensitiveImageMode(m);
   if (filter && filter.mode === 'block') return `<div class="sensitive-media blocked" role="group" aria-label="${esc(filter.label)}"><span class="sensitive-media-icon" aria-hidden="true">◉</span><span class="sensitive-media-label"><b>${esc(filter.label)}</b><small>Arquivo ocultado conforme suas preferências.</small></span></div>`;
   const warn = filter ? `<small class="fcard-warn">Marcado como sensível. Confira antes de baixar.</small>` : '';
-  return `<div class="fcard" data-file-path="${esc(m.img)}"><span class="fcard-ext" aria-hidden="true">${esc(ext)}</span><span class="fcard-info"><b>${esc(f.name)}</b><small>${esc(fmtFileSize(f.size))} · ${esc(f.mime)}</small>${warn}</span><button type="button" class="fcard-dl" data-act="file-download" data-file-path="${esc(m.img)}" data-name="${esc(f.name)}" aria-label="Baixar ${esc(f.name)}">Baixar</button></div>`;
+  return `<div class="fcard" data-file-path="${esc(m.img)}"><span class="fcard-ext" aria-hidden="true">${esc(ext)}</span><span class="fcard-info"><b>${esc(f.name)}</b><small>${esc(fmtFileSize(f.size))} · ${esc(f.mime)}</small>${warn}</span><button type="button" class="fcard-dl" data-act="file-download" data-file-path="${esc(m.img)}" data-msg-id="${esc(String(m.id))}" data-name="${esc(f.name)}" aria-label="Baixar ${esc(f.name)}">Baixar</button></div>`;
 }
 // Escolhe arquivos (um ou vários). Cada arquivo vira uma mensagem, enviada em sequência.
 function pickImage() {
@@ -4342,13 +4342,15 @@ function appAction(act, el, ev) {
     case 'fav-srv': { const l = favList(), i = l.indexOf(el.dataset.id); if (i >= 0) l.splice(i, 1); else l.push(el.dataset.id); try { localStorage.setItem('sq.favsrv.' + myId(), JSON.stringify(l)); } catch (e) { /* ok */ } toast(i >= 0 ? 'Removido dos favoritos.' : 'Servidor favoritado: fica no topo da lista.'); A.pop = null; render(); return; }
     case 'spoiler': el.classList.toggle('open'); return;
     case 'file-download': {
-      const path = el.dataset.filePath, name = el.dataset.name || 'arquivo';
-      signedAttachmentUrl(path).then((url) => {
+      const path = el.dataset.filePath, name = el.dataset.name || 'arquivo', msgId = el.dataset.msgId;
+      // Conta o download no servidor antes de gerar o link (limite mensal por arquivo).
+      rpc('consume_attachment_download', { p_message_id: Number(msgId) })
+        .then(() => signedAttachmentUrl(path)).then((url) => {
         // download= faz o servidor responder com Content-Disposition: attachment (PDF e XML nunca abrem na aba)
         const a = document.createElement('a');
         a.href = url + (url.includes('?') ? '&' : '?') + 'download=' + encodeURIComponent(name);
         a.rel = 'noopener'; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-      }).catch(() => toast('Não foi possível baixar este arquivo.'));
+      }).catch((e) => toast(e && /download_limit/.test(e.message || '') ? 'Não foi possível baixar esse arquivo. Tente novamente mais tarde!' : 'Não foi possível baixar este arquivo.'));
       return true;
     }
     case 'att-show': { const path = el.dataset.attPath; signedAttachmentUrl(path).then((url) => openImageViewer(url, el.dataset.alt || 'Imagem enviada')).catch(() => toast('Não foi possível carregar esta imagem.')); return true; }

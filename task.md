@@ -14,6 +14,14 @@
 - **Controles de custo a implementar:** limite de armazenamento por conta e por plano; política de retenção de anexos antigos do plano gratuito; manter o limite de gasto ligado no Supabase.
 - **Fontes consultadas em 2026-12-14:** supabase.com/pricing, vercel.com/docs/plans/hobby, developers.cloudflare.com/r2/pricing.
 
+## Regras de download e retenção — decididas em 2026-12-14 (código local, NÃO aplicado)
+
+- **Limite de downloads por pessoa, por arquivo, por mês de calendário** (fuso de São Paulo), igual em Free, Turbo Basic e Turbo: até 1 MB → 30; até 5 MB → 10; até 10 MB → 5; até 25 MB → 5; acima de 25 MB até 500 MB → 2. Contado a cada clique em Baixar, no servidor, antes de gerar o link.
+- Estouro mostra: "Não foi possível baixar esse arquivo. Tente novamente mais tarde!" (toast; posição central inferior ainda não conferida).
+- **Retenção:** mensagens com arquivo expiram 6 meses após o envio, apagadas para todos, mesmo se só uma pessoa viu. Apagamento total (servidor e conversa privada). Mensagens fixadas por administradores ficam fora desta regra; ainda será detalhado.
+- **Em aberto:** a ideia de manter o histórico mais tempo para quem já visualizou foi substituída pela regra acima (expiração global). Confirmar.
+- Arquivo: `supabase/pendentes/20261214190000_download_limits_and_retention.sql` (tabela `attachment_downloads`, função `consume_attachment_download`, coluna `expires_at`, função `purge_expired_attachments`). **Falta:** remover os arquivos do armazenamento na limpeza (Edge Function), agendar a limpeza e conferir como o erro `download_limit` chega ao site.
+
 ## Em andamento — 2026-12-14: limites por plano (branch `feat/limites-de-plano-servidor`)
 
 - [~] **Limites por plano (em andamento, trabalho direto na `main` por decisão da pessoa, 2026-12-14):**
