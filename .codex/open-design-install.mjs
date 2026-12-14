@@ -1,19 +1,29 @@
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, renameSync, rmSync, realpathSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const revision = '5898d2fe6b4fe3696dac5b813a52a2ddeabbff45';
 export const home = join(homedir(), '.shiqi', 'open-design');
-const root = join(home, revision + '-' + process.platform + '-' + process.arch + '-' + process.versions.modules);
+// pnpm creates absolute Windows junctions. Build in the final directory, never relocate it.
+const root = join(home, revision + '-' + process.platform + '-' + process.arch + '-' + process.versions.modules + '-layout2');
+const ready = join(root, '.install-complete');
 const entry = 'apps/daemon/dist/cli.js';
 export const cli = join(root, entry);
 
 export function install() {
-  if (existsSync(cli)) return;
+  if (existsSync(ready) && existsSync(cli)) return;
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  const cwd = mkdtempSync(join(home, 'build-'));
+  // Exclusive creation prevents concurrent installers from corrupting junctions.
+  try { mkdirSync(root, { mode: 0o700 }); }
+  catch (error) {
+    if (error.code === 'EEXIST' && existsSync(ready) && existsSync(cli)) return;
+    if (error.code === 'EEXIST') throw new Error('OpenDesign: instalação em andamento ou incompleta em ' + root);
+    throw error;
+  }
+  const cwd = root;
+  let complete = false;
   const run = (cmd, args, dir = cwd) => execFileSync(cmd, args, {
     cwd: dir, stdio: ['ignore', 2, 2], shell: process.platform === 'win32' && cmd === 'npm'
   });
@@ -45,9 +55,12 @@ export function install() {
     }
     run(process.execPath, ['-e', "new (require('better-sqlite3'))(':memory:').close()"], join(cwd, 'apps/daemon'));
     run(process.execPath, [entry, 'mcp', '--help']);
-    if (!existsSync(cli)) renameSync(cwd, root);
+    // Verify workspace module resolution at its final path, not just CLI help.
+    run(process.execPath, ['--input-type=module', '-e', "await import('./dist/daemon-url.js')"], join(cwd, 'apps/daemon'));
+    writeFileSync(ready, revision + '\n');
+    complete = true;
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    if (!complete) rmSync(cwd, { recursive: true, force: true });
   }
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) install();
