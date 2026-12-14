@@ -4,6 +4,13 @@
 >
 > Última atualização em 2026-12-14 — isolamento de lembretes e consultas em segundo plano no Preview
 
+## 2026-12-14 — Em andamento agora: expansão dos anexos do chat
+
+- Escopo aprovado: até cinco imagens por mensagem em canais e DMs, seleção sem envio automático, prévias individuais, contador, remoção, legenda opcional, colar e arrastar/soltar, progresso, recuperação de falhas e validação no backend. Não recriar a prévia individual já concluída.
+- Etapa 1 implementada: `site/chat-attachment-draft.js` e `tests/chat-attachment-draft.test.js`, commits `67fb8a3`, `ecff6ba`, `1df0611`, `a9499e2`. Fila local com limite cinco, formatos e limites de tamanho existentes, limpeza de URLs, isolamento de conta/conversa, bloqueio de operações concorrentes e preservação da fila após falha. 13 verificações executadas em JavaScript isolado com dependências simuladas; não equivale ao smoke do navegador.
+- Próximo passo: auditar as políticas de mensagens e Storage, implementar suporte a anexos múltiplos com compatibilidade legada e validação no banco, conectar a fila ao compositor, renderizar a galeria com filtros existentes e testar Windows/celular e duas sessões reais. O módulo novo ainda não é carregado pela interface; nenhum envio múltiplo ativo. Sem alteração no Supabase ou produção. CI/deploy ainda não verificados.
+- ECC e OpenDesign dispensados pelo usuário exclusivamente nesta etapa, sem alteração das regras permanentes.
+
 ## 2026-12-14 — Segurança e desempenho dos lembretes
 
 - Migração 20261214053000 somente no Preview. my_event_reminders consulta os eventos da conta atual com interesse ou confirmação e vínculo ativo. Uma chamada por ciclo. Respostas atrasadas são descartadas na troca de sessão. Respeita silêncio do servidor, modo streamer e presença.
