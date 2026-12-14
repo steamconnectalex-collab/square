@@ -32,3 +32,10 @@ jobs:
           node-version: '24.24.0'
       - name: Verify ECC and OpenDesign
         run: node .codex/check-workflow.mjs
+      - name: Save OpenDesign review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shiqi-opendesign-review
+          path: tests/out/opendesign/visualizador.html
+          if-no-files-found: error
+          retention-days: 3
