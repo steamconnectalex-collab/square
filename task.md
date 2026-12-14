@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — edição e reagendamento de eventos no Preview
+> Última atualização em 2026-12-13 — presença em eventos no Preview
+
+## 2026-12-13 — Presença em eventos
+
+- Confirmação e cancelamento independentes do interesse. Lista de confirmados com avatares para membros do servidor. Lembrete único por evento e horário para interessados e confirmados. Saída do servidor remove a confirmação.
+- Migração 20261214021200 no Preview. tests/event-attendance-preview.sql com três usuários sintéticos e rollback. ECC, OpenDesign, 11 testes server*.js e 520 verificações Chromium com serviços simulados. Lista isolada com 30 pessoas em 320, 375 e 1280 px. Pendentes avisos de alteração e cancelamento, celular físico e duas sessões reais.
 
 ## 2026-12-13 — Edição e reagendamento de eventos
 

@@ -2003,9 +2003,15 @@ async function eventNotes() {
   if (!SPV('n_event', true) || (A && A.me && A.me.presence === 'dnd')) return;
   try {
     const now = Date.now(), evs = await sb('/rest/v1/server_events?select=id,title,starts_at&starts_at=gte.' + encodeURIComponent(new Date(now - 60000).toISOString()) + '&starts_at=lte.' + encodeURIComponent(new Date(now + 900000).toISOString()));
-    const mine = evs.length ? await sb('/rest/v1/event_interest?select=event_id&user_id=eq.' + myId() + '&event_id=in.(' + evs.map((e) => e.id).join(',') + ')') : [];
-    mine.forEach((i) => {
-      const e = evs.find((x) => x.id === i.event_id); if (!e) return;
+    if (!evs.length) return;
+    const ids = evs.map(e => e.id);
+    const [mine, confirmed] = await Promise.all([
+      sb('/rest/v1/event_interest?select=event_id&user_id=eq.' + myId() + '&event_id=in.(' + ids.join(',') + ')'),
+      rpc('event_attendees', {p_events: ids, p_self: true})
+    ]);
+    const interested = new Set(mine.map(i => i.event_id));
+    evs.forEach(e => {
+      if (!interested.has(e.id) && !confirmed[e.id]?.length) return;
       const reminder = e.id + ':' + e.starts_at;
       if (evSeen.has(reminder)) return;
       evSeen.add(reminder);
@@ -4341,7 +4347,9 @@ function modalHTML(m = A.modal) {
     } else {
       title = 'Eventos do servidor';
       const fmt = (d) => new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-      body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small></div><div class="evb"><button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button><button type="button" class="mbtn ghost" data-act="event-calendar" data-id="${e.id}">Salvar no calendário</button>${srv && serverCan('manage_events', srv) ? `${Date.parse(e.starts_at) > Date.now() ? `<button type="button" class="mbtn ghost" data-act="event-edit" data-id="${e.id}">Editar</button>` : ''}<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
+      body = m.items == null ? skWrap(skRows(3, 44), 'Carregando') : m.items.length ? `<div class="evlist">${m.items.map((e) => `<div class="evrow"><div class="evtx"><b>${esc(e.title)}</b><small>${esc(fmt(e.starts_at))}${e.place ? ' · ' + esc(e.place) : ''}</small>${e.description ? `<p>${esc(e.description)}</p>` : ''}<small>${e.n} ${e.n === 1 ? 'pessoa interessada' : 'pessoas interessadas'}</small>${eventAttendance(e, srv)}</div><div class="evb">
+        ${e.going || Date.parse(e.starts_at) > Date.now() ? `<button type="button" class="mbtn${e.going ? ' ghost' : ''}" data-act="event-attend" data-id="${e.id}" aria-pressed="${e.going}">${e.going ? 'Cancelar presença' : 'Confirmar presença'}</button>` : ''}
+        <button type="button" class="mbtn${e.mine ? ' ghost' : ''}" data-act="event-int" data-id="${e.id}" aria-pressed="${e.mine}">${e.mine ? 'Tenho interesse ✓' : 'Tenho interesse'}</button><button type="button" class="mbtn ghost" data-act="event-calendar" data-id="${e.id}">Salvar no calendário</button>${srv && serverCan('manage_events', srv) ? `${Date.parse(e.starts_at) > Date.now() ? `<button type="button" class="mbtn ghost" data-act="event-edit" data-id="${e.id}">Editar</button>` : ''}<button type="button" class="mbtn ghost" data-act="event-del" data-id="${e.id}">Excluir</button>` : ''}</div></div>`).join('')}</div>` : '<p class="mnote">Nenhum evento marcado por enquanto.</p>';
       foot = `<button type="button" class="mbtn ghost" data-act="modal-close">Fechar</button>${srv && serverCan('manage_events', srv) ? '<button type="button" class="mbtn" data-act="event-new">Criar evento</button>' : ''}`;
     }
   } else if (m.type === 'thread') {
@@ -4456,13 +4464,31 @@ function downloadEvent(e) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
+function eventAttendance(e, srv) {
+  const count = e.guests.length;
+  const label = count === 1 ? '1 presença confirmada' : count + ' presenças confirmadas';
+  if (!count) return `<small>${label}</small>`;
+  return `<details class="ev-guests"><summary>${label}</summary>
+    <ul tabindex="0" aria-label="Participantes confirmados">${e.guests.map(id => {
+      const p = srv?.byId[id] || findPerson(id);
+      return `<li><span aria-hidden="true" style="background:${p?.g || G.slate}">${esc(p?.ini ?? '?')}</span>
+        ${esc(p?.name || 'Membro')}${id === myId() ? ' (você)' : ''}</li>`;
+    }).join('')}</ul></details>`;
+}
 async function loadEvents(m) {
   const s = curServer(); if (!s) return;
   try {
     const evs = await sb('/rest/v1/server_events?select=id,title,description,place,starts_at,revision&server_id=eq.' + s.id + '&starts_at=gte.' + encodeURIComponent(new Date(Date.now() - 3600000).toISOString()) + '&order=starts_at.asc&limit=25');
-    const ints = evs.length ? await sb('/rest/v1/event_interest?select=event_id,user_id&event_id=in.(' + evs.map((e) => e.id).join(',') + ')') : [];
+    const ids = evs.map(e => e.id);
+    const [ints, attendance] = ids.length ? await Promise.all([
+      sb('/rest/v1/event_interest?select=event_id,user_id&event_id=in.(' + ids.join(',') + ')'),
+      rpc('event_attendees', {p_events: ids, p_self: false})
+    ]) : [[], {}];
     if (A.modal !== m) return;
-    m.items = evs.map((e) => { const l = ints.filter((i) => i.event_id === e.id); return Object.assign({}, e, { n: l.length, mine: l.some((i) => i.user_id === myId()) }); });
+    m.items = evs.map(e => {
+      const interested = ints.filter(i => i.event_id === e.id), guests = attendance[e.id] || [];
+      return {...e, n: interested.length, mine: interested.some(i => i.user_id === myId()), guests, going: guests.includes(myId())};
+    });
   } catch (e) { if (A.modal !== m) return; m.items = []; m.err = errText(e); }
   render();
 }
@@ -5542,7 +5568,20 @@ function modalAct(act, el, ev) {
         evPlace: item?.place || '', evDesc: item?.description || '', evWhen: local, originalWhen: local});
       render(); focusModal(); return true;
     }
-    case 'event-int': { const m = A.modal, id = el.dataset.id; rpc('toggle_event_interest', { p_event: id }).then(() => loadEvents(m)).catch((e) => toast(errText(e))); return true; }
+    case 'event-attend':
+    case 'event-int': {
+      const m = A.modal, id = el.dataset.id;
+      const item = m?.items?.find(e => e.id === id);
+      if (m?.type !== 'events' || m.responding || !item) return true;
+      m.responding = true;
+      el.disabled = true;
+      const request = act === 'event-attend'
+        ? rpc('set_event_attendance', {p_event: id, p_going: !item.going})
+        : rpc('toggle_event_interest', {p_event: id});
+      request.then(() => { if (A.modal === m) return loadEvents(m); })
+        .catch(e => toast(errText(e))).finally(() => { m.responding = false; el.disabled = false; });
+      return true;
+    }
     case 'event-calendar':
     case 'event-del': {
       const m = A.modal, event = m?.items?.find(item => item.id === el.dataset.id);

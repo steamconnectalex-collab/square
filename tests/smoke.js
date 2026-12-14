@@ -398,6 +398,11 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       }
       if (fn === 'delete_event') { world.events = world.events.filter(e => e.id !== body.p_event); return send(204, null); }
       if (fn === 'create_event') { world.events.push({ revision: 0, id: 'ev' + (world.events.length + 1), title: body.p_title, description: body.p_description, place: body.p_place, starts_at: body.p_starts }); return send(200, 'ev1'); }
+      if (fn === 'event_attendees') return send(200,world.attendance || {});
+      if (fn === 'set_event_attendance') {
+        world.attendance = {[body.p_event]:body.p_going ? ['u1'] : []};
+        return send(204,null);
+      }
       if (fn === 'toggle_event_interest') { const i = world.interest.findIndex((x) => x.event_id === body.p_event); if (i >= 0) { world.interest.splice(i, 1); return send(200, false); } world.interest.push({ event_id: body.p_event, user_id: 'u1' }); return send(200, true); }
       if (fn === 'toggle_reaction') { const i = world.rx.findIndex((r) => r.message_id === body.p_message && r.emoji === body.p_emoji && r.user_id === 'u1'); world.rxCalls.push([body.p_message, body.p_emoji]); if (i >= 0) { world.rx.splice(i, 1); return send(200, false); } world.rx.push({ message_id: body.p_message, user_id: 'u1', emoji: body.p_emoji }); return send(200, true); }
       if (fn === 'respond_dm_request') { const d = world.dms.find((x) => x.id === body.p_channel); world.dmResp = [body.p_channel, body.p_accept]; if (d) { if (body.p_accept) d.req = false; else world.dms.splice(world.dms.indexOf(d), 1); } return send(204, null); }
@@ -2170,6 +2175,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('.modal [data-act="modal-submit"]');
   await page.waitForSelector('.evrow', { timeout: 5000 });
   ok('criar evento: aparece na lista', /Noite de jogos/.test(await page.textContent('.evrow')) && world.events.length === 1);
+  await page.click('[data-act="event-attend"]');
+  await page.waitForSelector('.ev-guests summary',{timeout:5000});
+  await page.click('.ev-guests summary');
+  ok('presença independente do interesse', !world.interest.length && (await page.innerText('.ev-guests li')).includes('(você)') && await page.isVisible('.ev-guests li span'));
   await page.click('[data-act="event-int"]');
   await page.waitForFunction(() => /1 pessoa interessada/.test(document.querySelector('.evrow').textContent), null, { timeout: 5000 });
   ok('"Tenho interesse" conta uma pessoa', true);
@@ -2182,6 +2191,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('.evrow',{timeout:5000});
   ok('reagendar preserva interesse', world.events.length === 1 && world.events[0].starts_at === new Date(nextTime).toISOString() &&
     (await page.innerText('.evrow')).includes('Torneio') && await page.getAttribute('[data-act="event-int"]','aria-pressed') === 'true');
+  ok('reagendamento mantém a presença', await page.getAttribute('[data-act="event-attend"]','aria-pressed') === 'true');
+  await page.click('[data-act="event-attend"]');
+  await page.waitForSelector('.ev-guests',{state:'detached',timeout:5000});
+  ok('cancelar presença mantém interesse', world.interest.length === 1 && (await page.innerText('.evrow')).includes('0 presenças confirmadas'));
   const [file] = await Promise.all([page.waitForEvent('download',{timeout:5000}),page.click('[data-act="event-calendar"]')]);
   const ics = fs.readFileSync(await file.path(),'utf8');
   const unfolded = ics.replace(/\r\n /g,'');

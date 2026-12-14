@@ -990,3 +990,8 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
   .evrow { flex-direction: column; align-items: stretch; }
   .evrow .evb .mbtn { min-height: 44px; white-space: normal; }
 }
+.ev-guests { margin-top: 8px; font-size: 13px; }
+.ev-guests summary { cursor: pointer; font-weight: 600; padding: 7px 0; }
+.ev-guests ul { list-style: none; padding: 0; margin: 0; max-height: 160px; overflow-y: auto; overscroll-behavior: contain; }
+.ev-guests li { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.ev-guests li span { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; color: white; }
