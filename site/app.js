@@ -2464,12 +2464,25 @@ async function chooseImageSensitivity() {
   toast('Escolha 0' + (age === 'adult' ? ', 1, 2 ou 3.' : ' ou 2.'));
   return null;
 }
+// Limite de envio por plano, em MB. Enquanto o banco não tiver a função
+// my_entitlements (migration pendente), vale o limite atual de 15 MB.
+const UPLOAD_LIMIT_FALLBACK_MB = 15;
+async function uploadLimitMb() {
+  try {
+    const row = await rpc('my_entitlements');
+    const data = Array.isArray(row) ? row[0] : row;
+    const mb = Math.floor(Number(data && data.upload_max_bytes) / 1048576);
+    if (mb > 0) return mb;
+  } catch (e) { /* sem a função no banco: usa o limite atual */ }
+  return UPLOAD_LIMIT_FALLBACK_MB;
+}
 async function sendImage(file) {
   const key = A.channel;
   if (!key || A.sending) return;
   if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('Use uma imagem JPG, PNG, WebP ou GIF.');
   if (file.type === 'image/gif' && file.size > 3 * 1024 * 1024) return toast('O GIF é muito grande (máximo 3 MB).');
-  if (file.size > 15 * 1024 * 1024) return toast('A imagem é muito grande (máximo 15 MB).');
+  const limitMb = await uploadLimitMb();
+  if (file.size > limitMb * 1024 * 1024) return toast(`A imagem é muito grande (máximo ${limitMb} MB).`);
   const sensitivity = await chooseImageSensitivity();
   if (sensitivity === null) return;
   A.sending = true; toast('Enviando imagem…');

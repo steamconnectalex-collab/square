@@ -2,10 +2,14 @@
 -- Fonte única no banco. Quem lê o próprio limite chama my_entitlements();
 -- ninguém lê nem altera a tabela diretamente.
 --
--- Status: RASCUNHO. Não aplicado em nenhum banco. Antes de aplicar:
---   1. confirmar os valores de upload (ver tabela abaixo);
---   2. testar em banco local descartável (tests/plan-entitlements-db.test.sql);
---   3. aprovação explícita da pessoa responsável.
+-- Status: PENDENTE. Fica fora de supabase/migrations/ de propósito: não é
+-- aplicado por nenhum processo automático. Antes de aplicar:
+--   1. o serviço Rust e o bucket 'attachments' precisam aceitar o novo limite
+--      (hoje ambos travam em 15 MB);
+--   2. o projeto Supabase precisa de plano que aceite o tamanho (no Free o limite
+--      global é 50 MB; 100 MB e 1 GB exigem o plano Pro);
+--   3. testar em banco local descartável (tests/plan-entitlements-db.test.sql);
+--   4. aprovação explícita da pessoa responsável.
 
 create table if not exists public.plan_entitlements (
   plan text primary key check (plan in ('free', 'turbo_basic', 'turbo')),
@@ -16,12 +20,11 @@ create table if not exists public.plan_entitlements (
 alter table public.plan_entitlements enable row level security;
 revoke all on public.plan_entitlements from public, anon, authenticated;
 
--- Valores: gratuito = limite atual (15 MB). Turbo Basic e Turbo = textos da loja
--- (50 MB e 1 GB). O limite de 1 GB ainda precisa de decisão: o bucket de anexos
--- e o plano do Supabase precisam aceitar esse tamanho por arquivo.
+-- Valores definidos pela pessoa responsável (2026-12-14), por arquivo, de qualquer tipo:
+--   gratuito 25 MB, Turbo Basic 100 MB, Turbo 1 GB.
 insert into public.plan_entitlements (plan, upload_max_bytes) values
-  ('free',        15 * 1024 * 1024),
-  ('turbo_basic', 50 * 1024 * 1024),
+  ('free',        25 * 1024 * 1024),
+  ('turbo_basic', 100 * 1024 * 1024),
   ('turbo',       1073741824)  -- 1 GB (1024 x 1024 x 1024 bytes)
 on conflict (plan) do nothing;
 

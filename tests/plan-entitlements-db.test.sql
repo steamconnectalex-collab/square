@@ -29,7 +29,7 @@ revoke all on public.profiles from anon, authenticated;
 grant select (id, display_name) on public.profiles to authenticated;
 grant update (display_name) on public.profiles to authenticated;
 
-\ir ../supabase/migrations/20261214120000_plan_entitlements.sql
+\ir ../supabase/pendentes/20261214120000_plan_entitlements.sql
 
 -- 1. Limites corretos por plano
 do $test$
@@ -39,16 +39,16 @@ begin
   set role authenticated;
   select public.my_entitlements() into r;
   reset role;
-  if (r->>'plan') <> 'free' or (r->>'upload_max_bytes')::bigint <> 15728640 then
-    raise exception 'gratuito deve ter 15 MB, recebeu %', r;
+  if (r->>'plan') <> 'free' or (r->>'upload_max_bytes')::bigint <> 26214400 then
+    raise exception 'gratuito deve ter 25 MB, recebeu %', r;
   end if;
 
   perform set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', false);
   set role authenticated;
   select public.my_entitlements() into r;
   reset role;
-  if (r->>'plan') <> 'turbo_basic' or (r->>'upload_max_bytes')::bigint <> 52428800 then
-    raise exception 'Turbo Basic deve ter 50 MB, recebeu %', r;
+  if (r->>'plan') <> 'turbo_basic' or (r->>'upload_max_bytes')::bigint <> 104857600 then
+    raise exception 'Turbo Basic deve ter 100 MB, recebeu %', r;
   end if;
 
   perform set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', false);

@@ -6,12 +6,23 @@
 
 ## Em andamento — 2026-12-14: limites por plano (branch `feat/limites-de-plano-servidor`)
 
-- [~] **Limites por plano no servidor (1ª fatia):** criado rascunho `supabase/migrations/20261214120000_plan_entitlements.sql` (tabela `plan_entitlements` sem acesso direto, função `my_entitlements()` que devolve só o limite do próprio usuário; plano desconhecido vira `free`). Teste isolado `tests/plan-entitlements-db.test.sql`: **6/6 passaram** em Postgres 16 local descartável (não é o Supabase; a produção usa Postgres 17 e as regras reais de auth). **Não aplicado** em nenhum banco. Falta: decidir os valores de upload e aplicar o limite no envio (bucket de anexos, função `core` ou Edge Function). Cliente e `services/core` **não foram alterados** nesta fatia.
+- [~] **Limites por plano (em andamento, trabalho direto na `main` por decisão da pessoa, 2026-12-14):**
+  - **Valores definidos pela pessoa:** gratuito **25 MB**, Turbo Basic **100 MB**, Turbo **1 GB**, por arquivo, de qualquer tipo (PDF, texto, XML, vídeo, imagem, figurinha). Vale a regra "um arquivo por vez" hoje e envio de vários de uma vez depois.
+  - **Banco (pendente, não aplicado):** `supabase/pendentes/20261214120000_plan_entitlements.sql` (fora de `supabase/migrations/` para não ser aplicado sem aprovação). Tabela `plan_entitlements` sem acesso direto e função `my_entitlements()` que devolve só o limite de quem está logado. Teste `tests/plan-entitlements-db.test.sql`: **6/6 passaram** em Postgres 16 local descartável.
+  - **Site (na `main`):** `site/app.js` lê o limite por `my_entitlements` e volta a **15 MB** enquanto a função não existir. Não muda nada em produção até a migration ser aplicada. Fumaça: 267 OK; os mesmos 5 FAIL já existiam na `main` antes desta mudança (alinhamento de mensagens, aba Atividade, voz/câmera), sem regressão nova.
+  - **Bloqueios antes de liberar os limites:**
+    1. **Supabase está no plano Free** (organização `steamconnectalex-collab's Org`). Pela documentação, o limite global de arquivo no Free é **50 MB**. Gratuito (25 MB) cabe; **Turbo Basic (100 MB) e Turbo (1 GB) exigem o plano Pro** (até 500 GB) e upload em partes (resumable) para arquivos grandes. Upgrade tem custo; depende de aprovação.
+    2. **Serviço Rust (`services/core`)** trava em 15 MB e só aceita **imagens** (valida pelos primeiros bytes do arquivo). Para outros tipos precisa mudar a validação e o deploy no Railway (precisa de aprovação, pela regra de não depender do Railway).
+    3. **Bucket `attachments`** hoje aceita só 4 tipos de imagem e 15 MB. Precisa mudar tipos permitidos e tamanho.
+    4. **Ordem segura:** Rust + bucket primeiro, depois aplicar a migration. Se a migration for aplicada antes, o site passa a mostrar 25 MB e o servidor recusa acima de 15 MB.
+  - **Tipos de arquivo além de imagem e exibição de cartão de arquivo no chat:** não implementados nesta etapa (dependem dos bloqueios 2 e 3).
 - **Ambiente de teste:** não existe banco de desenvolvimento no Supabase (só o projeto `square`, produção). Criar branch do Supabase tem custo, então depende de aprovação. Teste local: Postgres 16 em `127.0.0.1:54329`, criado só para esta sessão.
 - **Vercel:** o push desta branch gera preview próprio. Pelo `site/config.js`, hosts de preview fora da lista ficam **sem banco, de propósito**; o preview serve para ver a interface, não para testar dados.
 - **Correção de registro (2026-12-14):** o item "Envio de imagem com prévia" dizia que o trabalho do Codex não estava no GitHub. **Estava errado.** Ele existe na branch `preview/isolated-paralelo` (commit `bb19dde`, "Mostra a imagem no compositor e aguarda envio explícito em canais e DMs"), com preview na Vercel. Essa branch tem **188 commits fora da `main`, 144 arquivos e 41 migrations em `supabase/`**.
 - **Risco bloqueante na `preview/isolated-paralelo` (não mesclar assim):** a migration `20261209192510_grant_profiles_select_authenticated.sql` volta a dar `GRANT SELECT` na tabela inteira de `profiles` para `authenticated`. Nenhuma migration posterior restaura a proteção por coluna. Resultado: qualquer usuário logado pode ler `birth_date` (e `plan`) de amigos e de pessoas de servidores em comum. A `main` não tem esse problema. Corrigir antes de qualquer merge.
 - **Regra de plano:** usuário nunca altera a própria coluna `plan` (grant por coluna na `main`; testado).
+- **Decisão da pessoa (2026-12-14):** trabalhar **direto na `main`**, sem branches paralelas (o trabalho do Codex na `preview/isolated-paralelo` não será mesclado sem revisão). **Conflito de regra:** o `agents.md` ainda manda usar branch e PR. Atualizar o `agents.md` para refletir essa decisão depende de confirmação da pessoa.
+- **Regra de migrations:** migration nova só vai para `supabase/migrations/` depois de aprovada e aplicada. Rascunhos ficam em `supabase/pendentes/`.
 
 ## Roteiro de desenvolvimento autorizado — 2026-12-08
 
