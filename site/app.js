@@ -112,6 +112,7 @@ function saveSession(d) {
   if (d.profile) { S.profile = d.profile; store.set('sq.profile', S.profile); }
 }
 function clearSession() {
+  clearImageDraft();
   S.session = null; S.profile = null;
   store.del('sq.session'); store.del('sq.profile');
 }
@@ -308,6 +309,7 @@ function route() {
 let pendingAppReturn = null;
 
 function render(o = {}) {
+  if (pendingImage && (!A || pendingImage.owner !== myId() || pendingImage.key !== curKey())) clearImageDraft();
   const returningTool = A?.settingsParent && !A.modal ? A.settingsParent.returnTool : null;
   const ae = document.activeElement;
   const msgs = document.getElementById('msgs');
@@ -1039,6 +1041,7 @@ function errText(e) {
 /* ---------------------------------------------------------------- estado */
 let SERVERS = [];
 let A = null;
+let pendingImage = null;
 const ONLINE_MS = 150000;
 const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,thread_of';
 const mapMsg = (r) => ({ id: r.id, from: r.author_id, text: r.content, at: r.created_at, edited: !!r.edited_at, img: r.attachment_path || '', alt: r.attachment_alt || '', sensitivity: r.attachment_sensitivity || 'none', thread: r.thread_of || null });
@@ -3223,7 +3226,7 @@ async function sendTo(key, text, img, alt, sensitivity = 'none') {
   }
 }
 function syncSend() {
-  const b = document.getElementById('send-btn'); if (b) b.hidden = !A.draft.trim() && !SPV('send_btn', false);
+  const b = document.getElementById('send-btn'); if (b) b.hidden = !pendingImage && !A.draft.trim() && !SPV('send_btn', false);
 }
 async function shrinkMax(file, max) {
   const bmp = await createImageBitmap(file);
@@ -3232,9 +3235,46 @@ async function shrinkMax(file, max) {
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('img'))), 'image/jpeg', 0.82));
 }
+function clearImageDraft() {
+  if (pendingImage) URL.revokeObjectURL(pendingImage.url);
+  pendingImage = null;
+}
+function imageDraftHTML() {
+  if (!pendingImage) return '';
+  const {file,url,busy} = pendingImage;
+  return `<img src="${esc(url)}" alt="Prévia da imagem anexada">
+    <span><b dir="auto">${esc(file.name)}</b><small>${busy?'Enviando…':'Imagem anexada'}</small></span>
+    <button type="button" data-act="remove-image" aria-label="Remover imagem" ${busy?'disabled':''}>×</button>`;
+}
+function syncImageDraft() {
+  const slot = document.getElementById('image-draft');
+  if (slot) slot.innerHTML = imageDraftHTML();
+  syncSend();
+}
 function pickImage() {
+  const key = curKey(), state = A;
+  if (!key || A.sending || showRules(serverOfChan(key))) return;
   const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/jpeg,image/png,image/webp,image/gif';
-  f.addEventListener('change', () => { if (f.files && f.files[0]) sendImage(f.files[0]); });
+  f.addEventListener('change', async () => {
+    const file = f.files?.[0];
+    if (!file || A !== state || A.sending || key !== curKey()) return;
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('Use uma imagem JPG, PNG, WebP ou GIF.');
+    if (file.type === 'image/gif' && file.size > 3 * 1024 * 1024) return toast('O GIF é muito grande (máximo 3 MB).');
+    if (file.size > 15 * 1024 * 1024) return toast('A imagem é muito grande (máximo 15 MB).');
+    const url = URL.createObjectURL(file), img = new Image(), previous = pendingImage;
+    img.src = url;
+    try { await img.decode(); }
+    catch { URL.revokeObjectURL(url); return toast('Não foi possível abrir esta imagem.'); }
+    if (state !== A || A.sending || curKey() !== key || previous !== pendingImage) return URL.revokeObjectURL(url);
+    clearImageDraft();
+    pendingImage = {file, url, key, owner:myId(), busy:false};
+    const members = $root.querySelector('.x-mem');
+    if (members && getComputedStyle(members).position === 'absolute') {
+      A.showMembers = false;
+      render();
+    } else syncImageDraft();
+    document.getElementById('msg')?.focus({preventScroll:true});
+  });
   f.click();
 }
 async function chooseImageSensitivity() {
@@ -3255,23 +3295,25 @@ async function chooseImageSensitivity() {
   toast('Escolha 0' + (age === 'adult' ? ', 1, 2 ou 3.' : ' ou 2.'));
   return null;
 }
-async function sendImage(file) {
-  const key = A.channel;
-  if (!key || A.sending || showRules(serverOfChan(key))) return;
-  if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return toast('Use uma imagem JPG, PNG, WebP ou GIF.');
-  if (file.type === 'image/gif' && file.size > 3 * 1024 * 1024) return toast('O GIF é muito grande (máximo 3 MB).');
-  if (file.size > 15 * 1024 * 1024) return toast('A imagem é muito grande (máximo 15 MB).');
-  const sensitivity = await chooseImageSensitivity();
-  if (sensitivity === null) return;
-  A.sending = true; toast('Enviando imagem…');
-  const caption = A.draft.trim();
+async function sendImage(item) {
+  const {file,key,owner} = item, state = A;
+  if (!state || state.sending || owner !== myId() || curKey() !== key || showRules(serverOfChan(key))) return;
+  const current = () => A === state && item === pendingImage && owner === myId() && curKey() === key;
+  const draft = A.draft, caption = draft.trim();
+  state.sending = true;
   try {
+    const sensitivity = await chooseImageSensitivity();
+    if (sensitivity === null || !current()) return;
+    item.busy = true;
+    syncImageDraft();
     const isGif = file.type === 'image/gif';
     const blob = isGif ? file : await shrinkMax(file, 1280);
+    if (!current()) return;
     const path = myId() + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random().toString(16).slice(2)) + (isGif ? '.gif' : '.jpg');
     if (window.SQ_CORE && window.SQ_CORE.attachmentsEnabled()) {
       const token = await freshToken();
       if (!token) throw { message: 'not_authenticated', status: 401 };
+      if (!current()) return;
       await window.SQ_CORE.uploadAttachment({
         apiUrl: C.CORE_API_URL,
         token,
@@ -3282,15 +3324,25 @@ async function sendImage(file) {
     } else {
       await storageCall('POST', path, blob, isGif ? 'image/gif' : 'image/jpeg', 'attachments');
     }
+    if (!current()) return;
     let alt = '';
     if (SPV('img_desc', false)) { try { alt = (window.prompt('Descreva a imagem para quem usa leitor de tela (opcional):', '') || '').trim().slice(0, 300); } catch (e) { alt = ''; } }
     await sendTo(key, caption || '📷 Imagem', path, alt, sensitivity);
-    if (caption) { A.draft = ''; const i = document.getElementById('msg'); if (i) i.value = ''; syncSend(); }
-  } catch (e) { toast(e && e.message === 'upload_failed' ? 'Não foi possível enviar a imagem. Tente outra.' : errText(e)); }
-  A.sending = false;
-  if (curKey() === key) paintMsgs(true);
+    if (!current()) return;
+    clearImageDraft();
+    if (A.draft === draft) { A.draft = ''; const i = document.getElementById('msg'); if (i) i.value = ''; }
+    syncImageDraft();
+  } catch (e) {
+    if (current()) toast(e?.message === 'upload_failed' ? 'Não foi possível enviar a imagem. Tente novamente.' : errText(e));
+  } finally {
+    state.sending = false;
+    item.busy = false;
+    if (current()) syncImageDraft();
+    if (A === state && curKey() === key) paintMsgs(true);
+  }
 }
 async function doSend() {
+  if (pendingImage) return sendImage(pendingImage);
   const key = A.channel;
   const text = A.draft.trim();
   if (!text || !key || A.sending || showRules(serverOfChan(key))) return;
@@ -3473,6 +3525,7 @@ function composerHTML(ok, ph) {
         ${A.emojiOpen ? `<div class="emoji" role="group" aria-label="Escolher emoji">${emotePicker('emoji')}${EMOJIS.map((e) => `<button type="button" class="hov" data-act="emoji" data-ch="${e[0]}" aria-label="Inserir emoji ${e[1]}">${e[0]}</button>`).join('')}</div>` : ''}
         ${A.gifOpen ? gifPickerHTML() : ''}
         <div class="typing" id="typing" aria-live="polite"></div>
+        <div id="image-draft" role="status" aria-live="polite">${imageDraftHTML()}</div>
         <div class="cbar${SPV('plain_input', false) ? ' plain' : ''}">
           <button type="button" class="hov plus" data-act="attach" aria-label="Anexar imagem">${ic(D.plus, 19)}</button>
           <input id="msg" type="text" placeholder="${ph}" maxlength="2000" value="${esc(A.draft)}" data-app-bind="draft" autocomplete="off" aria-label="Escreva uma mensagem"${ok ? '' : ' disabled'}>
@@ -3481,7 +3534,7 @@ function composerHTML(ok, ph) {
           <button type="button" class="hov ib" data-act="sticker-toggle" aria-label="Escolher figurinha" aria-expanded="${!!A.stickerOpen}">${ic(D.sticker, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="emoji-toggle" aria-label="Escolher emoji" aria-expanded="${A.emojiOpen}">${ic(D.smile, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="toast-soon" data-msg="Os apps chegam em breve" aria-label="Apps">${ic(D.apps, 19, '#55555F', 1.6)}</button>
-          <button type="button" class="go" id="send-btn" data-act="send" aria-label="Enviar mensagem"${A.draft.trim() || SPV('send_btn', false) ? '' : ' hidden'}>${ic(D.send, 18, '#FFFFFF', 1.8)}</button>
+          <button type="button" class="go" id="send-btn" data-act="send" aria-label="Enviar mensagem"${pendingImage || A.draft.trim() || SPV('send_btn', false) ? '' : ' hidden'}>${ic(D.send, 18, '#FFFFFF', 1.8)}</button>
         </div>
       </div>`;
 }
@@ -6896,6 +6949,9 @@ function appAction(act, el, ev) {
     case 'goto-msg': { const ch = el.dataset.ch, srv = serverOfChan(ch); A.panel = null; if (srv) { A.server = srv.id; A.channel = ch; A.view = 'server'; } else if (A.dmUser[ch]) { A.channel = ch; A.view = 'dm'; } render({ scroll: true }); return true; }
     case 'get-app': window.open('/baixar', '_blank', 'noopener'); return;
     case 'toast-soon': toast(el.dataset.msg || 'Isso chega em breve'); return;
+    case 'remove-image':
+      if (!pendingImage?.busy) { clearImageDraft(); syncImageDraft(); document.getElementById('msg')?.focus({preventScroll:true}); }
+      return;
     case 'attach': pickImage(); return;
     case 'toast-gift': {
       if (window.SQ_API && window.SQ_API.go) {
@@ -7052,7 +7108,7 @@ $root.addEventListener('input', (e) => {
         }
       }
     }
-    else { A.draft = t.value; const b = document.getElementById('send-btn'); if (b) b.hidden = !A.draft.trim(); if (t.value) sendTyping(); }
+    else { A.draft = t.value; syncSend(); if (t.value) sendTyping(); }
     return;
   }
   const b = t.dataset.bind;

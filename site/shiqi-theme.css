@@ -1109,3 +1109,14 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
  .modal .mhead:has(>.admin-heading-icon) .sq{width:40px;height:40px}
  .modal:has(>.mhead>.admin-heading-icon)>.mfoot .mbtn{min-height:44px;white-space:normal;overflow-wrap:anywhere}
 }
+
+/* Anexo local do compositor de mensagens */
+#image-draft:empty{display:none}
+#image-draft{display:flex;align-items:center;gap:12px;padding:8px;margin:0 0 6px;border-radius:16px;background:var(--shiqi-sidebar);border:1px solid var(--shiqi-divider)}
+#image-draft img{width:clamp(64px,10vh,96px);aspect-ratio:1;object-fit:contain;border-radius:11px;background:#8878ba18}
+#image-draft span{flex:1;min-width:0}
+#image-draft b{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:14px}
+#image-draft small{display:block;margin-top:4px;color:var(--muted);font-size:12px}
+#image-draft button{display:grid;place-items:center;padding:0;flex:none;width:44px;height:44px;font-size:24px;line-height:1;background:#897acc1c;border-radius:12px;color:inherit}
+#image-draft button:hover{background:#e6546521;color:#d94154}
+#image-draft button:disabled{opacity:.45}

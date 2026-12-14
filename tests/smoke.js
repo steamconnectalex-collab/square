@@ -2269,7 +2269,23 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('.mention.me', { timeout: 5000 });
   ok('menção ao próprio @usuário aparece destacada', true);
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-act="attach"]')]);
-  await fc.setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: png });
+  const uploadsBefore = storageCalls.length, messagesBefore = world.messages.length;
+  const chatPhoto = { name: 'foto.png', mimeType: 'image/png', buffer: png };
+  await fc.setFiles(chatPhoto);
+  await page.waitForSelector('#image-draft img');
+  ok('selecionar imagem não envia mensagem nem arquivo',world.messages.length===messagesBefore && storageCalls.length===uploadsBefore);
+  await page.fill('#msg','Legenda preservada');
+  await page.click('[data-act="remove-image"]');
+  ok('remoção preserva a legenda',await page.inputValue('#msg')==='Legenda preservada' && !await page.locator('#image-draft img').count());
+  await page.fill('#msg','');
+  const attachChatPhoto = async () => {
+    const [picker] = await Promise.all([page.waitForEvent('filechooser'),page.click('[data-act="attach"]')]);
+    await picker.setFiles(chatPhoto);
+    await page.waitForSelector('#image-draft img');
+  };
+  await attachChatPhoto();
+  await page.screenshot({path:OUT+'/chat-preview-desktop.png'});
+  await page.press('#msg','Enter');
   await page.waitForSelector('.att img', { timeout: 6000 });
   const attachment = page.locator('#msgs .att[data-att-ready="1"]').last();
   await attachment.waitFor();
@@ -2310,6 +2326,16 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
 
   ok('imagem enviada ao Storage e aparece na mensagem', storageCalls.some((c) => c[0] === 'POST' && /\/attachments\/u1\/[0-9a-f-]+\.jpg$/.test(c[1])) && world.messages.some((x) => /^u1\//.test(x.attachment_path || '') && x.attachment_sensitivity === 'none'));
 
+  const chatViewport = page.viewportSize();
+  await page.setViewportSize({width:375,height:800});
+  await attachChatPhoto();
+  await page.fill('#msg','Foto com legenda');
+  await page.screenshot({path:OUT+'/chat-preview-mobile.png'});
+  ok('anexo e botão de envio visíveis no celular',await page.locator('#send-btn').isVisible() && await page.locator('#image-draft').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+  await page.click('#send-btn',{timeout:5000});
+  await page.waitForSelector('#image-draft img',{state:'detached',timeout:8000});
+  ok('botão envia uma única foto com legenda no celular',world.messages.filter(m=>m.content==='Foto com legenda' && m.attachment_path).length===1);
+  await page.setViewportSize(chatViewport);
   // As preferências do destinatário borram conteúdo classificado; revelar é uma ação explícita.
   const graphicMedia = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: '📷 Imagem', attachment_path: 'u2/graphic.jpg', attachment_sensitivity: 'graphic', created_at: new Date().toISOString(), edited_at: null };
   world.messages.push(graphicMedia);

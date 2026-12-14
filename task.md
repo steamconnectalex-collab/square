@@ -794,3 +794,9 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 - ECC verificado e OpenDesign com comparação antes/depois de Comunidade no Chromium em 360 px. A borda direita passou de 359,92 para 349,92 px. Conferir workflows do commit no Preview.
 
 - 4861bfe passou nos cinco jobs de banco e segurança e no navegador Linux, incluindo Comunidade. A etapa seguinte revelou o contrato de chat ainda preso ao recuo de 57 px. Contrato atualizado e aprovado localmente para o cálculo com 5 px de margem, avatar de 48 px e intervalo de 10 px. Nenhuma alteração adicional no aplicativo.
+
+## 2026-12-14 — Prévia local de imagem no chat
+
+- Canais e DMs compartilham o compositor. Selecionar arquivo cria uma miniatura local. Remover conserva o texto. Enviar ou Enter inicia a classificação e o envio com legenda opcional. Troca de conversa ou sessão descarta a imagem. A lista de membros sobreposta recolhe ao anexar.
+- ECC verificado e OpenDesign com capturas de 1440 e 375 px. Testes de chat passaram localmente com serviços simulados, incluindo ausência de upload antes do envio, remoção e legenda. Rota de download indisponível no início da execução local. Conferir CI completo.
+- Supabase Preview consultado em leitura. Ícone e banner existentes vinculados a servidores, ambos não vazios. Pendente novo envio HTTP de ícone e banner via sessão autenticada. Sem alteração de banco ou produção.
