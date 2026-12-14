@@ -507,9 +507,11 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
     if (path === 'messages') {
       if(m==='POST'&&body.content==='bloqueio de teste') return send(201,[]);
       const ch = (q.get('channel_id') || '').replace('eq.', '');
-      if (m === 'POST') { const row = { id: world.nextMsg++, channel_id: body.channel_id, author_id: 'u1', content: body.content, created_at: new Date().toISOString(), edited_at: null, attachment_path: body.attachment_path || null, attachment_alt: body.attachment_alt || null, extra_attachments: body.extra_attachments || [], attachment_sensitivity: body.attachment_sensitivity || 'none', thread_of: body.thread_of || null }; world.messages.push(row); return send(201, [row]); }
+      if (m === 'POST') { if (body.attachment_send_id && world.messages.some(r => r.author_id==='u1' && r.attachment_send_id===body.attachment_send_id)) return send(409,{message:'duplicate attachment send id'}); const row = { id: world.nextMsg++, channel_id: body.channel_id, author_id: 'u1', content: body.content, created_at: new Date().toISOString(), edited_at: null, attachment_path: body.attachment_path || null, attachment_alt: body.attachment_alt || null, attachment_send_id: body.attachment_send_id || null, extra_attachments: body.extra_attachments || [], attachment_sensitivity: body.attachment_sensitivity || 'none', thread_of: body.thread_of || null }; world.messages.push(row); if(body.attachment_send_id && body.content==='Teste de confirmação perdida') return send(503,{message:'network'}); return send(201, [row]); }
       if (m === 'GET') {
         let rows = world.messages.filter((r) => !ch || r.channel_id === ch);
+        const sendId = q.get('attachment_send_id'); if (sendId?.startsWith('eq.')) rows = rows.filter(r => r.attachment_send_id === sendId.slice(3));
+        const author = q.get('author_id'); if (author?.startsWith('eq.')) rows = rows.filter(r => r.author_id === author.slice(3));
         const tof = q.get('thread_of') || '';
         if (tof === 'is.null') rows = rows.filter((r) => !r.thread_of); else if (/^eq\./.test(tof)) rows = rows.filter((r) => String(r.thread_of) === tof.slice(3)); else if (/^in\.\(/.test(tof)) { const ids = tof.slice(4, -1).split(','); rows = rows.filter((r) => r.thread_of && ids.includes(String(r.thread_of))); }
         const ilk = q.get('content'); if (ilk && /^ilike\./.test(ilk)) { const needle = ilk.slice(6).replace(/\*/g, '').toLowerCase(); rows = rows.filter((r) => (r.content || '').toLowerCase().includes(needle)); }
@@ -2350,6 +2352,12 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('#image-draft img',{state:'detached',timeout:15000});
   ok('cinco imagens em uma única mensagem',world.messages.length===multiBefore+1 && world.messages.some(m=>m.content==='Cinco fotos com legenda' && m.attachment_path && m.extra_attachments?.length===4));
   ok('galeria de cinco imagens',await page.locator('#msgs .chat-image-gallery .chat-gallery-item').count()===5);
+  const retryBefore = world.messages.length;
+  await attachChatPhoto();
+  await page.fill('#msg','Teste de confirmação perdida');
+  await page.click('#send-btn');
+  await page.waitForSelector('#image-draft img',{state:'detached',timeout:15000});
+  ok('resposta perdida recupera mensagem pelo token sem duplicar',world.messages.length===retryBefore+1 && world.messages.filter(m=>m.content==='Teste de confirmação perdida' && m.attachment_send_id).length===1);
   await page.setViewportSize(chatViewport);
   // As preferências do destinatário borram conteúdo classificado; revelar é uma ação explícita.
   const graphicMedia = { id: world.nextMsg++, channel_id: 'srv1c1', author_id: 'u2', content: '📷 Imagem', attachment_path: 'u2/graphic.jpg', attachment_sensitivity: 'graphic', created_at: new Date().toISOString(), edited_at: null };
