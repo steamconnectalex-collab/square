@@ -609,6 +609,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         }
         if (url.pathname.startsWith('/storage/v1/object/sign/attachments/')) {
           if (req.method() === 'POST') return send(200, { signedURL: url.pathname.replace('/storage/v1', '') + '?token=mock' });
+          if (req.resourceType()==='fetch') return route.fulfill({status:200,headers:cors,contentType:'image/png',body:serverPng});
           return route.fulfill({
             status: 200, headers: cors, contentType: 'image/svg+xml',
             body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#5845bb"/></svg>'
@@ -2367,6 +2368,24 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForFunction(()=>document.querySelector('.img-lb-count')?.textContent==='4/5');
   ok('zoom reinicia ao navegar',await page.locator('.img-lb-tools span').innerText()==='100%');
   ok('controles da galeria cabem em 375 px',await page.locator('.img-lb-nav').evaluate(el=>el.getBoundingClientRect().left>=0 && el.getBoundingClientRect().right<=document.querySelector('.img-lb-close').getBoundingClientRect().left));
+  const touchGesture=async (x1,x2)=>{
+    await page.locator('.img-lb-photo').evaluate((el,[a,b])=>{
+      const touch=x=>new Touch({identifier:1,target:el,clientX:x,clientY:100});
+      el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[touch(a)],changedTouches:[touch(a)]}));
+      el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[touch(b)]}));
+    },[x1,x2]);
+  };
+  await touchGesture(100,180);
+  await page.waitForFunction(()=>document.querySelector('.img-lb-count')?.textContent==='3/5');
+  ok('gesto horizontal navega entre anexos',true);
+  await touchGesture(100,100);
+  await touchGesture(100,100);
+  await page.waitForFunction(()=>document.querySelector('.img-lb-tools span')?.textContent==='200%');
+  await touchGesture(180,100);
+  ok('gesto horizontal com zoom não troca anexo',await page.locator('.img-lb-count').innerText()==='3/5');
+  await page.click('[data-act="image-zoom-reset"]');
+  const [downloaded]=await Promise.all([page.waitForEvent('download'),page.click('#img-lb-download')]);
+  ok('download individual com extensão segura',/^shiqi-imagem-[a-zA-Z0-9_-]+-3\.png$/.test(downloaded.suggestedFilename()) && !(await downloaded.failure()));
   await page.screenshot({path:OUT+'/chat-image-viewer-mobile.png'});
   await page.keyboard.press('Escape');
   await page.locator('.img-lightbox').waitFor({state:'detached'});
