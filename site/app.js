@@ -1067,12 +1067,15 @@ function syncAttachmentCacheScope() {
   const scope = JSON.stringify([myId(), A ? curKey() : '']);
   if (scope !== attachmentCacheScope) { clearAttachmentCache(); attachmentCacheScope = scope; }
 }
-let IMAGE_VIEWER = null;
+let IMAGE_VIEWER = null, imageViewerRequest = 0;
 function imageViewerHTML() {
   if (!IMAGE_VIEWER) return '';
   const z = IMAGE_VIEWER.zoom || 1;
+  const {items,index} = IMAGE_VIEWER;
+  const nav = items.length > 1 ? `<div class="img-lb-nav" role="group" aria-label="Navegação de imagens"><button type="button" id="img-lb-prev" data-act="image-prev" aria-label="Imagem anterior" ${index===0?'disabled':''}>‹</button><span class="img-lb-count" aria-live="polite">${index+1}/${items.length}</span><button type="button" id="img-lb-next" data-act="image-next" aria-label="Próxima imagem" ${index===items.length-1?'disabled':''}>›</button></div>` : '';
   return `<div class="img-lightbox" data-act="image-close" role="dialog" aria-modal="true" aria-label="Visualizador de imagem">
-    <button type="button" class="img-lb-close" data-act="image-close" aria-label="Fechar imagem">${ic(D.close, 22, "currentColor", 2)}</button>
+    ${nav}
+    <button type="button" id="img-lb-close" class="img-lb-close" data-act="image-close" aria-label="Fechar imagem">${ic(D.close, 22, "currentColor", 2)}</button>
     <div class="img-lb-stage" data-image-stage>
       <img class="img-lb-photo" src="${esc(IMAGE_VIEWER.src)}" alt="${esc(IMAGE_VIEWER.alt || 'Imagem ampliada')}" draggable="false" style="transform:scale(${z})">
     </div>
@@ -1091,10 +1094,53 @@ function imageZoom(delta) {
   if (img) img.style.transform = `scale(${IMAGE_VIEWER.zoom})`;
   if (label) label.textContent = Math.round(IMAGE_VIEWER.zoom * 100) + '%';
 }
-function openImageViewer(src, alt) {
-  if (!src) return;
-  IMAGE_VIEWER = { src, alt: alt || 'Imagem enviada', zoom: 1 };
+function imageViewerButtons(messageId) {
+  return Array.from($root.querySelectorAll('[data-viewer-message][data-act="image-open"],[data-viewer-message][data-act="att-show"]')).filter(button=>button.dataset.viewerMessage===messageId);
+}
+async function openImageViewer(button) {
+  const messageId=button.dataset.viewerMessage, path=button.dataset.attPath;
+  const group=button.closest('.chat-image-gallery');
+  // Hidden-by-preference images require their own explicit click.
+  const buttons=group && button.dataset.act==='image-open' ? Array.from(group.querySelectorAll('[data-act="image-open"]')) : [button];
+  const items=buttons.map(el=>({path:el.dataset.attPath,alt:el.dataset.alt||'Imagem enviada'})).slice(0,5);
+  const index=items.findIndex(item=>item.path===path);
+  if(index<0 || !messageId) return;
+  const request=++imageViewerRequest, epoch=attachmentCacheEpoch;
+  try {
+    const src=await signedAttachmentUrl(path);
+    if(request!==imageViewerRequest || epoch!==attachmentCacheEpoch || !button.isConnected) return;
+    IMAGE_VIEWER={src,alt:items[index].alt,zoom:1,items,index,messageId,originPath:path,epoch};
+    render();
+    document.getElementById('img-lb-close')?.focus({preventScroll:true});
+  } catch {
+    if(request===imageViewerRequest && button.isConnected) toast('Não foi possível carregar esta imagem.');
+  }
+}
+function closeImageViewer() {
+  const viewer=IMAGE_VIEWER;
+  imageViewerRequest++;
+  IMAGE_VIEWER=null;
   render();
+  if(viewer) imageViewerButtons(viewer.messageId).find(button=>button.dataset.attPath===viewer.originPath)?.focus({preventScroll:true});
+}
+async function navigateImageViewer(delta) {
+  const viewer=IMAGE_VIEWER;
+  if(!viewer || viewer.busy) return;
+  const index=viewer.index+delta, item=viewer.items[index];
+  if(!item) return;
+  const allowed=()=>imageViewerButtons(viewer.messageId).some(button=>button.dataset.act==='image-open' && button.dataset.attPath===item.path);
+  if(!allowed()) { closeImageViewer(); return; }
+  viewer.busy=true;
+  try {
+    const src=await signedAttachmentUrl(item.path);
+    if(IMAGE_VIEWER!==viewer || viewer.epoch!==attachmentCacheEpoch) return;
+    if(!allowed()) { closeImageViewer(); return; }
+    Object.assign(viewer,{src,alt:item.alt,index,zoom:1});
+    render();
+    if(!document.activeElement?.closest('.img-lightbox')) document.getElementById('img-lb-close')?.focus({preventScroll:true});
+  } catch {
+    if(IMAGE_VIEWER===viewer) toast('Não foi possível carregar esta imagem.');
+  } finally { viewer.busy=false; }
 }
 async function signedAttachmentUrl(path) {
   if (!path || typeof path !== 'string' || !myId()) throw new Error('invalid_attachment_path');
@@ -1765,8 +1811,8 @@ function msgBody(m) {
       const dimensions = size ? ` width="${size.width}" height="${size.height}"` : '';
 
       img = SPV2('msg_upload') === false
-        ? `<button type="button" class="lnk attshow" data-act="att-show" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}">Mostrar imagem</button>`
-        : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${src}${dimensions}${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
+        ? `<button type="button" class="lnk attshow" data-act="att-show" data-viewer-message="${esc(String(m.id))}" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}">Mostrar imagem</button>`
+        : `<button type="button" class="att${still ? ' gifstill' : ''}" data-act="image-open" data-viewer-message="${esc(String(m.id))}" data-att-path="${esc(m.img)}" data-alt="${esc(alt)}" aria-label="Abrir imagem"${still ? ' data-still="1"' : ''}><img alt="${esc(alt)}" loading="lazy"${src}${dimensions}${still ? ' data-still="1"' : ''}>${still ? '<span class="gifbadge">GIF</span>' : ''}</button>`;
       if (SPV2('img_desc') && m.alt) img += `<small class="altd">${esc(m.alt)}</small>`;
     }
     imageParts.push(img);
@@ -7032,9 +7078,11 @@ function appAction(act, el, ev) {
     case 'sensitive-show': { A.sensitiveOk = A.sensitiveOk || {}; A.sensitiveOk[String(el.dataset.id)] = 1; paintMsgs('keep'); return; }
     case 'fav-srv': { const l = favList(), i = l.indexOf(el.dataset.id); if (i >= 0) l.splice(i, 1); else l.push(el.dataset.id); try { localStorage.setItem('sq.favsrv.' + myId(), JSON.stringify(l)); } catch (e) { /* ok */ } toast(i >= 0 ? 'Removido dos favoritos.' : 'Servidor favoritado: fica no topo da lista.'); A.pop = null; render(); return; }
     case 'spoiler': el.classList.toggle('open'); return;
-    case 'att-show': { const path = el.dataset.attPath; signedAttachmentUrl(path).then((url) => { if(el.isConnected) openImageViewer(url, el.dataset.alt || 'Imagem enviada'); }).catch(() => {if(el.isConnected) toast('Não foi possível carregar esta imagem.');}); return true; }
-    case 'image-open': { signedAttachmentUrl(el.dataset.attPath).then((src) => {if(el.isConnected) openImageViewer(src, el.dataset.alt || 'Imagem enviada');}).catch(() => {if(el.isConnected) toast('Não foi possível carregar esta imagem.');}); return true; }
-    case 'image-close': if (ev && ev.target && ev.target.closest('.img-lb-stage')) return true; IMAGE_VIEWER = null; render(); return true;
+    case 'att-show':
+    case 'image-open': openImageViewer(el); return true;
+    case 'image-close': if (ev && ev.target!==el && !el.matches('.img-lb-close')) return true; closeImageViewer(); return true;
+    case 'image-prev': navigateImageViewer(-1); return true;
+    case 'image-next': navigateImageViewer(1); return true;
     case 'image-zoom-in': imageZoom(0.25); return true;
     case 'image-zoom-out': imageZoom(-0.25); return true;
     case 'image-zoom-reset': imageZoom(1 - (IMAGE_VIEWER ? IMAGE_VIEWER.zoom : 1)); return true;
@@ -7401,6 +7449,7 @@ $root.addEventListener('keydown', (e) => {
   if (e.target.matches && e.target.matches('.modal input[data-mf]') && e.key === 'Enter') { e.preventDefault(); modalSubmit(); }
 });
 document.addEventListener('keydown', (e) => {
+  if (IMAGE_VIEWER) return;
   if (e.key === 'Escape' && S.view === 'app' && A.adminOpen) { A.adminOpen = false; if (window.SQ_ADMIN) window.SQ_ADMIN.close(); render(); return; }
   if (e.key === 'Escape' && S.view === 'app' && A.modal) { e.preventDefault(); closeModal(); return; }
   if (e.key === 'Escape' && S.view === 'app' && (A.panel || A.emojiOpen || A.pop || A.drawer)) { A.panel = null; A.emojiOpen = false; A.pop = null; A.drawer = false; render(); }
@@ -7449,7 +7498,13 @@ $root.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (!IMAGE_VIEWER) return;
-  if (e.key === 'Escape') { IMAGE_VIEWER = null; render(); }
+  if (e.key === 'Escape') { e.preventDefault(); closeImageViewer(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); navigateImageViewer(e.key==='ArrowLeft'?-1:1); }
+  else if (e.key === 'Tab') {
+    const buttons=Array.from(document.querySelectorAll('.img-lightbox button:not(:disabled)'));
+    const first=buttons[0], last=buttons[buttons.length-1];
+    if(first && (!buttons.includes(document.activeElement) || (e.shiftKey ? document.activeElement===first : document.activeElement===last))) { e.preventDefault(); (e.shiftKey?last:first).focus(); }
+  }
   else if (e.key === '+' || e.key === '=') imageZoom(0.25);
   else if (e.key === '-' || e.key === '_') imageZoom(-0.25);
   else if (e.key === '0') imageZoom(1 - IMAGE_VIEWER.zoom);
