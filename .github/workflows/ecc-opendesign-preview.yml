@@ -6,6 +6,10 @@ on:
       - '.github/workflows/ecc-opendesign-preview.yml'
       - '.codex/**'
       - '.agents/skills/**'
+      - 'site/app.js'
+      - 'site/style.css'
+      - 'site/shiqi-theme.css'
+      - 'tests/smoke.js'
   workflow_dispatch:
 permissions:
   contents: read
