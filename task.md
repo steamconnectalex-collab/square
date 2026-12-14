@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — verificação de novos membros no Preview
+> Última atualização em 2026-12-13 — auditoria das configurações no Preview
+
+## 2026-12-13 — Auditoria das Configurações do Servidor
+
+- Preview somente. Correções para rascunhos de regras, verificação e boas-vindas, saída sem salvar, atalhos de Aparência, Comunidade e Integrações e criação direta de eventos pelo menu.
+- ECC e OpenDesign. 32 testes Node, 541 verificações Chromium com serviços simulados, incluindo roda do mouse na navegação, formulário e prévia, e 15 roteiros SQL com rollback no Preview. Reações bloqueadas antes da verificação e aceite, liberadas após ambos. Conferida a ausência de execução anônima em 13 funções de eventos, bots, regras, verificação e comunidade.
+- Antes de produção, validar sessões reais simultâneas com gestor e membro e aparelho físico. Diretório de apps e upload de ícone durante a criação ainda usam avisos de função futura. O upload após a criação funciona em Aparência. Sem aprovação para produção.
 
 ## 2026-12-13 — Verificação de novos membros
 

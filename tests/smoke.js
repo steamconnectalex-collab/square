@@ -796,6 +796,27 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('RPC create_server chamada com o nome e servidor marcado como público', calls.some((c) => c[1] === '/rest/v1/rpc/create_server' && c[2].p_name === 'Clube do Teste') && world.publicCalls.length === 1 && world.publicCalls[0].p_public === true);
   ok('servidor novo tem as 6 dicas, Geral e Sala principal', (await page.locator('.wlc .wc').count()) === 6 && /Geral/.test(await page.textContent('.x-col')) && /Sala principal/.test(await page.textContent('.x-col')));
   ok('o servidor entra no trilho', (await page.locator('.x-rail .rt[data-act="srv-open"]').count()) === 1);
+  for(const section of ['appearance','hooks','guide']){
+    await page.click('.wlc [data-section="'+section+'"]',{timeout:5000});
+    await page.waitForSelector('.server-settings-tab.active[data-section="'+section+'"]',{timeout:5000});
+    ok('atalho direto para '+section,true);
+    if(section==='guide'){
+      await page.fill('[data-guide="policy"]','Rascunho privado');
+      await page.click('.server-settings-back');
+      await page.waitForSelector('.server-exit-dialog[open]',{timeout:5000});
+      await page.click('.server-exit-dialog [value="keep"]');
+      ok('voltar protege o rascunho de regras',await page.inputValue('[data-guide="policy"]')==='Rascunho privado');
+      await page.fill('[data-guide="policy"]','');
+      ok('restaurar valor remove o aviso',!await page.isVisible('.server-draft-status'));
+    }
+    await page.click('.server-settings-back');
+    await page.waitForSelector('.wlc',{timeout:5000});
+  }
+  await page.click('[data-act="srvmenu"]');
+  await page.click('.smenu [data-act="event-create"]');
+  await page.waitForSelector('#ev-t',{timeout:5000});
+  ok('Criar evento abre formulário diretamente',true);
+  await page.keyboard.press('Escape');
   // Abrir um canal real para testar a rolagem do histórico da conversa.
   await page.locator('.x-col .chn').first().click();
   await page.waitForSelector('.x-chat .msgs');
@@ -1452,8 +1473,13 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.selectOption('[data-guide="news"]',firstText.id);
   await page.fill('[data-guide="welcome"]','Bem-vindos!');
   await page.selectOption('[data-guide="start"]',firstText.id);
+  await page.fill('[data-guide="policy"]','Regras em edição');
+  await page.selectOption('[data-guide="verification"]','2');
   await page.click('[data-act="guide-save"]');
   await page.waitForSelector('[data-act="guide-off"]',{timeout:5000});
+  ok('salvar boas-vindas preserva regras e verificação pendentes',await page.inputValue('[data-guide="policy"]')==='Regras em edição' && await page.inputValue('[data-guide="verification"]')==='2');
+  await page.fill('[data-guide="policy"]','');
+  await page.selectOption('[data-guide="verification"]','3');
   ok('salva mensagem e recomendação',world.guides[roleServerId].welcome==='Bem-vindos!' && world.guides[roleServerId].start===firstText.id);
   ok('ativar comunidade persiste canais',world.guides[roleServerId].rules===firstText.id && await page.inputValue('[data-guide="news"]')===firstText.id);
   await page.setViewportSize({width:360,height:740});

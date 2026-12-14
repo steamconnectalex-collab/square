@@ -3,7 +3,7 @@ do $test$
 declare
   a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); old_member uuid:=gen_random_uuid();
   s uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); v uuid:=gen_random_uuid();
-  state jsonb; ver uuid;
+  state jsonb; ver uuid; msg bigint;
 begin
   insert into auth.users(id,created_at) values(a,now()),(b,now()),(old_member,now());
   perform set_config('request.jwt.claim.sub',a::text,true);
@@ -15,6 +15,7 @@ begin
     perform public.set_server_verification(s,4);
     raise exception 'invalid level accepted';
   exception when others then if sqlerrm<>'invalid_permission_scope' then raise; end if; end;
+  insert into public.messages(channel_id,author_id,content) values(c,a,'Teste de reação') returning id into msg;
   perform public.set_server_verification(s,1);
   insert into public.server_members(server_id,user_id,role) values(s,b,'member');
   perform set_config('request.jwt.claim.sub',b::text,true);
@@ -25,6 +26,10 @@ begin
     perform public.set_server_verification(s,0);
     raise exception 'member changed level';
   exception when others then if sqlerrm<>'missing_permission:manage_server' then raise; end if; end;
+  begin
+    perform public.toggle_reaction(msg,'👍');
+    raise exception 'reaction before clearance';
+  exception when others then if sqlerrm<>'not_member' then raise; end if; end;
   update auth.users set email_confirmed_at=now() where id=b;
   if not private.can_post(c) then raise exception 'basic confirmed'; end if;
   perform set_config('request.jwt.claim.sub',a::text,true);
@@ -47,8 +52,13 @@ begin
   update private.server_rules set applies_from=now()-interval '20 minutes' where server_id=s;
   perform set_config('request.jwt.claim.sub',b::text,true);
   if private.can_post(c) then raise exception 'rules bypass'; end if;
+  begin
+    perform public.toggle_reaction(msg,'👍');
+    raise exception 'reaction before clearance';
+  exception when others then if sqlerrm<>'not_member' then raise; end if; end;
   perform public.accept_server_rules(s,ver);
   if not private.can_post(c) then raise exception 'accepted'; end if;
+  perform public.toggle_reaction(msg,'👍');
   perform set_config('request.jwt.claim.sub',a::text,true);
   perform public.set_server_verification(s,0);
   if public.my_server_verification() ? s::text or

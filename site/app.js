@@ -1384,7 +1384,9 @@ async function saveGuide(m,enable) {
       p_welcome:enable?welcome:'',p_start:enable?start:null});
     if (A?.modal!==m || curServer()?.id!==s.id) return;
     curServer().guide=result;
-    m.guideDraft=null;
+    if (m.guideDraft) {
+      for (const key of ['rules','news','welcome','start']) delete m.guideDraft[key];
+    }
     toast(enable?'Comunidade atualizada':'Comunidade desativada');
   } catch(e) { m.err=errText(e); }
   finally { m.busy=false; if (A?.modal===m) render(); }
@@ -1790,7 +1792,24 @@ function rolePreviewHTML(modal) {
     serverRoleBadgeHTML(role) +
     '<p>Olá, pessoal! Bem-vindos ao servidor. Vamos começar por aqui.</p></div></div></div>';
 }
+function guideHasChanges(m) {
+  return !!m?.guideDraft && Object.keys(m.guideDraft).length > 0;
+}
+function trackGuideField(t) {
+  const m=A?.modal, key=t.dataset.guide, s=curServer();
+  if (!key || !s || m?.section!=='guide' || m.serverId!==s.id) return;
+  const saved=key==='policy' ? s.policy?.text : key==='verification' ? String(s.verification?.level ?? 0) : s.guide?.[key];
+  m.guideDraft ||= {};
+  if (key==='policy' && m.guideDraft.policy===undefined) m.policyVersion=s.policy?.version || null;
+  if (t.value===(saved ?? '')) delete m.guideDraft[key];
+  else m.guideDraft[key]=t.value;
+  const status=$root.querySelector('.server-draft-status');
+  if (status) status.hidden=!serverHasChanges(m);
+}
 function serverHasChanges(m) {
+  return guideHasChanges(m) || serverProfileHasChanges(m);
+}
+function serverProfileHasChanges(m) {
   if (!m || m.type !== 'server-settings' || !m.draft || !m.original) return false;
   if (Object.values(m.assetErrors || {}).some(Boolean)) return true;
   const initial = serverSettingsDraftFrom(m.original);
@@ -4613,7 +4632,7 @@ function modalHTML(m = A.modal) {
     const badge = server && server.iconPath
       ? '<img src="' + esc(serverAssetUrl(server.iconPath)) + '" alt="">'
       : '<span>' + esc((server && server.name || 'S').slice(0, 1).toUpperCase()) + '</span>';
-    const actions = ['guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)
+    const actions = ['guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverProfileHasChanges(m)
       ? '<span class="server-settings-footer-spacer"></span><button type="button" class="mbtn" data-act="modal-close">Concluir</button>'
       : settingsFooter || (showSubmit
       ? `<button type="button" class="mbtn ghost" data-act="modal-close">Cancelar</button><button type="button" class="mbtn${m.section === 'danger' ? ' danger' : ''}" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : label}</button>`
@@ -5071,7 +5090,7 @@ async function modalSubmit() {
       });
     }
     if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Há uma imagem que ainda não foi enviada. Tente selecionar o arquivo novamente.');
-    if (['guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverHasChanges(m)) return;
+    if (['guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverProfileHasChanges(m)) return;
     const d = serverSettingsDraftValues(m);
     d.name = String(d.name || '').trim();
     d.description = String(d.description || '').trim();
@@ -5108,6 +5127,13 @@ async function modalSubmit() {
       await loadWorld(() => {});
       if (original.iconPath && original.iconPath !== d.iconPath) storageCall('DELETE', original.iconPath, undefined, undefined, 'server-assets').catch(() => {});
       if (original.bannerPath && original.bannerPath !== d.bannerPath && original.bannerPath !== original.iconPath) storageCall('DELETE', original.bannerPath, undefined, undefined, 'server-assets').catch(() => {});
+      if (A.modal === m && guideHasChanges(m)) {
+        m.busy=false;
+        m.section='guide';
+        render();
+        toast('Perfil salvo. Revise as alterações pendentes em Comunidade.');
+        return;
+      }
       if (A.modal === m) {
         pendingAppReturn = m.returnState || null;
         A.modal = null;
@@ -5826,6 +5852,10 @@ function modalAct(act, el, ev) {
     case 'dm-open': friendAct('dm', el.dataset.id, '', true); return true;
     case 'dmreq': { const w = A, ok = el.dataset.ok === '1', ch = el.dataset.ch; rpc('respond_dm_request', { p_channel: ch, p_accept: ok }).then(async () => { if (ok) { await loadWorld(() => {}); } else { if (A.channel === ch) { A.view = 'friends'; A.channel = null; } await loadWorld(() => {}); } if (A === w) { render(); toast(ok ? 'Solicitação aceita' : 'Solicitação recusada'); } }).catch((e) => toast(errText(e))); return true; }
     case 'mod': { const p = findPerson(el.dataset.id); if (p) { A.modal = { type: 'mod', k: el.dataset.k, id: p.id, name: p.name, err: '', busy: false }; render(); } return true; }
+    case 'event-create':
+      if (!curServer() || !serverCan('manage_events',curServer())) return true;
+      A.modal={type:'events',view:'list',items:[],err:'',busy:false};
+      return modalAct('event-new',el,ev);
     case 'events': { if (!curServer()) { toast('Abra um servidor para ver os eventos.'); return true; } const m = A.modal = { type: 'events', view: 'list', items: null, err: '', busy: false, evTitle: '', evPlace: '', evDesc: '', evWhen: '' }; render(); loadEvents(m); return true; }
     case 'event-read': {
       const m = A.modal, s = curServer();
@@ -6051,7 +6081,7 @@ function srvColHTML(s) {
     ${serverCan('manage_roles', s) ? `<button type="button" class="pi" data-act="server-roles">${ic(D.users, 16)}Cargos e permissões</button>` : ''}
     ${serverCan('view_audit_log', s) ? `<button type="button" class="pi" data-act="audit-log">${ic(D.shield, 16)}Registro de auditoria</button>` : ''}
     ${serverCan('manage_channels', s) ? `<div class="psep"></div><button type="button" class="pi" data-act="modal-open" data-k="chan" data-kind="text">${ic(D.plus, 16)}Criar canal</button><button type="button" class="pi" data-act="category-create">${ic(D.plus, 16)}Criar categoria</button>` : ''}
-    ${serverCan('manage_events', s) ? `<button type="button" class="pi" data-act="events">${ic(D.calendar, 16)}Criar evento</button>` : ''}
+    ${serverCan('manage_events', s) ? `<button type="button" class="pi" data-act="event-create">${ic(D.calendar, 16)}Criar evento</button>` : ''}
     ${s.mine ? `<button type="button" class="pi" data-act="toast-soon" data-msg="O diretório de apps estará disponível em breve">${ic(D.apps, 16)}Diretório de Apps</button><div class="psep"></div>` : ''}<button type="button" class="pi" data-act="server-notifications">${ic(D.calendar, 16)}Config. de notificação</button><button type="button" class="pi" data-act="server-privacy">${ic(D.shield, 16)}Config. de privacidade</button>
     ${serverCan('ban_members', s) ? `<button type="button" class="pi" data-act="bans">${ic(D.shield, 16)}Ver banidos</button>` : ''}
     ${SPV('dev_mode', false) ? `<button type="button" class="pi" data-act="copy-id" data-id="${esc(s.id)}">Copiar ID do servidor${ic(D.hash || D.plus, 16)}</button>` : ''}
@@ -6237,8 +6267,8 @@ function serverPageHTML() {
 function welcomeHTML(srv, chObj) {
   if (!srv.mine) return `<div class="wlc"><h2>Bem-vindo(a) a ${esc(srv.name)}</h2><p>Este é o começo do canal #${esc(chObj ? chObj.name : '')}.</p></div>`;
   const card = (act, bg, icon, label, extra = '') => `<button type="button" class="wc" data-act="${act}" ${extra}><span class="wi" style="background:${bg}">${ic(icon, 18, '#fff', 1.8)}</span><b>${label}</b>${ic(D.chevR, 16, '#55555F', 2)}</button>`;
-  return `<div class="wlc"><h2>Bem-vindo(a) a<br>${esc(srv.name)}</h2><p>Este é seu servidor, novinho em folha. Aqui vão algumas dicas para ajudar você a começar! Para mais informações, confira nosso <a href="#" data-act="soon" data-msg="O guia de como começar chega em breve">guia de como começar</a>.</p>
-  <div class="wcs">${card('nav', '#9D8CCF', D.userPlus, 'Convide seus amigos', 'data-k="invite"')}${card('toast-soon', '#78BE9D', D.camera, 'Personalize seu servidor com um ícone', 'data-msg="Os ícones de servidor chegam em breve"')}${card('focus-msg', '#7DB8CF', D.send, 'Envie sua primeira mensagem')}${card('get-app', '#6CBF7E', D.download, 'Baixar o App Shiqi')}${card('toast-soon', '#E897AB', D.apps, 'Adicione seu primeiro app', 'data-msg="Os apps de servidor chegam em breve"')}${card('open-boost', '#C77DBA', D.spark, 'Desbloqueie vantagens para todos com impulsos')}</div></div>`;
+  return `<div class="wlc"><h2>Bem-vindo(a) a<br>${esc(srv.name)}</h2><p>Este é seu servidor, novinho em folha. Aqui vão algumas dicas para ajudar você a começar! <button type="button" data-act="settings-shortcut" data-section="guide">Configure sua comunidade</button>.</p>
+  <div class="wcs">${card('nav', '#9D8CCF', D.userPlus, 'Convide seus amigos', 'data-k="invite"')}${card('settings-shortcut', '#78BE9D', D.camera, 'Personalize seu servidor com um ícone', 'data-section="appearance"')}${card('focus-msg', '#7DB8CF', D.send, 'Envie sua primeira mensagem')}${card('get-app', '#6CBF7E', D.download, 'Baixar o App Shiqi')}${card('settings-shortcut', '#E897AB', D.apps, 'Configure uma integração', 'data-section="hooks"')}${card('open-boost', '#C77DBA', D.spark, 'Desbloqueie vantagens para todos com impulsos')}</div></div>`;
 }
 function dmIntroHTML(peer) {
   if (!peer) return '';
@@ -6461,6 +6491,7 @@ function shellAct(act, el, ev) {
       if (window.SQ_SET) window.SQ_SET.setP('dm_over', all);
       render(); toast('Preferências de privacidade salvas'); return true;
     }
+    case 'settings-shortcut':
     case 'server-settings': {
       const server = curServer();
       const invitesOnly = server && !serverCan('manage_server', server) && serverCan('manage_invites', server);
@@ -6469,7 +6500,9 @@ function shellAct(act, el, ev) {
       const returnState = captureAppReturnState();
       A.pop = null;
       A.modal = { type: 'server-settings', serverId: server.id, original: cloneServerProfile(snapshot), persisted: cloneServerProfile(snapshot), draft: serverSettingsDraftFrom(snapshot), confirmName: '', invitesOnly, section: 'overview', err: '', busy: false, assetErrors: {}, assetUploadTokens: {}, uploadedPaths: [], iconPreviewUrl: '', bannerPreviewUrl: '', returnState };
-      if (invitesOnly) { A.modal.section = 'invites'; refreshInvites(A.modal); } else render();
+      if (invitesOnly) { A.modal.section = 'invites'; refreshInvites(A.modal); }
+      else if (act==='settings-shortcut') modalAct('server-settings-tab',el,ev);
+      else render();
       return true;
     }
     case 'category-create': { const server = curServer(); if (!server || !serverCan('manage_channels', server)) { toast('Você não tem permissão para gerenciar categorias.'); return true; } A.pop = null; A.modal = { type: 'category', name: '', err: '', busy: false }; render(); focusModal(); return true; }
@@ -6617,6 +6650,7 @@ function onBound(path, el) {
 
 $root.addEventListener('input', (e) => {
   const t = e.target;
+  if (t.dataset.guide) return trackGuideField(t);
   if (A?.modal?.type === 'bans' && t.id === 'ban-query') {
     A.modal.query = t.value;
     $root.querySelectorAll('[data-ban-name]').forEach(row => {
@@ -6804,12 +6838,7 @@ $root.addEventListener('change', (e) => {
     uploadServerAsset(t);
     return;
   }
-  if (t.dataset.guide && A.modal?.section==='guide') {
-    A.modal.guideDraft ||= {};
-    if (t.dataset.guide==='policy' && A.modal.guideDraft.policy===undefined) A.modal.policyVersion=curServer().policy?.version || null;
-    A.modal.guideDraft[t.dataset.guide]=t.value;
-    return;
-  }
+  if (t.dataset.guide) return trackGuideField(t);
   if (t.dataset.appBind && t.dataset.appBind.startsWith('m:') && A.modal && A.modal.type === 'server-role-edit') {
     const field = t.dataset.appBind.slice(2);
     A.modal[field] = t.value;
