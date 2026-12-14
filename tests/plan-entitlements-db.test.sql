@@ -55,8 +55,8 @@ begin
   set role authenticated;
   select public.my_entitlements() into r;
   reset role;
-  if (r->>'plan') <> 'turbo' or (r->>'upload_max_bytes')::bigint <> 1073741824 then
-    raise exception 'Turbo deve ter 1 GB, recebeu %', r;
+  if (r->>'plan') <> 'turbo' or (r->>'upload_max_bytes')::bigint <> 524288000 then
+    raise exception 'Turbo deve ter 500 MB, recebeu %', r;
   end if;
 end
 $test$;

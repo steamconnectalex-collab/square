@@ -4,14 +4,26 @@
 >
 > Última atualização: 2026-12-14 (limites por plano em rascunho na branch `feat/limites-de-plano-servidor`; teste local aprovado)
 
+## Estratégia de custos de lançamento — decidida em 2026-12-14
+
+- **Agora (testes, sem cobrança):** Supabase Free (500 MB de banco, 1 GB de arquivos, pausa após 1 semana sem uso) + Vercel Hobby. Custo zero.
+- **Antes da primeira cobrança de cliente:** confirmar nos termos da Vercel se o Hobby pode ser usado comercialmente (a documentação consultada não diz isso com clareza). Se não puder: Vercel Pro (US$ 20/mês por pessoa com permissão de edição).
+- **Primeiro assinante:** Supabase Pro (US$ 25/mês; 8 GB de banco, 100 GB de arquivos, 250 GB de saída, não pausa). Depende de aprovação da pessoa.
+- **Banco:** manter **um banco só**. Não separar por função (chat, membros) agora: login e regras de segurança são por projeto, e consultas que cruzam dados ficariam quebradas. Separar só um pedaço específico, se crescer muito, com dados reais.
+- **Arquivos grandes:** quando a saída de dados ou o armazenamento do Supabase ficar caro, mover anexos para o Cloudflare R2 (10 GB grátis; saída de dados sem cobrança). Exige checagem de permissão no backend; é trabalho próprio.
+- **Controles de custo a implementar:** limite de armazenamento por conta e por plano; política de retenção de anexos antigos do plano gratuito; manter o limite de gasto ligado no Supabase.
+- **Fontes consultadas em 2026-12-14:** supabase.com/pricing, vercel.com/docs/plans/hobby, developers.cloudflare.com/r2/pricing.
+
 ## Em andamento — 2026-12-14: limites por plano (branch `feat/limites-de-plano-servidor`)
 
 - [~] **Limites por plano (em andamento, trabalho direto na `main` por decisão da pessoa, 2026-12-14):**
-  - **Valores definidos pela pessoa:** gratuito **25 MB**, Turbo Basic **100 MB**, Turbo **1 GB**, por arquivo, de qualquer tipo (PDF, texto, XML, vídeo, imagem, figurinha). Vale a regra "um arquivo por vez" hoje e envio de vários de uma vez depois.
+  - **Valores definidos pela pessoa:** gratuito **25 MB**, Turbo Basic **100 MB**, Turbo **500 MB** (decisão de 2026-12-14: começa em 500 MB e sobe para 1 GB depois, quando o plano de armazenamento permitir), por arquivo, de qualquer tipo (PDF, texto, XML, vídeo, imagem, figurinha). Envio de vários arquivos de uma vez depois.
+  - **Hoje o app aceita só imagens** (JPG, PNG, WebP e GIF, até 15 MB, validado no serviço Rust e no bucket). Não existe ainda envio de PDF, texto, XML ou vídeo.
+  - **Textos da Loja e da comparação de planos ajustados** (2026-12-14): Gratuito 25 MB, Turbo Básico 100 MB, Turbo 500 MB (`site/loja.js`, `site/settings-pages.js`).
   - **Banco (pendente, não aplicado):** `supabase/pendentes/20261214120000_plan_entitlements.sql` (fora de `supabase/migrations/` para não ser aplicado sem aprovação). Tabela `plan_entitlements` sem acesso direto e função `my_entitlements()` que devolve só o limite de quem está logado. Teste `tests/plan-entitlements-db.test.sql`: **6/6 passaram** em Postgres 16 local descartável.
   - **Site (na `main`):** `site/app.js` lê o limite por `my_entitlements` e volta a **15 MB** enquanto a função não existir. Não muda nada em produção até a migration ser aplicada. Fumaça: 267 OK; os mesmos 5 FAIL já existiam na `main` antes desta mudança (alinhamento de mensagens, aba Atividade, voz/câmera), sem regressão nova.
   - **Bloqueios antes de liberar os limites:**
-    1. **Supabase está no plano Free** (organização `steamconnectalex-collab's Org`). Pela documentação, o limite global de arquivo no Free é **50 MB**. Gratuito (25 MB) cabe; **Turbo Basic (100 MB) e Turbo (1 GB) exigem o plano Pro** (até 500 GB) e upload em partes (resumable) para arquivos grandes. Upgrade tem custo; depende de aprovação.
+    1. **Supabase está no plano Free** (organização `steamconnectalex-collab's Org`). Pela documentação, o limite global de arquivo no Free é **50 MB**. Gratuito (25 MB) cabe; **Turbo Basic (100 MB) e Turbo (500 MB) exigem o plano Pro** e upload em partes (resumable) para arquivos grandes. Upgrade tem custo (US$ 25/mês); depende de aprovação.
     2. **Serviço Rust (`services/core`)** trava em 15 MB e só aceita **imagens** (valida pelos primeiros bytes do arquivo). Para outros tipos precisa mudar a validação e o deploy no Railway (precisa de aprovação, pela regra de não depender do Railway).
     3. **Bucket `attachments`** hoje aceita só 4 tipos de imagem e 15 MB. Precisa mudar tipos permitidos e tamanho.
     4. **Ordem segura:** Rust + bucket primeiro, depois aplicar a migration. Se a migration for aplicada antes, o site passa a mostrar 25 MB e o servidor recusa acima de 15 MB.

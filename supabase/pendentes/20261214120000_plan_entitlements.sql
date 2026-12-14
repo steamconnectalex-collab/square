@@ -21,11 +21,12 @@ alter table public.plan_entitlements enable row level security;
 revoke all on public.plan_entitlements from public, anon, authenticated;
 
 -- Valores definidos pela pessoa responsável (2026-12-14), por arquivo, de qualquer tipo:
---   gratuito 25 MB, Turbo Basic 100 MB, Turbo 1 GB.
+--   gratuito 25 MB, Turbo Basic 100 MB, Turbo 500 MB (início; 1 GB depois, quando
+--   o plano de armazenamento permitir).
 insert into public.plan_entitlements (plan, upload_max_bytes) values
   ('free',        25 * 1024 * 1024),
   ('turbo_basic', 100 * 1024 * 1024),
-  ('turbo',       1073741824)  -- 1 GB (1024 x 1024 x 1024 bytes)
+  ('turbo',       500 * 1024 * 1024)  -- 500 MB
 on conflict (plan) do nothing;
 
 -- Devolve o limite do usuário logado. Plano desconhecido ou ausente vira 'free'.

@@ -397,7 +397,7 @@ function questsHTML() {
 const PLUS_ROWS = [
   ['Exiba o seu estilo', [['Insígnia de perfil Turbo', 0, 1, 1], ['Perfis personalizados por servidores', 0, 0, 1], ['Sons de entrada personalizados', 0, 0, 1], ['Estilos de nome exibido', 0, 0, 1]]],
   ['Torne este lugar o seu espaço', [['Emojis animados e personalizados em qualquer lugar', 0, 1, 1], ['Figurinhas personalizadas em qualquer lugar', 0, 1, 1], ['Ícones personalizados do aplicativo', 0, 1, 1], ['Sons de efeitos sonoros personalizados em qualquer lugar', 0, 0, 1], ['+ de 20 temas coloridos do aplicativo', 0, 0, 1]]],
-  ['Sem limites, pura diversão', [['Envio de arquivos maiores', 0, '50 MB', '1 GB'], ['Vídeos de fundo personalizados', 0, 1, 1], ['Super-reações', 0, 1, 1], ['Mantenha as recompensas de decoração de avatar de missão por mais tempo', 0, 0, 1], ['Transmissões em HD', 0, 0, 1], ['2 impulsos + 30% de desconto em impulsos adicionais', 0, 0, 1], ['3 Passes de amigo Turbo', 0, 0, 1], ['Preços para membros da loja e itens exclusivos', 0, 0, 1], ['Acesso antecipado', 0, 0, 1], ['Mensagens mais longas, de até 4000 caracteres', 0, 0, 1], ['Entre em até 200 servidores', 0, 0, 1]]]
+  ['Sem limites, pura diversão', [['Envio de arquivos maiores', '25 MB', '100 MB', '500 MB'], ['Vídeos de fundo personalizados', 0, 1, 1], ['Super-reações', 0, 1, 1], ['Mantenha as recompensas de decoração de avatar de missão por mais tempo', 0, 0, 1], ['Transmissões em HD', 0, 0, 1], ['2 impulsos + 30% de desconto em impulsos adicionais', 0, 0, 1], ['3 Passes de amigo Turbo', 0, 0, 1], ['Preços para membros da loja e itens exclusivos', 0, 0, 1], ['Acesso antecipado', 0, 0, 1], ['Mensagens mais longas, de até 4000 caracteres', 0, 0, 1], ['Entre em até 200 servidores', 0, 0, 1]]]
 ];
 const cell = (v) => (typeof v === 'string' ? v : v ? ic(I.check, 14, '#1B6B47', 2.6) : ic(I.x, 13, '#9A9AA7', 2.2));
 function plusHTML() {
@@ -419,8 +419,8 @@ function plusHTML() {
   <h2 class="jp-h" id="jp-plans">ESCOLHA SEU PLANO</h2>
   <div class="jp-plans">
   <article class="jplan jplan-free"><span class="jplan-kicker">PARA COMEÇAR</span><h3>BÁSICO</h3><p class="jplan-desc">O essencial para participar das comunidades e aproveitar a Shiqi.</p><div class="jplan-price">Grátis <small>para sempre</small></div><ul><li>${ic(I.check, 13, '#1B6B47', 2.6)} Recursos essenciais da Shiqi</li><li>${ic(I.check, 13, '#1B6B47', 2.6)} Acesso a servidores e conversas</li><li>${ic(I.check, 13, '#1B6B47', 2.6)} Chamadas de voz</li></ul><span class="jplan-current">Plano gratuito</span></article>
-  ${pl('b', 'TURBO BÁSICO', 'R$ 89,90', 'R$ 8,90', '', ['50 MB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Insígnia Turbo especial no seu perfil'], false)}
-  ${pl('p', 'TURBO', 'R$ 249,99', 'R$ 24,99', 'R$ 20,83/mês cobrado anualmente', ['Tudo que está incluso no Básico, além de', '1 GB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Transmissão de vídeo em HD', '2 impulsos de servidor', 'Perfis personalizados e muito mais!'], true)}
+  ${pl('b', 'TURBO BÁSICO', 'R$ 89,90', 'R$ 8,90', '', ['100 MB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Insígnia Turbo especial no seu perfil'], false)}
+  ${pl('p', 'TURBO', 'R$ 249,99', 'R$ 24,99', 'R$ 20,83/mês cobrado anualmente', ['Tudo que está incluso no Básico, além de', '500 MB de uploads', 'Emoji personalizado em qualquer lugar', 'Super-reações ilimitadas', 'Transmissão de vídeo em HD', '2 impulsos de servidor', 'Perfis personalizados e muito mais!'], true)}
   </div>
   <h2 class="jp-h" id="jp-cmp">COMPARE NOSSOS PLANOS</h2>
   <p class="jp-compare-intro">Veja lado a lado o que está incluído em cada assinatura.</p>
