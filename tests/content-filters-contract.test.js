@@ -9,11 +9,11 @@ const defaults = read('site/settings-pages.js');
 const css = read('site/style.css');
 const migration = read('supabase/migrations/20261208200000_message_attachment_sensitivity.sql');
 
-assert.match(app, /attachment_sensitivity,thread_of/, 'message fetches must include sensitivity metadata');
+assert.match(app, /const FIELDS = '[^']*\battachment_sensitivity\b[^']*\bextra_attachments\b[^']*\bthread_of\b/, 'message fetches must include sensitivity metadata');
 assert.match(app, /sensitivity: r\.attachment_sensitivity \|\| 'none'/, 'old messages must be treated as unclassified by default');
 assert.match(app, /attachment_sensitivity = \['none', 'sexual', 'graphic', 'sexual\+graphic'\]/, 'only supported sender classifications may be sent');
 assert.match(app, /window\.prompt\([\s\S]*A Shiqi não analisa imagens automaticamente/, 'sender must explicitly classify the image and be told that no automatic scanning exists');
-assert.match(app, /if \(sensitivity === null\) return/, 'canceling classification must cancel upload');
+assert.match(app, /if \(sensitivity === null \|\| !current\(\)\) return/, 'canceling classification must cancel upload');
 assert.match(app, /function loadMessageAgeGroup\(\)/, 'age group must be loaded from the authenticated account');
 assert.match(app, /categories\.includes\('sexual'\) && messageAgeGroup\(\) !== 'adult'/, 'unknown and underage accounts must fail closed for adult sexual media');
 assert.match(app, /return \{ mode: 'block', ageRestricted: true/, 'age protection must override display preference');
@@ -35,6 +35,9 @@ assert.match(migration, /'none', 'sexual', 'graphic', 'sexual\+graphic'/, 'datab
 assert.match(migration, /attachment_path is not null/, 'sensitivity labels must not exist without an attachment');
 assert.match(migration, /guard_message_attachment_sensitivity/, 'database must enforce the adult sender rule');
 assert.match(migration, /profile\.birth_date <= \(current_date - interval '18 years'\)::date/, 'only senders with server-confirmed adult age can label sexual content');
+assert.match(app, /sensitivity\.split\('\+'\)\.filter\(x => x !== 'none'\)\.forEach\(x => categories\.add\(x\)\)/, 'all attachment classifications must be combined');
+assert.match(app, /\['sexual','graphic'\]\.filter\(x => categories\.has\(x\)\)/, 'combined labels must preserve both restrictions');
+assert.match(app, /for \(const item of imageItems\) \{[\s\S]*?const filter = sensitiveImageMode\(m\)/, 'every image must pass the same content filter');
 console.log('Content filters contracts: OK');
 
 assert.match(page, /const filterDis = tab === 'sx' && !adult/, 'graphic-media filter options remain available to people under 18');
