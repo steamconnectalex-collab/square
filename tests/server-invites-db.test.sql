@@ -1420,6 +1420,7 @@ create table if not exists auth.mfa_factors(user_id uuid, status text);
 \ir ../supabase/migrations/20261214040000_app_directory.sql
 \ir ../supabase/migrations/20261214043000_event_voice.sql
 \ir ../supabase/migrations/20261214050000_dynamic_agenda.sql
+\ir ../supabase/migrations/20261214053000_personal_event_reminders.sql
 
 do $test$
 declare other_server uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); t uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); r uuid;

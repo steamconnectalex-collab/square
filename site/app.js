@@ -1783,7 +1783,7 @@ function startLive() {
   A.tempCleanupT = setInterval(() => { const server = curServer(); if (server) rpc('cleanup_stale_temporary_memberships', { p_server: server.id }).catch(() => {}); }, 60000);
   A.beat = setInterval(() => beat(false), 60000);
   A.tt = setInterval(updateTyping, 1500);
-  A.rxT = setInterval(() => { if (!document.hidden) loadRx(curKey()); loadTc(curKey()); }, 4000);
+  A.rxT = setInterval(refreshChatDetails, 4000);
   rtStart();
   beat(true);
 }
@@ -2282,7 +2282,15 @@ async function checkMemberNotice(read=null){
     }
   }
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden) checkMemberNotice();});
+function refreshChatDetails() {
+  if (document.hidden || !A || S.view!=='app' || A.world!=='ready') return;
+  const key=curKey();
+  loadRx(key);
+  loadTc(key);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden) { checkMemberNotice(); refreshChatDetails(); }
+});
 function selectServer(id) {
   const s = SERVERS.find((x) => x.id === id); if (!s) return;
   A.server = s.id; A.channel = s.text[0] ? s.text[0].id : null; A.view = 'server'; A.panel = null; A.search = ''; A.vpage = null; rpc('cleanup_stale_temporary_memberships', { p_server: s.id }).catch(() => {});
@@ -2303,7 +2311,6 @@ function friendNotes(prev) {
     if (hit.length) { store.set(key, day); const y = today.getFullYear() - new Date(hit[0].fsince).getFullYear(); note('Você e ' + hit[0].name + ' fazem ' + y + (y === 1 ? ' ano' : ' anos') + ' de amizade hoje!'); }
   }
 }
-const evSeen = new Set();
 function eventNoticeText(n) {
   const date = new Date(n.starts_at).toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'});
   return (n.cancelled ? 'Evento cancelado' : 'Evento atualizado') + ' · ' + n.title + ' · ' + date + (n.place ? ' · ' + n.place : '');
@@ -2333,25 +2340,29 @@ async function pollEventChanges(w) {
   finally { w.checkingEvents = false; }
 }
 async function eventNotes() {
-  if (!SPV('n_event', true) || (A && A.me && A.me.presence === 'dnd')) return;
+  const w=A;
+  const enabled=()=>A===w && w.owner===myId() && w.world==='ready' && S.view==='app' &&
+    !document.hidden && SPV('n_event',true) && w.me?.presence!=='dnd' &&
+    !(SPV('streamer',false) && SPV('s_mute_notif',true));
+  if(!w || w.reminderBusy || !enabled()) return;
+  w.reminderBusy=true;
   try {
-    const now = Date.now(), evs = await sb('/rest/v1/server_events?select=id,title,starts_at&starts_at=gte.' + encodeURIComponent(new Date(now - 60000).toISOString()) + '&starts_at=lte.' + encodeURIComponent(new Date(now + 900000).toISOString()));
-    if (!evs.length) return;
-    const ids = evs.map(e => e.id);
-    const [mine, confirmed] = await Promise.all([
-      sb('/rest/v1/event_interest?select=event_id&user_id=eq.' + myId() + '&event_id=in.(' + ids.join(',') + ')'),
-      rpc('event_attendees', {p_events: ids, p_self: true})
-    ]);
-    const interested = new Set(mine.map(i => i.event_id));
-    evs.forEach(e => {
-      if (!interested.has(e.id) && !confirmed[e.id]?.length) return;
-      const reminder = e.id + ':' + e.starts_at;
-      if (evSeen.has(reminder)) return;
-      evSeen.add(reminder);
-      const msg = 'O evento "' + e.title + '" começa em breve';
-      toast(msg); if (window.SQ_SET) window.SQ_SET.notify('event', msg, '');
-    });
+    const events=await rpc('my_event_reminders',{});
+    if(!enabled() || !Array.isArray(events)) return;
+    const muted=SPV('server_notifications',{});
+    const seen=w.reminders ||= new Map();
+    const now=Date.now();
+    for(const [key,expires] of seen) if(expires<now) seen.delete(key);
+    for(const e of events) {
+      const key=e.id+':'+e.starts_at;
+      if(seen.has(key) || muted[e.server_id]?.level==='none') continue;
+      seen.set(key,now+20*60000);
+      const msg='O evento "'+e.title+'" começa em breve';
+      toast(msg);
+      window.SQ_SET?.notify('event',msg,'');
+    }
   } catch (e) { /* tenta no próximo ciclo */ }
+  finally { w.reminderBusy=false; }
 }
 async function pollFriendProfileNotes() {
   const w = A;

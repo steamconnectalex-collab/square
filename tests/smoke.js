@@ -442,6 +442,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         world.guides[body.p_server] = body.p_rules ? {rules:body.p_rules,news:body.p_news,welcome:body.p_welcome,start:body.p_start} : null;
         return send(200,world.guides[body.p_server]);
       }
+      if (fn === 'my_event_reminders') return send(200,[]);
       if (fn === 'event_notices') {
         if (body.p_read) world.notices = world.notices.filter(n=>!body.p_read.includes(n.id));
         return send(200, world.notices || []);

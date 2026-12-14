@@ -2,7 +2,12 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-14 — avatares e modais administrativos no Preview
+> Última atualização em 2026-12-14 — isolamento de lembretes e consultas em segundo plano no Preview
+
+## 2026-12-14 — Segurança e desempenho dos lembretes
+
+- Migração 20261214053000 somente no Preview. my_event_reminders consulta os eventos da conta atual com interesse ou confirmação e vínculo ativo. Uma chamada por ciclo. Respostas atrasadas são descartadas na troca de sessão. Respeita silêncio do servidor, modo streamer e presença.
+- Consultas periódicas de tópicos e reações pausam em aba oculta e voltam ao recuperar visibilidade. ECC e OpenDesign. 36 testes Node, 600 verificações Chromium com API simulada e cinco roteiros SQL com rollback aprovados. Pendente medir carga real, validar sessões reais e celular físico antes da aprovação.
 
 ## 2026-12-14 — Chat e ferramentas administrativas
 
