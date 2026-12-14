@@ -2354,6 +2354,24 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.waitForSelector('#image-draft img',{state:'detached',timeout:15000});
   ok('cinco imagens em uma única mensagem',world.messages.length===multiBefore+1 && world.messages.some(m=>m.content==='Cinco fotos com legenda' && m.attachment_path && m.extra_attachments?.length===4));
   ok('galeria de cinco imagens',await page.locator('#msgs .chat-image-gallery .chat-gallery-item').count()===5);
+  const galleryButtons=page.locator('#msgs .chat-image-gallery [data-act="image-open"]');
+  await galleryButtons.nth(2).click();
+  await page.waitForSelector('.img-lb-photo');
+  ok('visualizador abre o terceiro anexo e mostra 3/5',await page.locator('.img-lb-count').innerText()==='3/5');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(()=>document.querySelector('.img-lb-count')?.textContent==='4/5');
+  await page.click('#img-lb-next');
+  await page.waitForFunction(()=>document.querySelector('.img-lb-count')?.textContent==='5/5');
+  ok('navegação respeita fim da galeria',await page.locator('#img-lb-next').isDisabled());
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(()=>document.querySelector('.img-lb-count')?.textContent==='4/5');
+  ok('zoom reinicia ao navegar',await page.locator('.img-lb-tools span').innerText()==='100%');
+  ok('controles da galeria cabem em 375 px',await page.locator('.img-lb-nav').evaluate(el=>el.getBoundingClientRect().left>=0 && el.getBoundingClientRect().right<=document.querySelector('.img-lb-close').getBoundingClientRect().left));
+  await page.screenshot({path:OUT+'/chat-image-viewer-mobile.png'});
+  await page.keyboard.press('Escape');
+  await page.locator('.img-lightbox').waitFor({state:'detached'});
+  ok('foco volta ao anexo aberto',await galleryButtons.nth(2).evaluate(el=>document.activeElement===el));
+
   const retryBefore = world.messages.length;
   await attachChatPhoto();
   await page.fill('#msg','Teste de confirmação perdida');
