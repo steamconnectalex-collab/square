@@ -3308,21 +3308,21 @@ async function addDraftImages(files) {
 function pickImage() {
   if (!A || !curKey() || A.sending || imageDraft.busy || showRules(serverOfChan(curKey()))) return;
   if (imageDraft.snapshot().length >= imageDraft.limit) return toast('Você pode anexar até 5 imagens por mensagem.');
-  const key = curKey(), state = A, owner = myId();
+  const key = curKey(), state = A, owner = myId(), generation = draftGeneration;
   const f = document.createElement('input'); f.type = 'file'; f.multiple = true;
   f.accept = 'image/jpeg,image/png,image/webp,image/gif';
   f.addEventListener('change', () => {
-    if (A === state && myId() === owner && curKey() === key && f.files?.length) void addDraftImages(f.files);
+    if (A === state && myId() === owner && curKey() === key && generation === draftGeneration && f.files?.length) void addDraftImages(f.files);
   });
   f.click();
 }
-async function chooseImageSensitivity() {
+async function chooseImageSensitivity(fileName = '') {
   const age = await loadMessageAgeGroup();
   const options = age === 'adult'
     ? '0 — Sem aviso\n1 — Conteúdo sexual adulto (18+)\n2 — Mídia gráfica\n3 — Ambos'
     : '0 — Sem aviso\n2 — Mídia gráfica';
   const answer = window.prompt(
-    'Classifique esta imagem para que os filtros de conteúdo funcionem. A Shiqi não analisa imagens automaticamente.\n\n' + options + '\n\nDigite uma das opções:',
+    'Classifique esta imagem' + (fileName ? ' (' + fileName + ')' : '') + ' para que os filtros de conteúdo funcionem. A Shiqi não analisa imagens automaticamente.\n\n' + options + '\n\nDigite uma das opções:',
     '0'
   );
   if (answer === null) return null;
@@ -3348,7 +3348,7 @@ async function sendImages() {
     for (const item of batch.items) {
       const cached = uploadedDraftImages.get(item.id);
       if (cached) { classified.push({item, ...cached}); continue; }
-      const sensitivity = await chooseImageSensitivity();
+      const sensitivity = await chooseImageSensitivity(item.file.name);
       if (sensitivity === null || !current()) return;
       let alt = '';
       if (SPV('img_desc', false)) {
@@ -3398,7 +3398,7 @@ async function sendImages() {
     if (A === state && owner === myId() && curKey() === key && draftGeneration === generation) {
       imageDraft.finish(batch,false);
       imageProgress = ''; syncImageDraft(); paintMsgs(true);
-    }
+    } else if (A === state && owner === myId()) syncSend();
   }
 }
 async function doSend() {
