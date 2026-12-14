@@ -1046,7 +1046,7 @@ const imageDraft = window.createChatAttachmentDraft({
   revokeURL: url => URL.revokeObjectURL(url),
   decode: async url => { const img = new Image(); img.src = url; await img.decode(); }
 });
-let draftScopeState = null, draftScopeOwner = '', draftScopeKey = '', imageProgress = '';
+let draftScopeState = null, draftScopeOwner = '', draftScopeKey = '', imageProgress = '', draftGeneration = 0;
 const uploadedDraftImages = new Map();
 const ONLINE_MS = 150000;
 const FIELDS = 'id,author_id,content,created_at,edited_at,attachment_path,attachment_alt,attachment_sensitivity,extra_attachments,thread_of';
@@ -1679,11 +1679,11 @@ async function changeEmote(file,id){
   finally{m.busy=false;if(A.modal===m)render();}
 }
 function msgBody(m) {
-  if(A?.view==='server' && /^::sticker::custom-/.test(m.text||'')){
+  if(!m.img && A?.view==='server' && /^::sticker::custom-/.test(m.text||'')){
     const item=serverEmotes(curServer()).find(e=>e.kind==='sticker' && '::sticker::custom-'+e.id===m.text);
     return item?emoteImage(item,true):'Figurinha indisponível';
   }
-  if (/^::gif::/.test(m.text || '')) {
+  if (!m.img && /^::gif::/.test(m.text || '')) {
     let gif = {};
     try { gif = JSON.parse(String(m.text).slice(7)); } catch (error) { return '<span class="spamn">GIF inválido.</span>'; }
     const animated = safeGiphyUrl(gif.url), still = safeGiphyUrl(gif.still_url) || animated;
@@ -1691,10 +1691,10 @@ function msgBody(m) {
     const src = SPV('play_gifs') === false ? still : animated;
     return `<a class="gif-message-link" href="${esc(animated)}" target="_blank" rel="noopener noreferrer nofollow"><img class="gif-message" src="${esc(src)}" alt="GIF enviado" loading="lazy" decoding="async"></a>`;
   }
-  if (/^::sticker::/.test(m.text || '')) { const st = SPV('stickers', 'always'); return `<span class="stk ${st === 'never' ? 'still' : st === 'hover' ? 'hv' : 'an'}" role="img" aria-label="Figurinha">${esc(m.text.slice(11))}</span>`; }
+  if (!m.img && /^::sticker::/.test(m.text || '')) { const st = SPV('stickers', 'always'); return `<span class="stk ${st === 'never' ? 'still' : st === 'hover' ? 'hv' : 'an'}" role="img" aria-label="Figurinha">${esc(m.text.slice(11))}</span>`; }
   if (isSpam(m)) return `<span class="spamn">Mensagem filtrada como possível spam. <button type="button" class="lnk" data-act="spam-show" data-id="${esc(String(m.id))}">Mostrar mesmo assim</button></span>`;
   const me = A && A.me && A.me.user ? A.me.user.toLowerCase() : '';
-  if (/^::server-invite::/.test(m.text || '')) {
+  if (!m.img && /^::server-invite::/.test(m.text || '')) {
     let invite = null; try { invite = JSON.parse(String(m.text).slice(17)); } catch (e) { return '<span class="spamn">Convite inválido.</span>'; }
     const expired = !!invite.expiresAt && Date.now() >= Number(invite.expiresAt);
     if (invite.expiresAt && !expired) scheduleInviteExpiry(invite.expiresAt);
@@ -3252,10 +3252,11 @@ async function shrinkMax(file, max) {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  try { c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); } finally { bmp.close?.(); }
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('img'))), 'image/jpeg', 0.82));
 }
 function clearImageDraft() {
+  draftGeneration++;
   imageDraft.clear();
   uploadedDraftImages.clear();
   imageProgress = '';
@@ -3286,13 +3287,13 @@ function syncImageDraft() {
 async function addDraftImages(files) {
   if (!A || !curKey() || A.sending || !document.getElementById('msg') || document.getElementById('msg').disabled || showRules(serverOfChan(curKey()))) return;
   syncDraftScope();
-  const state = A, key = curKey(), owner = myId();
+  const state = A, key = curKey(), owner = myId(), generation = draftGeneration;
   if (imageDraft.busy) return;
   imageProgress = 'Preparando imagens…';
   const adding = imageDraft.add(files);
   syncImageDraft();
   const result = await adding;
-  if (A !== state || curKey() !== key || myId() !== owner) return;
+  if (A !== state || curKey() !== key || myId() !== owner || generation !== draftGeneration) return;
   imageProgress = '';
   if (result.rejected.includes('limit')) toast('Você pode anexar até 5 imagens por mensagem.');
   else if (result.rejected.includes('type')) toast('Use uma imagem JPG, PNG, WebP ou GIF.');
@@ -3336,10 +3337,10 @@ async function chooseImageSensitivity() {
 async function sendImages() {
   if (!A || A.sending || !curKey() || showRules(serverOfChan(curKey()))) return;
   syncDraftScope();
-  const state = A, key = curKey(), owner = myId(), draft = A.draft;
+  const state = A, key = curKey(), owner = myId(), draft = A.draft, generation = draftGeneration;
   const batch = imageDraft.begin();
   if (!batch) return;
-  const current = () => A === state && owner === myId() && curKey() === key && imageDraft.snapshot()[0]?.id === batch.items[0].id;
+  const current = () => A === state && owner === myId() && curKey() === key && draftGeneration === generation && imageDraft.snapshot()[0]?.id === batch.items[0].id;
   state.sending = true;
   imageProgress = 'Preparando envio…'; syncImageDraft();
   try {
@@ -3394,7 +3395,7 @@ async function sendImages() {
     if (current()) toast(e?.message === 'upload_failed' ? 'Não foi possível enviar as imagens. Tente novamente.' : errText(e));
   } finally {
     state.sending = false;
-    if (A === state && owner === myId() && curKey() === key) {
+    if (A === state && owner === myId() && curKey() === key && draftGeneration === generation) {
       imageDraft.finish(batch,false);
       imageProgress = ''; syncImageDraft(); paintMsgs(true);
     }
@@ -3416,6 +3417,7 @@ async function doSend() {
     toast(errText(e));
   }
   A.sending = false;
+  syncSend();
   if (curKey() === key) paintMsgs(false);
 }
 
@@ -3594,7 +3596,7 @@ function composerHTML(ok, ph) {
           <button type="button" class="hov ib" data-act="sticker-toggle" aria-label="Escolher figurinha" aria-expanded="${!!A.stickerOpen}">${ic(D.sticker, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="emoji-toggle" aria-label="Escolher emoji" aria-expanded="${A.emojiOpen}">${ic(D.smile, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="toast-soon" data-msg="Os apps chegam em breve" aria-label="Apps">${ic(D.apps, 19, '#55555F', 1.6)}</button>
-          <button type="button" class="go" id="send-btn" data-act="send" aria-label="Enviar mensagem"${imageDraft.snapshot().length || A.draft.trim() || SPV('send_btn', false) ? '' : ' hidden'}>${ic(D.send, 18, '#FFFFFF', 1.8)}</button>
+          <button type="button" class="go" id="send-btn" data-act="send" aria-label="Enviar mensagem"${imageDraft.snapshot().length || A.draft.trim() || SPV('send_btn', false) ? '' : ' hidden'}${imageDraft.busy || A.sending ? ' disabled' : ''}>${ic(D.send, 18, '#FFFFFF', 1.8)}</button>
         </div>
       </div>`;
 }
