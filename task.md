@@ -2,7 +2,7 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização: 2026-12-14 (commits locais na `main`, NÃO enviados ao GitHub por decisão da pessoa; teste local do banco de planos 6/6 e smoke 267 OK; 5 FAIL antigos)
+> Última atualização: 2026-12-14 (commits enviados à `main` em 2026-12-14 (f5d8268..e427121), por decisão da pessoa; migrações e Edge Function ainda NÃO aplicadas; teste local do banco de planos 6/6 e smoke 267 OK; 5 FAIL antigos)
 
 ## Estratégia de custos de lançamento — decidida em 2026-12-14
 
@@ -397,7 +397,8 @@ Combinado com a pessoa em 2026-11-23: o que precisa de conta em aplicativo exter
 
 ### 2026-12-14 — Validação local, anexos e teste com amigos
 - **Feito (local, commits não enviados):** `.gitignore` agora ignora `services/core/target/` (commit local). Rascunho `supabase/pendentes/attachment-retention/index.ts` passou na checagem de sintaxe TypeScript (0 erros). Teste do banco de planos (`tests/plan-entitlements-db.test.sql`) passou no Postgres local (6/6). Smoke `tests/smoke.js`: 267 OK e 5 FAIL, os mesmos que já existiam antes (alinhamento de mensagens, aba Atividade, mudo na chamada e duas câmeras). Agent-proxy bloqueou media.giphy.com no teste (ambiente, não código).
-- **Não feito (depende de aprovação):** aplicar migrações pendentes no Supabase de produção; publicar a Edge Function `attachment-retention`; ligar `FILE_ATTACHMENTS_ENABLED`; enviar commits ao GitHub (inclui o commit do Rust `3a7cf21`, que a pessoa pediu para não ir à `main` agora).
+- **Enviado à `main` (17h, por decisão da pessoa):** commits até `e427121`, incluindo o do Rust (`3a7cf21`). Isso dispara a publicação automática do serviço Rust no Railway. A parte de arquivos segue desligada, então o envio de PDF/XML/vídeo não é usado pelo site. O `services/core/Cargo.lock` ficou fora (não rastreado, decisão pendente).
+- **Não feito (depende de aprovação):** aplicar migrações pendentes no Supabase de produção; publicar a Edge Function `attachment-retention`; ligar `FILE_ATTACHMENTS_ENABLED`.
 - **Teste com amigos (noite):** a funcionalidade de arquivos continua DESLIGADA em produção. O que os amigos podem testar hoje: cadastro/login, chat, DMs, voz e imagens (apenas imagens, até 15 MB). Arquivos (PDF, XML, vídeo) só entram depois das pendências acima.
 - **Próximo passo:** decidir com a pessoa sobre o commit do Rust; depois aplicar as migrações e publicar em ordem segura (Rust e bucket primeiro, migração de metadados depois).
 
