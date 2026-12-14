@@ -2,7 +2,13 @@
 
 > **Para a IA:** este arquivo é a fonte da verdade sobre o projeto. Leia tudo antes de começar e atualize **na hora** em que algo acontecer (regras completas em `agents.md`). Não duplique tarefas: procure aqui antes de adicionar.
 >
-> Última atualização em 2026-12-13 — auditoria das configurações no Preview
+> Última atualização em 2026-12-14 — imagens de servidor no Preview
+
+## 2026-12-14 — Ícone na criação e salvamento do banner
+
+- Usuário confirmou aprovação anterior com duas contas e em celular físico. Depois relatou falha nas imagens na criação e em Aparência. Botão de criação agora abre seletor, mostra prévia e permite nova tentativa com o mesmo servidor.
+- Reproduzido erro 42501 na política server_assets_insert_aal2. Migração 20261214033500 no Preview mantém a exigência de segundo fator para contas inscritas e a autorização por servidor. tests/server-assets-preview.sql com rollback validou permissão, MFA e persistência dos caminhos de ícone e banner.
+- ECC e OpenDesign. 32 testes Node e 547 verificações Chromium com serviços simulados. Falta validar envio HTTP real pela interface após a correção. Sem alteração de produção.
 
 ## 2026-12-13 — Auditoria das Configurações do Servidor
 

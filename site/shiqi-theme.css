@@ -1020,3 +1020,6 @@ html:not([data-theme="dark"]) .x .x-chat .cbar {
 .verification-levels { margin: 12px 0 18px; padding-inline-start: 20px; font-size: 14px; line-height: 1.55; }
 .verification-levels li + li { margin-top: 6px; }
 .wlc [data-act="settings-shortcut"]:not(.wc) { font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.sn-up img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.sn-up:has(img) { border-style: solid; border-color: var(--accent); }
+.sn-clear { align-self: center; margin: -6px 0 10px; }

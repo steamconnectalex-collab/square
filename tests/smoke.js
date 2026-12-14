@@ -69,6 +69,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   const calls = [];
   const session = { access_token: 'tok-abc', refresh_token: 'ref-abc', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: 'bearer' };
   let qrPolls = 0;
+  const serverPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const storageCalls = [];
   // ---- banco simulado (servidores, canais, membros, mensagens, perfis) ----
   const world = { externalProfiles: [{ user_id: 'u1', provider: 'steam', display_name: 'TesterSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000001', avatar_url: null }, { user_id: 'u2', provider: 'steam', display_name: 'MarinaSteam', profile_url: 'https://steamcommunity.com/profiles/76561198000000000', avatar_url: null }], events: [], categories: [], interest: [], rx: [], rxCalls: [], settings: {}, saved: [], usernameCalls: [], servers: [], channels: [], members: [], messages: [], nextMsg: 1, nextId: 1, friendships: [], dms: [], blocks: [], voice: [], bans: [], favs: [], pins: [], plan: 'free', publicCalls: [], serverSettingsCalls: [], serverDeletes: [], externalOauthCompleteCalls: [], failProfileSave: false, reorderCalls: [], serverRoles: [], serverMemberRoles: [], overrides: [], auditCalls: [], auditLogs: [], pls: [], ptracks: [], nextPl: 1, nextPt: 1, moves: [],
@@ -140,6 +141,10 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
         return send(200, id);
       }
       if (fn === 'set_server_public') { world.publicCalls.push(body); const sv = world.servers.find((x) => x.id === body.p_server); if (sv) sv.is_public = body.p_public; return send(204, null); }
+      if (fn === 'set_initial_server_icon') {
+        world.servers.find(s=>s.id===body.p_server).icon_path=body.p_path;
+        return send(204,null);
+      }
       if (fn === 'update_server_profile') {
         if (world.failProfileSave) return send(400, { message: 'profile_update_failed' });
         const sv = world.servers.find((x) => x.id === body.p_server);
@@ -573,6 +578,11 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       case '/functions/v1/gif-search':
         return send(200, { gifs: [{ id: 'gif-1', title: 'Raposa dançando', url: 'https://media.giphy.com/media/test/giphy.gif', still_url: 'https://media.giphy.com/media/test/200_s.gif' }] });
       default:
+        if (url.pathname.startsWith('/storage/v1/object/public/server-assets/')) return route.fulfill({status:200,headers:cors,contentType:'image/png',body:serverPng});
+        if (world.rejectImage && url.pathname.startsWith('/storage/v1/object/server-assets/')) {
+          world.rejectImage=false;
+          return send(400,{statusCode:'403',message:'row-level security'});
+        }
         if (url.pathname.startsWith('/storage/v1/object/sign/attachments/')) {
           if (req.method() === 'POST') return send(200, { signedURL: url.pathname.replace('/storage/v1', '') + '?token=mock' });
           return route.fulfill({
@@ -789,9 +799,21 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.click('[data-act="sn-kind"][data-k="community"]');
   ok('passo 3: nome já vem como "Servidor de …"', /Servidor de/.test(await page.inputValue('#mf-name')) && /Personalize o seu servidor/.test(await page.textContent('.modal.sn')));
   await page.fill('#mf-name', 'Clube do Teste');
+  const [picker]=await Promise.all([page.waitForEvent('filechooser',{timeout:5000}),page.click('.sn-up')]);
+  await picker.setFiles({name:'icone.png',mimeType:'image/png',buffer:serverPng});
+  await page.locator('.sn-up img').evaluate(img=>img.decode());
+  ok('criação mostra a imagem local e mantém nome',await page.inputValue('#mf-name')==='Clube do Teste');
+  await page.click('[data-act="sn-clear"]');
+  ok('criação permite remover imagem',!await page.locator('.sn-up img').count());
+  await page.setInputFiles('#sn-icon-file',{name:'icone.png',mimeType:'image/png',buffer:serverPng});
+  world.rejectImage=true;
   await page.click('[data-act="m-pub"]');
   await page.click('[data-act="modal-submit"]');
+  await page.waitForSelector('.sn .merr',{timeout:6000});
+  ok('erro de autorização permite tentar novamente', (await page.innerText('.sn .merr')).includes('Envio não autorizado'));
+  await page.click('.sn [data-act="modal-submit"]');
   await page.waitForSelector('.wlc', { timeout: 6000 });
+  ok('nova tentativa salva ícone sem duplicar servidor',world.servers.length===1 && world.servers[0].icon_path?.endsWith('-icon.png') && calls.filter(c=>c[1]==='/rest/v1/rpc/create_server').length===1);
   ok('criar servidor abre o servidor com o "Bem-vindo(a)"', /Clube do Teste/.test(await page.textContent('.x-tt')) && /Bem-vindo\(a\) a/.test(await page.textContent('.wlc')));
   ok('RPC create_server chamada com o nome e servidor marcado como público', calls.some((c) => c[1] === '/rest/v1/rpc/create_server' && c[2].p_name === 'Clube do Teste') && world.publicCalls.length === 1 && world.publicCalls[0].p_public === true);
   ok('servidor novo tem as 6 dicas, Geral e Sala principal', (await page.locator('.wlc .wc').count()) === 6 && /Geral/.test(await page.textContent('.x-col')) && /Sala principal/.test(await page.textContent('.x-col')));
@@ -1845,14 +1867,19 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   await page.screenshot({path:OUT + '/server-upload-mobile.png'});
   await page.setViewportSize(beforeSettings);
   await page.screenshot({path:OUT + '/server-appearance.png'});
-  const serverPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const settingsUploadStart=storageCalls.length;
   await page.locator('[data-server-asset="icon"]').setInputFiles({ name: 'server-icon.png', mimeType: 'image/png', buffer: serverPng });
   await page.waitForFunction(() => document.querySelector('.server-preview-icon img') && document.querySelector('.server-preview-icon img').src.startsWith('blob:'));
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Ícone enviado'));
+  world.rejectImage=true;
+  await page.locator('[data-server-asset="banner"]').setInputFiles({name:'server-banner.png',mimeType:'image/png',buffer:serverPng});
+  await page.waitForSelector('.server-settings-page .merr',{timeout:5000});
+  ok('falha de permissão no banner é identificada',(await page.innerText('.server-settings-page .merr')).includes('Envio não autorizado'));
   await page.locator('[data-server-asset="banner"]').setInputFiles({ name: 'server-banner.png', mimeType: 'image/png', buffer: serverPng });
   await page.waitForFunction(() => document.querySelector('.server-preview-banner')?.getAttribute('style').includes('blob:'));
   ok('gradiente continua atualizado na prévia mesmo com banner selecionado', await page.locator('.server-profile-preview-gradient').getAttribute('style').then((x) => x.includes('#d9cdf2') && x.includes('#7766dd')));
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('Banner enviado'));
+  ok('reenviar banner remove alerta anterior',!await page.locator('.server-settings-page .merr').count());
   const decoded = await page.evaluate(async () => {
     const images = [...document.querySelectorAll('.server-asset-thumb img,.server-preview-icon img')];
     const banner = new Image();
@@ -1880,7 +1907,7 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
       return img.naturalWidth > 0;
     } finally { frame.remove(); }
   }, deployedPolicy));
-  ok('ícone e banner reais carregam imediatamente na prévia antes de salvar', storageCalls.filter((x) => x[1].includes('/server-assets/')).length === 2 && await page.locator('.server-preview-icon img').count() === 1);
+  ok('ícone e banner reais carregam imediatamente na prévia antes de salvar', storageCalls.slice(settingsUploadStart).filter((x) => x[1].includes('/server-assets/')).length === 2 && await page.locator('.server-preview-icon img').count() === 1);
   await page.click('[data-act="server-settings-tab"][data-section="community"]');
   for (const [field, limit, size] of [['tags', 12, 32], ['games', 20, 48]]) {
     const input = '#mf-server-' + field;

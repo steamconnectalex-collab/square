@@ -4756,16 +4756,41 @@ async function loadEvents(m) {
   } catch (e) { if (A.modal !== m) return; m.items = []; m.err = errText(e); }
   render();
 }
+const serverImageTypes = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif' };
+function serverImageError(file) {
+  if (!Object.hasOwn(serverImageTypes,file.type) || !file.size || file.size > 8 * 1024 * 1024)
+    return 'Use uma imagem JPG, PNG, WebP ou GIF de até 8 MB.';
+  return '';
+}
+function serverImagePath(id,kind,file,token) {
+  return id + '/' + myId() + '/' + token + '-' + kind + '.' + serverImageTypes[file.type];
+}
+function uploadError(e) {
+  if (e.status===401) return 'Sessão expirada. Entre novamente.';
+  if (e.status===403 || e.denied) return 'Envio não autorizado. Confira a permissão de gerenciar o servidor e a verificação em duas etapas.';
+  if (e.status===413) return 'A imagem ultrapassa o limite de 8 MB.';
+  return 'Não foi possível enviar a imagem. Selecione o arquivo novamente para tentar de novo.';
+}
+function selectCreationIcon(m,file) {
+  if (m?.type!=='srvnew' || m.busy) return;
+  m.err=file ? serverImageError(file) : '';
+  if (!m.err) {
+    if (m.iconUrl) URL.revokeObjectURL(m.iconUrl);
+    m.iconFile=file;
+    m.iconUrl=file ? URL.createObjectURL(file) : '';
+  }
+  render();
+}
 async function uploadServerAsset(input) {
   const m = A.modal, kind = input.dataset.serverAsset, file = input.files && input.files[0], s = curServer();
-  if (!m || m.type !== 'server-settings' || !file || !s) return;
+  if (!m || m.busy || m.type !== 'server-settings' || !file || !s || m.serverId!==s.id) return;
   const key = kind === 'icon' ? 'iconPath' : kind === 'banner' ? 'bannerPath' : '';
   const previewKey = kind === 'icon' ? 'iconPreviewUrl' : kind === 'banner' ? 'bannerPreviewUrl' : '';
   if (!key) return;
-  if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type) || file.size > 8 * 1024 * 1024) {
-    m.err = 'Use uma imagem JPG, PNG, WebP ou GIF de até 8 MB.';
-    render(); return;
-  }
+  m.err=serverImageError(file);
+  if (m.err) { render(); return; }
+  input.value='';
+  $root.querySelector('.server-settings-page-main > .merr')?.remove();
   if (m[previewKey] && m[previewKey].startsWith('blob:')) URL.revokeObjectURL(m[previewKey]);
   m[previewKey] = URL.createObjectURL(file);
   m.assetErrors = Object.assign({}, m.assetErrors, { [kind]: true });
@@ -4773,9 +4798,8 @@ async function uploadServerAsset(input) {
   updateServerSettingsPreview(m);
   const thumb = input.closest('.mf') && input.closest('.mf').querySelector('.server-asset-thumb');
   if (thumb) thumb.innerHTML = '<img src="' + esc(m[previewKey]) + '" alt="Prévia local">';
-  const ext = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif' }[file.type];
-  const token = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random().toString(36).slice(2));
-  const objectPath = s.id + '/' + myId() + '/' + token + '-' + kind + '.' + ext;
+  const token = crypto.randomUUID();
+  const objectPath = serverImagePath(s.id,kind,file,token);
   m.assetUploadTokens = Object.assign({}, m.assetUploadTokens, { [kind]: token });
   try {
     await storageCall('POST', objectPath, file, file.type, 'server-assets');
@@ -4791,7 +4815,8 @@ async function uploadServerAsset(input) {
     toast(kind === 'icon' ? 'Ícone enviado. Salve para aplicar.' : 'Banner enviado. Salve para aplicar.');
   } catch (error) {
     if (A.modal !== m || !m.assetUploadTokens || m.assetUploadTokens[kind] !== token) return;
-    m.err = 'Não foi possível enviar a imagem. Verifique a conexão e tente novamente.';
+    m.err = uploadError(error);
+    m.assetErrors[kind]='failed';
     render();
   }
 }
@@ -4804,7 +4829,10 @@ async function storageCall(method, path, body, type, bucket) {
   const h = { apikey: C.SUPABASE_KEY, authorization: 'Bearer ' + t };
   if (type) h['content-type'] = type;
   let r; try { r = await fetch(C.SUPABASE_URL + '/storage/v1/object/' + (bucket || 'avatars') + '/' + path, { method, headers: h, body }); } catch (e) { throw { message: 'network', status: 0 }; }
-  if (!r.ok) throw { message: 'upload_failed', status: r.status };
+  if (!r.ok) {
+    const detail=await r.json().catch(()=>null);
+    throw {message:'upload_failed',status:Number(detail?.statusCode)||r.status,denied:/row.level security|unauthorized|permission denied/i.test(detail?.message||'')};
+  }
 }
 async function persistServerRoleOrder(nextOrder) {
   const m = A.modal, s = curServer();
@@ -4866,6 +4894,11 @@ function captureAppReturnState() {
 }
 function closeModal(discard = false) {
   const modal = A.modal;
+  if (modal?.type==='srvnew') {
+    if (modal.busy) return;
+    if (modal.iconUrl) URL.revokeObjectURL(modal.iconUrl);
+    if (modal.createdId) { afterJoin(modal.createdId,'Servidor criado. Você pode alterar o ícone em Aparência.'); return; }
+  }
   if ((A.settingsParent || ['channel-permissions','moderation'].includes(modal?.type)) && modal?.busy) return;
   if(modal?.type==='automod' && modal.edit){
     modal.edit=null; modal.err=''; render();
@@ -4960,9 +4993,35 @@ async function modalSubmit() {
     const name = m.name.trim();
     if (name.length < 2) return modalErr('O nome precisa ter de 2 a 40 caracteres.');
     return run(async () => {
-      const id = await rpc('create_server', { p_name: name }); let msg = 'Servidor criado';
-      if (m.pub) { try { await rpc('set_server_public', { p_server: id, p_public: true }); } catch (e) { msg = 'Servidor criado, mas não foi possível torná-lo público.'; } }
-      await loadWorld(() => {}); afterJoin(id, msg);
+      if (!m.createdId) {
+        m.createdId=await rpc('create_server',{p_name:name});
+        m.createdMessage='Servidor criado';
+        if (m.pub) {
+          try { await rpc('set_server_public',{p_server:m.createdId,p_public:true}); }
+          catch { m.createdMessage='Servidor criado, mas não foi possível torná-lo público.'; }
+        }
+      }
+      const id=m.createdId;
+      if (m.iconFile) {
+        try {
+          if (!m.iconUploaded) {
+            const path=serverImagePath(id,'icon',m.iconFile,crypto.randomUUID());
+            await storageCall('POST',path,m.iconFile,m.iconFile.type,'server-assets');
+            m.iconUploaded=path;
+          }
+          await rpc('set_initial_server_icon',{p_server:id,p_path:m.iconUploaded});
+        } catch(e) {
+          await loadWorld(()=>{});
+          if (A?.modal===m) {
+            m.busy=false;
+            m.err='Servidor criado. '+(m.iconUploaded?'Não foi possível salvar o ícone. Tente novamente.':uploadError(e));
+            render();
+          }
+          return;
+        }
+      }
+      if (m.iconUrl) URL.revokeObjectURL(m.iconUrl);
+      await loadWorld(() => {}); afterJoin(id,m.createdMessage);
     });
   }
   if (m.type === 'srv' && m.mode !== 'join') {
@@ -5089,7 +5148,8 @@ async function modalSubmit() {
         await loadWorld(() => {}); render(); toast('Servidor excluído');
       });
     }
-    if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Há uma imagem que ainda não foi enviada. Tente selecionar o arquivo novamente.');
+    if (Object.values(m.assetErrors || {}).includes('failed')) return modalErr('Selecione novamente a imagem que falhou ou remova-a antes de salvar.');
+    if (Object.values(m.assetErrors || {}).some(Boolean)) return modalErr('Aguarde o envio das imagens antes de salvar.');
     if (['guide','bots','hooks','emotes','ownership','members','permissions','invites'].includes(m.section) && !serverProfileHasChanges(m)) return;
     const d = serverSettingsDraftValues(m);
     d.name = String(d.name || '').trim();
@@ -5818,7 +5878,9 @@ function modalAct(act, el, ev) {
     }
     case 'sn-tpl': if (A.modal) { A.modal.tpl = el.dataset.k; A.modal.step = 'about'; render(); } return true;
     case 'sn-kind': if (A.modal) { A.modal.kind = el.dataset.k || ''; A.modal.step = 'name'; if (!A.modal.name) A.modal.name = 'Servidor de ' + displayName(); render(); focusModal(); } return true;
-    case 'sn-back': if (A.modal) { const m = A.modal; m.err = ''; m.step = m.step === 'name' ? 'about' : 'start'; render(); } return true;
+    case 'sn-icon': $root.querySelector('#sn-icon-file')?.click(); return true;
+    case 'sn-clear': selectCreationIcon(A.modal,null); return true;
+    case 'sn-back': if (A.modal && !A.modal.busy) { const m = A.modal; m.err = ''; m.step = m.step === 'name' ? 'about' : 'start'; render(); } return true;
     case 'qs-go': {
       const k = el.dataset.k, id = el.dataset.id; A.modal = null;
       if (k === 'dm') { friendAct('dm', id, '', true); return true; }
@@ -6032,7 +6094,7 @@ function railHTML() {
   return `<nav class="x-rail" data-scroll-key="server-rail" aria-label="Servidores">
   <button type="button" class="rt home${home ? ' on' : ''}" data-act="go-home" aria-label="Mensagens diretas" title="Mensagens diretas">${logoMark(22)}${anyUnread() ? '<i class="udot"></i>' : ''}</button>
   <i class="rsep" aria-hidden="true"></i>
-  ${railServers().map((s) => { const on = A.view === 'server' && A.server === s.id; return `<button type="button" class="rt${on ? ' on' : ''}${SPV('fav_servers', false) && favSrv(s.id) ? ' fav' : ''}" data-act="srv-open" data-id="${s.id}" aria-label="${esc(s.name)}" aria-pressed="${on}" title="${esc(s.name)}" style="background:${s.tile}">${s.iconPath ? `<img src="${esc(serverAssetUrl(s.iconPath))}" alt="" loading="lazy" decoding="async">` : esc(s.ini)}</button>`; }).join('')}
+  ${railServers().map((s) => { const on = A.view === 'server' && A.server === s.id; return `<button type="button" class="rt${on ? ' on' : ''}${SPV('fav_servers', false) && favSrv(s.id) ? ' fav' : ''}" data-act="srv-open" data-id="${s.id}" aria-label="${esc(s.name)}" aria-pressed="${on}" title="${esc(s.name)}" style="background:${esc(s.tile)}">${s.iconPath ? `<img src="${esc(serverAssetUrl(s.iconPath))}" alt="" loading="lazy" decoding="async">` : esc(s.ini)}</button>`; }).join('')}
   <button type="button" class="rt act" data-act="srv-new" aria-label="Criar ou entrar em um servidor" title="Adicionar um servidor">${ic(D.plus, 22, '#1B6B47', 2)}</button>
   <button type="button" class="rt act" data-act="srv-explore" aria-label="Explorar servidores públicos" title="Explorar servidores públicos">${ic(D.compass, 22, '#1B6B47', 1.8)}</button>
   ${window.squareDesktop ? '' : `<button type="button" class="rt act" data-act="get-app" aria-label="Baixar o app para computador" title="Baixar o app para computador">${ic(D.download, 22, '#1B6B47', 1.8)}</button>`}
@@ -6280,7 +6342,7 @@ function qsResHTML(q) {
   q = String(q || '').trim().toLowerCase();
   const m = (s) => !q || String(s || '').toLowerCase().indexOf(q) !== -1;
   const fr = A.friends.filter((f) => m(f.name) || m(f.user)).slice(0, 6).map((f) => `<button type="button" class="qr" data-act="qs-go" data-k="dm" data-id="${f.id}">${xAv(f, 'sm')}<b>${esc(f.name)}</b><small>@${esc(f.user)}</small></button>`);
-  const sv = SERVERS.filter((s) => m(s.name)).slice(0, 5).map((s) => `<button type="button" class="qr" data-act="qs-go" data-k="srv" data-id="${s.id}"><span class="stl sm" style="background:${s.tile}">${esc(s.ini)}</span><b>${esc(s.name)}</b><small>servidor</small></button>`);
+  const sv = SERVERS.filter((s) => m(s.name)).slice(0, 5).map((s) => `<button type="button" class="qr" data-act="qs-go" data-k="srv" data-id="${s.id}"><span class="stl sm" style="background:${esc(s.tile)}">${esc(s.ini)}</span><b>${esc(s.name)}</b><small>servidor</small></button>`);
   const ch = []; SERVERS.forEach((s) => s.text.forEach((c) => { if (m(c.name) && q) ch.push(`<button type="button" class="qr" data-act="qs-go" data-k="chan" data-id="${c.id}" data-sid="${s.id}">${ic(D.hash, 18, '#55555F', 1.9)}<b>${esc(c.name)}</b><small>${esc(s.name)}</small></button>`); }));
   const all = [].concat(fr.length ? ['<h4>Amigos</h4>'].concat(fr) : [], sv.length ? ['<h4>Servidores</h4>'].concat(sv) : [], ch.length ? ['<h4>Canais</h4>'].concat(ch.slice(0, 6)) : []);
   return all.length ? all.join('') : '<p class="mnote">Nada encontrado.</p>';
@@ -6303,12 +6365,15 @@ function srvNewHTML(m) {
     <p class="sn-skip">Não sabe? Você pode <a href="#" data-act="sn-kind" data-k="">pular essa pergunta</a> por enquanto.</p><div class="sn-b"><button type="button" class="sn-back" data-act="sn-back">Voltar</button></div>`;
   } else {
     inner = `<h2>Personalize o seu servidor</h2><p class="sn-p">Deixe seu novo servidor com a sua cara dando um nome e um ícone a ele. Se quiser, é possível mudar depois.</p>
-    <button type="button" class="sn-up" data-act="toast-soon" data-msg="Os ícones de servidor chegam em breve" aria-label="Enviar ícone"><span>${ic(D.camera, 22, '#33333A', 1.7)}<small>Enviar</small></span><i>${ic(D.plus, 14, '#fff', 2.4)}</i></button>
-    <div class="mf sn-n"><label for="mf-name">Nome do servidor <em>*</em></label><input id="mf-name" data-mf type="text" data-app-bind="m:name" maxlength="40" value="${esc(m.name)}" autocomplete="off" spellcheck="false"></div>
-    ${m.kind === 'community' ? `<div class="mf"><button type="button" class="mtog${m.pub ? ' on' : ''}" data-act="m-pub" aria-pressed="${!!m.pub}"><i></i><span>Servidor público (aparece em Explorar)</span></button></div>` : ''}
+    <input id="sn-icon-file" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif">
+    <button type="button" class="sn-up" data-act="sn-icon" aria-label="${m.iconUrl?'Trocar ícone':'Enviar ícone'}" ${m.busy||m.iconUploaded?'disabled':''}>
+      ${m.iconUrl ? `<img src="${esc(m.iconUrl)}" alt="Prévia do ícone">` : `<span>${ic(D.camera,22,'#33333A',1.7)}<small>Enviar</small></span>`}<i>${ic(D.plus,14,'#fff',2.4)}</i></button>
+    ${m.iconUrl && !m.createdId ? '<button type="button" class="blink sn-clear" data-act="sn-clear">Remover ícone</button>' : ''}
+    <div class="mf sn-n"><label for="mf-name">Nome do servidor <em>*</em></label><input id="mf-name" data-mf type="text" data-app-bind="m:name" maxlength="40" value="${esc(m.name)}" autocomplete="off" spellcheck="false" ${m.createdId||m.busy?"disabled":""}></div>
+    ${m.kind === 'community' && !m.createdId ? `<div class="mf"><button type="button" class="mtog${m.pub ? ' on' : ''}" data-act="m-pub" aria-pressed="${!!m.pub}"><i></i><span>Servidor público (aparece em Explorar)</span></button></div>` : ''}
     <p class="sn-t">Ao criar um servidor, você concorda com as <a href="/termos" target="_blank" rel="noopener">diretrizes da comunidade</a> da Shiqi.</p>
     ${m.err ? `<div class="merr" role="alert">${esc(m.err)}</div>` : ''}
-    <div class="sn-b"><button type="button" class="sn-back" data-act="sn-back">Voltar</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : 'Criar'}</button></div>`;
+    <div class="sn-b"><button type="button" class="sn-back" data-act="${m.createdId?'modal-close':'sn-back'}">${m.createdId?'Continuar':'Voltar'}</button><button type="button" class="mbtn" data-act="modal-submit"${m.busy ? ' disabled' : ''}>${m.busy ? 'Aguarde…' : m.createdId?'Tentar novamente':'Criar'}</button></div>`;
   }
   const compact = step === 'start' && !first;
   return `<div class="mback" data-act="modal-bg"><div class="modal sn${compact ? ' compact' : ''}" role="dialog" aria-modal="true" aria-label="Criar servidor">${compact ? '' : `<div class="sn-art">${ILLUS}</div>`}<div class="sn-c">${x}${inner}</div></div></div>`;
@@ -6834,6 +6899,7 @@ $root.addEventListener('change', (e) => {
   }
   if(t.hasAttribute('data-hook-file')){prepareHookAvatar(t);return;}
   if(t.id==='emote-file' && t.files?.length){changeEmote(t.files[0]);return;}
+  if (t.id==='sn-icon-file' && t.files?.length) { selectCreationIcon(A.modal,t.files[0]); return; }
   if (t.dataset.serverAsset && A.modal && A.modal.type === 'server-settings') {
     uploadServerAsset(t);
     return;
