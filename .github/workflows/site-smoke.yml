@@ -99,6 +99,8 @@ jobs:
           deno-version: v2.x
       - name: Check chat upload cleanup Edge Function types
         run: deno check supabase/functions/chat-upload-cleanup/index.ts
+      - name: Check chat document upload Edge Function
+        run: deno check supabase/functions/chat-document-upload/index.ts
       - name: Check Web Push Edge Function types
         run: deno check supabase/functions/web-push/index.ts
       - name: Check GIF search Edge Function types
