@@ -65,6 +65,20 @@ try {
     writeFileSync('tests/out/opendesign/visualizador.html',artifact);
     console.log('OpenDesign: projeto de revisão criado e artefato do visualizador conferido por leitura.');
     console.log('Artefato isolado; não substitui inspeção visual ou sessão autenticada.');
+    const documentDraft=readFileSync('site/chat-document-draft.js','utf8');
+    const module={exports:{}};
+    new Function('module',documentDraft)(module);
+    const docs=[{id:1,name:'Relatório financeiro.pdf',extension:'pdf',size:2097152},{id:2,name:'Planejamento.xlsx',extension:'xlsx',size:128000},{id:3,name:'Apresentação com um nome muito longo.pptx',extension:'pptx',size:7340032}];
+    const docMarkup=module.exports.renderDocumentDraft(docs);
+    const docCss=readFileSync('site/chat-document-draft.css','utf8');
+    const reviewCss=readFileSync('site/document-preview.css','utf8');
+    const docArtifact='<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shiqi — Documentos</title><style>'+docCss+reviewCss+'</style><body><main class="doc-review"><header class="review-header"><div><span class="review-kicker">SHIQI / PREVIEW</span><h1>Anexos de documentos</h1><p>Revisão com dados sintéticos</p></div></header><section class="review-chat"><div class="review-composer">'+docMarkup+'<label>Legenda opcional</label><textarea rows="2">Segue o relatório.</textarea><div class="review-footer"><button>Limpar</button><button>Simular envio</button></div></div></section></main></body></html>';
+    await call(7,'create_artifact',{project,name:'documentos.html',content:docArtifact});
+    const docRead=await call(8,'get_file',{project,path:'documentos.html'});
+    assert(JSON.stringify(docRead).includes('Documentos · 3/5')&&JSON.stringify(docRead).includes('doc-draft-remove'),'Artefato de documentos não conferido');
+    writeFileSync('tests/out/opendesign/documentos.html',docArtifact);
+    console.log('OpenDesign: componente de documentos importado e recuperado; inspeção visual ainda pendente.');
+
   }
 } finally {
   child.stdin.end();
