@@ -1,0 +1,14 @@
+/* Scoped document composer component; uses existing Shiqi tokens. */
+.doc-draft{min-width:0;padding:12px;border:1px solid var(--doc-border,#dfdaee);border-radius:12px;background:var(--doc-surface,#fcfbff);color:var(--doc-text,#26233b)}
+.doc-draft-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:13px}
+.doc-draft-head span,.doc-draft-info small{color:var(--doc-muted,#625b78);font-size:12px}
+.doc-draft-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px;list-style:none;margin:0;padding:0}
+.doc-draft-item{display:flex;align-items:center;gap:10px;min-width:0;padding:8px;border:1px solid var(--doc-border,#dfdaee);border-radius:10px;background:var(--doc-card,#f5f3fb)}
+.doc-draft-icon{flex:0 0 46px;height:46px;display:grid;place-items:center;border-radius:9px;background:var(--doc-accent-bg,#e7dffd);color:var(--doc-accent,#49369f);font-weight:800;font-size:11px;letter-spacing:.025em}
+.doc-draft-info{flex:1;min-width:0;display:grid;gap:4px}
+.doc-draft-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.doc-draft-remove{flex:0 0 44px;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;color:var(--doc-text,#26233b);font:22px/1 system-ui;cursor:pointer;border-radius:8px}
+.doc-draft-remove:hover{background:var(--doc-accent-bg,#e7dffd)}
+.doc-draft-remove:focus-visible{outline:2px solid var(--shiqi-focus,#6553d1);outline-offset:2px}
+.doc-draft-remove:disabled{opacity:.5;cursor:not-allowed}
+@media(prefers-reduced-motion:reduce){.doc-draft *{transition:none!important;animation:none!important}}
