@@ -2978,6 +2978,36 @@ ok('submenu de dispositivos mantém abertura horizontal à direita', !!audioFlyR
   ok('ticket OAuth é removido da barra de endereço depois de iniciar a confirmação', !/external_oauth|ticket=|account=u1/.test(oauthPage.url()));
   await oauthPage.close();
 
+  // Preview-only composer: use the existing mocked services, never contact a live project.
+  const docPage=await ctx.newPage();
+  await docPage.route('**/config.js',route=>{
+    const config=fs.readFileSync(path.join(ROOT,'config.js'),'utf8');
+    const mocked=config.replace('window.location.hostname.toLowerCase()',JSON.stringify('shiqi.com.br'))
+      .replace("ENVIRONMENT: 'production'","DOCUMENT_DRAFT_ENABLED: true, DOCUMENT_SEND_ENABLED: false, ENVIRONMENT: 'preview'");
+    return route.fulfill({status:200,contentType:'text/javascript',body:mocked});
+  });
+  await docPage.goto(base+'#app');
+  await docPage.waitForSelector('[data-act="srv-open"]',{timeout:10000});
+  await docPage.locator('[data-act="srv-open"]').first().click();
+  await docPage.waitForSelector('[data-act="attach-document"]',{timeout:10000});
+  const beforeDocs=world.messages.length,beforeDocStorage=storageCalls.length;
+  const [docPicker]=await Promise.all([docPage.waitForEvent('filechooser'),docPage.click('[data-act="attach-document"]')]);
+  await docPicker.setFiles(Array.from({length:6},(_,i)=>({name:'relatorio-'+i+'.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.7')})));
+  await docPage.waitForFunction(()=>document.querySelectorAll('#document-draft .doc-draft-item').length===5&&!document.querySelector('#document-draft button').disabled);
+  ok('preview: documentos limitados a cinco e envio bloqueado',await docPage.locator('#send-btn').isDisabled());
+  await docPage.fill('#msg','Legenda do documento');
+  await docPage.press('#msg','Enter');
+  ok('preview: seleção de documentos não envia nada',world.messages.length===beforeDocs&&storageCalls.length===beforeDocStorage);
+  await docPage.screenshot({path:OUT+'/document-composer-desktop.png'});
+  for(const width of [320,390,768]){
+    await docPage.setViewportSize({width,height:844});
+    ok('preview: documentos sem overflow a '+width+'px',await docPage.locator('#document-draft').evaluate(el=>{const r=el.getBoundingClientRect();return r.right<=innerWidth+1&&r.left>=-1&&el.scrollWidth<=el.clientWidth+1;}));
+  }
+  await docPage.screenshot({path:OUT+'/document-composer-mobile.png'});
+  for(let i=0;i<5;i++)await docPage.locator('#document-draft [data-act="remove-document"]').first().click();
+  ok('preview: remover documentos preserva legenda',await docPage.inputValue('#msg')==='Legenda do documento'&&!await docPage.locator('#document-draft .doc-draft-item').count());
+  await docPage.close();
+
   // 11. mobile
   await page.evaluate(() => { localStorage.clear(); });
   const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
