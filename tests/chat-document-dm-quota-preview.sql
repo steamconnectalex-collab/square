@@ -1,0 +1,41 @@
+begin;
+do $t$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); stranger uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); d uuid; x uuid; i integer; claimed jsonb;
+begin
+ insert into auth.users(id) values(a),(b),(stranger);
+ insert into public.friendships(user_a,user_b,requester,status) values(least(a,b),greatest(a,b),a,'accepted');
+ insert into public.channels(id,name,kind) values(c,'Document DM test','dm');
+ insert into public.dm_members(channel_id,user_id,state) values(c,a,'active'),(c,b,'active');
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',a,'aal','aal1')::text,true);
+ set local role authenticated;
+ d:=public.reserve_chat_document(c,'first.pdf','pdf','application/pdf',15728640);
+ claimed:=public.begin_chat_document_upload(d);
+ if claimed is null then raise exception 'active DM claim denied';end if;
+ if not public.recheck_chat_document_upload(d) then raise exception 'active DM recheck denied';end if;
+ reset role;
+ update public.dm_members set state='request' where channel_id=c and user_id=b;
+ set local role authenticated;
+ if public.recheck_chat_document_upload(d) then raise exception 'pending recipient accepted';end if;
+ begin perform public.reserve_chat_document(c,'test.pdf','pdf','application/pdf',1);raise exception 'pending recipient reserved';exception when insufficient_privilege then null;end;
+ reset role;
+ update public.dm_members set state='active' where channel_id=c and user_id=b;
+ insert into public.blocks(blocker,blocked) values(b,a);
+ set local role authenticated;
+ if public.recheck_chat_document_upload(d) then raise exception 'blocked DM accepted';end if;
+ reset role;
+ delete from public.blocks where blocker=b and blocked=a;
+ set local role authenticated;
+ for i in 1..9 loop
+ x:=public.reserve_chat_document(c,'quota.pdf','pdf','application/pdf',15728640);
+ end loop;
+ begin perform public.reserve_chat_document(c,'over.pdf','pdf','application/pdf',1);raise exception 'pending byte quota bypass';exception when check_violation then if sqlerrm<>'document_quota_exceeded' then raise;end if;end;
+ reset role;
+ perform set_config('request.jwt.claim.sub',stranger::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',stranger,'aal','aal1')::text,true);
+ set local role authenticated;
+ begin perform public.reserve_chat_document(c,'test.pdf','pdf','application/pdf',1);raise exception 'outsider DM reserved';exception when insufficient_privilege then null;end;
+ reset role;
+end $t$;
+select 'document DM and byte quota: OK' as result;
+rollback;
