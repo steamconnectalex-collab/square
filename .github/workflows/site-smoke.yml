@@ -14,6 +14,7 @@ on:
       - 'supabase/functions/_shared/chat-document-validator.mjs'
       - 'supabase/functions/chat-document-upload/**'
       - 'supabase/functions/chat-document-cleanup/**'
+      - 'supabase/functions/chat-document-download/**'
       - '.github/workflows/site-smoke.yml'
   pull_request:
     paths:
@@ -25,6 +26,7 @@ on:
       - 'supabase/functions/_shared/chat-document-validator.mjs'
       - 'supabase/functions/chat-document-upload/**'
       - 'supabase/functions/chat-document-cleanup/**'
+      - 'supabase/functions/chat-document-download/**'
       - '.github/workflows/site-smoke.yml'
   workflow_dispatch:
 
@@ -49,7 +51,7 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run chat attachment unit tests
-        run: node tests/chat-attachment-draft.test.js && node tests/chat-image-optimization.test.js && node tests/chat-document-policy.test.js && node tests/chat-document-validator.test.mjs && node tests/chat-document-upload.test.mjs && node tests/chat-document-cleanup.test.mjs
+        run: node tests/chat-attachment-draft.test.js && node tests/chat-image-optimization.test.js && node tests/chat-document-policy.test.js && node tests/chat-document-validator.test.mjs && node tests/chat-document-upload.test.mjs && node tests/chat-document-cleanup.test.mjs && node tests/chat-document-download.test.mjs
       - name: Run site smoke tests
         run: node tests/smoke.js
       - name: Run Mercado Pago contract tests
@@ -102,7 +104,7 @@ jobs:
       - name: Check chat upload cleanup Edge Function types
         run: deno check supabase/functions/chat-upload-cleanup/index.ts
       - name: Check chat document upload Edge Function
-        run: deno check supabase/functions/chat-document-upload/index.ts && deno check supabase/functions/chat-document-cleanup/index.ts
+        run: deno check supabase/functions/chat-document-upload/index.ts && deno check supabase/functions/chat-document-cleanup/index.ts && deno check supabase/functions/chat-document-download/index.ts
       - name: Check Web Push Edge Function types
         run: deno check supabase/functions/web-push/index.ts
       - name: Check GIF search Edge Function types
