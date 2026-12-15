@@ -11,6 +11,7 @@ on:
       - 'tests/**'
       - 'supabase/migrations/**'
       - 'supabase/functions/chat-upload-cleanup/**'
+      - 'supabase/functions/_shared/chat-document-validator.mjs'
       - '.github/workflows/site-smoke.yml'
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - 'tests/**'
       - 'supabase/migrations/**'
       - 'supabase/functions/chat-upload-cleanup/**'
+      - 'supabase/functions/_shared/chat-document-validator.mjs'
       - '.github/workflows/site-smoke.yml'
   workflow_dispatch:
 
@@ -43,7 +45,7 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run chat attachment unit tests
-        run: node tests/chat-attachment-draft.test.js && node tests/chat-image-optimization.test.js && node tests/chat-document-policy.test.js
+        run: node tests/chat-attachment-draft.test.js && node tests/chat-image-optimization.test.js && node tests/chat-document-policy.test.js && node tests/chat-document-validator.test.mjs
       - name: Run site smoke tests
         run: node tests/smoke.js
       - name: Run Mercado Pago contract tests
