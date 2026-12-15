@@ -9,6 +9,8 @@ on:
       - 'supabase/functions/_shared/chat-document-validator.mjs'
       - 'supabase/functions/chat-document-upload/**'
       - 'supabase/functions/chat-document-cleanup/**'
+      - 'supabase/functions/chat-document-download/**'
+      - 'tests/chat-document-download.test.mjs'
       - 'tests/chat-document-cleanup.test.mjs'
       - 'tests/chat-document-upload.test.mjs'
       - 'supabase/migrations/*chat_document*'
