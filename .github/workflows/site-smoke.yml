@@ -51,7 +51,7 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run chat attachment unit tests
-        run: node tests/chat-attachment-draft.test.js && node tests/chat-image-optimization.test.js && node tests/chat-document-policy.test.js && node tests/chat-document-validator.test.mjs && node tests/chat-document-upload.test.mjs && node tests/chat-document-cleanup.test.mjs && node tests/chat-document-download.test.mjs
+        run: node tests/chat-attachment-draft.test.js && node tests/chat-image-optimization.test.js && node tests/chat-document-policy.test.js && node tests/chat-document-validator.test.mjs && node tests/chat-document-upload.test.mjs && node tests/chat-document-cleanup.test.mjs && node tests/chat-document-download.test.mjs && node tests/chat-document-draft.test.js
       - name: Run site smoke tests
         run: node tests/smoke.js
       - name: Run Mercado Pago contract tests
