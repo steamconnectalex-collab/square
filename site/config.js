@@ -24,6 +24,8 @@
       FN: 'https://shmpnhabverirlkgmjat.supabase.co/functions/v1/auth',
       CORE_API_URL: 'https://shiqi-core-development.up.railway.app',
       CORE_ATTACHMENTS_ENABLED: true,
+      DOCUMENT_DRAFT_ENABLED: true,
+      DOCUMENT_SEND_ENABLED: false, // Enable only after cards, content safety and HTTP verification.
       ENVIRONMENT: 'preview'
     };
     return;
