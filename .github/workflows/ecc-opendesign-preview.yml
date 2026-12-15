@@ -16,6 +16,9 @@ on:
       - 'supabase/migrations/*chat_document*'
       - 'tests/chat-document-validator.test.mjs'
       - 'site/chat-document-policy.js'
+      - 'site/chat-document-draft.*'
+      - 'site/document-preview.*'
+      - 'tests/chat-document-draft.test.js'
       - 'tests/chat-document-policy.test.js'
       - 'site/app.js'
       - 'site/style.css'
@@ -45,6 +48,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: shiqi-opendesign-review
-          path: tests/out/opendesign/visualizador.html
+          path: tests/out/opendesign/*.html
           if-no-files-found: error
           retention-days: 3
