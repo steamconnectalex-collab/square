@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict');
+const createSender=require('../site/chat-document-send.js');
+const channel='10000000-0000-4000-8000-000000000001';
+const uuid=n=>'20000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const items=[1,2].map(id=>({id,name:'test'+id+'.pdf',extension:'pdf',mime:'application/pdf',size:8,file:{id}}));
+(async()=>{
+ let reserves=0,uploads=0,publishes=0,failUpload=true,failPublish=true,requests=[];
+ const sender=createSender({reserve:async()=>uuid(++reserves),upload:async(id,file)=>{uploads++;if(file.id===2&&failUpload)throw Error('network');return {id,status:'validated'};},publish:async args=>{publishes++;requests.push(args);if(failPublish)throw Error('network');return 123;}});
+ const send=caption=>sender.send({channel,items,caption});
+ await assert.rejects(send('first'));assert.equal(sender.pending,false);assert.equal(sender.busy,false);assert.equal(reserves,2);
+ failUpload=false;await assert.rejects(send('first'));assert.equal(reserves,3);assert.equal(uploads,3);assert.equal(sender.pending,true);assert.equal(sender.remove(1),false);
+ failPublish=false;const result=await send('changed');
+ assert.deepEqual(result,{id:'123',caption:'first'});assert.deepEqual(requests[0],requests[1]);assert.equal(reserves,3);assert.equal(publishes,2);assert.equal(sender.pending,false);
+ let release,posted=0;const race=createSender({reserve:()=>new Promise(r=>release=r),upload:async()=>{posted++;},publish:async()=>{posted++;}});
+ const waiting=race.send({channel,items,caption:''});
+ race.clear();release(uuid(1));await assert.rejects(waiting,/scope_changed/);assert.equal(posted,0);assert.equal(race.busy,false);
+ await assert.rejects(sender.send({channel:'bad',items,caption:''}),/invalid_document_batch/);
+ await assert.rejects(sender.send({channel,items:[items[0],items[0]],caption:''}),/invalid_document_batch/);
+ console.log('Document sender: retry, scope and invalid batch tests passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
