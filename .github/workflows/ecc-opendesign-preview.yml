@@ -8,6 +8,8 @@ on:
       - '.agents/skills/**'
       - 'supabase/functions/_shared/chat-document-validator.mjs'
       - 'supabase/functions/chat-document-upload/**'
+      - 'supabase/functions/chat-document-cleanup/**'
+      - 'tests/chat-document-cleanup.test.mjs'
       - 'tests/chat-document-upload.test.mjs'
       - 'supabase/migrations/*chat_document*'
       - 'tests/chat-document-validator.test.mjs'
