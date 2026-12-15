@@ -27,5 +27,5 @@ const file=(name,head='%PDF-1.7')=>({name,type:'application/pdf',size:head.lengt
  assert.equal(race.busy,true);race.setScope('a','two');
  resolve({ok:true,name:'test.pdf',extension:'pdf',size:8,mime:'application/pdf'});
  assert.equal((await waiting).accepted,0);assert.equal(race.snapshot().length,0);assert.equal(race.busy,false);
- console.log('Document draft: 18 assertions passed');
+ console.log('Document draft: 19 assertions passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
