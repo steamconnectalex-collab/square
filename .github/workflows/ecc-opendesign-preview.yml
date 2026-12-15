@@ -6,6 +6,8 @@ on:
       - '.github/workflows/ecc-opendesign-preview.yml'
       - '.codex/**'
       - '.agents/skills/**'
+      - 'supabase/functions/_shared/chat-document-validator.mjs'
+      - 'tests/chat-document-validator.test.mjs'
       - 'site/chat-document-policy.js'
       - 'tests/chat-document-policy.test.js'
       - 'site/app.js'
