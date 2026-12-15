@@ -1,0 +1,35 @@
+begin;
+do $t$
+declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); d uuid; claimed jsonb;
+begin
+ insert into auth.users(id) values(a),(b);
+ insert into public.servers(id,name,owner_id) values(s,'Document claim test',a);
+ insert into public.server_members(server_id,user_id,role) values(s,a,'owner'),(s,b,'member');
+ insert into public.channels(id,server_id,name,kind) values(c,s,'Docs','text');
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',b,'aal','aal1')::text,true);
+ set local role authenticated;
+ d:=public.reserve_chat_document(c,'test.pdf','pdf','application/pdf',32);
+ reset role;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',a,'aal','aal1')::text,true);
+ set local role authenticated;
+ if public.begin_chat_document_upload(d) is not null then raise exception 'foreign claim';end if;
+ if public.recheck_chat_document_upload(d) then raise exception 'foreign recheck';end if;
+ reset role;
+ perform set_config('request.jwt.claim.sub',b::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',b,'aal','aal1')::text,true);
+ set local role authenticated;
+ claimed:=public.begin_chat_document_upload(d);
+ if claimed is null or claimed->>'path'<>b::text||'/doc-'||d::text||'.pdf' then raise exception 'claim failed';end if;
+ if public.begin_chat_document_upload(d) is not null then raise exception 'duplicate claim';end if;
+ if not public.recheck_chat_document_upload(d) then raise exception 'recheck failed';end if;
+ reset role;
+ delete from public.server_members where server_id=s and user_id=b;
+ set local role authenticated;
+ if public.recheck_chat_document_upload(d) then raise exception 'revoked membership accepted';end if;
+ reset role;
+ if has_function_privilege('anon','public.begin_chat_document_upload(uuid)','EXECUTE') or has_function_privilege('anon','public.recheck_chat_document_upload(uuid)','EXECUTE') then raise exception 'anon exposed';end if;
+end $t$;
+select 'document upload claim: OK' as result;
+rollback;
