@@ -1049,6 +1049,24 @@ const imageDraft = window.createChatAttachmentDraft({
   revokeURL: url => URL.revokeObjectURL(url),
   decode: async url => { const img = new Image(); img.src = url; await img.decode(); }
 });
+const documentDraftEnabled = C.ENVIRONMENT === 'preview' && C.DOCUMENT_DRAFT_ENABLED === true && !!window.SQ_DOCUMENT_DRAFT && !!window.SQ_DOCUMENT_POLICY;
+const documentSendEnabled = documentDraftEnabled && C.DOCUMENT_SEND_ENABLED === true && typeof window.createDocumentSender === 'function';
+const documentDraft = documentDraftEnabled ? window.SQ_DOCUMENT_DRAFT.createDocumentDraft(window.SQ_DOCUMENT_POLICY) : null;
+let documentProgress = '';
+async function documentRequest(path,body,extra={}) {
+  const state=A,owner=myId(),key=A?curKey():'',generation=draftGeneration;
+  const token=await freshToken();
+  if (!token || !owner || A!==state || myId()!==owner || curKey()!==key || draftGeneration!==generation) throw Error('document_scope_changed');
+  const response=await fetch(C.SUPABASE_URL+path,{method:'POST',headers:{apikey:C.SUPABASE_KEY,authorization:'Bearer '+token,'content-type':'application/json',...extra},body:extra['content-type']==='application/octet-stream'?body:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(60000)});
+  const result=await response.json().catch(()=>null);
+  if(!response.ok)throw Object.assign(Error(result?.message||result?.error||'document_request_failed'),{status:response.status});
+  return result;
+}
+const documentSender = documentSendEnabled ? window.createDocumentSender({
+ reserve:args=>documentRequest('/rest/v1/rpc/reserve_chat_document',args),
+ upload:(id,file)=>documentRequest('/functions/v1/chat-document-upload',file,{'content-type':'application/octet-stream','x-document-id':id}),
+ publish:args=>documentRequest('/rest/v1/rpc/publish_chat_documents',args)
+}) : null;
 let draftScopeState = null, draftScopeOwner = '', draftScopeKey = '', imageProgress = '', draftGeneration = 0;
 const uploadedDraftImages = new Map();
 let pendingImagePublication = null, imageRetrySendId = null;
@@ -3404,8 +3422,9 @@ async function sendTo(key, text, img, alt, sensitivity = 'none', extra = [], sen
 function syncSend() {
   const b = document.getElementById('send-btn');
   if (b && A) {
-    b.hidden = !imageDraft.snapshot().length && !A.draft.trim() && !SPV('send_btn', false);
-    b.disabled = imageDraft.busy || A.sending;
+    const documents = documentDraft?.snapshot().length || 0;
+    b.hidden = !imageDraft.snapshot().length && !documents && !A.draft.trim() && !SPV('send_btn', false);
+    b.disabled = imageDraft.busy || A.sending || !!documentDraft?.busy || (documents>0 && !documentSendEnabled);
   }
 }
 async function shrinkMax(file, max) {
@@ -3422,6 +3441,7 @@ async function shrinkMax(file, max) {
 function clearImageDraft() {
   draftGeneration++;
   imageDraft.clear();
+  documentDraft?.clear(); documentSender?.clear(); documentProgress='';
   uploadedDraftImages.clear();
   pendingImagePublication = null; imageRetrySendId = null;
   imageProgress = '';
@@ -3433,6 +3453,56 @@ function syncDraftScope() {
     draftScopeState = A; draftScopeOwner = owner; draftScopeKey = key;
   }
   imageDraft.setScope(owner, key);
+  documentDraft?.setScope(owner,key);
+}
+function documentDraftHTML() {
+  if(!documentDraftEnabled || !documentDraft)return '';
+  const html=window.SQ_DOCUMENT_DRAFT.renderDocumentDraft(documentDraft.snapshot(),documentDraft.busy||!!documentSender?.busy||!!documentSender?.pending)
+    .replaceAll('data-remove-document=','data-act="remove-document" data-id=');
+  return html+(documentProgress?'<p class="doc-draft-status" role="status">'+esc(documentProgress)+'</p>':'');
+}
+function syncDocumentDraft(){
+  const slot=document.getElementById('document-draft');
+  if(slot)slot.innerHTML=documentDraftHTML();
+  syncSend();
+}
+async function addDraftDocuments(files){
+  if(!documentDraftEnabled||!A||!curKey()||A.sending||documentDraft.busy||documentSender?.pending||!document.getElementById('msg')||document.getElementById('msg').disabled||showRules(serverOfChan(curKey())))return;
+  if(imageDraft.busy||imageDraft.snapshot().length||pendingImagePublication)return toast('Envie ou remova as imagens antes de anexar documentos.');
+  syncDraftScope();
+  const state=A,key=curKey(),owner=myId(),generation=draftGeneration;
+  const pending=documentDraft.add(files);syncDocumentDraft();
+  const result=await pending;
+  if(A!==state||myId()!==owner||curKey()!==key||generation!==draftGeneration)return;
+  const reasons={limit:'Até cinco documentos por mensagem.',type:'Use PDF, DOCX, XLSX, PPTX ou ZIP.',size:'Limite de 15 MiB por documento.',name:'Nome de arquivo inválido.',signature:'O conteúdo não corresponde ao formato.',read:'Não foi possível ler o arquivo.'};
+  if(result.rejected.length)toast(reasons[result.rejected[0]]||'Não foi possível anexar o documento.');
+  syncDocumentDraft();document.getElementById('msg')?.focus({preventScroll:true});
+}
+function pickDocument(){
+  if(!documentDraftEnabled||!A||!curKey()||A.sending||documentDraft.busy||documentSender?.pending||!document.getElementById('msg')||document.getElementById('msg').disabled)return;
+  if(imageDraft.busy||imageDraft.snapshot().length||pendingImagePublication)return toast('Envie ou remova as imagens antes de anexar documentos.');
+  if(documentDraft.snapshot().length>=5)return toast('Até cinco documentos por mensagem.');
+  syncDraftScope();
+  const state=A,key=curKey(),owner=myId(),generation=draftGeneration;
+  const input=document.createElement('input');input.type='file';input.multiple=true;input.accept='.pdf,.docx,.xlsx,.pptx,.zip';
+  input.addEventListener('change',()=>{if(A===state&&myId()===owner&&curKey()===key&&draftGeneration===generation&&input.files?.length)void addDraftDocuments(input.files);});
+  input.click();
+}
+async function sendDocuments(){
+  if(!documentSendEnabled||!documentSender)return toast('Prévia de documentos: o envio ainda não foi liberado.');
+  if(!A||A.sending||!curKey()||documentDraft.busy||showRules(serverOfChan(curKey())))return;
+  const state=A,key=curKey(),owner=myId(),generation=draftGeneration,caption=A.draft;
+  const current=()=>A===state&&myId()===owner&&curKey()===key&&draftGeneration===generation;
+  state.sending=true;syncDocumentDraft();
+  try{
+    const result=await documentSender.send({channel:key,items:documentDraft.snapshot(),caption,current,onProgress:message=>{if(current()){documentProgress=message;syncDocumentDraft();}}});
+    if(!current())return;
+    documentDraft.clear();
+    if(A.draft.trim()===result.caption){A.draft='';const input=document.getElementById('msg');if(input)input.value='';}
+    const rows=await sb('/rest/v1/messages?select='+FIELDS+'&channel_id=eq.'+encodeURIComponent(key)+'&id=eq.'+encodeURIComponent(result.id)+'&limit=1');
+    if(current()&&rows?.[0]&&A.threads[key]&&!A.threads[key].some(x=>String(x.id)===result.id))A.threads[key].push(mapMsg(rows[0]));
+  }catch(e){if(current())toast(documentSender.pending?'Envio não confirmado. Tente novamente sem duplicar a mensagem.':'Não foi possível concluir o envio dos documentos.');}
+  finally{state.sending=false;if(current()){documentProgress='';syncDocumentDraft();paintMsgs(true);}else if(A===state&&myId()===owner)syncSend();}
 }
 function imageDraftHTML() {
   const items = imageDraft.snapshot();
@@ -3454,6 +3524,7 @@ async function addDraftImages(files) {
   syncDraftScope();
   const state = A, key = curKey(), owner = myId(), generation = draftGeneration;
   if (imageDraft.busy) return;
+  if (documentDraft?.busy || documentDraft?.snapshot().length || documentSender?.pending) return toast('Remova ou envie os documentos antes de anexar imagens.');
   if (pendingImagePublication) return toast('Confirme o envio anterior antes de adicionar imagens.');
   imageProgress = 'Preparando imagens…';
   const adding = imageDraft.add(files);
@@ -3473,6 +3544,7 @@ async function addDraftImages(files) {
 }
 function pickImage() {
   if (!A || !curKey() || A.sending || imageDraft.busy || showRules(serverOfChan(curKey()))) return;
+  if(documentDraft?.busy || documentDraft?.snapshot().length || documentSender?.pending)return toast('Remova ou envie os documentos antes de anexar imagens.');
   if (pendingImagePublication) return toast('Confirme o envio anterior antes de adicionar imagens.');
   if (imageDraft.snapshot().length >= imageDraft.limit) return toast('Você pode anexar até 5 imagens por mensagem.');
   const key = curKey(), state = A, owner = myId(), generation = draftGeneration;
@@ -3600,7 +3672,8 @@ async function sendImages() {
   }
 }
 async function doSend() {
-  if (imageDraft.busy) return;
+  if (imageDraft.busy || documentDraft?.busy) return;
+  if (documentDraft?.snapshot().length) return sendDocuments();
   if (imageDraft.snapshot().length) return sendImages();
   const key = A.channel;
   const text = A.draft.trim();
@@ -3786,6 +3859,7 @@ function composerHTML(ok, ph) {
         ${A.gifOpen ? gifPickerHTML() : ''}
         <div class="typing" id="typing" aria-live="polite"></div>
         <div id="image-draft" role="status" aria-live="polite">${imageDraftHTML()}</div>
+        ${documentDraftEnabled ? `<div class="doc-compose-tools"><button type="button" class="doc-pick" data-act="attach-document" ${ok?'':'disabled'}>📎 Anexar documentos</button>${documentSendEnabled?'':'<small>Prévia · envio ainda indisponível</small>'}</div><div id="document-draft">${documentDraftHTML()}</div>`:''}
         <div class="cbar${SPV('plain_input', false) ? ' plain' : ''}">
           <button type="button" class="hov plus" data-act="attach" aria-label="Anexar imagem">${ic(D.plus, 19)}</button>
           <input id="msg" type="text" placeholder="${ph}" maxlength="2000" value="${esc(A.draft)}" data-app-bind="draft" autocomplete="off" aria-label="Escreva uma mensagem"${ok ? '' : ' disabled'}>
@@ -3794,7 +3868,7 @@ function composerHTML(ok, ph) {
           <button type="button" class="hov ib" data-act="sticker-toggle" aria-label="Escolher figurinha" aria-expanded="${!!A.stickerOpen}">${ic(D.sticker, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="emoji-toggle" aria-label="Escolher emoji" aria-expanded="${A.emojiOpen}">${ic(D.smile, 19, '#55555F', 1.6)}</button>
           <button type="button" class="hov ib" data-act="toast-soon" data-msg="Os apps chegam em breve" aria-label="Apps">${ic(D.apps, 19, '#55555F', 1.6)}</button>
-          <button type="button" class="go" id="send-btn" data-act="send" aria-label="Enviar mensagem"${imageDraft.snapshot().length || A.draft.trim() || SPV('send_btn', false) ? '' : ' hidden'}${imageDraft.busy || A.sending ? ' disabled' : ''}>${ic(D.send, 18, '#FFFFFF', 1.8)}</button>
+          <button type="button" class="go" id="send-btn" data-act="send" aria-label="Enviar mensagem"${imageDraft.snapshot().length || documentDraft?.snapshot().length || A.draft.trim() || SPV('send_btn', false) ? '' : ' hidden'}${imageDraft.busy || documentDraft?.busy || A.sending || (documentDraft?.snapshot().length && !documentSendEnabled) ? ' disabled' : ''}>${ic(D.send, 18, '#FFFFFF', 1.8)}</button>
         </div>
       </div>`;
 }
@@ -7214,6 +7288,10 @@ function appAction(act, el, ev) {
     case 'toast-soon': toast(el.dataset.msg || 'Isso chega em breve'); return;
     case 'remove-image':
       if (!pendingImagePublication && imageDraft.remove(Number(el.dataset.id))) { uploadedDraftImages.delete(Number(el.dataset.id)); syncImageDraft(); document.getElementById('msg')?.focus({preventScroll:true}); }
+      return;
+    case 'attach-document': pickDocument(); return;
+    case 'remove-document':
+      if(!A.sending && !documentSender?.pending && documentDraft?.remove(Number(el.dataset.id))){documentSender?.remove(Number(el.dataset.id));syncDocumentDraft();document.getElementById('msg')?.focus({preventScroll:true});}
       return;
     case 'attach': pickImage(); return;
     case 'toast-gift': {
